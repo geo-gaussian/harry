@@ -37,10 +37,14 @@ T087.
 - `.specify/` contains the Spec Kit templates, scripts, and workflow;
   `.github/skills/` contains the Copilot skills. Feature specifications will
   normally be created under `specs/`.
+- `e2e/` holds the FreeBSD-only acceptance harness. It creates a unique
+  file-backed pool, dataset, state file and test anchor per run, exercises real
+  ZFS snapshot, clone and destroy operations plus jail start, exec and remove,
+  reports the FreeBSD version and always tears the environment down.
 - The GitHub and Forgejo builder workflows run Go checks and cross-compile
   FreeBSD binaries. Both also run a `vmactions/freebsd-vm` E2E job on FreeBSD
-  14.5 that prepares the dedicated file-backed pool and `pf` anchor; the jail
-  lifecycle suite that uses them is added by T087.
+  14.5 that prepares the dedicated file-backed pool and `pf` anchor; the harness
+  in `e2e/` uses them, and CI wiring is tracked by T090.
 
 The root command reads and validates configuration on startup. The settings
 drive `host-setup`, `pull`, `run`, `ps`, `exec`, `stop`, `rm`, `images` and
