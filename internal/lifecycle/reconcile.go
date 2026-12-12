@@ -1,0 +1,130 @@
+package lifecycle
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/geo-gaussian/harry-potter/internal/jail"
+	"github.com/geo-gaussian/harry-potter/internal/state"
+	"github.com/geo-gaussian/harry-potter/internal/zfs"
+)
+
+// Reconciler corrects durable jail records against jls and zfs list.
+type Reconciler struct {
+	jails    jail.Manager
+	datasets zfs.Manager
+	store    state.Store
+	now      func() time.Time
+}
+
+// NewReconciler returns a reconciler over the jail and dataset adapters.
+func NewReconciler(jails jail.Manager, datasets zfs.Manager, store state.Store) *Reconciler {
+	return &Reconciler{
+		jails:    jails,
+		datasets: datasets,
+		store:    store,
+		now:      time.Now,
+	}
+}
+
+// Reconcile loads state, compares every record with the host and records each
+// correction in the event log. Records are never deleted silently.
+func (r *Reconciler) Reconcile(ctx context.Context) ([]jail.Jail, error) {
+	unlock, err := r.store.Lock(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("locking state: %w", err)
+	}
+	defer func() {
+		_ = unlock()
+	}()
+
+	records, err := r.store.LoadJails(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("loading jails: %w", err)
+	}
+
+	runtimes, err := r.jails.List(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("listing jails: %w", err)
+	}
+
+	datasets, err := r.datasets.List(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("listing datasets: %w", err)
+	}
+	present := make(map[string]bool, len(datasets))
+	for _, dataset := range datasets {
+		present[dataset] = true
+	}
+
+	changed := false
+	events := make([]state.Event, 0)
+	for i := range records.Jails {
+		record := &records.Jails[i]
+		runtime, jailPresent := matchRuntime(*record, runtimes)
+		next, changedState := state.Classify(record.State, jailPresent, present[record.Dataset])
+		if !changedState {
+			continue
+		}
+
+		previous := record.State
+		record.State = next
+		switch next {
+		case jail.StateRunning:
+			record.JID = runtime.JID
+			record.FinishedAt = nil
+			if record.StartedAt == nil {
+				started := r.now().UTC()
+				record.StartedAt = &started
+			}
+		case jail.StateStopped, jail.StateError:
+			record.JID = 0
+			if record.FinishedAt == nil {
+				finished := r.now().UTC()
+				record.FinishedAt = &finished
+			}
+		case jail.StatePartial:
+			record.JID = 0
+		}
+
+		events = append(events, state.Event{
+			Action:  "jail.reconcile",
+			Subject: record.ID,
+			Outcome: state.OutcomeWarning,
+			Detail: map[string]any{
+				"from": string(previous),
+				"to":   string(next),
+			},
+		})
+		changed = true
+	}
+
+	if !changed {
+		return records.Jails, nil
+	}
+	if err := r.store.SaveJails(ctx, records); err != nil {
+		return nil, fmt.Errorf("saving reconciled jails: %w", err)
+	}
+	for _, event := range events {
+		if err := r.store.AppendEvent(ctx, event); err != nil {
+			return nil, fmt.Errorf("recording reconciliation for %s: %w", event.Subject, err)
+		}
+	}
+	return records.Jails, nil
+}
+
+// matchRuntime finds the running jail for record by name and, when both sides
+// know it, JID. The dataset path is never an identity key.
+func matchRuntime(record jail.Jail, runtimes []jail.Runtime) (jail.Runtime, bool) {
+	for _, runtime := range runtimes {
+		if runtime.Name != record.Name {
+			continue
+		}
+		if record.JID != 0 && runtime.JID != 0 && record.JID != runtime.JID {
+			continue
+		}
+		return runtime, true
+	}
+	return jail.Runtime{}, false
+}
