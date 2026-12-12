@@ -59,11 +59,20 @@ require_test_names() {
   esac
 }
 
+report_version() {
+  printf 'FreeBSD version: %s\n' \
+    "$(freebsd-version -kru 2>/dev/null | tr '\n' ' ')"
+  printf 'architecture: %s\n' "$(uname -m)"
+}
+
 created_md=
 setup_complete=0
 
 cleanup_setup() {
   if [ "$setup_complete" -eq 0 ]; then
+    if [ "${HP_TEST_MANAGE_PF:-0}" = 1 ]; then
+      anchor_teardown
+    fi
     if zpool list -H -o name "$pool" >/dev/null 2>&1; then
       zpool destroy -f "$pool" 2>/dev/null || true
     fi
@@ -178,6 +187,8 @@ status() {
   fi
 
   pfctl -a "$anchor" -sr 2>/dev/null || true
+
+  report_version
 }
 
 verify() {
@@ -202,6 +213,8 @@ verify() {
 
   printf 'test environment verified: pool=%s dataset=%s md=%s\n' \
     "$pool" "$dataset" "$md"
+
+  report_version
 }
 
 teardown() {

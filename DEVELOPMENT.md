@@ -49,9 +49,9 @@ documentation link, Windows cross-build, vet and coverage checks, FreeBSD
 cross-builds on Ubuntu, and a FreeBSD 14.5 E2E environment job on every pull
 request; the Forgejo workflow runs analogous jobs on its configured runner.
 The E2E job creates the file-backed test pool and test anchor through
-`scripts/test-env.sh`; the jail lifecycle suite is added by T087. Test
-privileged or destructive behaviour only in an isolated FreeBSD environment,
-and report any platform coverage not performed.
+`scripts/test-env.sh`; the FreeBSD-only harness in `e2e/` exercises real ZFS
+and jail operations. Test privileged or destructive behaviour only in an
+isolated FreeBSD environment, and report any platform coverage not performed.
 
 ### 🧑‍💻 Development Hosts
 
@@ -174,6 +174,19 @@ The script does not edit `/etc/pf.conf` and does not enable `pf` unless
 `HP_TEST_MANAGE_PF=1`; with that flag it loads a harmless rule into the
 dedicated test anchor and removes it on teardown. The anchor is not referenced
 by `pf.conf`, so it cannot change production filtering.
+
+The acceptance harness is a FreeBSD-only Go test. Run it as root inside the
+isolated guest:
+
+```sh
+HP_E2E=1 go test -v ./e2e
+```
+
+The harness creates a unique file-backed pool, dataset, state file and test
+anchor per run, exercises real ZFS snapshot, clone and destroy operations plus
+jail start, exec and remove, reports the FreeBSD version and always tears the
+environment down, including after a failure. CI wiring and artefact capture are
+tracked by #40.
 
 The operator still has to prepare the isolated host: upgrade to
 `14.5-RELEASE`, retain the previous boot environment and document the rollback,

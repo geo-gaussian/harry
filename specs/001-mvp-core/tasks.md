@@ -390,7 +390,7 @@ back, and confirm `hp ps -a` never reports it as running.
 
 ## 🧪 Final Phase: Polish and Cross-Cutting Concerns
 
-- [ ] T087 [P] Build the E2E harness with a file-backed pool and test anchor in
+- [x] T087 [P] Build the E2E harness with a file-backed pool and test anchor in
       `e2e/harness_test.go` and `scripts/test-env.sh` (#37)
 - [ ] T088 [P] Add the quickstart E2E scenario in `e2e/quickstart_test.go`
       (#38)
@@ -409,6 +409,10 @@ back, and confirm `hp ps -a` never reports it as running.
       `specs/001-mvp-core/spec.md`, `ARCHITECTURE.md` and `README.md` (#44)
 - [ ] T095 [P] Add the root privilege check and the secret-free error boundary
       in `command/root.go` (#10, #22)
+
+**Progress**: T087 is complete; the harness creates a unique file-backed pool
+and test anchor per run, exercises real ZFS and jail operations, reports the
+FreeBSD version and always tears the environment down.
 
 ## 🔗 Dependencies and Execution Order
 
