@@ -8,6 +8,7 @@ import (
 	"github.com/geo-gaussian/harry-potter/internal/config"
 	"github.com/geo-gaussian/harry-potter/internal/jail"
 	"github.com/geo-gaussian/harry-potter/internal/lifecycle"
+	"github.com/geo-gaussian/harry-potter/internal/network"
 	"github.com/geo-gaussian/harry-potter/internal/runner"
 	"github.com/geo-gaussian/harry-potter/internal/state"
 	"github.com/geo-gaussian/harry-potter/internal/zfs"
@@ -28,12 +29,20 @@ var stopFactory = func() (stopService, lifecycle.StopOptions, error) {
 	}
 
 	hostRunner := runner.New()
+	store := state.New(cfg.DataDir)
 	reconciler := lifecycle.NewReconciler(
 		jail.New(hostRunner),
 		zfs.New(hostRunner),
-		state.New(cfg.DataDir),
+		store,
 	)
-	service := lifecycle.NewStop(reconciler, jail.New(hostRunner), state.New(cfg.DataDir))
+	release := lifecycle.NewNetworkRelease(
+		network.NewLoopback(hostRunner),
+		network.NewPF(hostRunner),
+		store,
+		cfg.Network.LoopbackInterface,
+		cfg.Network.LoopbackSubnet,
+	)
+	service := lifecycle.NewStop(reconciler, jail.New(hostRunner), store, release)
 	return service, lifecycle.StopOptions{
 		Signal:  cfg.Stop.Signal,
 		Timeout: time.Duration(cfg.Stop.TimeoutSeconds) * time.Second,

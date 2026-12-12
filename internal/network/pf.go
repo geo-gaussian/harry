@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/geo-gaussian/harry-potter/internal/runner"
@@ -19,6 +20,8 @@ var (
 	// ErrAnchorMissing reports that the anchor is not part of the active ruleset.
 	ErrAnchorMissing = errors.New("pf anchor is not included")
 )
+
+var jailIDPattern = regexp.MustCompile(`^[0-9a-f]{10}$`)
 
 // PFAdapter verifies the harry-potter pf anchor.
 type PFAdapter struct {
@@ -60,6 +63,26 @@ func (a *PFAdapter) VerifyAnchor(ctx context.Context, anchor string) error {
 
 	return fmt.Errorf("%w: add these lines to /etc/pf.conf, reload pf and retry:\n\nanchor %q",
 		ErrAnchorMissing, anchor+"/*")
+}
+
+// RemoveRedirects flushes the per-jail rules inside harry-potter/<jailID>.
+// A disabled pf means there are no rules to remove, so that is not an error.
+func (a *PFAdapter) RemoveRedirects(ctx context.Context, jailID string) error {
+	if !jailIDPattern.MatchString(jailID) {
+		return fmt.Errorf("pfctl: invalid jail id %q", jailID)
+	}
+	result, err := a.runner.Run(ctx, a.binary, "-a", "harry-potter/"+jailID, "-F", "rules")
+	if err != nil {
+		return fmt.Errorf("removing pf rules for %s: %w", jailID, err)
+	}
+	if result.ExitCode != 0 {
+		stderr := strings.TrimSpace(string(result.Stderr))
+		if pfUnavailable(stderr) {
+			return nil
+		}
+		return fmt.Errorf("removing pf rules for %s: %s", jailID, stderr)
+	}
+	return nil
 }
 
 func pfUnavailable(stderr string) bool {

@@ -7,6 +7,7 @@ import (
 	"github.com/geo-gaussian/harry-potter/internal/config"
 	"github.com/geo-gaussian/harry-potter/internal/jail"
 	"github.com/geo-gaussian/harry-potter/internal/lifecycle"
+	"github.com/geo-gaussian/harry-potter/internal/network"
 	"github.com/geo-gaussian/harry-potter/internal/runner"
 	"github.com/geo-gaussian/harry-potter/internal/state"
 	"github.com/geo-gaussian/harry-potter/internal/zfs"
@@ -27,16 +28,25 @@ var removeFactory = func() (removeService, error) {
 	}
 
 	hostRunner := runner.New()
+	store := state.New(cfg.DataDir)
 	reconciler := lifecycle.NewReconciler(
 		jail.New(hostRunner),
 		zfs.New(hostRunner),
-		state.New(cfg.DataDir),
+		store,
+	)
+	release := lifecycle.NewNetworkRelease(
+		network.NewLoopback(hostRunner),
+		network.NewPF(hostRunner),
+		store,
+		cfg.Network.LoopbackInterface,
+		cfg.Network.LoopbackSubnet,
 	)
 	return lifecycle.NewRemove(
 		reconciler,
 		jail.New(hostRunner),
 		zfs.New(hostRunner),
-		state.New(cfg.DataDir),
+		store,
+		release,
 	), nil
 }
 

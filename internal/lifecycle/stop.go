@@ -25,17 +25,19 @@ type StopService struct {
 	reconciler   ReconcileService
 	jails        jail.Manager
 	store        state.Store
+	release      NetworkReleaser
 	now          func() time.Time
 	sleep        func(time.Duration)
 	pollInterval time.Duration
 }
 
 // NewStop returns a stop service.
-func NewStop(reconciler ReconcileService, jails jail.Manager, store state.Store) *StopService {
+func NewStop(reconciler ReconcileService, jails jail.Manager, store state.Store, release NetworkReleaser) *StopService {
 	return &StopService{
 		reconciler:   reconciler,
 		jails:        jails,
 		store:        store,
+		release:      release,
 		now:          time.Now,
 		sleep:        time.Sleep,
 		pollInterval: 100 * time.Millisecond,
@@ -94,6 +96,11 @@ func (s *StopService) Stop(ctx context.Context, ref string, options StopOptions)
 		}
 	}
 
+	if s.release != nil {
+		if err := s.release.Release(ctx, target); err != nil {
+			return jail.Jail{}, err
+		}
+	}
 	return s.markStopped(ctx, target, forced)
 }
 
