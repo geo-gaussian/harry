@@ -187,11 +187,12 @@ HP_E2E=1 go test -v ./e2e
 The harness creates a unique file-backed pool, dataset, state file and test
 anchor per run, exercises real ZFS snapshot, clone and destroy operations plus
 jail start, exec and remove, runs the documented Phase 1 quickstart through the
-built CLI, reports the FreeBSD version and always tears the environment down,
-including after a failure. The E2E job runs the same script, uploads
-`artefacts/e2e/` with the host version and per-attempt logs, and is a required
-check for `main`. A failed attempt is retried once by default, and each attempt
-is logged rather than hidden.
+built CLI, injects pull, clone, start, exec, stop and destroy failures and
+asserts no orphaned dataset, jail, address or rule, reports the FreeBSD version
+and always tears the environment down, including after a failure. The E2E job
+runs the same script, uploads `artefacts/e2e/` with the host version and
+per-attempt logs, and is a required check for `main`. A failed attempt is
+retried once by default, and each attempt is logged rather than hidden.
 
 The operator still has to prepare the isolated host: upgrade to
 `14.5-RELEASE`, retain the previous boot environment and document the rollback,

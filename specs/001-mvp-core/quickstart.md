@@ -154,12 +154,12 @@ Exercise at least one failure per stage and confirm each leaves no residue
 
 | Stage | Injection | Expected |
 | :--- | :--- | :--- |
-| Pull | Corrupt the archive or checksum | Aborts, removes temporary files, registers nothing. |
-| Clone | Make the target dataset busy | `run` rolls back; no record left running. |
-| Start | Invalid jail configuration | `run` destroys the clone and releases resources. |
+| Pull | Use an unreachable mirror | Aborts, removes temporary files, registers nothing. |
+| Clone | Remove the image dataset behind the CLI | `run` rolls back; no record left running. |
+| Start | Remove the jail shell from the image snapshot | `run` destroys the clone and releases resources. |
 | Exec | Target a stopped jail | Fails clearly, starts nothing. |
 | Stop | Ignore `SIGTERM` | Escalates to kill, records the forced stop. |
-| Destroy | Hold a `devfs` mount | Retries with bounded backoff, then reports. |
+| Destroy | Make the clone busy with an unexpected nullfs mount | Retries with bounded backoff, then reports. |
 | State | Truncate a state file | Command names the path and does not overwrite. |
 
 ## 🔁 Crash and Restart

@@ -394,7 +394,7 @@ back, and confirm `hp ps -a` never reports it as running.
       `e2e/harness_test.go` and `scripts/test-env.sh` (#37)
 - [x] T088 [P] Add the quickstart E2E scenario in `e2e/quickstart_test.go`
       (#38)
-- [ ] T089 [P] Add failure injection for pull, clone, start, exec, stop and
+- [x] T089 [P] Add failure injection for pull, clone, start, exec, stop and
       destroy in `e2e/failure_test.go` (#39)
 - [x] T090 Wire the E2E suite into the `vmactions` CI job in
       `.github/workflows/builder.yaml`, invoking the harness script under
@@ -416,7 +416,9 @@ FreeBSD version and always tears the environment down. T088 is complete; the
 quickstart test drives `host-setup`, `pull`, `images`, `run`, `ps`, `exec`,
 `stop`, `rm` and `rmi` through the built CLI and asserts the resulting host and
 state. T090 is complete; the E2E job runs `scripts/e2e.sh`, uploads the host
-version and per-attempt logs, and is a required check for `main`.
+version and per-attempt logs, and is a required check for `main`. T089 is
+complete; the failure suite injects pull, clone, start, exec, stop and destroy
+failures and asserts no orphaned dataset, jail, address or rule.
 
 ## 🔗 Dependencies and Execution Order
 
