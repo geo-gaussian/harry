@@ -380,6 +380,20 @@ func TestAddAndRemoveAddress(t *testing.T) {
 	}
 }
 
+func TestRemoveAddressToleratesAnAbsentAddress(t *testing.T) {
+	cases := [][]byte{
+		[]byte("ifconfig: 10.0.0.2/24: not found"),
+		[]byte("ifconfig: interface lo1 does not exist"),
+		[]byte("ifconfig: ioctl (SIOCDIFADDR): Can't assign requested address"),
+	}
+	for _, stderr := range cases {
+		adapter, _ := newTestLoopback(t, runner.NewFake(runner.Response{ExitCode: 1, Stderr: stderr}))
+		if err := adapter.RemoveAddress(context.Background(), testInterface, "10.0.0.2/24"); err != nil {
+			t.Errorf("RemoveAddress(%q) error = %v", stderr, err)
+		}
+	}
+}
+
 func TestAddAddressRejectsInvalidParameters(t *testing.T) {
 	fake := runner.NewFake()
 	adapter, _ := newTestLoopback(t, fake)

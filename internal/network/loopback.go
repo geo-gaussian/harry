@@ -263,12 +263,17 @@ func (a *LoopbackAdapter) AddAddress(ctx context.Context, ifName, cidr string) e
 	return a.runIfconfig(ctx, ifName, "inet", cidr, "alias")
 }
 
-// RemoveAddress removes cidr from ifName.
+// RemoveAddress removes cidr from ifName. A missing interface or address is
+// already removed, so stop followed by rm is idempotent.
 func (a *LoopbackAdapter) RemoveAddress(ctx context.Context, ifName, cidr string) error {
 	if _, _, err := gatewayPrefix(ifName, cidr); err != nil {
 		return err
 	}
-	return a.runIfconfig(ctx, ifName, "inet", cidr, "-alias")
+	err := a.runIfconfig(ctx, ifName, "inet", cidr, "-alias")
+	if err != nil && addressAbsent(err.Error()) {
+		return nil
+	}
+	return err
 }
 
 func (a *LoopbackAdapter) runIfconfig(ctx context.Context, ifName string, args ...string) error {
@@ -359,4 +364,13 @@ func interfaceAbsent(stderr []byte) bool {
 	lowered := strings.ToLower(string(stderr))
 	return strings.Contains(lowered, "does not exist") ||
 		strings.Contains(lowered, "device not configured")
+}
+
+func addressAbsent(message string) bool {
+	lowered := strings.ToLower(message)
+	return strings.Contains(lowered, "not found") ||
+		strings.Contains(lowered, "does not exist") ||
+		strings.Contains(lowered, "not configured") ||
+		strings.Contains(lowered, "can't assign requested address") ||
+		strings.Contains(lowered, "cannot assign requested address")
 }

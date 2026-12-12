@@ -49,10 +49,11 @@ documentation link, Windows cross-build, vet and coverage checks, FreeBSD
 cross-builds on Ubuntu, and a FreeBSD 14.5 E2E job on every pull request; the
 Forgejo workflow runs analogous jobs on its configured runner. The E2E job runs
 the FreeBSD-only harness in `e2e/` through `scripts/e2e.sh`; the harness creates
-the file-backed test pool and test anchor through `scripts/test-env.sh` and
-exercises real ZFS and jail operations. Test privileged or destructive
-behaviour only in an isolated FreeBSD environment, and report any platform
-coverage not performed.
+the file-backed test pool and test anchor through `scripts/test-env.sh`,
+exercises real ZFS and jail operations, and runs the documented Phase 1
+quickstart through the built CLI. Test privileged or destructive behaviour only
+in an isolated FreeBSD environment, and report any platform coverage not
+performed.
 
 ### 🧑‍💻 Development Hosts
 
@@ -185,11 +186,12 @@ HP_E2E=1 go test -v ./e2e
 
 The harness creates a unique file-backed pool, dataset, state file and test
 anchor per run, exercises real ZFS snapshot, clone and destroy operations plus
-jail start, exec and remove, reports the FreeBSD version and always tears the
-environment down, including after a failure. The E2E job runs the same script,
-uploads `artefacts/e2e/` with the host version and per-attempt logs, and is a
-required check for `main`. A failed attempt is retried once by default, and each
-attempt is logged rather than hidden.
+jail start, exec and remove, runs the documented Phase 1 quickstart through the
+built CLI, reports the FreeBSD version and always tears the environment down,
+including after a failure. The E2E job runs the same script, uploads
+`artefacts/e2e/` with the host version and per-attempt logs, and is a required
+check for `main`. A failed attempt is retried once by default, and each attempt
+is logged rather than hidden.
 
 The operator still has to prepare the isolated host: upgrade to
 `14.5-RELEASE`, retain the previous boot environment and document the rollback,

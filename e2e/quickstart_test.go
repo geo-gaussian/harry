@@ -1,0 +1,391 @@
+//go:build freebsd
+
+package e2e
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"net/netip"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/geo-gaussian/harry-potter/internal/jail"
+	"github.com/geo-gaussian/harry-potter/internal/state"
+	"github.com/geo-gaussian/harry-potter/internal/zfs"
+)
+
+const quickstartTimeout = 15 * time.Minute
+
+var quickstartJailID = regexp.MustCompile(`^[0-9a-f]{10}$`)
+
+type quickstartResult struct {
+	stdout string
+	stderr string
+	exit   int
+}
+
+// TestQuickstartDocumentedFlow runs the Phase 1 operator flow from the
+// quickstart against the real CLI and asserts both output and host state.
+func TestQuickstartDocumentedFlow(t *testing.T) {
+	h := requireHarness(t)
+	cli := quickstartCLIPath(t)
+	ctx, cancel := context.WithTimeout(context.Background(), quickstartTimeout)
+	defer cancel()
+
+	datasetRoot := h.dataset + "/quickstart"
+	dataDir := filepath.Join(t.TempDir(), "state")
+	interfaceName := fmt.Sprintf("lo%d", os.Getpid())
+	subnet := fmt.Sprintf("10.99.%d.0/24", os.Getpid()%250+1)
+	gateway, jailAddress := quickstartAddresses(t, subnet)
+	configPath := writeQuickstartConfig(t, h, datasetRoot, dataDir, interfaceName, subnet)
+
+	t.Cleanup(func() {
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		defer cleanupCancel()
+		manager := jail.New(h.host)
+		if runtimes, err := manager.List(cleanupCtx); err == nil {
+			for _, runtime := range runtimes {
+				if strings.HasPrefix(runtime.Path, datasetRoot+"/") {
+					_ = manager.Remove(cleanupCtx, runtime.Name)
+				}
+			}
+		}
+		_ = zfs.New(h.host).Destroy(cleanupCtx, datasetRoot, true)
+		_, _ = h.host.Run(cleanupCtx, "/sbin/ifconfig", interfaceName, "destroy")
+	})
+
+	// 1. Prepare the host.
+	dry := runQuickstartCLI(ctx, t, cli, configPath, "host-setup", "--dry-run")
+	requireQuickstartExit(t, dry, "host-setup --dry-run")
+	requireQuickstartOutput(t, dry.stdout,
+		"would change: create dataset "+datasetRoot,
+		"would change: create data directory "+dataDir,
+	)
+	if exists, err := zfs.New(h.host).Exists(ctx, datasetRoot); err != nil || exists {
+		t.Fatalf("dry run created dataset %s (exists=%v, err=%v)", datasetRoot, exists, err)
+	}
+	if _, err := os.Stat(dataDir); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("dry run created data directory %s (err=%v)", dataDir, err)
+	}
+
+	first := runQuickstartCLI(ctx, t, cli, configPath, "host-setup")
+	requireQuickstartExit(t, first, "host-setup")
+	requireQuickstartOutput(t, first.stdout,
+		"change: create dataset "+datasetRoot,
+		"change: create dataset "+datasetRoot+"/potions",
+		"change: create dataset "+datasetRoot+"/jails",
+		"change: create data directory "+dataDir,
+		"check: pf anchor: harry-potter",
+		"check: devfs ruleset: harry-potter",
+	)
+
+	datasets := zfs.New(h.host)
+	for _, name := range []string{datasetRoot, datasetRoot + "/potions", datasetRoot + "/jails"} {
+		exists, err := datasets.Exists(ctx, name)
+		if err != nil {
+			t.Fatalf("checking dataset %s: %v", name, err)
+		}
+		if !exists {
+			t.Fatalf("host-setup did not create %s", name)
+		}
+	}
+	ifconfig := runHostCommand(ctx, t, h, "/sbin/ifconfig", interfaceName)
+	requireQuickstartOutput(t, ifconfig, gateway)
+	netif, err := os.ReadFile("/etc/rc.conf.d/netif")
+	if err != nil {
+		t.Fatalf("reading /etc/rc.conf.d/netif: %v", err)
+	}
+	requireQuickstartOutput(t, string(netif),
+		`cloned_interfaces="`+interfaceName+`"`,
+		`ifconfig_`+interfaceName+`_alias0="inet `+gateway+`/24"`,
+	)
+
+	second := runQuickstartCLI(ctx, t, cli, configPath, "host-setup")
+	requireQuickstartExit(t, second, "host-setup second run")
+	if strings.Contains(second.stdout, "change:") {
+		t.Fatalf("second host-setup reported changes:\n%s", second.stdout)
+	}
+	requireQuickstartOutput(t, second.stdout, "check: datasets: "+datasetRoot+" is initialised")
+
+	// 2. Pull a base image and list it.
+	pull := runQuickstartCLI(ctx, t, cli, configPath, "pull", "freebsd:14.5-RELEASE")
+	requireQuickstartExit(t, pull, "pull")
+	lines := strings.Split(strings.TrimSpace(pull.stdout), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("pull output has %d lines, want identity and dataset:\n%s", len(lines), pull.stdout)
+	}
+	identity := lines[0]
+	imageDataset := lines[1]
+	if !strings.HasPrefix(identity, "freebsd:14.5-RELEASE@sha256:") {
+		t.Fatalf("pull identity = %q", identity)
+	}
+	if !strings.HasPrefix(imageDataset, datasetRoot+"/potions/") {
+		t.Fatalf("image dataset = %q, want a child of %s/potions", imageDataset, datasetRoot)
+	}
+	fullIdentity, err := datasets.GetProperty(ctx, imageDataset, "harry-potter:identity")
+	if err != nil {
+		t.Fatalf("reading harry-potter:identity: %v", err)
+	}
+	shortPrefix := identity[:strings.Index(identity, "@sha256:")+len("@sha256:")+12]
+	if !strings.HasPrefix(fullIdentity, shortPrefix) {
+		t.Fatalf("stored identity %q does not match printed identity %q", fullIdentity, identity)
+	}
+	encoding, err := datasets.GetProperty(ctx, imageDataset, "harry-potter:encoding")
+	if err != nil {
+		t.Fatalf("reading harry-potter:encoding: %v", err)
+	}
+	if encoding != "1" {
+		t.Errorf("harry-potter:encoding = %q, want 1", encoding)
+	}
+	snapshots := runHostCommand(ctx, t, h, "/sbin/zfs", "list", "-H", "-o", "name", "-t", "snapshot", imageDataset)
+	requireQuickstartOutput(t, snapshots, imageDataset+"@base")
+
+	images := runQuickstartCLI(ctx, t, cli, configPath, "images")
+	requireQuickstartExit(t, images, "images")
+	requireQuickstartOutput(t, images.stdout, "IDENTITY", "DIGEST", "SIZE", "AGE", "freebsd:14.5-RELEASE", "sha256:")
+
+	repeat := runQuickstartCLI(ctx, t, cli, configPath, "pull", "freebsd:14.5-RELEASE")
+	requireQuickstartExit(t, repeat, "pull repeat")
+	if repeat.stdout != pull.stdout {
+		t.Fatalf("repeated pull changed output:\nfirst:\n%s\nsecond:\n%s", pull.stdout, repeat.stdout)
+	}
+
+	// 3. Run a detached jail.
+	run := runQuickstartCLI(ctx, t, cli, configPath, "run", "-d", "--name", "demo", "freebsd:14.5-RELEASE", "/bin/sh", "-c", "sleep 300")
+	requireQuickstartExit(t, run, "run")
+	id := strings.TrimSpace(run.stdout)
+	if !quickstartJailID.MatchString(id) {
+		t.Fatalf("run printed %q, want a 10-character lowercase hexadecimal id", id)
+	}
+	manager := jail.New(h.host)
+	waitForJail(ctx, t, manager, "demo")
+	clone := datasetRoot + "/jails/" + id
+	if exists, err := datasets.Exists(ctx, clone); err != nil || !exists {
+		t.Fatalf("run did not create clone %s (exists=%v, err=%v)", clone, exists, err)
+	}
+	ps := runQuickstartCLI(ctx, t, cli, configPath, "ps")
+	requireQuickstartExit(t, ps, "ps")
+	requireQuickstartOutput(t, ps.stdout, id, "demo", "freebsd:14.5-RELEASE", jailAddress, "running")
+	ifconfig = runHostCommand(ctx, t, h, "/sbin/ifconfig", interfaceName)
+	requireQuickstartOutput(t, ifconfig, jailAddress)
+
+	// 4. Run a command in the jail.
+	execResult := runQuickstartCLI(ctx, t, cli, configPath, "exec", "demo", "/bin/sh", "-c", "exit 7")
+	if execResult.exit != 7 {
+		t.Fatalf("exec exit = %d, want 7\nstdout:\n%s\nstderr:\n%s", execResult.exit, execResult.stdout, execResult.stderr)
+	}
+
+	// Port publishing is not implemented in this Phase 1 slice. The quickstart
+	// documents that refusal until #34/#35 land.
+	publish := runQuickstartCLI(ctx, t, cli, configPath, "run", "-d", "--name", "web", "-p", "8080:80", "freebsd:14.5-RELEASE", "/bin/sh", "-c", "true")
+	if publish.exit == 0 {
+		t.Fatal("run accepted --publish before port publishing is implemented")
+	}
+	requireQuickstartOutput(t, publish.stderr, "not supported in Phase 1")
+	if runtimes, err := manager.List(ctx); err == nil {
+		for _, runtime := range runtimes {
+			if runtime.Name == "web" {
+				t.Fatal("refused run left a web jail behind")
+			}
+		}
+	}
+
+	// 6. Stop, remove and clean up. rm must refuse a running jail first.
+	rmRunning := runQuickstartCLI(ctx, t, cli, configPath, "rm", "demo")
+	if rmRunning.exit == 0 {
+		t.Fatal("rm removed a running jail")
+	}
+	requireQuickstartOutput(t, rmRunning.stderr, "stop it first")
+
+	stop := runQuickstartCLI(ctx, t, cli, configPath, "stop", "demo")
+	requireQuickstartExit(t, stop, "stop")
+
+	execStopped := runQuickstartCLI(ctx, t, cli, configPath, "exec", "demo", "/bin/sh", "-c", "true")
+	if execStopped.exit == 0 {
+		t.Fatal("exec succeeded on a stopped jail")
+	}
+	requireQuickstartOutput(t, execStopped.stderr, "jail is not running")
+
+	psAll := runQuickstartCLI(ctx, t, cli, configPath, "ps", "-a")
+	requireQuickstartExit(t, psAll, "ps -a")
+	requireQuickstartOutput(t, psAll.stdout, "demo", "stopped")
+
+	remove := runQuickstartCLI(ctx, t, cli, configPath, "rm", "demo")
+	requireQuickstartExit(t, remove, "rm")
+
+	if runtimes, err := manager.List(ctx); err != nil {
+		t.Fatalf("listing jails after rm: %v", err)
+	} else {
+		for _, runtime := range runtimes {
+			if runtime.Name == "demo" {
+				t.Fatal("jail demo still exists after rm")
+			}
+		}
+	}
+	if exists, err := datasets.Exists(ctx, clone); err != nil || exists {
+		t.Fatalf("clone %s still exists after rm (exists=%v, err=%v)", clone, exists, err)
+	}
+	ifconfig = runHostCommand(ctx, t, h, "/sbin/ifconfig", interfaceName)
+	if strings.Contains(ifconfig, jailAddress) {
+		t.Fatalf("jail address %s still exists after rm:\n%s", jailAddress, ifconfig)
+	}
+	requireQuickstartOutput(t, ifconfig, gateway)
+
+	jailsFile, err := state.New(dataDir).LoadJails(ctx)
+	if err != nil {
+		t.Fatalf("loading jails state: %v", err)
+	}
+	if len(jailsFile.Jails) != 0 {
+		t.Fatalf("jails state still has records: %+v", jailsFile.Jails)
+	}
+	portsFile, err := state.New(dataDir).LoadPorts(ctx)
+	if err != nil {
+		t.Fatalf("loading ports state: %v", err)
+	}
+	if len(portsFile.Addresses) != 0 || len(portsFile.Ports) != 0 {
+		t.Fatalf("allocations still exist after rm: %+v", portsFile)
+	}
+	rules, err := h.host.Run(ctx, "/sbin/pfctl", "-a", "harry-potter/"+id, "-sr")
+	if err != nil {
+		t.Fatalf("reading the jail sub-anchor: %v", err)
+	}
+	if strings.TrimSpace(string(rules.Stdout)) != "" {
+		t.Fatalf("jail sub-anchor still has rules:\n%s", rules.Stdout)
+	}
+
+	rmAgain := runQuickstartCLI(ctx, t, cli, configPath, "rm", "demo")
+	if rmAgain.exit == 0 {
+		t.Fatal("second rm succeeded")
+	}
+	requireQuickstartOutput(t, rmAgain.stderr, "jail not found")
+
+	// 7. Remove the image.
+	rmi := runQuickstartCLI(ctx, t, cli, configPath, "rmi", "freebsd:14.5-RELEASE")
+	requireQuickstartExit(t, rmi, "rmi")
+	if exists, err := datasets.Exists(ctx, imageDataset); err != nil || exists {
+		t.Fatalf("image dataset %s still exists after rmi (exists=%v, err=%v)", imageDataset, exists, err)
+	}
+	imagesAfter := runQuickstartCLI(ctx, t, cli, configPath, "images")
+	requireQuickstartExit(t, imagesAfter, "images after rmi")
+	if strings.Contains(imagesAfter.stdout, "freebsd:14.5-RELEASE") {
+		t.Fatalf("images still lists the removed image:\n%s", imagesAfter.stdout)
+	}
+	imagesFile, err := state.New(dataDir).LoadImages(ctx)
+	if err != nil {
+		t.Fatalf("loading images state: %v", err)
+	}
+	if len(imagesFile.Images) != 0 {
+		t.Fatalf("images state still has records: %+v", imagesFile.Images)
+	}
+}
+
+func quickstartCLIPath(t *testing.T) string {
+	t.Helper()
+	path := os.Getenv("HP_E2E_CLI")
+	if path == "" {
+		path = "bin/harry-potter"
+	}
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(testHarness.root, path)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatalf("CLI %s: %v; build it or set HP_E2E_CLI", path, err)
+	}
+	if info.Mode()&0o111 == 0 {
+		t.Fatalf("CLI %s is not executable", path)
+	}
+	return path
+}
+
+func runQuickstartCLI(ctx context.Context, t *testing.T, cli, config string, args ...string) quickstartResult {
+	t.Helper()
+	full := append([]string{"--config", config}, args...)
+	command := exec.CommandContext(ctx, cli, full...)
+	var stdout, stderr bytes.Buffer
+	command.Stdout = &stdout
+	command.Stderr = &stderr
+	err := command.Run()
+	result := quickstartResult{stdout: stdout.String(), stderr: stderr.String()}
+	if err == nil {
+		return result
+	}
+	var exitErr *exec.ExitError
+	if errors.As(err, &exitErr) {
+		result.exit = exitErr.ExitCode()
+		return result
+	}
+	t.Fatalf("running %s %v: %v", cli, full, err)
+	return result
+}
+
+func requireQuickstartExit(t *testing.T, result quickstartResult, name string) {
+	t.Helper()
+	if result.exit != 0 {
+		t.Fatalf("%s exited %d\nstdout:\n%s\nstderr:\n%s", name, result.exit, result.stdout, result.stderr)
+	}
+}
+
+func requireQuickstartOutput(t *testing.T, output string, wants ...string) {
+	t.Helper()
+	for _, want := range wants {
+		if !strings.Contains(output, want) {
+			t.Errorf("output missing %q:\n%s", want, output)
+		}
+	}
+}
+
+func runHostCommand(ctx context.Context, t *testing.T, h *harness, name string, args ...string) string {
+	t.Helper()
+	result, err := h.host.Run(ctx, name, args...)
+	if err != nil {
+		t.Fatalf("%s %v: %v", name, args, err)
+	}
+	if result.ExitCode != 0 {
+		t.Fatalf("%s %v: %s", name, args, result.Stderr)
+	}
+	return string(result.Stdout)
+}
+
+func writeQuickstartConfig(t *testing.T, h *harness, datasetRoot, dataDir, interfaceName, subnet string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	contents := fmt.Sprintf(`data_dir: %s
+log_dir: %s
+zfs:
+  enabled: true
+  pool: %s
+  dataset: %s
+network:
+  loopback_interface: %s
+  loopback_subnet: %s
+  external_interface: em0
+stop:
+  signal: SIGTERM
+  timeout_seconds: 10
+templates:
+  dir: %s
+  mirror: https://download.freebsd.org/releases
+`, dataDir, filepath.Join(dataDir, "logs"), h.pool, datasetRoot, interfaceName, subnet, filepath.Join(dataDir, "templates"))
+	if err := os.WriteFile(path, []byte(contents), 0o600); err != nil {
+		t.Fatalf("writing %s: %v", path, err)
+	}
+	return path
+}
+
+func quickstartAddresses(t *testing.T, subnet string) (string, string) {
+	t.Helper()
+	prefix, err := netip.ParsePrefix(subnet)
+	if err != nil {
+		t.Fatalf("parsing subnet %q: %v", subnet, err)
+	}
+	gateway := prefix.Masked().Addr().Next()
+	return gateway.String(), gateway.Next().String()
+}

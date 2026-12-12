@@ -273,12 +273,14 @@ func addJailRemoveFlags(target *cobra.Command) {
 func init() {
 	addJailRunFlags(jailRunCommand)
 	addJailRunFlags(jailCreateCommand)
+	jailRunCommand.Flags().SetInterspersed(false)
 
 	addJailListFlags(jailListCommand)
 
 	addJailLogsFlags(jailLogsCommand)
 
 	addJailExecFlags(jailExecCommand)
+	jailExecCommand.Flags().SetInterspersed(false)
 
 	addJailStopFlags(jailStopCommand)
 

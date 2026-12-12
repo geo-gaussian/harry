@@ -71,6 +71,18 @@ func TestRunIsRegistered(t *testing.T) {
 	}
 }
 
+func TestRunStopsFlagParsingAfterTheImage(t *testing.T) {
+	resetRun(t)
+	want := []string{"freebsd:14.5-RELEASE", "/bin/sh", "-c", "true"}
+	if err := runCommand.ParseFlags([]string{"-d", "freebsd:14.5-RELEASE", "/bin/sh", "-c", "true"}); err != nil {
+		t.Fatalf("ParseFlags error: %v", err)
+	}
+	got := runCommand.Flags().Args()
+	if strings.Join(got, "\x00") != strings.Join(want, "\x00") {
+		t.Errorf("args = %v, want %v", got, want)
+	}
+}
+
 func TestRunStartsDetached(t *testing.T) {
 	resetRun(t)
 	service := &stubRunService{record: jail.Jail{ID: "a1b2c3d4e5"}}

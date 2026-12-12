@@ -76,6 +76,18 @@ func TestExecIsRegistered(t *testing.T) {
 	}
 }
 
+func TestExecStopsFlagParsingAfterTheJail(t *testing.T) {
+	resetExec(t)
+	want := []string{"demo", "/bin/sh", "-c", "true"}
+	if err := execCommand.ParseFlags([]string{"demo", "/bin/sh", "-c", "true"}); err != nil {
+		t.Fatalf("ParseFlags error: %v", err)
+	}
+	got := execCommand.Flags().Args()
+	if strings.Join(got, "\x00") != strings.Join(want, "\x00") {
+		t.Errorf("args = %v, want %v", got, want)
+	}
+}
+
 func TestExecRunsCommand(t *testing.T) {
 	resetExec(t)
 	service := &stubExecService{out: "out", errOut: "err"}
