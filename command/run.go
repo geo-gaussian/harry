@@ -75,6 +75,14 @@ func runJail(invoked *cobra.Command, args []string) error {
 	name, _ := invoked.Flags().GetString("name")
 	ip, _ := invoked.Flags().GetString("ip")
 
+	reconciler, err := reconcileFactory()
+	if err != nil {
+		return err
+	}
+	if _, err := reconciler.Reconcile(invoked.Context()); err != nil {
+		return fmt.Errorf("reconciling state: %w", err)
+	}
+
 	service, options, err := runFactory()
 	if err != nil {
 		return err

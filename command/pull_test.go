@@ -32,8 +32,10 @@ func resetPull(t *testing.T) {
 	t.Helper()
 
 	oldFactory := pullFactory
+	oldReconcile := reconcileFactory
 	t.Cleanup(func() {
 		pullFactory = oldFactory
+		reconcileFactory = oldReconcile
 		for _, command := range []*cobra.Command{imagePullCommand, pullCommand} {
 			for _, name := range []string{"all-tags", "disable-content-trust", "platform", "quiet"} {
 				if flag := command.Flags().Lookup(name); flag != nil {
@@ -45,6 +47,11 @@ func resetPull(t *testing.T) {
 			command.SetErr(nil)
 		}
 	})
+	reconcileFactory = func() (reconcileService, error) {
+		return &stubReconciler{}, nil
+	}
+	pullCommand.SetOut(&bytes.Buffer{})
+	imagePullCommand.SetOut(&bytes.Buffer{})
 }
 
 func TestPullIsRegistered(t *testing.T) {

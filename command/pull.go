@@ -49,6 +49,14 @@ func runPull(invoked *cobra.Command, args []string) error {
 		return fmt.Errorf("pull needs exactly one image reference")
 	}
 
+	reconciler, err := reconcileFactory()
+	if err != nil {
+		return err
+	}
+	if _, err := reconciler.Reconcile(invoked.Context()); err != nil {
+		return fmt.Errorf("reconciling state: %w", err)
+	}
+
 	service, options, err := pullFactory()
 	if err != nil {
 		return err
