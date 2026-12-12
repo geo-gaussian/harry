@@ -13,8 +13,8 @@ official FreeBSD image and run a detached jail.
 ## 🚦 Current Phase
 
 Phase 1 — MVP core is in progress. `host-setup`, `pull`, `run -d`, `ps`, `exec`,
-`stop` and `rm` are implemented; interactive `exec -it`, ports and teardown are
-planned. See the
+`stop`, `rm`, `images` and `rmi` are implemented; interactive `exec -it`,
+ports and the E2E harness are planned. See the
 [BRD](https://github.com/geo-gaussian/harry-potter/blob/main/BRD.md),
 [specification](https://github.com/geo-gaussian/harry-potter/tree/main/specs/001-mvp-core)
 and [Phase 1 milestone](https://github.com/geo-gaussian/harry-potter/milestone/1).

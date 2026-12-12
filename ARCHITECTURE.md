@@ -9,30 +9,31 @@ system inspection. [BRD.md](./BRD.md) is the phased requirements baseline for
 that goal.
 
 The repository is a Go CLI with `hp host-setup`, `hp pull`, `hp run -d`,
-`hp ps`, `hp exec`, `hp stop` and `hp rm` implemented and unit-tested. Most of
-the remaining jail, image, network, volume, system and registry surface still
-returns a not-implemented error. Phase 1 of the BRD is the implementation
-target, and end-to-end verification is tracked by T087.
+`hp ps`, `hp exec`, `hp stop`, `hp rm`, `hp images` and `hp rmi` implemented
+and unit-tested. Most of the remaining jail, image-build, network, volume,
+system and registry surface still returns a not-implemented error. Phase 1 of
+the BRD is the implementation target, and end-to-end verification is tracked by
+T087.
 
 ## 🧩 Current Structure
 
 - `main.go` calls `command.Execute`.
 - `command/` defines the Cobra command tree, flags, argument validation,
   top-level shorthands, configuration initialisation, and version output.
-  `host-setup`, `pull`, `run -d`, `ps`, `exec`, `stop` and `rm` are wired; the
-  remaining operations return a not-implemented error.
+  `host-setup`, `pull`, `run -d`, `ps`, `exec`, `stop`, `rm`, `images` and
+  `rmi` are wired; the remaining operations return a not-implemented error.
 - `internal/config/` resolves flags, `HARRY_POTTER_*` environment variables, the
   YAML configuration file and built-in defaults; `internal/image/` resolves,
   downloads, verifies and extracts base archives; `internal/lifecycle/` creates,
   starts, stops, lists, reconciles, records, executes commands in and removes
-  jails, and releases their network resources; `internal/jail/` defines the
-  domain types and the jail adapter seam. `internal/runner/` is the only package that executes a host
+  jails, releases their network resources, and lists and removes images;
+  `internal/jail/` defines the domain types and the jail adapter seam. `internal/runner/` is the only package that executes a host
   command. `internal/zfs/` and `internal/network/` carry the dataset, pf anchor,
   loopback and address adapters; `internal/host/` adds the version policy and
   host setup; `internal/state/` and `internal/encode/` hold the JSON store,
   event log and dataset-name codec. `hp host-setup`, `hp pull`, `hp run -d`,
-  `hp ps`, `hp exec`, `hp stop` and `hp rm` are wired; the remaining operations
-  still return not-implemented.
+  `hp ps`, `hp exec`, `hp stop`, `hp rm`, `hp images` and `hp rmi` are wired;
+  the remaining operations still return not-implemented.
 - `.specify/` contains the Spec Kit templates, scripts, and workflow;
   `.github/skills/` contains the Copilot skills. Feature specifications will
   normally be created under `specs/`.
@@ -42,10 +43,12 @@ target, and end-to-end verification is tracked by T087.
   lifecycle suite that uses them is added by T087.
 
 The root command reads and validates configuration on startup. The settings
-drive `host-setup`, `pull`, `run`, `ps`, `exec`, `stop` and `rm`; the remaining
-commands do not yet use them. `ps`, `run`, `pull`, `exec`, `stop` and `rm`
-reconcile state with `jls` and `zfs list` before reading or acting. `stop` and
-`rm` release the loopback address, port allocations and per-jail `pf` rules. See
+drive `host-setup`, `pull`, `run`, `ps`, `exec`, `stop`, `rm`, `images` and
+`rmi`; the remaining commands do not yet use them. `ps`, `run`, `pull`, `exec`,
+`stop` and `rm` reconcile state with `jls` and `zfs list` before reading or
+acting. `stop` and `rm` release the loopback address, port allocations and
+per-jail `pf` rules. `images` lists registered images, and `rmi` refuses an
+image that any jail still uses before destroying its dataset and snapshots. See
 [DEVELOPMENT.md](./DEVELOPMENT.md) for validation and platform limitations.
 
 ## 🗺️ Planned Architecture

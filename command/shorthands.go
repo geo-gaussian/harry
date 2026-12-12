@@ -191,9 +191,10 @@ var historyCommand = &cobra.Command{
 }
 
 var imagesCommand = &cobra.Command{
-	Use:   "images [OPTIONS] [REPOSITORY[:TAG]]",
+	Use:   "images [OPTIONS]",
 	Short: imageListCommand.Short,
-	RunE:  notImplemented,
+	Args:  cobra.NoArgs,
+	RunE:  runImages,
 }
 
 var importCommand = &cobra.Command{
@@ -227,7 +228,7 @@ var removeImageCommand = &cobra.Command{
 	Use:   "rmi [OPTIONS] IMAGE [IMAGE...]",
 	Short: imageRemoveCommand.Short,
 	Args:  cobra.MinimumNArgs(1),
-	RunE:  notImplemented,
+	RunE:  runRmi,
 }
 
 var saveCommand = &cobra.Command{
