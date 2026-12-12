@@ -126,7 +126,7 @@ var jailRemoveCommand = &cobra.Command{
 	Use:   "rm [OPTIONS] JAIL [JAIL...]",
 	Short: "Remove one or more jails",
 	Args:  cobra.MinimumNArgs(1),
-	RunE:  notImplemented,
+	RunE:  runRemove,
 }
 
 var jailRunCommand = &cobra.Command{

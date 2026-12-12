@@ -240,7 +240,7 @@ confirm `hp exec` propagates exit code 7.
 
 - [x] T054 [P] [US4] Add stop tests for a clean shutdown, timeout escalation and
       an already stopped jail in `internal/lifecycle/stop_test.go` (#26)
-- [ ] T055 [P] [US4] Add rm tests for a running refusal, partial removal and a
+- [x] T055 [P] [US4] Add rm tests for a running refusal, partial removal and a
       second `rm` in `internal/lifecycle/remove_test.go` (#27)
 - [ ] T056 [P] [US4] Add residue tests that assert the address and `pf` rules
       are released in `internal/lifecycle/remove_test.go` (#28)
@@ -250,16 +250,16 @@ confirm `hp exec` propagates exit code 7.
 - [x] T057 [US4] Implement `stop` with `SIGTERM`, timeout and kill escalation in
       `internal/lifecycle/stop.go`, removing the jail with `jail -r <name>`
       (#26)
-- [ ] T058 [US4] Implement `rm` with `devfs`/`nullfs` unmount and bounded
+- [x] T058 [US4] Implement `rm` with `devfs`/`nullfs` unmount and bounded
       retries in `internal/lifecycle/remove.go`, citing the State Machine in
       `data-model.md` (#27)
 - [ ] T059 [US4] Release the address and remove the jail sub-anchor on `stop`
       and `rm` in `internal/lifecycle/remove.go` (#28)
-- [ ] T060 [US4] Register `hp stop` and `hp rm` in `command/jail.go`
+- [x] T060 [US4] Register `hp stop` and `hp rm` in `command/jail.go`
       (#26, #27)
 
-**Progress**: T054 and T057 are complete; `hp stop` is registered. T060 is
-partly complete (`hp stop` wired, `hp rm` remains), and T059 remains with #28.
+**Progress**: T054, T055, T057, T058 and T060 are complete; `hp stop` and
+`hp rm` are registered. T056 and T059 remain with #28.
 
 **Checkpoint**: SC-002 and SC-007 pass for the normal and partial paths.
 

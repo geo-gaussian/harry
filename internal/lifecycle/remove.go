@@ -1,0 +1,168 @@
+package lifecycle
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/geo-gaussian/harry-potter/internal/jail"
+	"github.com/geo-gaussian/harry-potter/internal/state"
+	"github.com/geo-gaussian/harry-potter/internal/zfs"
+)
+
+// ErrJailRunning reports a running jail that must be stopped before removal.
+var ErrJailRunning = errors.New("jail is running; stop it first")
+
+// RemoveService removes a stopped, partial or failed jail and its dataset.
+type RemoveService struct {
+	reconciler ReconcileService
+	jails      jail.Manager
+	datasets   zfs.Manager
+	store      state.Store
+	sleep      func(time.Duration)
+	removeFile func(string) error
+	attempts   int
+	delay      time.Duration
+}
+
+// NewRemove returns a remove service.
+func NewRemove(reconciler ReconcileService, jails jail.Manager, datasets zfs.Manager, store state.Store) *RemoveService {
+	return &RemoveService{
+		reconciler: reconciler,
+		jails:      jails,
+		datasets:   datasets,
+		store:      store,
+		sleep:      time.Sleep,
+		removeFile: os.Remove,
+		attempts:   5,
+		delay:      100 * time.Millisecond,
+	}
+}
+
+// Remove removes one jail. A running jail is refused and names stop.
+func (s *RemoveService) Remove(ctx context.Context, ref string) (jail.Jail, error) {
+	records, err := s.reconciler.Reconcile(ctx)
+	if err != nil {
+		return jail.Jail{}, err
+	}
+	target, err := resolveJail(records, ref)
+	if err != nil {
+		return jail.Jail{}, err
+	}
+	if target.State == jail.StateRunning {
+		return jail.Jail{}, fmt.Errorf("%w: %s; run hp stop %s first", ErrJailRunning, ref, ref)
+	}
+
+	if err := s.removeJail(ctx, target); err != nil {
+		return jail.Jail{}, err
+	}
+	if err := s.removeDataset(ctx, target); err != nil {
+		return jail.Jail{}, err
+	}
+	if target.ConfigPath != "" {
+		if err := s.removeFile(target.ConfigPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return jail.Jail{}, fmt.Errorf("removing %s: %w", target.ConfigPath, err)
+		}
+	}
+	return s.purge(ctx, target)
+}
+
+// RemoveAll attempts every reference and joins the failures.
+func (s *RemoveService) RemoveAll(ctx context.Context, refs []string) error {
+	failures := make([]error, 0)
+	for _, ref := range refs {
+		if _, err := s.Remove(ctx, ref); err != nil {
+			failures = append(failures, fmt.Errorf("%s: %w", ref, err))
+		}
+	}
+	return errors.Join(failures...)
+}
+
+func (s *RemoveService) removeJail(ctx context.Context, target jail.Jail) error {
+	runtimes, err := s.jails.List(ctx)
+	if err != nil {
+		return err
+	}
+	if !hasRuntime(runtimes, target.Name) {
+		return nil
+	}
+	if err := s.jails.Remove(ctx, target.Name); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (s *RemoveService) removeDataset(ctx context.Context, target jail.Jail) error {
+	if target.Dataset == "" {
+		return nil
+	}
+	mountpoint, err := s.datasets.GetProperty(ctx, target.Dataset, "mountpoint")
+	if err != nil && !errors.Is(err, zfs.ErrNotFound) {
+		return err
+	}
+	if err == nil && usableMountpoint(mountpoint) {
+		_ = s.jails.Unmount(ctx, filepath.Join(mountpoint, "dev"))
+		for _, mount := range target.Mounts {
+			if mount.Destination != "" {
+				_ = s.jails.Unmount(ctx, mount.Destination)
+			}
+		}
+	}
+	return s.destroy(ctx, target.Dataset)
+}
+
+func usableMountpoint(mountpoint string) bool {
+	return mountpoint != "" && mountpoint != "none" && mountpoint != "legacy" &&
+		filepath.IsAbs(mountpoint)
+}
+
+func (s *RemoveService) destroy(ctx context.Context, dataset string) error {
+	for attempt := 1; attempt <= s.attempts; attempt++ {
+		err := s.datasets.Destroy(ctx, dataset, true)
+		if err == nil || errors.Is(err, zfs.ErrNotFound) {
+			return nil
+		}
+		if !errors.Is(err, zfs.ErrBusy) || attempt == s.attempts {
+			return err
+		}
+		s.sleep(s.delay)
+	}
+	return nil
+}
+
+func (s *RemoveService) purge(ctx context.Context, target jail.Jail) (jail.Jail, error) {
+	unlock, err := s.store.Lock(ctx)
+	if err != nil {
+		return jail.Jail{}, fmt.Errorf("locking state: %w", err)
+	}
+	defer func() {
+		_ = unlock()
+	}()
+
+	records, err := s.store.LoadJails(ctx)
+	if err != nil {
+		return jail.Jail{}, fmt.Errorf("loading jails: %w", err)
+	}
+	for i := range records.Jails {
+		record := records.Jails[i]
+		if record.ID != target.ID {
+			continue
+		}
+		records.Jails = append(records.Jails[:i], records.Jails[i+1:]...)
+		if err := s.store.SaveJails(ctx, records); err != nil {
+			return jail.Jail{}, fmt.Errorf("purging jail %s: %w", target.ID, err)
+		}
+		if err := s.store.AppendEvent(ctx, state.Event{
+			Action:  "jail.rm",
+			Subject: target.ID,
+			Outcome: state.OutcomeSuccess,
+		}); err != nil {
+			return jail.Jail{}, fmt.Errorf("recording removal for %s: %w", target.ID, err)
+		}
+		return record, nil
+	}
+	return jail.Jail{}, fmt.Errorf("%w: %s", ErrJailNotFound, target.ID)
+}
