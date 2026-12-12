@@ -31,6 +31,7 @@ pnpm-debug.log*
 /bin/
 /dist/
 /provider_code_spec.json
+/artefacts/
 
 # Go workspace file
 go.work
