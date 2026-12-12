@@ -39,6 +39,7 @@ func TestRenderConfigRunControl(t *testing.T) {
 		"\tpath = \"/zroot/azkaban/jails/a1b2c3d4e5\";\n" +
 		"\tip4.addr = \"10.0.0.2\";\n" +
 		"\tdevfs_ruleset = \"10\";\n" +
+		"\tpersist;\n" +
 		"\texec.start = \"/bin/sh /etc/rc\";\n" +
 		"\texec.stop = \"/bin/sh /etc/rc.shutdown\";\n" +
 		"}\n"
@@ -63,6 +64,7 @@ func TestRenderConfigEntryPoint(t *testing.T) {
 		"\tpath = \"/zroot/azkaban/jails/a1b2c3d4e5\";\n" +
 		"\tip4.addr = \"10.0.0.2\";\n" +
 		"\tdevfs_ruleset = \"10\";\n" +
+		"\tpersist;\n" +
 		"\tallow.mount.devfs = true;\n" +
 		"\tallow.raw_sockets = true;\n" +
 		"\texec.start = \"/bin/sh -c "
@@ -113,6 +115,9 @@ func TestRenderConfigDefaults(t *testing.T) {
 	}
 	if !strings.Contains(text, "\texec.start = \"/bin/sh -c ") {
 		t.Error("entry-point did not default to /bin/sh")
+	}
+	if !strings.Contains(text, "\tpersist;\n") {
+		t.Error("persistent jail was not requested")
 	}
 	if strings.Contains(text, "\tallow.") {
 		t.Error("an empty allow list rendered a parameter")

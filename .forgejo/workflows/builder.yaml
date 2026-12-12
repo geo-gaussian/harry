@@ -82,6 +82,13 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      - name: Build the CLI
+        env:
+          GOOS: freebsd
+          GOARCH: amd64
+          CGO_ENABLED: "0"
+        run: make build BINARY=harry-potter
+
       - name: Build the E2E test binary
         run: GOOS=freebsd GOARCH=amd64 CGO_ENABLED=0 go test -c -o bin/e2e.test ./e2e
 

@@ -72,3 +72,8 @@ func binaryName() string {
 func notImplemented(invoked *cobra.Command, _ []string) error {
 	return fmt.Errorf("%q is not yet implemented", invoked.CommandPath())
 }
+
+// globalFlag reports the root persistent flags that every command accepts.
+func globalFlag(name string) bool {
+	return name == "config" || name == "verbose"
+}

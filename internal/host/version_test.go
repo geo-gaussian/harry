@@ -55,6 +55,10 @@ func TestProbeReadsTheHost(t *testing.T) {
 	if calls[0].Name != "/usr/bin/env" {
 		t.Errorf("first call name = %q, want %q", calls[0].Name, "/usr/bin/env")
 	}
+	wantUname := []string{"-i", "/usr/bin/uname", "-m"}
+	if strings.Join(calls[3].Args, " ") != strings.Join(wantUname, " ") {
+		t.Errorf("uname call args = %v, want %v", calls[3].Args, wantUname)
+	}
 }
 
 func TestProbeStopsAtTheFirstFailedProbe(t *testing.T) {

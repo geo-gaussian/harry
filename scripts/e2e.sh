@@ -8,6 +8,7 @@
 #
 # Environment:
 #   HP_E2E_BINARY     prebuilt FreeBSD test binary (default: go test ./e2e)
+#   HP_E2E_CLI        CLI binary (default bin/harry-potter, built if absent)
 #   HP_E2E_ATTEMPTS   attempts before failing (default 2)
 #   HP_E2E_ARTEFACTS  log and host-version directory (default artefacts/e2e)
 
@@ -30,6 +31,17 @@ case "$attempts" in
 esac
 
 cd "$repo_root"
+
+if [ -z "${HP_E2E_CLI:-}" ]; then
+  HP_E2E_CLI=bin/harry-potter
+  if [ ! -x "$HP_E2E_CLI" ]; then
+    command -v go >/dev/null 2>&1 || die "go is not installed and HP_E2E_CLI is not set"
+    mkdir -p bin
+    CGO_ENABLED=0 go build -o "$HP_E2E_CLI" .
+  fi
+  export HP_E2E_CLI
+fi
+[ -x "$HP_E2E_CLI" ] || die "$HP_E2E_CLI is not executable"
 
 if [ -n "${HP_E2E_BINARY:-}" ]; then
   [ -x "$HP_E2E_BINARY" ] || die "$HP_E2E_BINARY is not executable"

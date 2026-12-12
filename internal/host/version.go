@@ -103,7 +103,7 @@ func splitRelease(value string) (string, int, bool) {
 const (
 	envBinary            = "/usr/bin/env"
 	freebsdVersionBinary = "/bin/freebsd-version"
-	unameBinary          = "/bin/uname"
+	unameBinary          = "/usr/bin/uname"
 )
 
 // Version is the host version evidence gathered by the prober.

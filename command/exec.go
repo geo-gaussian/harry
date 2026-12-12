@@ -54,7 +54,7 @@ func runExec(invoked *cobra.Command, args []string) error {
 func rejectExecFlags(invoked *cobra.Command) error {
 	unsupported := ""
 	invoked.Flags().Visit(func(flag *pflag.Flag) {
-		if flag.Changed && unsupported == "" {
+		if flag.Changed && !globalFlag(flag.Name) && unsupported == "" {
 			unsupported = flag.Name
 		}
 	})

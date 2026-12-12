@@ -110,7 +110,11 @@ echo $?
 Expected: `7`. The same command against a stopped jail fails and starts
 nothing.
 
-### 🌐 5. Publish a port
+### 🌐 5. Publish a port (pending)
+
+> [!NOTE]
+> Port publishing is not implemented in the current Phase 1 slice. The
+> acceptance harness asserts that `--publish` is refused until #34/#35 land.
 
 ```sh
 hp run -d --name web -p 8080:80 freebsd:14.5-RELEASE \
@@ -118,25 +122,28 @@ hp run -d --name web -p 8080:80 freebsd:14.5-RELEASE \
 curl -fsS http://127.0.0.1:8080/
 ```
 
-Expected: the connection succeeds within 5 seconds of `run` returning, and
-`pfctl -a harry-potter/web -sr` shows the redirect while the main ruleset is
-unchanged (SC-004).
+Expected: `run` refuses `--publish` with a Phase 1 message and creates nothing.
+Once #34/#35 land, the connection must succeed within 5 seconds of `run`
+returning and `pfctl -a harry-potter/web -sr` must show the redirect while the
+main ruleset is unchanged (SC-004).
 
-### 🧹 6. Stop and remove
+### 🧹 6. Stop, remove and clean up
 
 ```sh
-hp stop web
-hp rm web
+hp stop demo
 hp rm demo
+hp rmi freebsd:14.5-RELEASE
 ```
 
 Expected:
 
-- `stop` stops the jail within 10 seconds and removes its redirect;
-- `rm` destroys the clone, releases the address and ports, removes the
-  sub-anchor and purges the record;
-- `jls`, `zfs list`, `ifconfig` and `pfctl -a harry-potter -sr` show no residue
-  (SC-002);
+- `stop` stops the jail and removes its redirect;
+- `rm` refuses a running jail and names `stop`;
+- after `stop`, `rm` destroys the clone, releases the address, removes the
+  config and purges the record;
+- `rmi` destroys the image dataset and its snapshots;
+- `jls`, `zfs list`, `ifconfig` and `pfctl -a harry-potter -sr` show no jail
+  residue (SC-002);
 - a second `rm` reports that the jail was not found, exits non-zero and leaves
   state unchanged.
 

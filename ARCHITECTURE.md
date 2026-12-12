@@ -40,7 +40,8 @@ T087.
 - `e2e/` holds the FreeBSD-only acceptance harness. It creates a unique
   file-backed pool, dataset, state file and test anchor per run, exercises real
   ZFS snapshot, clone and destroy operations plus jail start, exec and remove,
-  reports the FreeBSD version and always tears the environment down.
+  runs the documented Phase 1 quickstart through the built CLI, reports the
+  FreeBSD version and always tears the environment down.
 - The GitHub and Forgejo builder workflows run Go checks and cross-compile
   FreeBSD binaries. Both also run a `vmactions/freebsd-vm` E2E job on FreeBSD
   14.5 that runs the harness in `e2e/` through `scripts/e2e.sh`; the harness

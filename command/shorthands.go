@@ -285,9 +285,11 @@ func init() {
 	// jail shorthands — reuse shared flag helpers
 	addJailRunFlags(runCommand)
 	addJailRunFlags(createCommand)
+	runCommand.Flags().SetInterspersed(false)
 	addJailListFlags(psCommand)
 	addJailLogsFlags(logsCommand)
 	addJailExecFlags(execCommand)
+	execCommand.Flags().SetInterspersed(false)
 	addJailStopFlags(stopCommand)
 	addJailStopFlags(restartCommand)
 	addJailRemoveFlags(removeCommand)

@@ -392,7 +392,7 @@ back, and confirm `hp ps -a` never reports it as running.
 
 - [x] T087 [P] Build the E2E harness with a file-backed pool and test anchor in
       `e2e/harness_test.go` and `scripts/test-env.sh` (#37)
-- [ ] T088 [P] Add the quickstart E2E scenario in `e2e/quickstart_test.go`
+- [x] T088 [P] Add the quickstart E2E scenario in `e2e/quickstart_test.go`
       (#38)
 - [ ] T089 [P] Add failure injection for pull, clone, start, exec, stop and
       destroy in `e2e/failure_test.go` (#39)
@@ -412,9 +412,11 @@ back, and confirm `hp ps -a` never reports it as running.
 
 **Progress**: T087 is complete; the harness creates a unique file-backed pool
 and test anchor per run, exercises real ZFS and jail operations, reports the
-FreeBSD version and always tears the environment down. T090 is complete; the
-E2E job runs `scripts/e2e.sh`, uploads the host version and per-attempt logs,
-and is a required check for `main`.
+FreeBSD version and always tears the environment down. T088 is complete; the
+quickstart test drives `host-setup`, `pull`, `images`, `run`, `ps`, `exec`,
+`stop`, `rm` and `rmi` through the built CLI and asserts the resulting host and
+state. T090 is complete; the E2E job runs `scripts/e2e.sh`, uploads the host
+version and per-attempt logs, and is a required check for `main`.
 
 ## 🔗 Dependencies and Execution Order
 

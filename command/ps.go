@@ -44,7 +44,7 @@ func runList(invoked *cobra.Command, _ []string) error {
 func rejectListFlags(invoked *cobra.Command) error {
 	unsupported := ""
 	invoked.Flags().Visit(func(flag *pflag.Flag) {
-		if flag.Changed && flag.Name != "all" && unsupported == "" {
+		if flag.Changed && flag.Name != "all" && !globalFlag(flag.Name) && unsupported == "" {
 			unsupported = flag.Name
 		}
 	})

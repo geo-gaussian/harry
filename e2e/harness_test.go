@@ -84,6 +84,10 @@ func runSuite(m *testing.M) (code int) {
 		fmt.Fprintln(os.Stderr, "e2e: reporting the FreeBSD version:", err)
 		return 1
 	}
+	if err := prepareQuickstartEnvironment(ctx); err != nil {
+		fmt.Fprintln(os.Stderr, "e2e: preparing the quickstart environment:", err)
+		return 1
+	}
 	if err := h.setup(ctx); err != nil {
 		fmt.Fprintln(os.Stderr, "e2e: setup:", err)
 		return 1
@@ -184,6 +188,57 @@ func (h *harness) script(ctx context.Context, action string) (string, error) {
 	command.Env = append(os.Environ(), h.env...)
 	output, err := command.CombinedOutput()
 	return string(output), err
+}
+
+// prepareQuickstartEnvironment supplies the host prerequisites that the
+// quickstart expects the operator to have configured: the harry-potter anchor
+// in pf.conf and the harry-potter devfs ruleset.
+func prepareQuickstartEnvironment(ctx context.Context) error {
+	const pfConf = "/etc/pf.conf"
+	const anchorLine = `anchor "harry-potter/*"`
+
+	// scripts/test-env.sh enables pf, but the quickstart prerequisites are
+	// prepared before that script runs, so load and enable pf first.
+	_ = exec.CommandContext(ctx, "/sbin/kldload", "pf").Run()
+	_ = exec.CommandContext(ctx, "/sbin/pfctl", "-e").Run()
+
+	contents, err := os.ReadFile(pfConf)
+	if errors.Is(err, os.ErrNotExist) {
+		contents = []byte("pass all\n")
+	} else if err != nil {
+		return fmt.Errorf("reading %s: %w", pfConf, err)
+	}
+	if !strings.Contains(string(contents), anchorLine) {
+		if err := os.WriteFile(pfConf, append(contents, []byte("\n"+anchorLine+"\n")...), 0o644); err != nil {
+			return fmt.Errorf("writing %s: %w", pfConf, err)
+		}
+		command := exec.CommandContext(ctx, "/sbin/pfctl", "-f", pfConf)
+		if output, err := command.CombinedOutput(); err != nil {
+			return fmt.Errorf("reloading %s: %w: %s", pfConf, err, output)
+		}
+	}
+	command := exec.CommandContext(ctx, "/sbin/pfctl", "-a", "harry-potter", "-f", "-")
+	command.Stdin = strings.NewReader("pass in quick on lo0 all\n")
+	if output, err := command.CombinedOutput(); err != nil {
+		return fmt.Errorf("loading the harry-potter anchor: %w: %s", err, output)
+	}
+
+	const devfsPath = "/etc/devfs.rules"
+	const devfsBlock = "[harry-potter=10]\nadd include $devfsrules_hide_all\nadd include $devfsrules_unhide_basic\nadd include $devfsrules_unhide_login\n"
+	devfsContents, err := os.ReadFile(devfsPath)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("reading %s: %w", devfsPath, err)
+	}
+	if !strings.Contains(string(devfsContents), "[harry-potter=") {
+		if err := os.WriteFile(devfsPath, append(devfsContents, []byte("\n"+devfsBlock)...), 0o644); err != nil {
+			return fmt.Errorf("writing %s: %w", devfsPath, err)
+		}
+	}
+	command = exec.CommandContext(ctx, "/usr/sbin/service", "devfs", "restart")
+	if output, err := command.CombinedOutput(); err != nil {
+		return fmt.Errorf("applying the devfs ruleset: %w: %s", err, output)
+	}
+	return nil
 }
 
 func (h *harness) removeJails(ctx context.Context) error {
