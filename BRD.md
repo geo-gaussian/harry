@@ -348,7 +348,7 @@ issues and the `harry-potter MVP` project board.
 | Phase 1 address aliasing becomes permanent because the migration path is ignored. | Record `network_mode`, keep `NetworkManager` abstract and schedule Phase 4 explicitly. |
 | State drifts from reality after crashes or manual changes. | Reconcile against `jls` and `zfs list` on startup; verify teardown after failure injection. |
 | Base image archives are corrupted or tampered with. | Verify SHA256 against published checksums, pin mirrors and fail closed. |
-| Development happens on macOS while all behaviour is FreeBSD-only. | Mock OS boundaries locally, cross-compile in CI and verify real behaviour only in a FreeBSD environment; report unverified areas. |
+| Development happens on a non-FreeBSD host while all behaviour is FreeBSD-only. | Mock OS boundaries locally, cross-compile in CI and verify real behaviour only in a FreeBSD environment; report unverified areas. |
 | Documentation promises commands that do not work. | Mark deferred capabilities explicitly in the README and validate documented examples in acceptance tests. |
 
 ## 🤝 Requirements Process

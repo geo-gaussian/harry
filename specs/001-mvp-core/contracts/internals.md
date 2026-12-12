@@ -260,4 +260,4 @@ events. They call adapters, never `os/exec` or `pfctl` directly.
 - The coverage gate runs per package; an interface with no testable behaviour
   is a design smell, not an exemption.
 - Build-tagged files isolate FreeBSD-only syscalls so the suite still builds
-  and runs on macOS.
+  and runs on non-FreeBSD development hosts.

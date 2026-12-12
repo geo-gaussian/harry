@@ -47,19 +47,27 @@ checks before submitting changes. Race-enabled checks require a supported Go
 platform and C toolchain. GitHub CI runs spelling, formatting, YAML extension,
 documentation link, Windows cross-build, vet and coverage checks, FreeBSD
 cross-builds on Ubuntu, and a FreeBSD 14.5 E2E environment job on every pull
-request; the Forgejo workflow runs analogous jobs on its configured runner. The E2E job creates the
-file-backed test pool and test anchor through `scripts/test-env.sh`; the jail
-lifecycle suite is added by T087. Test privileged or destructive behaviour only
-in an isolated FreeBSD environment, and report any platform coverage not
-performed.
+request; the Forgejo workflow runs analogous jobs on its configured runner.
+The E2E job creates the file-backed test pool and test anchor through
+`scripts/test-env.sh`; the jail lifecycle suite is added by T087. Test
+privileged or destructive behaviour only in an isolated FreeBSD environment,
+and report any platform coverage not performed.
 
-Windows is a supported development host for the Go code and unit tests. CI has
-no Windows runner, so Windows contributors MUST run `go test ./...` locally.
-Use WSL2 for `make`, `scripts/*.sh` and spelling; native Windows is for
-`go build` and `go test`. `make check-windows` is the CI cross-build and vet
-check and also runs under WSL2. Unix-specific tests for file modes, symlinks and
-POSIX shell execution skip on Windows; they run on Linux, macOS and FreeBSD.
-The runtime remains FreeBSD-only.
+### 🧑‍💻 Development Hosts
+
+The runtime target is FreeBSD `14.5-RELEASE` on `amd64` or `arm64` only.
+Development can happen on any OS with Go 1.27.4, Git and a POSIX shell:
+
+- Linux, FreeBSD and other Unix-like hosts: run the checks directly.
+- Windows: use WSL2 for `make`, `scripts/*.sh` and spelling; native Windows is
+  for `go build` and `go test`. WSL2 is the prerequisite for the POSIX tooling.
+- Run `go test ./...` locally on the host you use before opening a pull request.
+  CI runs Linux and FreeBSD only; it is not a desktop test runner.
+- FreeBSD-specific behaviour is verified only in the FreeBSD E2E environment.
+- Unix-only tests for file modes, symlinks and POSIX shell execution skip on
+  Windows; they run on Unix-like hosts.
+- Describe the development host generically; never name an operating system as
+  a supported runtime or test platform.
 
 From Phase 1, CI runs `make coverage-gate` and fails when any package is below
 100% statement coverage, including adapters; only `main.go`, generated code and
@@ -323,6 +331,9 @@ Work through this fixed checklist and fix whatever the change made stale:
   match.
 - Process: Discussions, pinned posts and repository settings referenced by the
   documentation still match the written workflow.
+- Hosts: no project-authored document, issue, pull request or review comment
+  names a developer operating system as a supported runtime; scan the
+  project-authored text for operating-system names and classify each hit.
 - Style: British English, emoji headings, `.yaml` for project-authored YAML,
   and a passing `make check-spelling`.
 

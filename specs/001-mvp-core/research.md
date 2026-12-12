@@ -164,7 +164,8 @@ failure for a CLI.
 
 **Evidence to capture**: two processes started together, one wins and the
 other fails; after killing the winner, the next invocation acquires the lock.
-Use a build-tagged file so the package still compiles and tests on macOS.
+Use a build-tagged file so the package still compiles and tests on non-FreeBSD
+development hosts.
 
 ## 🚀 Runtime Behaviour
 

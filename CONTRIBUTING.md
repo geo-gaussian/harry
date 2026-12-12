@@ -20,8 +20,9 @@ design. Coding agents should also follow [AGENTS.md](./AGENTS.md).
   recipes, CI configuration or Go source.
 - Add focused tests for changed executable behaviour and relevant failure
   cases. Adapter changes require golden-fixture refresh with an updated
-  FreeBSD version stamp. Run applicable checks and report results and
-  omissions.
+  FreeBSD version stamp. Run the applicable checks and `go test ./...` on your
+  own host before opening a pull request; CI runs Linux and FreeBSD only, so
+  desktop-host test results are local evidence. Report results and omissions.
 - Preserve the managed Spec Kit integration unless the change or its update
   requires it. Do not submit secrets or sensitive host details.
 - Use the templates in `.github/`: `pull_request_template.md` for pull
@@ -119,7 +120,8 @@ for new project-authored YAML files. Run `make check-spelling` for the British
 English spelling check.
 
 Describe the change, impact, and exact validation performed in the pull request,
-applying the same heading style there.
+applying the same heading style there. Describe the development host generically;
+no operating system is a supported runtime or test platform.
 For vulnerabilities, follow [SECURITY.md](./SECURITY.md) rather than filing a
 public issue.
 

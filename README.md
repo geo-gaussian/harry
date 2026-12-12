@@ -304,11 +304,12 @@ Pass a custom path with the global `--config` flag.
 
 See [DEVELOPMENT.md](./DEVELOPMENT.md) for setup, checks, the optional Git hook,
 and the spec-driven workflow. The runtime is FreeBSD-only; development hosts can
-be any OS with Go. Windows contributors use WSL2 for the POSIX make targets and
-scripts and run `go test` natively. [BRD.md](./BRD.md) is the phased requirements
-baseline and [ARCHITECTURE.md](./ARCHITECTURE.md) describes the current structure
-and planned architecture; [CONTRIBUTING.md](./CONTRIBUTING.md) and
-[AGENTS.md](./AGENTS.md) provide contributor and agent guidance.
+be any OS with Go and a POSIX shell. Windows contributors use WSL2 for the POSIX
+make targets and scripts and run `go test` natively. Run the tests locally on
+your host; CI runs Linux and FreeBSD only. [BRD.md](./BRD.md) is the phased
+requirements baseline and [ARCHITECTURE.md](./ARCHITECTURE.md) describes the
+current structure and planned architecture; [CONTRIBUTING.md](./CONTRIBUTING.md)
+and [AGENTS.md](./AGENTS.md) provide contributor and agent guidance.
 
 ```sh
 make build   # compile to bin/harry-potter
