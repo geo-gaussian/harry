@@ -65,7 +65,7 @@ func (e *ExecService) Exec(ctx context.Context, ref string, command []string, st
 	return result.ExitCode, nil
 }
 
-func resolveExecTarget(records []jail.Jail, ref string) (jail.Jail, error) {
+func resolveJail(records []jail.Jail, ref string) (jail.Jail, error) {
 	matches := make([]jail.Jail, 0, 1)
 	for _, record := range records {
 		if record.ID == ref || record.Name == ref {
@@ -76,11 +76,19 @@ func resolveExecTarget(records []jail.Jail, ref string) (jail.Jail, error) {
 	case 0:
 		return jail.Jail{}, fmt.Errorf("%w: %s", ErrJailNotFound, ref)
 	case 1:
-		if matches[0].State != jail.StateRunning {
-			return jail.Jail{}, fmt.Errorf("%w: %s is %s", ErrJailNotRunning, ref, matches[0].State)
-		}
 		return matches[0], nil
 	default:
 		return jail.Jail{}, fmt.Errorf("%w: %s", ErrJailAmbiguous, ref)
 	}
+}
+
+func resolveExecTarget(records []jail.Jail, ref string) (jail.Jail, error) {
+	target, err := resolveJail(records, ref)
+	if err != nil {
+		return jail.Jail{}, err
+	}
+	if target.State != jail.StateRunning {
+		return jail.Jail{}, fmt.Errorf("%w: %s is %s", ErrJailNotRunning, ref, target.State)
+	}
+	return target, nil
 }

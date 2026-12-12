@@ -22,6 +22,9 @@ const (
 	DefaultLoopbackSubnet    = "10.0.0.0/24"
 	DefaultExternalInterface = "em0"
 
+	DefaultStopSignal         = "SIGTERM"
+	DefaultStopTimeoutSeconds = 10
+
 	// EnvPrefix is the prefix for every environment override, so a setting
 	// resolves as flag, environment variable, configuration file, default.
 	EnvPrefix = "HARRY_POTTER"
@@ -32,6 +35,7 @@ type Config struct {
 	LogDir    string         `yaml:"log_dir" mapstructure:"log_dir"`
 	ZFS       ZFSConfig      `yaml:"zfs" mapstructure:"zfs"`
 	Network   NetworkConfig  `yaml:"network" mapstructure:"network"`
+	Stop      StopConfig     `yaml:"stop" mapstructure:"stop"`
 	Templates TemplateConfig `yaml:"templates" mapstructure:"templates"`
 }
 
@@ -47,6 +51,11 @@ type NetworkConfig struct {
 	LoopbackInterface string `yaml:"loopback_interface" mapstructure:"loopback_interface"`
 	LoopbackSubnet    string `yaml:"loopback_subnet" mapstructure:"loopback_subnet"`
 	ExternalInterface string `yaml:"external_interface" mapstructure:"external_interface"`
+}
+
+type StopConfig struct {
+	Signal         string `yaml:"signal" mapstructure:"signal"`
+	TimeoutSeconds int    `yaml:"timeout_seconds" mapstructure:"timeout_seconds"`
 }
 
 type TemplateConfig struct {
@@ -68,6 +77,10 @@ func Default() *Config {
 			LoopbackInterface: DefaultLoopbackInterface,
 			LoopbackSubnet:    DefaultLoopbackSubnet,
 			ExternalInterface: DefaultExternalInterface,
+		},
+		Stop: StopConfig{
+			Signal:         DefaultStopSignal,
+			TimeoutSeconds: DefaultStopTimeoutSeconds,
 		},
 		Templates: TemplateConfig{
 			Dir:    DefaultTemplateDir,
@@ -105,6 +118,8 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("network.loopback_interface", defaults.Network.LoopbackInterface)
 	v.SetDefault("network.loopback_subnet", defaults.Network.LoopbackSubnet)
 	v.SetDefault("network.external_interface", defaults.Network.ExternalInterface)
+	v.SetDefault("stop.signal", defaults.Stop.Signal)
+	v.SetDefault("stop.timeout_seconds", defaults.Stop.TimeoutSeconds)
 	v.SetDefault("templates.dir", defaults.Templates.Dir)
 	v.SetDefault("templates.mirror", defaults.Templates.Mirror)
 }

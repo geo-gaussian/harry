@@ -190,11 +190,20 @@ type fakeRunJail struct {
 	execCommand  []string
 	execAttached bool
 	execCalls    int
+	stopErr      error
+	stopRef      string
+	stopSignal   string
+	stopTimeout  time.Duration
+	stopCalls    int
+	listFunc     func(context.Context) ([]jail.Runtime, error)
 }
 
 var _ jail.Manager = (*fakeRunJail)(nil)
 
-func (f *fakeRunJail) List(context.Context) ([]jail.Runtime, error) {
+func (f *fakeRunJail) List(ctx context.Context) ([]jail.Runtime, error) {
+	if f.listFunc != nil {
+		return f.listFunc(ctx)
+	}
 	return append([]jail.Runtime(nil), f.list...), f.listErr
 }
 
@@ -225,7 +234,13 @@ func (f *fakeRunJail) Exec(_ context.Context, ref string, command []string, atta
 	return f.execResult, f.execErr
 }
 
-func (f *fakeRunJail) Stop(context.Context, string, string, time.Duration) error { return nil }
+func (f *fakeRunJail) Stop(_ context.Context, ref, signal string, timeout time.Duration) error {
+	f.stopCalls++
+	f.stopRef = ref
+	f.stopSignal = signal
+	f.stopTimeout = timeout
+	return f.stopErr
+}
 
 type fakeRunAddresses struct {
 	addErr    error
