@@ -29,6 +29,7 @@ running its workflow, but is not required for the checks.
 | `make test` | Run Go tests with the race detector. |
 | `make coverage` | Run race-enabled tests and write `coverage.out`. |
 | `make coverage-gate` | Run the tests and fail when any included package is below 100% statement coverage. |
+| `make coverage-report` | Run the tests, print the function-level report and enforce the gate. |
 | `make audit-tickets` | Audit issue and board hygiene; needs `gh` authentication and is not a CI gate. |
 | `make build` | Build the binary for the current host. |
 | `make lint` | Run `golangci-lint`; requires it to be installed separately. |

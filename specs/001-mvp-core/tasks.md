@@ -401,7 +401,7 @@ back, and confirm `hp ps -a` never reports it as running.
       `scripts/` (#40)
 - [x] T091 [P] Refresh every golden fixture with a version stamp under
       `testdata/` (#41)
-- [ ] T092 Run the coverage audit and close gaps in `Makefile` and the
+- [x] T092 Run the coverage audit and close gaps in `Makefile` and the
       `internal/` packages (#42)
 - [ ] T093 Verify the Phase 1 exit criteria and record the hardware run in
       `specs/001-mvp-core/quickstart.md` (#43)
@@ -421,7 +421,9 @@ complete; the failure suite injects pull, clone, start, exec, stop and destroy
 failures and asserts no orphaned dataset, jail, address or rule. T091 is
 complete; the capture job recorded host, ZFS, pfctl and jls fixtures on
 14.5-RELEASE with PROVENANCE, and adapter tests replay the new jail and
-zfs-list fixtures.
+zfs-list fixtures. T092 is complete; every included package is at 100%
+statement coverage, the exclusions are documented, and `make coverage-report`
+prints the function-level report before enforcing the gate.
 
 ## 🔗 Dependencies and Execution Order
 
