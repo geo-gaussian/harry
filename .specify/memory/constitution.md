@@ -100,10 +100,12 @@ maintenance visible without inventing a ticket for every bot pull request.
 The deliverable is a single Go binary (Go 1.27 or later) that runs on a base
 FreeBSD `14.5-RELEASE` installation on `amd64` or `arm64` without Python, Perl or
 third-party packages. CI MUST cross-compile both architectures and run a FreeBSD
-E2E job. The CLI runs as root and MUST NOT be installed setuid or setgid, and
-state files MUST NOT be world-readable. Downloaded archives MUST be verified
-against recorded checksums and MUST fail closed. Secrets and host-specific data
-MUST NOT appear in source, logs, examples, fixtures or state.
+E2E job. The runtime target is FreeBSD. A developer's operating system MUST NOT
+be presented as a supported runtime or test platform; documentation MUST describe
+the development host generically. The CLI runs as root and MUST NOT be installed
+setuid or setgid, and state files MUST NOT be world-readable. Downloaded archives
+MUST be verified against recorded checksums and MUST fail closed. Secrets and
+host-specific data MUST NOT appear in source, logs, examples, fixtures or state.
 
 ## 🔄 Workflow and Quality Gates
 
@@ -182,4 +184,4 @@ MUST state its compliance with these principles and justify any deviation;
 unresolved violations block merge. This constitution takes effect for the version
 whose ratification date is recorded below.
 
-**Version**: 1.6.2 | **Ratified**: 2026-12-09 | **Last Amended**: 2026-12-12
+**Version**: 1.6.3 | **Ratified**: 2026-12-09 | **Last Amended**: 2026-12-12
