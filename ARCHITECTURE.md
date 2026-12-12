@@ -43,8 +43,10 @@ T087.
   reports the FreeBSD version and always tears the environment down.
 - The GitHub and Forgejo builder workflows run Go checks and cross-compile
   FreeBSD binaries. Both also run a `vmactions/freebsd-vm` E2E job on FreeBSD
-  14.5 that prepares the dedicated file-backed pool and `pf` anchor; the harness
-  in `e2e/` uses them, and CI wiring is tracked by T090.
+  14.5 that runs the harness in `e2e/` through `scripts/e2e.sh`; the harness
+  prepares the dedicated file-backed pool and `pf` anchor, and the job uploads
+  the host version and per-attempt logs. The E2E job is a required check for
+  `main`.
 
 The root command reads and validates configuration on startup. The settings
 drive `host-setup`, `pull`, `run`, `ps`, `exec`, `stop`, `rm`, `images` and

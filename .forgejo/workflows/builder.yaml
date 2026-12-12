@@ -69,7 +69,7 @@ jobs:
         run: make coverage-gate
 
   e2e:
-    name: E2E environment (freebsd/amd64)
+    name: E2E (freebsd/amd64)
     runs-on: geo-gaussian
     needs: [test]
     timeout-minutes: 30
@@ -77,26 +77,32 @@ jobs:
       - name: Check out the repository
         uses: actions/checkout@v6
 
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build the E2E test binary
+        run: GOOS=freebsd GOARCH=amd64 CGO_ENABLED=0 go test -c -o bin/e2e.test ./e2e
+
       - name: Start FreeBSD 14.5
         uses: vmactions/freebsd-vm@v1
         with:
           release: "14.5"
           sync: rsync
 
-      # The jail lifecycle suite is added by T087. This job proves the isolated
-      # pool, md device and test anchor that the suite will use.
-      - name: Create the test environment
+      - name: Run the E2E suite
         shell: freebsd {0}
-        run: HP_TEST_MANAGE_PF=1 sh ./scripts/test-env.sh setup
+        run: HP_E2E_BINARY=bin/e2e.test sh ./scripts/e2e.sh
 
-      - name: Verify the test environment
-        shell: freebsd {0}
-        run: HP_TEST_MANAGE_PF=1 sh ./scripts/test-env.sh verify
-
-      - name: Tear down the test environment
+      - name: Upload E2E logs
         if: always()
-        shell: freebsd {0}
-        run: HP_TEST_MANAGE_PF=1 sh ./scripts/test-env.sh teardown
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-logs-freebsd-amd64
+          path: artefacts/e2e/
+          retention-days: 7
+          if-no-files-found: warn
 
   build:
     name: Build (${{ matrix.operating-system }}/${{ matrix.architecture }})

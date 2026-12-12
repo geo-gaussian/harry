@@ -396,7 +396,7 @@ back, and confirm `hp ps -a` never reports it as running.
       (#38)
 - [ ] T089 [P] Add failure injection for pull, clone, start, exec, stop and
       destroy in `e2e/failure_test.go` (#39)
-- [ ] T090 Wire the E2E suite into the `vmactions` CI job in
+- [x] T090 Wire the E2E suite into the `vmactions` CI job in
       `.github/workflows/builder.yaml`, invoking the harness script under
       `scripts/` (#40)
 - [ ] T091 [P] Refresh every golden fixture with a version stamp under
@@ -412,7 +412,9 @@ back, and confirm `hp ps -a` never reports it as running.
 
 **Progress**: T087 is complete; the harness creates a unique file-backed pool
 and test anchor per run, exercises real ZFS and jail operations, reports the
-FreeBSD version and always tears the environment down.
+FreeBSD version and always tears the environment down. T090 is complete; the
+E2E job runs `scripts/e2e.sh`, uploads the host version and per-attempt logs,
+and is a required check for `main`.
 
 ## 🔗 Dependencies and Execution Order
 
