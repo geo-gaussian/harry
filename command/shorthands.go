@@ -143,7 +143,7 @@ var stopCommand = &cobra.Command{
 	Use:   "stop [OPTIONS] JAIL [JAIL...]",
 	Short: jailStopCommand.Short,
 	Args:  cobra.MinimumNArgs(1),
-	RunE:  notImplemented,
+	RunE:  runStop,
 }
 
 var topCommand = &cobra.Command{

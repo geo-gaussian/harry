@@ -69,6 +69,12 @@ func TestDefaultValues(t *testing.T) {
 	if cfg.Network.ExternalInterface != "em0" {
 		t.Errorf("Default().Network.ExternalInterface = %q, want %q", cfg.Network.ExternalInterface, "em0")
 	}
+	if cfg.Stop.Signal != DefaultStopSignal {
+		t.Errorf("Default().Stop.Signal = %q, want %q", cfg.Stop.Signal, DefaultStopSignal)
+	}
+	if cfg.Stop.TimeoutSeconds != DefaultStopTimeoutSeconds {
+		t.Errorf("Default().Stop.TimeoutSeconds = %d, want %d", cfg.Stop.TimeoutSeconds, DefaultStopTimeoutSeconds)
+	}
 	if cfg.Templates.Mirror == "" {
 		t.Error("Default().Templates.Mirror must not be empty")
 	}
@@ -113,6 +119,12 @@ func TestLoadDefaults(t *testing.T) {
 	}
 	if cfg.Network.ExternalInterface != DefaultExternalInterface {
 		t.Errorf("ExternalInterface = %q, want %q", cfg.Network.ExternalInterface, DefaultExternalInterface)
+	}
+	if cfg.Stop.Signal != DefaultStopSignal {
+		t.Errorf("Stop.Signal = %q, want %q", cfg.Stop.Signal, DefaultStopSignal)
+	}
+	if cfg.Stop.TimeoutSeconds != DefaultStopTimeoutSeconds {
+		t.Errorf("Stop.TimeoutSeconds = %d, want %d", cfg.Stop.TimeoutSeconds, DefaultStopTimeoutSeconds)
 	}
 }
 

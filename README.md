@@ -4,10 +4,10 @@
 
 **harry-potter** (`hp`, `harry`, `potter`) is a Go command-line tool for a FreeBSD jail manager. It aims to provide a unified interface for jail lifecycle, images, networks, volumes, and system monitoring.
 
-> **Status:** `hp host-setup`, `hp pull`, `hp run -d`, `hp ps` and `hp exec` are
-> implemented and unit-tested; they have not yet been verified end to end on a
-> FreeBSD host. Attached `run -it`, interactive `exec -it`, `stop`, `rm`, ports,
-> teardown and the remaining image, network, volume, system and registry
+> **Status:** `hp host-setup`, `hp pull`, `hp run -d`, `hp ps`, `hp exec` and
+> `hp stop` are implemented and unit-tested; they have not yet been verified end
+> to end on a FreeBSD host. Attached `run -it`, interactive `exec -it`, `rm`,
+> ports, teardown and the remaining image, network, volume, system and registry
 > operations still return a not-implemented error. The examples below describe
 > the intended interface; only the implemented commands work.
 > [BRD.md](./BRD.md) records the phased plan; Phase 1 (MVP core) covers
@@ -84,10 +84,10 @@ The binary is installed as `harry-potter`. Three symlinks pointing to the same b
 
 ## 🚀 Quick Start
 
-`hp host-setup`, `hp pull`, `hp run -d`, `hp ps` and `hp exec` work. Attached
-mode, interactive `exec -it`, logs and the remaining commands in these examples
-describe the intended interface, not working operations. Start with a prepared
-FreeBSD host.
+`hp host-setup`, `hp pull`, `hp run -d`, `hp ps`, `hp exec` and `hp stop` work.
+Attached mode, interactive `exec -it`, logs and the remaining commands in these
+examples describe the intended interface, not working operations. Start with a
+prepared FreeBSD host.
 
 ```sh
 # Prepare the host: datasets, loopback interface, pf anchor (Phase 1)
@@ -293,6 +293,10 @@ network:
   loopback_subnet: 10.0.0.0/24
   # Host NIC used by pf redirects; never used for jail addressing.
   external_interface: em0
+
+stop:
+  signal: SIGTERM
+  timeout_seconds: 10
 
 templates:
   dir: /var/db/harry-potter/templates

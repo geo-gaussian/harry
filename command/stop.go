@@ -1,0 +1,59 @@
+package command
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/geo-gaussian/harry-potter/internal/config"
+	"github.com/geo-gaussian/harry-potter/internal/jail"
+	"github.com/geo-gaussian/harry-potter/internal/lifecycle"
+	"github.com/geo-gaussian/harry-potter/internal/runner"
+	"github.com/geo-gaussian/harry-potter/internal/state"
+	"github.com/geo-gaussian/harry-potter/internal/zfs"
+	"github.com/spf13/cobra"
+	"github.com/spf13/viper"
+)
+
+// stopService is the part of lifecycle.StopService the command needs.
+type stopService interface {
+	StopAll(ctx context.Context, refs []string, options lifecycle.StopOptions) error
+}
+
+// stopFactory is a seam so command tests never touch the host.
+var stopFactory = func() (stopService, lifecycle.StopOptions, error) {
+	cfg, err := config.Load(viper.GetViper())
+	if err != nil {
+		return nil, lifecycle.StopOptions{}, err
+	}
+
+	hostRunner := runner.New()
+	reconciler := lifecycle.NewReconciler(
+		jail.New(hostRunner),
+		zfs.New(hostRunner),
+		state.New(cfg.DataDir),
+	)
+	service := lifecycle.NewStop(reconciler, jail.New(hostRunner), state.New(cfg.DataDir))
+	return service, lifecycle.StopOptions{
+		Signal:  cfg.Stop.Signal,
+		Timeout: time.Duration(cfg.Stop.TimeoutSeconds) * time.Second,
+	}, nil
+}
+
+func runStop(invoked *cobra.Command, args []string) error {
+	service, options, err := stopFactory()
+	if err != nil {
+		return err
+	}
+	if invoked.Flags().Changed("signal") {
+		options.Signal, _ = invoked.Flags().GetString("signal")
+	}
+	if invoked.Flags().Changed("time") {
+		seconds, _ := invoked.Flags().GetInt("time")
+		if seconds <= 0 {
+			return fmt.Errorf("stop: --time must be positive")
+		}
+		options.Timeout = time.Duration(seconds) * time.Second
+	}
+	return service.StopAll(invoked.Context(), args, options)
+}
