@@ -1,0 +1,380 @@
+package lifecycle
+
+import (
+	"context"
+	"errors"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/geo-gaussian/harry-potter/internal/jail"
+	"github.com/geo-gaussian/harry-potter/internal/state"
+	"github.com/geo-gaussian/harry-potter/internal/zfs"
+)
+
+func removeJail(id, name string, state jail.State) jail.Jail {
+	return jail.Jail{
+		ID:         id,
+		Name:       name,
+		State:      state,
+		Dataset:    "zroot/azkaban/jails/" + id,
+		ConfigPath: "/var/db/harry-potter/jails/" + id + ".conf",
+	}
+}
+
+func newRemoveFixture(record jail.Jail) (*RemoveService, *fakeRunStore, *fakeRunJail, *fakeRunZFS) {
+	store := &fakeRunStore{jails: state.JailsFile{
+		SchemaVersion: state.SchemaVersion,
+		Jails:         []jail.Jail{record},
+	}}
+	jails := &fakeRunJail{}
+	datasets := &fakeRunZFS{}
+	reconciler := &stubReconciler{records: []jail.Jail{record}}
+	service := NewRemove(reconciler, jails, datasets, store)
+	service.sleep = func(time.Duration) {}
+	service.removeFile = func(string) error { return nil }
+	return service, store, jails, datasets
+}
+
+func TestRemoveStoppedJail(t *testing.T) {
+	record := removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
+	record.Mounts = []jail.Mount{{Destination: "/zroot/azkaban/jails/a1b2c3d4e5/data"}}
+	service, store, jails, datasets := newRemoveFixture(record)
+	datasets.mountpoint = "/zroot/azkaban/jails/a1b2c3d4e5"
+
+	removed, err := service.Remove(context.Background(), "demo")
+	if err != nil {
+		t.Fatalf("Remove error: %v", err)
+	}
+	if removed.ID != record.ID {
+		t.Errorf("removed = %+v", removed)
+	}
+	if jails.removeCalls != 0 {
+		t.Errorf("remove calls = %d, want 0", jails.removeCalls)
+	}
+	if strings.Join(jails.unmounted, ",") != "/zroot/azkaban/jails/a1b2c3d4e5/dev,/zroot/azkaban/jails/a1b2c3d4e5/data" {
+		t.Errorf("unmounted = %v", jails.unmounted)
+	}
+	if len(datasets.destroyed) != 1 || datasets.destroyed[0] != record.Dataset {
+		t.Errorf("destroyed = %v", datasets.destroyed)
+	}
+	if len(store.jails.Jails) != 0 {
+		t.Errorf("state still has %+v", store.jails.Jails)
+	}
+	if len(store.events) != 1 || store.events[0].Action != "jail.rm" {
+		t.Errorf("events = %+v", store.events)
+	}
+}
+
+func TestRemovePartialJailRemovesHostJail(t *testing.T) {
+	record := removeJail("a1b2c3d4e5", "demo", jail.StatePartial)
+	service, _, jails, _ := newRemoveFixture(record)
+	jails.list = []jail.Runtime{{JID: 4, Name: "demo"}}
+
+	if _, err := service.Remove(context.Background(), "demo"); err != nil {
+		t.Fatalf("Remove error: %v", err)
+	}
+	if jails.removeCalls != 1 || jails.removes[0] != "demo" {
+		t.Errorf("remove calls = %d %v", jails.removeCalls, jails.removes)
+	}
+}
+
+func TestRemoveRefusesRunningJail(t *testing.T) {
+	record := removeJail("a1b2c3d4e5", "demo", jail.StateRunning)
+	service, _, jails, datasets := newRemoveFixture(record)
+
+	_, err := service.Remove(context.Background(), "demo")
+	if !errors.Is(err, ErrJailRunning) {
+		t.Fatalf("Remove error = %v, want ErrJailRunning", err)
+	}
+	if jails.removeCalls != 0 || len(datasets.destroyed) != 0 {
+		t.Errorf("unexpected host work")
+	}
+}
+
+func TestRemoveRejectsUnknownAndAmbiguous(t *testing.T) {
+	service, _, _, _ := newRemoveFixture(removeJail("a1b2c3d4e5", "demo", jail.StateStopped))
+	if _, err := service.Remove(context.Background(), "missing"); !errors.Is(err, ErrJailNotFound) {
+		t.Fatalf("Remove error = %v, want ErrJailNotFound", err)
+	}
+
+	records := []jail.Jail{
+		removeJail("same", "first", jail.StateStopped),
+		removeJail("second", "same", jail.StateStopped),
+	}
+	service = NewRemove(&stubReconciler{records: records}, &fakeRunJail{}, &fakeRunZFS{}, &fakeRunStore{})
+	if _, err := service.Remove(context.Background(), "same"); !errors.Is(err, ErrJailAmbiguous) {
+		t.Fatalf("Remove error = %v, want ErrJailAmbiguous", err)
+	}
+}
+
+func TestRemoveMissingDatasetIsSuccess(t *testing.T) {
+	record := removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
+	service, store, _, datasets := newRemoveFixture(record)
+	datasets.destroyFunc = func(context.Context, string, bool) error { return zfs.ErrNotFound }
+
+	if _, err := service.Remove(context.Background(), "demo"); err != nil {
+		t.Fatalf("Remove error: %v", err)
+	}
+	if len(store.jails.Jails) != 0 {
+		t.Error("record was not purged")
+	}
+}
+
+func TestRemoveEmptyDatasetSkipsDatasetWork(t *testing.T) {
+	record := removeJail("a1b2c3d4e5", "demo", jail.StatePartial)
+	record.Dataset = ""
+	service, _, _, datasets := newRemoveFixture(record)
+
+	if _, err := service.Remove(context.Background(), "demo"); err != nil {
+		t.Fatalf("Remove error: %v", err)
+	}
+	if len(datasets.destroyed) != 0 {
+		t.Errorf("destroyed = %v", datasets.destroyed)
+	}
+}
+
+func TestRemoveRetriesBusyDataset(t *testing.T) {
+	record := removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
+	service, _, _, datasets := newRemoveFixture(record)
+	service.attempts = 3
+	calls := 0
+	datasets.destroyFunc = func(context.Context, string, bool) error {
+		calls++
+		if calls < 3 {
+			return zfs.ErrBusy
+		}
+		return nil
+	}
+
+	if _, err := service.Remove(context.Background(), "demo"); err != nil {
+		t.Fatalf("Remove error: %v", err)
+	}
+	if calls != 3 {
+		t.Errorf("destroy calls = %d, want 3", calls)
+	}
+}
+
+func TestRemoveReportsExhaustedBusyDataset(t *testing.T) {
+	record := removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
+	service, store, _, datasets := newRemoveFixture(record)
+	service.attempts = 2
+	datasets.destroyFunc = func(context.Context, string, bool) error { return zfs.ErrBusy }
+
+	_, err := service.Remove(context.Background(), "demo")
+	if !errors.Is(err, zfs.ErrBusy) {
+		t.Fatalf("Remove error = %v, want ErrBusy", err)
+	}
+	if len(store.jails.Jails) != 1 {
+		t.Error("record was purged after a failed destroy")
+	}
+}
+
+func TestRemoveReportsDatasetError(t *testing.T) {
+	record := removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
+	service, _, _, datasets := newRemoveFixture(record)
+	boom := errors.New("destroy")
+	datasets.destroyFunc = func(context.Context, string, bool) error { return boom }
+
+	if _, err := service.Remove(context.Background(), "demo"); !errors.Is(err, boom) {
+		t.Fatalf("Remove error = %v, want boom", err)
+	}
+}
+
+func TestRemoveReportsMountpointError(t *testing.T) {
+	record := removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
+	service, _, _, datasets := newRemoveFixture(record)
+	boom := errors.New("property")
+	datasets.getErrAt = "mountpoint"
+	datasets.getErr = boom
+
+	if _, err := service.Remove(context.Background(), "demo"); !errors.Is(err, boom) {
+		t.Fatalf("Remove error = %v, want boom", err)
+	}
+}
+
+func TestRemoveReportsJailListError(t *testing.T) {
+	record := removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
+	service, _, jails, _ := newRemoveFixture(record)
+	jails.listErr = errors.New("jls")
+
+	if _, err := service.Remove(context.Background(), "demo"); err == nil {
+		t.Fatal("Remove returned no error")
+	}
+}
+
+func TestRemoveReportsJailRemoveError(t *testing.T) {
+	record := removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
+	service, _, jails, _ := newRemoveFixture(record)
+	jails.list = []jail.Runtime{{JID: 4, Name: "demo"}}
+	boom := errors.New("remove")
+	jails.removeErr = boom
+
+	if _, err := service.Remove(context.Background(), "demo"); !errors.Is(err, boom) {
+		t.Fatalf("Remove error = %v, want boom", err)
+	}
+}
+
+func TestRemoveIgnoresUnmountErrors(t *testing.T) {
+	record := removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
+	service, _, jails, datasets := newRemoveFixture(record)
+	datasets.mountpoint = "/zroot/azkaban/jails/a1b2c3d4e5"
+	jails.unmountErr = errors.New("not mounted")
+
+	if _, err := service.Remove(context.Background(), "demo"); err != nil {
+		t.Fatalf("Remove error: %v", err)
+	}
+	if len(jails.unmounted) == 0 {
+		t.Error("no unmount was attempted")
+	}
+}
+
+func TestRemoveReportsConfigFileError(t *testing.T) {
+	record := removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
+	service, _, _, _ := newRemoveFixture(record)
+	boom := errors.New("config")
+	service.removeFile = func(string) error { return boom }
+
+	if _, err := service.Remove(context.Background(), "demo"); !errors.Is(err, boom) {
+		t.Fatalf("Remove error = %v, want boom", err)
+	}
+}
+
+func TestRemoveIgnoresMissingConfigFile(t *testing.T) {
+	record := removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
+	service, _, _, _ := newRemoveFixture(record)
+	service.removeFile = func(string) error { return os.ErrNotExist }
+
+	if _, err := service.Remove(context.Background(), "demo"); err != nil {
+		t.Fatalf("Remove error: %v", err)
+	}
+}
+
+func TestRemoveReportsLockFailure(t *testing.T) {
+	record := removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
+	service, store, _, _ := newRemoveFixture(record)
+	store.lockErr = errors.New("lock")
+
+	if _, err := service.Remove(context.Background(), "demo"); err == nil {
+		t.Fatal("Remove returned no error")
+	}
+}
+
+func TestRemoveReportsLoadFailure(t *testing.T) {
+	record := removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
+	service, store, _, _ := newRemoveFixture(record)
+	store.loadJailsAt = map[int]error{1: errors.New("load")}
+
+	if _, err := service.Remove(context.Background(), "demo"); err == nil {
+		t.Fatal("Remove returned no error")
+	}
+}
+
+func TestRemoveReportsSaveFailure(t *testing.T) {
+	record := removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
+	service, store, _, _ := newRemoveFixture(record)
+	store.saveJailsErr = errors.New("save")
+
+	if _, err := service.Remove(context.Background(), "demo"); err == nil {
+		t.Fatal("Remove returned no error")
+	}
+}
+
+func TestRemoveReportsEventFailure(t *testing.T) {
+	record := removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
+	service, store, _, _ := newRemoveFixture(record)
+	store.appendErr = errors.New("event")
+
+	if _, err := service.Remove(context.Background(), "demo"); err == nil {
+		t.Fatal("Remove returned no error")
+	}
+}
+
+func TestRemoveReportsMissingStateRecord(t *testing.T) {
+	record := removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
+	service, store, _, _ := newRemoveFixture(record)
+	store.jails.Jails = nil
+
+	if _, err := service.Remove(context.Background(), "demo"); !errors.Is(err, ErrJailNotFound) {
+		t.Fatalf("Remove error = %v, want ErrJailNotFound", err)
+	}
+}
+
+func TestRemoveAllAttemptsEveryReference(t *testing.T) {
+	record := removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
+	service, _, _, datasets := newRemoveFixture(record)
+
+	err := service.RemoveAll(context.Background(), []string{"demo", "missing"})
+	if err == nil {
+		t.Fatal("RemoveAll returned no error")
+	}
+	if len(datasets.destroyed) != 1 {
+		t.Errorf("destroyed = %v", datasets.destroyed)
+	}
+}
+
+func TestRemoveAllSucceeds(t *testing.T) {
+	record := removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
+	service, _, _, _ := newRemoveFixture(record)
+
+	if err := service.RemoveAll(context.Background(), []string{"demo"}); err != nil {
+		t.Fatalf("RemoveAll error: %v", err)
+	}
+}
+
+func TestUsableMountpoint(t *testing.T) {
+	cases := map[string]bool{
+		"":                          false,
+		"none":                      false,
+		"legacy":                    false,
+		"relative/path":             false,
+		"/zroot/azkaban/jails/demo": true,
+	}
+	for mountpoint, want := range cases {
+		if got := usableMountpoint(mountpoint); got != want {
+			t.Errorf("usableMountpoint(%q) = %v, want %v", mountpoint, got, want)
+		}
+	}
+}
+
+func TestRemoveReportsReconcileFailure(t *testing.T) {
+	boom := errors.New("reconcile")
+	service := NewRemove(&stubReconciler{err: boom}, &fakeRunJail{}, &fakeRunZFS{}, &fakeRunStore{})
+
+	if _, err := service.Remove(context.Background(), "demo"); !errors.Is(err, boom) {
+		t.Fatalf("Remove error = %v, want boom", err)
+	}
+}
+
+func TestRemoveSkipsOtherStateRecords(t *testing.T) {
+	record := removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
+	service, store, _, _ := newRemoveFixture(record)
+	store.jails.Jails = []jail.Jail{
+		removeJail("ffffffffff", "other", jail.StateStopped),
+		record,
+	}
+
+	if _, err := service.Remove(context.Background(), "demo"); err != nil {
+		t.Fatalf("Remove error: %v", err)
+	}
+	if len(store.jails.Jails) != 1 || store.jails.Jails[0].ID != "ffffffffff" {
+		t.Errorf("remaining records = %+v", store.jails.Jails)
+	}
+}
+
+func TestRemoveWithNoRetryAttempts(t *testing.T) {
+	record := removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
+	service, store, _, datasets := newRemoveFixture(record)
+	service.attempts = 0
+
+	if _, err := service.Remove(context.Background(), "demo"); err != nil {
+		t.Fatalf("Remove error: %v", err)
+	}
+	if len(datasets.destroyed) != 0 {
+		t.Errorf("destroyed = %v", datasets.destroyed)
+	}
+	if len(store.jails.Jails) != 0 {
+		t.Error("record was not purged")
+	}
+}

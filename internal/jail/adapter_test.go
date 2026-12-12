@@ -361,3 +361,35 @@ func TestWriteConfigReportsFailures(t *testing.T) {
 		t.Fatal("writeConfig returned no error for a non-empty directory")
 	}
 }
+
+func TestUnmountRunsUmountForce(t *testing.T) {
+	fake := runner.NewFake(runner.Response{})
+	adapter := New(fake)
+
+	if err := adapter.Unmount(context.Background(), "/zroot/jails/demo/dev"); err != nil {
+		t.Fatalf("Unmount error: %v", err)
+	}
+	calls := fake.Calls()
+	if len(calls) != 1 || calls[0].Name != DefaultUmountBinary ||
+		strings.Join(calls[0].Args, " ") != "-f /zroot/jails/demo/dev" {
+		t.Fatalf("calls = %+v", calls)
+	}
+}
+
+func TestUnmountReportsFailures(t *testing.T) {
+	boom := errors.New("boom")
+	adapter := New(runner.NewFake(runner.Response{Err: boom}))
+	if err := adapter.Unmount(context.Background(), "/path"); !errors.Is(err, boom) {
+		t.Fatalf("Unmount error = %v, want boom", err)
+	}
+
+	adapter = New(runner.NewFake(runner.Response{ExitCode: 1, Stderr: []byte("not mounted")}))
+	if err := adapter.Unmount(context.Background(), "/path"); err == nil || !strings.Contains(err.Error(), "not mounted") {
+		t.Fatalf("Unmount error = %v", err)
+	}
+
+	adapter = New(runner.NewFake())
+	if err := adapter.Unmount(context.Background(), ""); !errors.Is(err, ErrInvalidParams) {
+		t.Fatalf("Unmount error = %v, want ErrInvalidParams", err)
+	}
+}

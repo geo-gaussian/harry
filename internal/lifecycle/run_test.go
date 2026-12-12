@@ -122,16 +122,17 @@ func (f *fakeRunStore) AppendEvent(_ context.Context, event state.Event) error {
 }
 
 type fakeRunZFS struct {
-	cloneErr   error
-	destroyErr error
-	getErrAt   string
-	getErr     error
-	mounted    string
-	mountpoint string
-	clones     []string
-	destroyed  []string
-	datasets   []string
-	listErr    error
+	cloneErr    error
+	destroyErr  error
+	getErrAt    string
+	getErr      error
+	mounted     string
+	mountpoint  string
+	clones      []string
+	destroyed   []string
+	destroyFunc func(context.Context, string, bool) error
+	datasets    []string
+	listErr     error
 }
 
 var _ zfs.Manager = (*fakeRunZFS)(nil)
@@ -141,8 +142,11 @@ func (f *fakeRunZFS) Clone(_ context.Context, snapshot, target string) error {
 	return f.cloneErr
 }
 
-func (f *fakeRunZFS) Destroy(_ context.Context, dataset string, _ bool) error {
+func (f *fakeRunZFS) Destroy(ctx context.Context, dataset string, recursive bool) error {
 	f.destroyed = append(f.destroyed, dataset)
+	if f.destroyFunc != nil {
+		return f.destroyFunc(ctx, dataset, recursive)
+	}
 	return f.destroyErr
 }
 
@@ -195,6 +199,9 @@ type fakeRunJail struct {
 	stopSignal   string
 	stopTimeout  time.Duration
 	stopCalls    int
+	unmountErr   error
+	unmounted    []string
+	removeCalls  int
 	listFunc     func(context.Context) ([]jail.Runtime, error)
 }
 
@@ -222,6 +229,7 @@ func (f *fakeRunJail) Start(_ context.Context, params jail.Params) (int, error) 
 }
 
 func (f *fakeRunJail) Remove(_ context.Context, ref string) error {
+	f.removeCalls++
 	f.removes = append(f.removes, ref)
 	return f.removeErr
 }
@@ -240,6 +248,11 @@ func (f *fakeRunJail) Stop(_ context.Context, ref, signal string, timeout time.D
 	f.stopSignal = signal
 	f.stopTimeout = timeout
 	return f.stopErr
+}
+
+func (f *fakeRunJail) Unmount(_ context.Context, path string) error {
+	f.unmounted = append(f.unmounted, path)
+	return f.unmountErr
 }
 
 type fakeRunAddresses struct {

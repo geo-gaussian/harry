@@ -4,12 +4,12 @@
 
 **harry-potter** (`hp`, `harry`, `potter`) is a Go command-line tool for a FreeBSD jail manager. It aims to provide a unified interface for jail lifecycle, images, networks, volumes, and system monitoring.
 
-> **Status:** `hp host-setup`, `hp pull`, `hp run -d`, `hp ps`, `hp exec` and
-> `hp stop` are implemented and unit-tested; they have not yet been verified end
-> to end on a FreeBSD host. Attached `run -it`, interactive `exec -it`, `rm`,
-> ports, teardown and the remaining image, network, volume, system and registry
-> operations still return a not-implemented error. The examples below describe
-> the intended interface; only the implemented commands work.
+> **Status:** `hp host-setup`, `hp pull`, `hp run -d`, `hp ps`, `hp exec`,
+> `hp stop` and `hp rm` are implemented and unit-tested; they have not yet been
+> verified end to end on a FreeBSD host. Attached `run -it`, interactive
+> `exec -it`, ports, teardown and the remaining image, network, volume, system
+> and registry operations still return a not-implemented error. The examples
+> below describe the intended interface; only the implemented commands work.
 > [BRD.md](./BRD.md) records the phased plan; Phase 1 (MVP core) covers
 > `host-setup`, `pull`, `run`, `ps`, `exec`, `stop`, `rm`, `images` and `rmi`.
 
@@ -84,10 +84,10 @@ The binary is installed as `harry-potter`. Three symlinks pointing to the same b
 
 ## 🚀 Quick Start
 
-`hp host-setup`, `hp pull`, `hp run -d`, `hp ps`, `hp exec` and `hp stop` work.
-Attached mode, interactive `exec -it`, logs and the remaining commands in these
-examples describe the intended interface, not working operations. Start with a
-prepared FreeBSD host.
+`hp host-setup`, `hp pull`, `hp run -d`, `hp ps`, `hp exec`, `hp stop` and
+`hp rm` work. Attached mode, interactive `exec -it`, logs and the remaining
+commands in these examples describe the intended interface, not working
+operations. Start with a prepared FreeBSD host.
 
 ```sh
 # Prepare the host: datasets, loopback interface, pf anchor (Phase 1)

@@ -15,19 +15,21 @@ import (
 
 // Fixed paths to the base-system jail tools.
 const (
-	DefaultJailBinary  = "/usr/sbin/jail"
-	DefaultJLSBinary   = "/usr/sbin/jls"
-	DefaultJExecBinary = "/usr/sbin/jexec"
+	DefaultJailBinary   = "/usr/sbin/jail"
+	DefaultJLSBinary    = "/usr/sbin/jls"
+	DefaultJExecBinary  = "/usr/sbin/jexec"
+	DefaultUmountBinary = "/sbin/umount"
 )
 
 // Adapter executes jail(8), jls(8) and jexec(8) through a runner.
 type Adapter struct {
-	runner      runner.CommandRunner
-	jailBinary  string
-	jlsBinary   string
-	jexecBinary string
-	mkdirAll    func(string, os.FileMode) error
-	writeFile   func(string, []byte) error
+	runner       runner.CommandRunner
+	jailBinary   string
+	jlsBinary    string
+	jexecBinary  string
+	umountBinary string
+	mkdirAll     func(string, os.FileMode) error
+	writeFile    func(string, []byte) error
 }
 
 var _ Manager = (*Adapter)(nil)
@@ -35,12 +37,13 @@ var _ Manager = (*Adapter)(nil)
 // New returns an adapter that runs the fixed jail tools through r.
 func New(r runner.CommandRunner) *Adapter {
 	return &Adapter{
-		runner:      r,
-		jailBinary:  DefaultJailBinary,
-		jlsBinary:   DefaultJLSBinary,
-		jexecBinary: DefaultJExecBinary,
-		mkdirAll:    os.MkdirAll,
-		writeFile:   writeConfig,
+		runner:       r,
+		jailBinary:   DefaultJailBinary,
+		jlsBinary:    DefaultJLSBinary,
+		jexecBinary:  DefaultJExecBinary,
+		umountBinary: DefaultUmountBinary,
+		mkdirAll:     os.MkdirAll,
+		writeFile:    writeConfig,
 	}
 }
 
@@ -142,6 +145,21 @@ func (a *Adapter) Stop(ctx context.Context, ref string, _ string, _ time.Duratio
 	}
 	if result.ExitCode != 0 {
 		return fmt.Errorf("stopping jail %s: %s", ref, strings.TrimSpace(string(result.Stderr)))
+	}
+	return nil
+}
+
+// Unmount force-unmounts path, used for devfs and nullfs before destroy.
+func (a *Adapter) Unmount(ctx context.Context, path string) error {
+	if path == "" {
+		return fmt.Errorf("%w: unmount needs a path", ErrInvalidParams)
+	}
+	result, err := a.runner.Run(ctx, a.umountBinary, "-f", path)
+	if err != nil {
+		return fmt.Errorf("unmounting %s: %w", path, err)
+	}
+	if result.ExitCode != 0 {
+		return fmt.Errorf("unmounting %s: %s", path, strings.TrimSpace(string(result.Stderr)))
 	}
 	return nil
 }

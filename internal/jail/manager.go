@@ -41,4 +41,5 @@ type Manager interface {
 	Exec(ctx context.Context, ref string, command []string, attached bool) (runner.Result, error)
 	Stop(ctx context.Context, ref string, signal string, timeout time.Duration) error
 	Remove(ctx context.Context, ref string) error
+	Unmount(ctx context.Context, path string) error
 }

@@ -15,7 +15,7 @@ the MVP draft, which was never an approved document either.
 The command scaffold's names, flags and data types express intent. They do not
 prove that a capability exists: most jail, image, network, volume, system and
 registry operations still return a not-implemented error, and only
-`host-setup`, base image `pull`, `run -d`, `ps`, `exec` and `stop` are
+`host-setup`, base image `pull`, `run -d`, `ps`, `exec`, `stop` and `rm` are
 implemented so far. Do not treat this document, or the scaffold, as evidence of
 working behaviour.
 
