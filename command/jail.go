@@ -49,7 +49,7 @@ var jailExecCommand = &cobra.Command{
 	Use:   "exec [OPTIONS] JAIL COMMAND [ARG...]",
 	Short: "Execute a command in a running jail",
 	Args:  cobra.MinimumNArgs(2),
-	RunE:  notImplemented,
+	RunE:  runExec,
 }
 
 var jailExportCommand = &cobra.Command{

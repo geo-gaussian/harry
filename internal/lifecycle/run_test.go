@@ -175,15 +175,21 @@ func (f *fakeRunZFS) SetProperty(context.Context, string, string, string) error 
 }
 
 type fakeRunJail struct {
-	list        []jail.Runtime
-	listErr     error
-	startErr    error
-	removeErr   error
-	jid         int
-	params      jail.Params
-	starts      int
-	removes     []string
-	writeConfig bool
+	list         []jail.Runtime
+	listErr      error
+	startErr     error
+	removeErr    error
+	jid          int
+	params       jail.Params
+	starts       int
+	removes      []string
+	writeConfig  bool
+	execResult   runner.Result
+	execErr      error
+	execRef      string
+	execCommand  []string
+	execAttached bool
+	execCalls    int
 }
 
 var _ jail.Manager = (*fakeRunJail)(nil)
@@ -211,8 +217,12 @@ func (f *fakeRunJail) Remove(_ context.Context, ref string) error {
 	return f.removeErr
 }
 
-func (f *fakeRunJail) Exec(context.Context, string, []string, bool) (runner.Result, error) {
-	return runner.Result{}, nil
+func (f *fakeRunJail) Exec(_ context.Context, ref string, command []string, attached bool) (runner.Result, error) {
+	f.execCalls++
+	f.execRef = ref
+	f.execCommand = append([]string(nil), command...)
+	f.execAttached = attached
+	return f.execResult, f.execErr
 }
 
 func (f *fakeRunJail) Stop(context.Context, string, string, time.Duration) error { return nil }

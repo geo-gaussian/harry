@@ -1,6 +1,7 @@
 package command
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -21,14 +22,25 @@ var (
 
 It provides a unified interface for creating, configuring, and operating
 jails, virtual networks, ZFS-backed snapshots, and base system templates.`,
-		SilenceUsage: true,
+		SilenceErrors: true,
+		SilenceUsage:  true,
 	}
 )
 
 func Execute() {
-	if err := rootCommand.Execute(); err != nil {
-		exitProcess(1)
+	err := rootCommand.Execute()
+	if err == nil {
+		return
 	}
+
+	var exitErr interface{ ExitCode() int }
+	if errors.As(err, &exitErr) {
+		exitProcess(exitErr.ExitCode())
+		return
+	}
+
+	fmt.Fprintln(rootCommand.ErrOrStderr(), "Error:", err)
+	exitProcess(1)
 }
 
 func init() {

@@ -175,3 +175,28 @@ func TestExecuteExitsOnFailure(t *testing.T) {
 		t.Errorf("exitProcess code = %d, want 1", exitCode)
 	}
 }
+
+func TestExecuteUsesExitCode(t *testing.T) {
+	resetRootState(t)
+	t.Setenv("HOME", t.TempDir())
+
+	exitCode := 0
+	exitProcess = func(code int) {
+		exitCode = code
+	}
+	rootCommand = &cobra.Command{
+		Use:           "hp",
+		SilenceErrors: true,
+		SilenceUsage:  true,
+		RunE: func(*cobra.Command, []string) error {
+			return &exitStatusError{code: 7}
+		},
+	}
+	os.Args = []string{"hp"}
+
+	Execute()
+
+	if exitCode != 7 {
+		t.Errorf("exitProcess code = %d, want 7", exitCode)
+	}
+}

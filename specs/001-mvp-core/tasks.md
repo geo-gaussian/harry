@@ -212,20 +212,20 @@ confirm `hp exec` propagates exit code 7.
 
 - [x] T049 [P] [US3] Add ps tests for running, stopped and partial jails in
       `internal/lifecycle/ps_test.go` (#23)
-- [ ] T050 [P] [US3] Add exec tests for exit-code propagation, stopped and
+- [x] T050 [P] [US3] Add exec tests for exit-code propagation, stopped and
       unknown jails in `internal/lifecycle/exec_test.go` (#25)
 
 ### 🔎 Implementation for User Story 3
 
 - [x] T051 [US3] Implement `ps` and `ps -a` rendering from reconciled state in
       `internal/lifecycle/ps.go`, citing `data-model.md` `Jail.state` (#23)
-- [ ] T052 [US3] Implement `exec` through `jexec(8)` with stdio forwarding and
+- [x] T052 [US3] Implement `exec` through `jexec(8)` with stdio forwarding and
       exit-code propagation in `internal/lifecycle/exec.go` (#25)
-- [ ] T053 [US3] Register `hp ps` and `hp exec` in `command/jail.go`
+- [x] T053 [US3] Register `hp ps` and `hp exec` in `command/jail.go`
       (#23, #25)
 
-**Progress**: T049 and T051 are complete. T053 is partly complete: `hp ps` is
-registered; `hp exec` remains.
+**Progress**: T049, T050, T051, T052 and T053 are complete; `hp ps` and
+`hp exec` are registered. Interactive `exec -it` remains T071 and T075.
 
 **Checkpoint**: `ps` reflects the host and `exec` preserves the status.
 
