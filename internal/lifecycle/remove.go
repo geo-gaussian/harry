@@ -22,6 +22,7 @@ type RemoveService struct {
 	jails      jail.Manager
 	datasets   zfs.Manager
 	store      state.Store
+	release    NetworkReleaser
 	sleep      func(time.Duration)
 	removeFile func(string) error
 	attempts   int
@@ -29,12 +30,13 @@ type RemoveService struct {
 }
 
 // NewRemove returns a remove service.
-func NewRemove(reconciler ReconcileService, jails jail.Manager, datasets zfs.Manager, store state.Store) *RemoveService {
+func NewRemove(reconciler ReconcileService, jails jail.Manager, datasets zfs.Manager, store state.Store, release NetworkReleaser) *RemoveService {
 	return &RemoveService{
 		reconciler: reconciler,
 		jails:      jails,
 		datasets:   datasets,
 		store:      store,
+		release:    release,
 		sleep:      time.Sleep,
 		removeFile: os.Remove,
 		attempts:   5,
@@ -65,6 +67,11 @@ func (s *RemoveService) Remove(ctx context.Context, ref string) (jail.Jail, erro
 	if target.ConfigPath != "" {
 		if err := s.removeFile(target.ConfigPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return jail.Jail{}, fmt.Errorf("removing %s: %w", target.ConfigPath, err)
+		}
+	}
+	if s.release != nil {
+		if err := s.release.Release(ctx, target); err != nil {
+			return jail.Jail{}, err
 		}
 	}
 	return s.purge(ctx, target)

@@ -25,7 +25,8 @@ target, and end-to-end verification is tracked by T087.
   YAML configuration file and built-in defaults; `internal/image/` resolves,
   downloads, verifies and extracts base archives; `internal/lifecycle/` creates,
   starts, stops, lists, reconciles, records, executes commands in and removes
-  jails; `internal/jail/` defines the domain types and the jail adapter seam. `internal/runner/` is the only package that executes a host
+  jails, and releases their network resources; `internal/jail/` defines the
+  domain types and the jail adapter seam. `internal/runner/` is the only package that executes a host
   command. `internal/zfs/` and `internal/network/` carry the dataset, pf anchor,
   loopback and address adapters; `internal/host/` adds the version policy and
   host setup; `internal/state/` and `internal/encode/` hold the JSON store,
@@ -43,7 +44,8 @@ target, and end-to-end verification is tracked by T087.
 The root command reads and validates configuration on startup. The settings
 drive `host-setup`, `pull`, `run`, `ps`, `exec`, `stop` and `rm`; the remaining
 commands do not yet use them. `ps`, `run`, `pull`, `exec`, `stop` and `rm`
-reconcile state with `jls` and `zfs list` before reading or acting. See
+reconcile state with `jls` and `zfs list` before reading or acting. `stop` and
+`rm` release the loopback address, port allocations and per-jail `pf` rules. See
 [DEVELOPMENT.md](./DEVELOPMENT.md) for validation and platform limitations.
 
 ## 🗺️ Planned Architecture

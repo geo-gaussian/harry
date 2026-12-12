@@ -242,7 +242,7 @@ confirm `hp exec` propagates exit code 7.
       an already stopped jail in `internal/lifecycle/stop_test.go` (#26)
 - [x] T055 [P] [US4] Add rm tests for a running refusal, partial removal and a
       second `rm` in `internal/lifecycle/remove_test.go` (#27)
-- [ ] T056 [P] [US4] Add residue tests that assert the address and `pf` rules
+- [x] T056 [P] [US4] Add residue tests that assert the address and `pf` rules
       are released in `internal/lifecycle/remove_test.go` (#28)
 
 ### 🛑 Implementation for User Story 4
@@ -253,13 +253,13 @@ confirm `hp exec` propagates exit code 7.
 - [x] T058 [US4] Implement `rm` with `devfs`/`nullfs` unmount and bounded
       retries in `internal/lifecycle/remove.go`, citing the State Machine in
       `data-model.md` (#27)
-- [ ] T059 [US4] Release the address and remove the jail sub-anchor on `stop`
-      and `rm` in `internal/lifecycle/remove.go` (#28)
+- [x] T059 [US4] Release the address and remove the jail sub-anchor on `stop`
+      and `rm` in `internal/lifecycle/network_release.go` (#28)
 - [x] T060 [US4] Register `hp stop` and `hp rm` in `command/jail.go`
       (#26, #27)
 
-**Progress**: T054, T055, T057, T058 and T060 are complete; `hp stop` and
-`hp rm` are registered. T056 and T059 remain with #28.
+**Progress**: T054 to T060 are complete; `hp stop` and `hp rm` are registered
+and release the address, port allocations and per-jail pf rules.
 
 **Checkpoint**: SC-002 and SC-007 pass for the normal and partial paths.
 

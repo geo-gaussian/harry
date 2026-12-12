@@ -31,7 +31,7 @@ func newRemoveFixture(record jail.Jail) (*RemoveService, *fakeRunStore, *fakeRun
 	jails := &fakeRunJail{}
 	datasets := &fakeRunZFS{}
 	reconciler := &stubReconciler{records: []jail.Jail{record}}
-	service := NewRemove(reconciler, jails, datasets, store)
+	service := NewRemove(reconciler, jails, datasets, store, &fakeNetworkRelease{})
 	service.sleep = func(time.Duration) {}
 	service.removeFile = func(string) error { return nil }
 	return service, store, jails, datasets
@@ -103,7 +103,7 @@ func TestRemoveRejectsUnknownAndAmbiguous(t *testing.T) {
 		removeJail("same", "first", jail.StateStopped),
 		removeJail("second", "same", jail.StateStopped),
 	}
-	service = NewRemove(&stubReconciler{records: records}, &fakeRunJail{}, &fakeRunZFS{}, &fakeRunStore{})
+	service = NewRemove(&stubReconciler{records: records}, &fakeRunJail{}, &fakeRunZFS{}, &fakeRunStore{}, &fakeNetworkRelease{})
 	if _, err := service.Remove(context.Background(), "same"); !errors.Is(err, ErrJailAmbiguous) {
 		t.Fatalf("Remove error = %v, want ErrJailAmbiguous", err)
 	}
@@ -340,7 +340,7 @@ func TestUsableMountpoint(t *testing.T) {
 
 func TestRemoveReportsReconcileFailure(t *testing.T) {
 	boom := errors.New("reconcile")
-	service := NewRemove(&stubReconciler{err: boom}, &fakeRunJail{}, &fakeRunZFS{}, &fakeRunStore{})
+	service := NewRemove(&stubReconciler{err: boom}, &fakeRunJail{}, &fakeRunZFS{}, &fakeRunStore{}, &fakeNetworkRelease{})
 
 	if _, err := service.Remove(context.Background(), "demo"); !errors.Is(err, boom) {
 		t.Fatalf("Remove error = %v, want boom", err)
@@ -376,5 +376,33 @@ func TestRemoveWithNoRetryAttempts(t *testing.T) {
 	}
 	if len(store.jails.Jails) != 0 {
 		t.Error("record was not purged")
+	}
+}
+
+func TestRemoveReleasesNetwork(t *testing.T) {
+	record := removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
+	service, _, _, _ := newRemoveFixture(record)
+	release := &fakeNetworkRelease{}
+	service.release = release
+
+	if _, err := service.Remove(context.Background(), "demo"); err != nil {
+		t.Fatalf("Remove error: %v", err)
+	}
+	if release.calls != 1 || release.targets[0].ID != record.ID {
+		t.Errorf("release calls=%d targets=%+v", release.calls, release.targets)
+	}
+}
+
+func TestRemoveReportsReleaseFailure(t *testing.T) {
+	record := removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
+	service, store, _, _ := newRemoveFixture(record)
+	boom := errors.New("release")
+	service.release = &fakeNetworkRelease{err: boom}
+
+	if _, err := service.Remove(context.Background(), "demo"); !errors.Is(err, boom) {
+		t.Fatalf("Remove error = %v, want boom", err)
+	}
+	if len(store.jails.Jails) != 1 {
+		t.Error("record was purged after a failed release")
 	}
 }

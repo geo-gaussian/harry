@@ -24,7 +24,7 @@ func newStopFixture(record jail.Jail) (*StopService, *fakeRunStore, *fakeRunJail
 	}}
 	jails := &fakeRunJail{}
 	reconciler := &stubReconciler{records: []jail.Jail{record}}
-	service := NewStop(reconciler, jails, store)
+	service := NewStop(reconciler, jails, store, &fakeNetworkRelease{})
 	service.now = func() time.Time { return stopNow }
 	service.sleep = func(time.Duration) {}
 	return service, store, jails, reconciler
@@ -128,7 +128,7 @@ func TestStopRejectsAmbiguousReference(t *testing.T) {
 		stopJail("second", "same", jail.StateRunning),
 	}
 	store := &fakeRunStore{jails: state.JailsFile{SchemaVersion: state.SchemaVersion, Jails: records}}
-	service := NewStop(&stubReconciler{records: records}, &fakeRunJail{}, store)
+	service := NewStop(&stubReconciler{records: records}, &fakeRunJail{}, store, &fakeNetworkRelease{})
 
 	if _, err := service.Stop(context.Background(), "same", StopOptions{}); !errors.Is(err, ErrJailAmbiguous) {
 		t.Fatalf("Stop error = %v, want ErrJailAmbiguous", err)
@@ -137,7 +137,7 @@ func TestStopRejectsAmbiguousReference(t *testing.T) {
 
 func TestStopReportsReconcileFailure(t *testing.T) {
 	boom := errors.New("reconcile")
-	service := NewStop(&stubReconciler{err: boom}, &fakeRunJail{}, &fakeRunStore{})
+	service := NewStop(&stubReconciler{err: boom}, &fakeRunJail{}, &fakeRunStore{}, &fakeNetworkRelease{})
 
 	if _, err := service.Stop(context.Background(), "demo", StopOptions{}); !errors.Is(err, boom) {
 		t.Fatalf("Stop error = %v, want boom", err)
@@ -361,5 +361,33 @@ func TestStopRunControlUsesJailStop(t *testing.T) {
 	}
 	if jails.execCalls != 0 {
 		t.Errorf("exec calls = %d, want 0", jails.execCalls)
+	}
+}
+
+func TestStopReleasesNetwork(t *testing.T) {
+	record := stopJail("a1b2c3d4e5", "demo", jail.StateRunning)
+	service, _, _, _ := newStopFixture(record)
+	release := &fakeNetworkRelease{}
+	service.release = release
+
+	if _, err := service.Stop(context.Background(), "demo", StopOptions{}); err != nil {
+		t.Fatalf("Stop error: %v", err)
+	}
+	if release.calls != 1 || release.targets[0].ID != record.ID {
+		t.Errorf("release calls=%d targets=%+v", release.calls, release.targets)
+	}
+}
+
+func TestStopReportsReleaseFailure(t *testing.T) {
+	record := stopJail("a1b2c3d4e5", "demo", jail.StateRunning)
+	service, store, _, _ := newStopFixture(record)
+	boom := errors.New("release")
+	service.release = &fakeNetworkRelease{err: boom}
+
+	if _, err := service.Stop(context.Background(), "demo", StopOptions{}); !errors.Is(err, boom) {
+		t.Fatalf("Stop error = %v, want boom", err)
+	}
+	if store.jails.Jails[0].State != jail.StateRunning {
+		t.Errorf("state = %q, want running", store.jails.Jails[0].State)
 	}
 }

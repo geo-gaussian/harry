@@ -111,3 +111,42 @@ func TestPFUnavailable(t *testing.T) {
 		}
 	}
 }
+
+func TestRemoveRedirectsFlushesTheJailAnchor(t *testing.T) {
+	fake := runner.NewFake(runner.Response{})
+	adapter := NewPF(fake)
+
+	if err := adapter.RemoveRedirects(context.Background(), "a1b2c3d4e5"); err != nil {
+		t.Fatalf("RemoveRedirects error: %v", err)
+	}
+	calls := fake.Calls()
+	if len(calls) != 1 || calls[0].Name != DefaultPFCTLBinary ||
+		strings.Join(calls[0].Args, " ") != "-a harry-potter/a1b2c3d4e5 -F rules" {
+		t.Fatalf("calls = %+v", calls)
+	}
+}
+
+func TestRemoveRedirectsToleratesDisabledPF(t *testing.T) {
+	adapter := NewPF(runner.NewFake(runner.Response{ExitCode: 1, Stderr: []byte("pf not enabled")}))
+	if err := adapter.RemoveRedirects(context.Background(), "a1b2c3d4e5"); err != nil {
+		t.Fatalf("RemoveRedirects error: %v", err)
+	}
+}
+
+func TestRemoveRedirectsReportsFailures(t *testing.T) {
+	boom := errors.New("boom")
+	adapter := NewPF(runner.NewFake(runner.Response{Err: boom}))
+	if err := adapter.RemoveRedirects(context.Background(), "a1b2c3d4e5"); !errors.Is(err, boom) {
+		t.Fatalf("RemoveRedirects error = %v, want boom", err)
+	}
+
+	adapter = NewPF(runner.NewFake(runner.Response{ExitCode: 1, Stderr: []byte("syntax error")}))
+	if err := adapter.RemoveRedirects(context.Background(), "a1b2c3d4e5"); err == nil {
+		t.Fatal("RemoveRedirects returned no error")
+	}
+
+	adapter = NewPF(runner.NewFake())
+	if err := adapter.RemoveRedirects(context.Background(), "bad"); err == nil {
+		t.Fatal("RemoveRedirects accepted an invalid jail id")
+	}
+}
