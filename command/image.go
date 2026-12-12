@@ -45,10 +45,11 @@ var imageLoadCommand = &cobra.Command{
 }
 
 var imageListCommand = &cobra.Command{
-	Use:     "ls [OPTIONS] [REPOSITORY[:TAG]]",
+	Use:     "ls [OPTIONS]",
 	Aliases: []string{"list"},
 	Short:   "List images",
-	RunE:    notImplemented,
+	Args:    cobra.NoArgs,
+	RunE:    runImages,
 }
 
 var imagePruneCommand = &cobra.Command{
@@ -76,7 +77,7 @@ var imageRemoveCommand = &cobra.Command{
 	Aliases: []string{"remove"},
 	Short:   "Remove one or more images",
 	Args:    cobra.MinimumNArgs(1),
-	RunE:    notImplemented,
+	RunE:    runRmi,
 }
 
 var imageSaveCommand = &cobra.Command{

@@ -336,20 +336,24 @@ confirm the dataset and snapshots are gone.
 
 ### 🧪 Tests for User Story 7
 
-- [ ] T076 [P] [US7] Add image-listing tests in
+- [x] T076 [P] [US7] Add image-listing tests in
       `internal/lifecycle/images_test.go` (#59)
-- [ ] T077 [P] [US7] Add rmi tests for a referenced image, an unknown image and
+- [x] T077 [P] [US7] Add rmi tests for a referenced image, an unknown image and
       snapshot destruction in `internal/lifecycle/images_test.go` (#59)
 
 ### 🗑️ Implementation for User Story 7
 
-- [ ] T078 [P] [US7] Implement `hp images` in `internal/lifecycle/images.go`,
+- [x] T078 [P] [US7] Implement `hp images` in `internal/lifecycle/images.go`,
       citing `data-model.md` `Image.identity`, `Image.digest` and
       `Image.size_bytes` (#59)
-- [ ] T079 [P] [US7] Implement `hp rmi` with reference checks and snapshot
+- [x] T079 [P] [US7] Implement `hp rmi` with reference checks and snapshot
       destruction in `internal/lifecycle/images.go`, citing
       `data-model.md` `Image.dataset` (#59)
-- [ ] T080 [US7] Register `hp images` and `hp rmi` in `command/image.go` (#59)
+- [x] T080 [US7] Register `hp images` and `hp rmi` in `command/image.go` (#59)
+
+**Progress**: T076 to T080 are complete; `hp images` lists identity, short
+digest, size and age, and `hp rmi` refuses referenced images before destroying
+the dataset and its snapshots.
 
 **Checkpoint**: image hygiene works without touching a referenced image.
 

@@ -30,15 +30,19 @@ type fakeRunStore struct {
 	portsOnLoad   map[int]state.PortsFile
 	saveJailsAt   int
 	savePortsAt   int
+	saveImagesAt  int
 	saveJailsErr  error
 	savePortsErr  error
+	saveImagesErr error
 	jailsSaves    int
 	portsSaves    int
+	imagesSaves   int
 	appends       int
 	appendErr     error
 	events        []state.Event
 	savedJails    state.JailsFile
 	savedPorts    state.PortsFile
+	savedImages   state.ImagesFile
 }
 
 var _ state.Store = (*fakeRunStore)(nil)
@@ -85,7 +89,16 @@ func (f *fakeRunStore) LoadImages(context.Context) (state.ImagesFile, error) {
 	}, nil
 }
 
-func (f *fakeRunStore) SaveImages(context.Context, state.ImagesFile) error { return nil }
+func (f *fakeRunStore) SaveImages(_ context.Context, file state.ImagesFile) error {
+	f.imagesSaves++
+	if f.saveImagesErr != nil && (f.saveImagesAt == 0 || f.saveImagesAt == f.imagesSaves) {
+		return f.saveImagesErr
+	}
+	file.SchemaVersion = state.SchemaVersion
+	f.savedImages = file
+	f.images = file
+	return nil
+}
 
 func (f *fakeRunStore) LoadPorts(context.Context) (state.PortsFile, error) {
 	if err := f.loadPortsAt[f.lockCalls]; err != nil {
