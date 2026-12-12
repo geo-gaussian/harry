@@ -34,9 +34,11 @@ func resetRun(t *testing.T) {
 
 	oldFactory := runFactory
 	oldDevfs := devfsRulesetFactory
+	oldReconcile := reconcileFactory
 	t.Cleanup(func() {
 		runFactory = oldFactory
 		devfsRulesetFactory = oldDevfs
+		reconcileFactory = oldReconcile
 		for _, command := range []*cobra.Command{jailRunCommand, runCommand} {
 			command.Flags().VisitAll(func(flag *pflag.Flag) {
 				if flag.Changed {
@@ -48,6 +50,11 @@ func resetRun(t *testing.T) {
 			command.SetErr(nil)
 		}
 	})
+	reconcileFactory = func() (reconcileService, error) {
+		return &stubReconciler{}, nil
+	}
+	runCommand.SetOut(&bytes.Buffer{})
+	jailRunCommand.SetOut(&bytes.Buffer{})
 }
 
 func TestRunIsRegistered(t *testing.T) {

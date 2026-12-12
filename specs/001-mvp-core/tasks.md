@@ -376,9 +376,8 @@ back, and confirm `hp ps -a` never reports it as running.
 - [x] T086 [US8] Implement the jail-removed-outside-the-CLI correction in
       `internal/lifecycle/reconcile.go` (#20)
 
-**Progress**: T081, T084 and T086 are complete; reconciliation currently runs
-from `hp ps`. T082, T083 and T085 remain, and wiring the remaining state-reading
-commands is tracked by #20.
+**Progress**: T081, T084 and T086 are complete; reconciliation runs from `hp ps`,
+`hp run` and `hp pull`. T082, T083 and T085 remain.
 
 **Checkpoint**: SC-003 and SC-010 pass after a CLI restart and a reboot.
 

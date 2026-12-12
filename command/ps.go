@@ -4,15 +4,10 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/geo-gaussian/harry-potter/internal/config"
 	"github.com/geo-gaussian/harry-potter/internal/jail"
 	"github.com/geo-gaussian/harry-potter/internal/lifecycle"
-	"github.com/geo-gaussian/harry-potter/internal/runner"
-	"github.com/geo-gaussian/harry-potter/internal/state"
-	"github.com/geo-gaussian/harry-potter/internal/zfs"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
-	"github.com/spf13/viper"
 )
 
 // listService is the part of lifecycle.PS the command needs.
@@ -22,17 +17,10 @@ type listService interface {
 
 // listFactory is a seam so command tests never touch the host.
 var listFactory = func() (listService, error) {
-	cfg, err := config.Load(viper.GetViper())
+	reconciler, err := reconcileFactory()
 	if err != nil {
 		return nil, err
 	}
-
-	hostRunner := runner.New()
-	reconciler := lifecycle.NewReconciler(
-		jail.New(hostRunner),
-		zfs.New(hostRunner),
-		state.New(cfg.DataDir),
-	)
 	return lifecycle.NewPS(reconciler), nil
 }
 

@@ -41,8 +41,9 @@ tracked by T087.
 
 The root command reads and validates configuration on startup. The settings
 drive `host-setup`, `pull`, `run` and `ps`; the remaining commands do not yet use
-them. See [DEVELOPMENT.md](./DEVELOPMENT.md) for validation and platform
-limitations.
+them. `ps`, `run` and `pull` reconcile state with `jls` and `zfs list` before
+reading or acting. See [DEVELOPMENT.md](./DEVELOPMENT.md) for validation and
+platform limitations.
 
 ## 🗺️ Planned Architecture
 
