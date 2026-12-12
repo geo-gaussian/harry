@@ -84,7 +84,8 @@ var jailListCommand = &cobra.Command{
 	Use:     "ls [OPTIONS]",
 	Aliases: []string{"ps", "list"},
 	Short:   "List jails",
-	RunE:    notImplemented,
+	Args:    cobra.NoArgs,
+	RunE:    runList,
 }
 
 var jailPauseCommand = &cobra.Command{

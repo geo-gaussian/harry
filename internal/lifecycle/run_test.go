@@ -34,6 +34,9 @@ type fakeRunStore struct {
 	savePortsErr  error
 	jailsSaves    int
 	portsSaves    int
+	appends       int
+	appendErr     error
+	events        []state.Event
 	savedJails    state.JailsFile
 	savedPorts    state.PortsFile
 }
@@ -109,7 +112,14 @@ func (f *fakeRunStore) SavePorts(_ context.Context, file state.PortsFile) error 
 	return nil
 }
 
-func (f *fakeRunStore) AppendEvent(context.Context, state.Event) error { return nil }
+func (f *fakeRunStore) AppendEvent(_ context.Context, event state.Event) error {
+	f.appends++
+	if f.appendErr != nil {
+		return f.appendErr
+	}
+	f.events = append(f.events, event)
+	return nil
+}
 
 type fakeRunZFS struct {
 	cloneErr   error
@@ -120,6 +130,8 @@ type fakeRunZFS struct {
 	mountpoint string
 	clones     []string
 	destroyed  []string
+	datasets   []string
+	listErr    error
 }
 
 var _ zfs.Manager = (*fakeRunZFS)(nil)
@@ -153,9 +165,11 @@ func (f *fakeRunZFS) GetProperty(_ context.Context, _, key string) (string, erro
 
 func (f *fakeRunZFS) EnsureDataset(context.Context, string) (bool, error) { return false, nil }
 func (f *fakeRunZFS) Exists(context.Context, string) (bool, error)        { return false, nil }
-func (f *fakeRunZFS) List(context.Context) ([]string, error)              { return nil, nil }
-func (f *fakeRunZFS) Snapshot(context.Context, string, string) error      { return nil }
-func (f *fakeRunZFS) Rename(context.Context, string, string) error        { return nil }
+func (f *fakeRunZFS) List(context.Context) ([]string, error) {
+	return append([]string(nil), f.datasets...), f.listErr
+}
+func (f *fakeRunZFS) Snapshot(context.Context, string, string) error { return nil }
+func (f *fakeRunZFS) Rename(context.Context, string, string) error   { return nil }
 func (f *fakeRunZFS) SetProperty(context.Context, string, string, string) error {
 	return nil
 }

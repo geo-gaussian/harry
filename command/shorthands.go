@@ -94,7 +94,8 @@ var portCommand = &cobra.Command{
 var psCommand = &cobra.Command{
 	Use:   "ps [OPTIONS]",
 	Short: jailListCommand.Short,
-	RunE:  notImplemented,
+	Args:  cobra.NoArgs,
+	RunE:  runList,
 }
 
 var renameCommand = &cobra.Command{

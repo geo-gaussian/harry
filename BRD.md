@@ -15,7 +15,7 @@ the MVP draft, which was never an approved document either.
 The command scaffold's names, flags and data types express intent. They do not
 prove that a capability exists: most jail, image, network, volume, system and
 registry operations still return a not-implemented error, and only
-`host-setup`, base image `pull` and `run -d` are implemented so far. Do not
+`host-setup`, base image `pull`, `run -d` and `ps` are implemented so far. Do not
 treat this document, or the scaffold, as evidence of working behaviour.
 
 The **final goal** is a single Go binary that offers a Docker-like command-line

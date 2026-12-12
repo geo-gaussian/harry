@@ -210,19 +210,22 @@ confirm `hp exec` propagates exit code 7.
 
 ### 🧪 Tests for User Story 3
 
-- [ ] T049 [P] [US3] Add ps tests for running, stopped and partial jails in
+- [x] T049 [P] [US3] Add ps tests for running, stopped and partial jails in
       `internal/lifecycle/ps_test.go` (#23)
 - [ ] T050 [P] [US3] Add exec tests for exit-code propagation, stopped and
       unknown jails in `internal/lifecycle/exec_test.go` (#25)
 
 ### 🔎 Implementation for User Story 3
 
-- [ ] T051 [US3] Implement `ps` and `ps -a` rendering from reconciled state in
+- [x] T051 [US3] Implement `ps` and `ps -a` rendering from reconciled state in
       `internal/lifecycle/ps.go`, citing `data-model.md` `Jail.state` (#23)
 - [ ] T052 [US3] Implement `exec` through `jexec(8)` with stdio forwarding and
       exit-code propagation in `internal/lifecycle/exec.go` (#25)
 - [ ] T053 [US3] Register `hp ps` and `hp exec` in `command/jail.go`
       (#23, #25)
+
+**Progress**: T049 and T051 are complete. T053 is partly complete: `hp ps` is
+registered; `hp exec` remains.
 
 **Checkpoint**: `ps` reflects the host and `exec` preserves the status.
 
@@ -356,7 +359,7 @@ back, and confirm `hp ps -a` never reports it as running.
 
 ### 🧪 Tests for User Story 8
 
-- [ ] T081 [P] [US8] Add reconciliation tests for every state-table row in
+- [x] T081 [P] [US8] Add reconciliation tests for every state-table row in
       `internal/state/reconcile_test.go` (#20)
 - [ ] T082 [P] [US8] Add crash-recovery tests for `creating`, `partial` and
       `error` records in `internal/state/reconcile_test.go` (#29)
@@ -365,13 +368,17 @@ back, and confirm `hp ps -a` never reports it as running.
 
 ### 🔁 Implementation for User Story 8
 
-- [ ] T084 [US8] Implement partial-record detection and correction events in
-      `internal/state/reconcile.go`, citing the State Machine in
+- [x] T084 [US8] Implement partial-record detection and correction events in
+      `internal/lifecycle/reconcile.go`, citing the State Machine in
       `data-model.md` (#29)
 - [ ] T085 [US8] Implement the encoding-version rename migration in
       `internal/state/migrate.go`, following `contracts/encoding.md` (#18, #20)
-- [ ] T086 [US8] Implement the jail-removed-outside-the-CLI correction in
-      `internal/state/reconcile.go` (#20)
+- [x] T086 [US8] Implement the jail-removed-outside-the-CLI correction in
+      `internal/lifecycle/reconcile.go` (#20)
+
+**Progress**: T081, T084 and T086 are complete; reconciliation currently runs
+from `hp ps`. T082, T083 and T085 remain, and wiring the remaining state-reading
+commands is tracked by #20.
 
 **Checkpoint**: SC-003 and SC-010 pass after a CLI restart and a reboot.
 
