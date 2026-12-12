@@ -356,6 +356,11 @@ func runHostCommand(ctx context.Context, t *testing.T, h *harness, name string, 
 
 func writeQuickstartConfig(t *testing.T, h *harness, datasetRoot, dataDir, interfaceName, subnet string) string {
 	t.Helper()
+	return writeE2EConfig(t, h, datasetRoot, dataDir, interfaceName, subnet, "https://download.freebsd.org/releases")
+}
+
+func writeE2EConfig(t *testing.T, h *harness, datasetRoot, dataDir, interfaceName, subnet, mirror string) string {
+	t.Helper()
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	contents := fmt.Sprintf(`data_dir: %s
 log_dir: %s
@@ -372,8 +377,8 @@ stop:
   timeout_seconds: 10
 templates:
   dir: %s
-  mirror: https://download.freebsd.org/releases
-`, dataDir, filepath.Join(dataDir, "logs"), h.pool, datasetRoot, interfaceName, subnet, filepath.Join(dataDir, "templates"))
+  mirror: %s
+`, dataDir, filepath.Join(dataDir, "logs"), h.pool, datasetRoot, interfaceName, subnet, filepath.Join(dataDir, "templates"), mirror)
 	if err := os.WriteFile(path, []byte(contents), 0o600); err != nil {
 		t.Fatalf("writing %s: %v", path, err)
 	}
