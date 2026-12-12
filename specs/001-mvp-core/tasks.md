@@ -399,7 +399,7 @@ back, and confirm `hp ps -a` never reports it as running.
 - [x] T090 Wire the E2E suite into the `vmactions` CI job in
       `.github/workflows/builder.yaml`, invoking the harness script under
       `scripts/` (#40)
-- [ ] T091 [P] Refresh every golden fixture with a version stamp under
+- [x] T091 [P] Refresh every golden fixture with a version stamp under
       `testdata/` (#41)
 - [ ] T092 Run the coverage audit and close gaps in `Makefile` and the
       `internal/` packages (#42)
@@ -418,7 +418,10 @@ quickstart test drives `host-setup`, `pull`, `images`, `run`, `ps`, `exec`,
 state. T090 is complete; the E2E job runs `scripts/e2e.sh`, uploads the host
 version and per-attempt logs, and is a required check for `main`. T089 is
 complete; the failure suite injects pull, clone, start, exec, stop and destroy
-failures and asserts no orphaned dataset, jail, address or rule.
+failures and asserts no orphaned dataset, jail, address or rule. T091 is
+complete; the capture job recorded host, ZFS, pfctl and jls fixtures on
+14.5-RELEASE with PROVENANCE, and adapter tests replay the new jail and
+zfs-list fixtures.
 
 ## 🔗 Dependencies and Execution Order
 

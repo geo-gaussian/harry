@@ -35,7 +35,8 @@ captured=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
 host_dir=$output/host/$version
 network_dir=$output/network/$version
 zfs_dir=$output/zfs/$version
-mkdir -p "$host_dir" "$network_dir" "$zfs_dir"
+jail_dir=$output/jail/$version
+mkdir -p "$host_dir" "$network_dir" "$zfs_dir" "$jail_dir"
 
 freebsd-version -k >"$host_dir/freebsd-version-k.txt"
 freebsd-version -r >"$host_dir/freebsd-version-r.txt"
@@ -50,6 +51,21 @@ zfs list -H -p -o name >"$zfs_dir/zfs-list.txt"
 if ! zfs list harry-potter-capture-missing >/dev/null 2>"$zfs_dir/zfs-error-not-found.txt"; then
 	:
 fi
+
+jail_name=hp-fixture
+jail_root=$(mktemp -d /tmp/hp-fixture-jail.XXXXXX)
+mkdir -p "$jail_root/bin"
+cp /rescue/sh "$jail_root/bin/sh"
+cleanup_jail() {
+	jail -r "$jail_name" 2>/dev/null || true
+	rm -rf "$jail_root"
+}
+trap cleanup_jail EXIT INT TERM
+jail -c name="$jail_name" path="$jail_root" host.hostname="$jail_name" \
+	ip4=disable exec.start="/bin/sh -c 'exit 0'" persist
+jls --libxo=json >"$jail_dir/jls.json"
+cleanup_jail
+trap - EXIT INT TERM
 
 write_provenance() {
 	directory=$1
@@ -84,5 +100,8 @@ write_provenance "$network_dir" "🧾 Network Fixtures" \
 write_provenance "$zfs_dir" "🧾 ZFS Fixtures" \
 	'`zfs-list.txt` | `zfs list -H -p -o name`' \
 	'`zfs-error-not-found.txt` | `zfs list harry-potter-capture-missing` stderr'
+
+write_provenance "$jail_dir" "🧾 Jail Fixtures" \
+	'`jls.json` | `jls --libxo=json` with a minimal persistent jail'
 
 printf 'Captured fixtures under %s\n' "$output"

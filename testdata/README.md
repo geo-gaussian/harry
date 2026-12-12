@@ -8,7 +8,7 @@ are captured from a real FreeBSD host, never generated during `go test`.
 ```text
 testdata/
 ├── host/
-│   ├── 14.5-RELEASE-p5/      # version-probe output from the pinned release
+│   ├── 14.5-RELEASE/         # version-probe output from the pinned release
 │   └── synthetic/            # crafted version-probe cases
 ├── image/
 │   └── 14.5-RELEASE/
@@ -16,15 +16,15 @@ testdata/
 │       ├── amd64/base-subset.tar  # real entries replayed by the extractor
 │       └── arm64/MANIFEST
 ├── zfs/
-│   └── 14.5-RELEASE-p5/      # zfs -H -p create, list, snapshot, clone, destroy
+│   └── 14.5-RELEASE/         # zfs -H -p list and a not-found error
 ├── jail/
-│   └── 14.5-RELEASE-p5/      # jls --libxo json, jail -f, jexec
+│   └── 14.5-RELEASE/         # jls --libxo json from a minimal persistent jail
 └── network/
-    └── 14.5-RELEASE-p5/      # pfctl -sA, ifconfig lo1
+    └── 14.5-RELEASE/         # pfctl -sA with the test anchor loaded
 ```
 
 Each adapter owns one directory. The pinned-release directory is named after the
-exact `freebsd-version` output, for example `14.5-RELEASE-p5`. Synthetic cases
+exact `freebsd-version` output, for example `14.5-RELEASE`. Synthetic cases
 live under `<adapter>/synthetic/` and record the condition they simulate, such as
 a pending reboot or an unsupported release.
 
