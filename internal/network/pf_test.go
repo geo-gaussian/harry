@@ -285,6 +285,27 @@ func TestApplyRedirectsFlushesWhenThereAreNoRules(t *testing.T) {
 	}
 }
 
+func TestApplyRedirectsIsRepeatable(t *testing.T) {
+	fake := runner.NewFake(runner.Response{}, runner.Response{})
+	adapter := NewPF(fake).WithExternalInterface("em0")
+	redirects := []Redirect{{HostIP: "0.0.0.0", HostPort: 8080, JailIP: "10.0.0.2", JailPort: 80, Protocol: "tcp"}}
+
+	for i := 0; i < 2; i++ {
+		if _, err := adapter.ApplyRedirects(context.Background(), "a1b2c3d4e5", redirects); err != nil {
+			t.Fatalf("ApplyRedirects call %d error: %v", i+1, err)
+		}
+	}
+	calls := fake.Calls()
+	if len(calls) != 2 {
+		t.Fatalf("calls = %+v, want two", calls)
+	}
+	for _, call := range calls {
+		if strings.Join(call.Args, " ") != "-a harry-potter/a1b2c3d4e5 -f -" {
+			t.Errorf("call = %+v", call)
+		}
+	}
+}
+
 func TestApplyRedirectsRejectsAnInvalidJailOrInterface(t *testing.T) {
 	adapter := NewPF(runner.NewFake()).WithExternalInterface("em0")
 	if _, err := adapter.ApplyRedirects(context.Background(), "bad", []Redirect{{JailIP: "10.0.0.2", HostPort: 8080, JailPort: 80, Protocol: "tcp"}}); err == nil {
@@ -383,6 +404,20 @@ func TestRemoveRedirectsFlushesTheJailAnchor(t *testing.T) {
 	if len(calls) != 1 || calls[0].Name != DefaultPFCTLBinary ||
 		strings.Join(calls[0].Args, " ") != "-a harry-potter/a1b2c3d4e5 -F all" {
 		t.Fatalf("calls = %+v", calls)
+	}
+}
+
+func TestRemoveRedirectsIsRepeatable(t *testing.T) {
+	fake := runner.NewFake(runner.Response{}, runner.Response{})
+	adapter := NewPF(fake)
+
+	for i := 0; i < 2; i++ {
+		if err := adapter.RemoveRedirects(context.Background(), "a1b2c3d4e5"); err != nil {
+			t.Fatalf("RemoveRedirects call %d error: %v", i+1, err)
+		}
+	}
+	if len(fake.Calls()) != 2 {
+		t.Fatalf("calls = %+v, want two", fake.Calls())
 	}
 }
 
