@@ -120,8 +120,8 @@ nothing.
       `internal/zfs/adapter.go` (#11)
 - [x] T025 [P] [US1] Implement ZFS error classification with fixtures in
       `internal/zfs/errors.go` (#12)
-- [x] T026 [P] [US1] Implement anchor verification through
-      `pfctl -sA` in `internal/network/pf.go` (#33)
+- [x] T026 [P] [US1] Implement anchor verification, redirect listing and pf
+      error classification in `internal/network/pf.go` (#33)
 - [x] T027 [US1] Implement host-setup validation and dataset creation in
       `internal/host/setup.go`, citing `data-model.md` `schema_version` for the
       data directory (#10)

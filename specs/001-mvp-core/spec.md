@@ -737,7 +737,7 @@ FreeBSD 14.5 E2E job. The full phase exit is not claimed.
 | Entry-point runtime mode | Runs the command, stops the jail when it exits and records the exit code; `ps -a` shows `exited (code)` | `--rm` |
 | Run-control runtime mode | Implemented: `/etc/rc` boots, `/etc/rc.shutdown` stops services and the stop timeout bounds the clean shutdown; E2E verifies a base service | — |
 | Interactive `run -i` and `exec -i` | Implemented: standard streams are inherited, `-t` requires a terminal and the exit code is propagated | Raw mode and window resizing deferred by R-8 |
-| Port publishing and `pf` redirects | Implemented: `-p` parsing, host-port allocation, per-jail `rdr` rules and release on `stop`/`rm` | External-interface and hardware reachability #43 |
+| Port publishing and `pf` redirects | Implemented: `-p` parsing, host-port allocation, per-jail `rdr` rules, listing inside the anchor and release on `stop`/`rm`; disabled pf, missing anchor and syntax errors are classified | External-interface and hardware reachability #43 |
 | Jail and ZFS adapter fixtures and error classes | `jls` and `zfs-list` fixtures are captured and replayed | ZFS mount/busy retry #11/#12; jail error classes #24 |
 | Pinned hardware exit run | Not run | #43 |
 

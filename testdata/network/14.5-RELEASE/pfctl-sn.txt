@@ -1,0 +1,1 @@
+rdr pass on lo0 inet proto tcp from any to 127.0.0.1 port = 8080 -> 10.0.0.2 port 80

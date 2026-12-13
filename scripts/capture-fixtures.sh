@@ -113,7 +113,7 @@ write_provenance "$host_dir" "🧾 Host Version Fixtures" \
 write_provenance "$network_dir" "🧾 Network Fixtures" \
 	'`pfctl-sa.txt` | `pfctl -sA` with the test anchor loaded' \
 	'`pfctl-sr.txt` | `pfctl -a harry-potter/fixture -sr`' \
-	'`pfctl-sn.txt` | `pfctl -a harry-potter/fixture/redirects -sn`'
+	'`pfctl-sn.txt` | `pfctl -P -a harry-potter/fixture/redirects -sn`'
 
 write_provenance "$zfs_dir" "🧾 ZFS Fixtures" \
 	'`zfs-list.txt` | `zfs list -H -p -o name`' \
