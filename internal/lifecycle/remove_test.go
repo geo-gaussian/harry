@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -153,6 +154,40 @@ func TestRemoveRetriesBusyDataset(t *testing.T) {
 	}
 	if calls != 3 {
 		t.Errorf("destroy calls = %d, want 3", calls)
+	}
+}
+
+func TestRemoveUsesBoundedExponentialBackoff(t *testing.T) {
+	record := removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
+	service, _, _, datasets := newRemoveFixture(record)
+	service.attempts = 5
+	service.delay = 100 * time.Millisecond
+	service.maxDelay = 250 * time.Millisecond
+
+	var delays []time.Duration
+	service.sleep = func(delay time.Duration) {
+		delays = append(delays, delay)
+	}
+	calls := 0
+	datasets.destroyFunc = func(context.Context, string, bool) error {
+		calls++
+		if calls < 5 {
+			return zfs.ErrBusy
+		}
+		return nil
+	}
+
+	if _, err := service.Remove(context.Background(), "demo"); err != nil {
+		t.Fatalf("Remove error: %v", err)
+	}
+	want := []time.Duration{
+		100 * time.Millisecond,
+		200 * time.Millisecond,
+		250 * time.Millisecond,
+		250 * time.Millisecond,
+	}
+	if !reflect.DeepEqual(delays, want) {
+		t.Errorf("backoff delays = %v, want %v", delays, want)
 	}
 }
 

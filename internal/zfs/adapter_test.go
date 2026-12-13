@@ -319,3 +319,40 @@ func TestRunReportsAnExecutionError(t *testing.T) {
 		t.Fatalf("List error = %v, want %v", err, boom)
 	}
 }
+
+func TestRunErrorsIncludeTheOperationAndDataset(t *testing.T) {
+	cases := map[string]error{
+		"not-found.txt":       ErrNotFound,
+		"no-such-dataset.txt": ErrNotFound,
+		"busy.txt":            ErrBusy,
+		"exists.txt":          ErrExists,
+		"permission.txt":      ErrPermission,
+	}
+	for name, want := range cases {
+		t.Run(name, func(t *testing.T) {
+			stderr := fixture(t, name)
+			fake := runner.NewFake(runner.Response{ExitCode: 1, Stderr: stderr})
+			_, err := New(fake).run(context.Background(), "destroy", "-r", "tank/clone")
+			if !errors.Is(err, want) {
+				t.Fatalf("run error = %v, want %v", err, want)
+			}
+			for _, text := range []string{"destroy -r tank/clone", strings.TrimSpace(string(stderr))} {
+				if !strings.Contains(err.Error(), text) {
+					t.Errorf("run error %q does not contain %q", err, text)
+				}
+			}
+		})
+	}
+
+	stderr := fixture(t, "unexpected.txt")
+	fake := runner.NewFake(runner.Response{ExitCode: 1, Stderr: stderr})
+	_, err := New(fake).run(context.Background(), "destroy", "-r", "tank/clone")
+	if err == nil {
+		t.Fatal("run returned no error")
+	}
+	for _, text := range []string{"destroy -r tank/clone", "I/O error"} {
+		if !strings.Contains(err.Error(), text) {
+			t.Errorf("run error %q does not contain %q", err, text)
+		}
+	}
+}
