@@ -18,7 +18,8 @@ testdata/
 ├── zfs/
 │   └── 14.5-RELEASE/         # zfs -H -p list and a not-found error
 ├── jail/
-│   └── 14.5-RELEASE/         # jls --libxo json from a minimal persistent jail
+│   ├── 14.5-RELEASE/         # jls output and jail error messages
+│   └── synthetic/            # crafted privilege error
 └── network/
     └── 14.5-RELEASE/         # pfctl listings, error messages and exit statuses
 ```
@@ -30,9 +31,9 @@ a pending reboot or an unsupported release.
 
 Name each file after the command and the output shape, for example
 `zfs-list.txt`, `jls.json` or `pfctl-sa.txt`. Keep one file per recorded output
-so a changed command produces a reviewable diff. A `pfctl` error capture pairs
-the stderr file (`pfctl-syntax-error.txt`) with an `.exit` file recording the
-command's status.
+so a changed command produces a reviewable diff. An error capture pairs the
+stderr file (`pfctl-syntax-error.txt`, `jls-missing.txt`) with an `.exit` file
+recording the command's status.
 
 ## 🧾 Provenance
 

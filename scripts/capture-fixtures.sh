@@ -93,6 +93,25 @@ trap cleanup_jail EXIT INT TERM
 jail -c name="$jail_name" path="$jail_root" host.hostname="$jail_name" \
 	ip4=disable exec.start="/bin/sh -c 'exit 0'" persist
 jls --libxo=json >"$jail_dir/jls.json"
+
+status=0
+/usr/sbin/jail -c name="$jail_name" path="$jail_root" host.hostname="$jail_name" \
+	ip4=disable exec.start="/bin/sh -c 'exit 0'" persist \
+	>/dev/null 2>"$jail_dir/jail-exists.txt" || status=$?
+printf '%s\n' "$status" >"$jail_dir/jail-exists.exit"
+
+status=0
+/usr/sbin/jls --libxo=json -j hp-missing >/dev/null 2>"$jail_dir/jls-missing.txt" || status=$?
+printf '%s\n' "$status" >"$jail_dir/jls-missing.exit"
+
+status=0
+/usr/sbin/jail -r hp-missing >/dev/null 2>"$jail_dir/jail-remove-missing.txt" || status=$?
+printf '%s\n' "$status" >"$jail_dir/jail-remove-missing.exit"
+
+status=0
+/usr/sbin/jexec hp-missing /bin/sh -c 'exit 0' >/dev/null 2>"$jail_dir/jexec-missing.txt" || status=$?
+printf '%s\n' "$status" >"$jail_dir/jexec-missing.exit"
+
 cleanup_jail
 trap - EXIT INT TERM
 
@@ -141,6 +160,14 @@ write_provenance "$zfs_dir" "🧾 ZFS Fixtures" \
 	'`zfs-error-not-found.txt` | `zfs list harry-potter-capture-missing` stderr'
 
 write_provenance "$jail_dir" "🧾 Jail Fixtures" \
-	'`jls.json` | `jls --libxo=json` with a minimal persistent jail'
+	'`jls.json` | `jls --libxo=json` with a minimal persistent jail' \
+	'`jail-exists.txt` | `jail -c` reusing the running jail name' \
+	'`jail-exists.exit` | exit status of the duplicate-name create' \
+	'`jls-missing.txt` | `jls --libxo=json -j hp-missing` stderr' \
+	'`jls-missing.exit` | exit status of the missing-JID lookup' \
+	'`jail-remove-missing.txt` | `jail -r hp-missing` stderr' \
+	'`jail-remove-missing.exit` | exit status of the missing-jail removal' \
+	'`jexec-missing.txt` | `jexec hp-missing /bin/sh -c "exit 0"` stderr' \
+	'`jexec-missing.exit` | exit status of the missing-jail exec'
 
 printf 'Captured fixtures under %s\n' "$output"

@@ -120,9 +120,29 @@ func TestStartReportsJailFailures(t *testing.T) {
 		name     string
 		response runner.Response
 		want     error
+		wantText string
 	}{
 		{name: "runner", response: runner.Response{Err: boom}, want: boom},
-		{name: "exit", response: runner.Response{ExitCode: 1, Stderr: []byte("bad config")}},
+		{
+			name: "exists",
+			response: runner.Response{
+				ExitCode: capturedExitCode(t, "jail-exists.exit"),
+				Stderr:   capturedFixture(t, "jail-exists.txt"),
+			},
+			want:     ErrExists,
+			wantText: "already exists",
+		},
+		{
+			name:     "permission",
+			response: runner.Response{ExitCode: 1, Stderr: syntheticFixture(t, "permission-denied.txt")},
+			want:     ErrPermission,
+			wantText: "Operation not permitted",
+		},
+		{
+			name:     "generic",
+			response: runner.Response{ExitCode: 1, Stderr: []byte("bad config")},
+			wantText: "bad config",
+		},
 	}
 
 	for _, testCase := range cases {
@@ -136,8 +156,8 @@ func TestStartReportsJailFailures(t *testing.T) {
 			if testCase.want != nil && !errors.Is(err, testCase.want) {
 				t.Fatalf("Start error = %v, want %v", err, testCase.want)
 			}
-			if testCase.name == "exit" && !strings.Contains(err.Error(), "bad config") {
-				t.Errorf("Start error = %v, want the stderr", err)
+			if testCase.wantText != "" && !strings.Contains(err.Error(), testCase.wantText) {
+				t.Errorf("Start error = %v, want %q", err, testCase.wantText)
 			}
 			if len(fake.Calls()) != 1 {
 				t.Errorf("calls = %d, want only jail", len(fake.Calls()))
@@ -152,10 +172,17 @@ func TestStartReportsJLSFailures(t *testing.T) {
 	cases := []struct {
 		name     string
 		response runner.Response
-		want     string
+		want     error
+		wantText string
 	}{
-		{name: "runner", response: runner.Response{Err: boom}, want: "boom"},
-		{name: "exit", response: runner.Response{ExitCode: 1, Stderr: []byte("no jail")}, want: "no jail"},
+		{name: "runner", response: runner.Response{Err: boom}, want: boom},
+		{name: "generic", response: runner.Response{ExitCode: 1, Stderr: []byte("no jail")}, wantText: "no jail"},
+		{
+			name:     "permission",
+			response: runner.Response{ExitCode: 1, Stderr: syntheticFixture(t, "permission-denied.txt")},
+			want:     ErrPermission,
+			wantText: "Operation not permitted",
+		},
 		{name: "bad json", response: runner.Response{Stdout: []byte("{")}},
 		{name: "version", response: runner.Response{Stdout: []byte(`{"__version":"3","jail-information":{"jail":[]}}`)}},
 		{
@@ -165,7 +192,11 @@ func TestStartReportsJLSFailures(t *testing.T) {
 				jlsEntryJSON(2, "demo", params.Path, "10.0.0.2"),
 			))},
 		},
-		{name: "zero jid", response: runner.Response{Stdout: []byte(jlsJSON(jlsEntryJSON(0, "demo", params.Path, "10.0.0.2")))}, want: "invalid JID"},
+		{
+			name:     "zero jid",
+			response: runner.Response{Stdout: []byte(jlsJSON(jlsEntryJSON(0, "demo", params.Path, "10.0.0.2")))},
+			wantText: "invalid JID",
+		},
 	}
 
 	for _, testCase := range cases {
@@ -176,8 +207,11 @@ func TestStartReportsJLSFailures(t *testing.T) {
 			if err == nil {
 				t.Fatal("Start returned no error")
 			}
-			if testCase.want != "" && !strings.Contains(err.Error(), testCase.want) {
-				t.Errorf("Start error = %v, want %q", err, testCase.want)
+			if testCase.want != nil && !errors.Is(err, testCase.want) {
+				t.Fatalf("Start error = %v, want %v", err, testCase.want)
+			}
+			if testCase.wantText != "" && !strings.Contains(err.Error(), testCase.wantText) {
+				t.Errorf("Start error = %v, want %q", err, testCase.wantText)
 			}
 		})
 	}
@@ -202,7 +236,10 @@ func TestStartAcceptsAJailNotFoundByJLS(t *testing.T) {
 	params := validJailParams(t)
 	fake := runner.NewFake(
 		runner.Response{},
-		runner.Response{ExitCode: 1, Stderr: []byte(`jls: jail "demo" not found`)},
+		runner.Response{
+			ExitCode: capturedExitCode(t, "jls-missing.exit"),
+			Stderr:   capturedFixture(t, "jls-missing.txt"),
+		},
 	)
 	jid, err := New(fake).Start(context.Background(), params)
 	if err != nil {
@@ -241,9 +278,16 @@ func TestListReportsFailures(t *testing.T) {
 		name     string
 		response runner.Response
 		want     error
+		wantText string
 	}{
 		{name: "runner", response: runner.Response{Err: boom}, want: boom},
-		{name: "exit", response: runner.Response{ExitCode: 1, Stderr: []byte("jls failed")}},
+		{name: "generic", response: runner.Response{ExitCode: 1, Stderr: []byte("jls failed")}, wantText: "jls failed"},
+		{
+			name:     "permission",
+			response: runner.Response{ExitCode: 1, Stderr: syntheticFixture(t, "permission-denied.txt")},
+			want:     ErrPermission,
+			wantText: "Operation not permitted",
+		},
 		{name: "bad json", response: runner.Response{Stdout: []byte("{")}},
 		{name: "version", response: runner.Response{Stdout: []byte(`{"__version":"1","jail-information":{"jail":[]}}`)}},
 	}
@@ -251,8 +295,15 @@ func TestListReportsFailures(t *testing.T) {
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			adapter := New(runner.NewFake(testCase.response))
-			if _, err := adapter.List(context.Background()); err == nil {
+			_, err := adapter.List(context.Background())
+			if err == nil {
 				t.Fatal("List returned no error")
+			}
+			if testCase.want != nil && !errors.Is(err, testCase.want) {
+				t.Fatalf("List error = %v, want %v", err, testCase.want)
+			}
+			if testCase.wantText != "" && !strings.Contains(err.Error(), testCase.wantText) {
+				t.Errorf("List error = %v, want %q", err, testCase.wantText)
 			}
 		})
 	}
@@ -301,6 +352,19 @@ func TestExecRejectsInvalidParameters(t *testing.T) {
 	}
 }
 
+func TestExecReportsRunnerFailures(t *testing.T) {
+	boom := errors.New("boom")
+	adapter := New(runner.NewFake(runner.Response{Err: boom}))
+
+	_, err := adapter.Exec(context.Background(), "demo", []string{"/bin/sh"}, false)
+	if !errors.Is(err, boom) {
+		t.Fatalf("Exec error = %v, want %v", err, boom)
+	}
+	if !strings.Contains(err.Error(), "executing in jail demo") {
+		t.Errorf("Exec error = %v, want the jail context", err)
+	}
+}
+
 type blockingRunner struct{}
 
 func (blockingRunner) Run(ctx context.Context, _ string, _ ...string) (runner.Result, error) {
@@ -336,38 +400,76 @@ func TestStopHonoursTheTimeout(t *testing.T) {
 
 func TestStopAndRemove(t *testing.T) {
 	boom := errors.New("boom")
-	for _, method := range []string{"stop", "remove"} {
-		t.Run(method, func(t *testing.T) {
-			fake := runner.NewFake(runner.Response{}, runner.Response{ExitCode: 1, Stderr: []byte("missing")})
-			adapter := New(fake)
+	cases := []struct {
+		name     string
+		method   string
+		response runner.Response
+		want     error
+		wantText string
+	}{
+		{name: "stop success", method: "stop", response: runner.Response{}},
+		{name: "remove success", method: "remove", response: runner.Response{}},
+		{
+			name:   "stop missing",
+			method: "stop",
+			response: runner.Response{
+				ExitCode: capturedExitCode(t, "jail-remove-missing.exit"),
+				Stderr:   capturedFixture(t, "jail-remove-missing.txt"),
+			},
+			want:     ErrNotFound,
+			wantText: "not found",
+		},
+		{
+			name:   "remove missing",
+			method: "remove",
+			response: runner.Response{
+				ExitCode: capturedExitCode(t, "jail-remove-missing.exit"),
+				Stderr:   capturedFixture(t, "jail-remove-missing.txt"),
+			},
+			want:     ErrNotFound,
+			wantText: "not found",
+		},
+		{
+			name:     "stop permission",
+			method:   "stop",
+			response: runner.Response{ExitCode: 1, Stderr: syntheticFixture(t, "permission-denied.txt")},
+			want:     ErrPermission,
+			wantText: "Operation not permitted",
+		},
+		{
+			name:     "remove permission",
+			method:   "remove",
+			response: runner.Response{ExitCode: 1, Stderr: syntheticFixture(t, "permission-denied.txt")},
+			want:     ErrPermission,
+			wantText: "Operation not permitted",
+		},
+		{name: "stop runner", method: "stop", response: runner.Response{Err: boom}, want: boom},
+		{name: "remove runner", method: "remove", response: runner.Response{Err: boom}, want: boom},
+	}
 
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			adapter := New(runner.NewFake(testCase.response))
 			var err error
-			if method == "stop" {
+			if testCase.method == "stop" {
 				err = adapter.Stop(context.Background(), "demo", "SIGTERM", time.Second)
 			} else {
 				err = adapter.Remove(context.Background(), "demo")
 			}
-			if err != nil {
-				t.Fatalf("%s error: %v", method, err)
+			if testCase.want == nil && testCase.wantText == "" {
+				if err != nil {
+					t.Fatalf("%s error: %v", testCase.method, err)
+				}
+				return
 			}
-
-			if method == "stop" {
-				err = adapter.Stop(context.Background(), "demo", "SIGTERM", time.Second)
-			} else {
-				err = adapter.Remove(context.Background(), "demo")
+			if err == nil {
+				t.Fatalf("%s returned no error", testCase.method)
 			}
-			if err == nil || !strings.Contains(err.Error(), "missing") {
-				t.Fatalf("%s error = %v, want the stderr", method, err)
+			if testCase.want != nil && !errors.Is(err, testCase.want) {
+				t.Fatalf("%s error = %v, want %v", testCase.method, err, testCase.want)
 			}
-
-			adapter = New(runner.NewFake(runner.Response{Err: boom}))
-			if method == "stop" {
-				err = adapter.Stop(context.Background(), "demo", "", 0)
-			} else {
-				err = adapter.Remove(context.Background(), "demo")
-			}
-			if !errors.Is(err, boom) {
-				t.Fatalf("%s error = %v, want %v", method, err, boom)
+			if testCase.wantText != "" && !strings.Contains(err.Error(), testCase.wantText) {
+				t.Errorf("%s error = %v, want %q", testCase.method, err, testCase.wantText)
 			}
 		})
 	}
