@@ -220,7 +220,7 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 	waitForJail(ctx, t, manager, "rc")
 	for _, command := range [][]string{
 		{"/usr/sbin/sysrc", "-f", "/etc/rc.conf", "cron_enable=YES"},
-		{"/usr/sbin/service", "cron", "start"},
+		{"/usr/sbin/service", "cron", "status"},
 	} {
 		result := runQuickstartCLI(ctx, t, cli, configPath, append([]string{"exec", "rc"}, command...)...)
 		requireQuickstartExit(t, result, "exec "+command[0])
@@ -503,7 +503,7 @@ func quickstartAddresses(t *testing.T, subnet string) (string, string) {
 
 func removeQuickstartJails(ctx context.Context, h *harness) {
 	manager := jail.New(h.host)
-	for _, name := range []string{"web", "demo"} {
+	for _, name := range []string{"web", "demo", "rc", "oneshot", "interactive"} {
 		_ = manager.Remove(ctx, name)
 	}
 }
