@@ -338,7 +338,11 @@ func pfSyntaxError(stderr string) bool {
 
 func pfAnchorMissing(stderr string) bool {
 	lowered := strings.ToLower(stderr)
-	return strings.Contains(lowered, "anchor") && strings.Contains(lowered, "not found")
+	if strings.Contains(lowered, "no such anchor") {
+		return true
+	}
+	return strings.Contains(lowered, "anchor") &&
+		(strings.Contains(lowered, "not found") || strings.Contains(lowered, "does not exist"))
 }
 
 func pfUnavailable(stderr string) bool {

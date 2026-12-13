@@ -607,6 +607,8 @@ func TestPFFailureClassifiesStderr(t *testing.T) {
 		{name: "disabled", stderr: "pf not enabled", want: ErrPFDisabled},
 		{name: "syntax", stderr: "syntax error", want: ErrPFSyntax},
 		{name: "anchor", stderr: "anchor 'harry-potter' not found", want: ErrAnchorMissing},
+		{name: "anchor absent", stderr: "anchor 'harry-potter' does not exist", want: ErrAnchorMissing},
+		{name: "no such anchor", stderr: "pfctl: no such anchor", want: ErrAnchorMissing},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
