@@ -47,6 +47,22 @@ uname -U >"$host_dir/uname-U.txt"
 
 pfctl -sA >"$network_dir/pfctl-sa.txt"
 
+fixture_anchor=${HP_FIXTURE_ANCHOR:-harry-potter/fixture}
+redirect_anchor=$fixture_anchor/redirects
+cleanup_anchor() {
+	pfctl -a "$redirect_anchor" -F all 2>/dev/null || true
+	pfctl -a "$fixture_anchor" -F all 2>/dev/null || true
+}
+trap cleanup_anchor EXIT INT TERM
+printf 'pass in quick on lo0 all\n' |
+	pfctl -a "$fixture_anchor" -f - >/dev/null
+pfctl -a "$fixture_anchor" -sr >"$network_dir/pfctl-sr.txt"
+printf 'rdr pass on lo0 inet proto tcp from any to 127.0.0.1 port 8080 -> 10.0.0.2 port 80\n' |
+	pfctl -a "$redirect_anchor" -f - >/dev/null
+pfctl -a "$redirect_anchor" -sn >"$network_dir/pfctl-sn.txt"
+cleanup_anchor
+trap - EXIT INT TERM
+
 zfs list -H -p -o name >"$zfs_dir/zfs-list.txt"
 if ! zfs list harry-potter-capture-missing >/dev/null 2>"$zfs_dir/zfs-error-not-found.txt"; then
 	:
@@ -95,7 +111,9 @@ write_provenance "$host_dir" "🧾 Host Version Fixtures" \
 	'`uname-U.txt` | `uname -U`'
 
 write_provenance "$network_dir" "🧾 Network Fixtures" \
-	'`pfctl-sa.txt` | `pfctl -sA` with the test anchor loaded'
+	'`pfctl-sa.txt` | `pfctl -sA` with the test anchor loaded' \
+	'`pfctl-sr.txt` | `pfctl -a harry-potter/fixture -sr`' \
+	'`pfctl-sn.txt` | `pfctl -a harry-potter/fixture/redirects -sn`'
 
 write_provenance "$zfs_dir" "🧾 ZFS Fixtures" \
 	'`zfs-list.txt` | `zfs list -H -p -o name`' \
