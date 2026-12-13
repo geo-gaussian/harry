@@ -89,8 +89,11 @@ func (r *Reconciler) Reconcile(ctx context.Context) ([]jail.Jail, error) {
 				return nil, err
 			}
 			if code != nil {
-				// The persisted jail has no entry-point process left.
-				_ = r.jails.Remove(ctx, record.Name)
+				// The persisted jail has no entry-point process left. Only
+				// remove it when the captured runtime identity still matches.
+				if jailPresent && record.JID != 0 && runtime.JID == record.JID {
+					_ = r.jails.Remove(ctx, record.Name)
+				}
 				next = jail.StateExited
 				record.ExitCode = code
 				changedState = true
