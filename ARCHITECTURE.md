@@ -27,7 +27,7 @@ error.
 | Durable state, reconciliation, root check and error boundary | Implemented |
 | Entry-point and run-control runtime modes | Entry-point records its exit status and `ps -a` reports `exited (code)`; run-control boots `/etc/rc`, shuts services down with `/etc/rc.shutdown` and is E2E-verified | `--rm` |
 | Interactive `run -i` and `exec -i` | Implemented: standard streams are inherited, `-t` requires a terminal and the exit code is propagated | Raw mode and window resizing deferred by R-8 |
-| Port publishing and `pf` redirects | Implemented for `run -p`; per-jail `rdr` rules are released on `stop`/`rm`; host-local reachability is E2E-verified | External-interface hardware check #43 |
+| Port publishing and `pf` redirects | Implemented for `run -p`; per-jail `rdr` rules are loaded, listed and released on `stop`/`rm`, and disabled pf, missing anchor and syntax errors are classified; host-local reachability is E2E-verified | External-interface hardware check #43 |
 | Crash recovery and partial-create tests | Implemented: creating/partial/error records and orphaned allocations are reconciled; crash-after-clone, crash-after-start and orphan-allocation E2E pass | — |
 | Jail and ZFS adapter fixtures and error classes | `jls` and `zfs-list` fixtures replay; #11/#12/#24 remain |
 | Phase 1 exit | Hardware run pending #43 |

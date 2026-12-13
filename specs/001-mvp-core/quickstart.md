@@ -147,8 +147,8 @@ curl -fsS http://127.0.0.1:8080/
 ```
 
 Expected: the connection succeeds within 5 seconds of `run` returning,
-`hp ps` shows `8080->80/tcp`, and `pfctl -a harry-potter/<id> -sr` shows the
-redirect while the main ruleset is unchanged (SC-004). The E2E quickstart
+`hp ps` shows `8080->80/tcp`, and `pfctl -P -a harry-potter/<id> -sn` shows
+the redirect while the main ruleset is unchanged (SC-004). The E2E quickstart
 asserts the host-local path; the external-interface path is exercised by the
 pinned hardware exit run (#43).
 

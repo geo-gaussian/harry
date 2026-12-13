@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/netip"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/geo-gaussian/harry-potter/internal/runner"
@@ -29,9 +30,14 @@ var (
 	ErrPFDisabled = errors.New("pf is not enabled")
 	// ErrAnchorMissing reports that the anchor is not part of the active ruleset.
 	ErrAnchorMissing = errors.New("pf anchor is not included")
+	// ErrPFSyntax reports that pf rejected the supplied rules.
+	ErrPFSyntax = errors.New("pf rejected the rules")
 )
 
-var jailIDPattern = regexp.MustCompile(`^[0-9a-f]{10}$`)
+var (
+	jailIDPattern   = regexp.MustCompile(`^[0-9a-f]{10}$`)
+	redirectPattern = regexp.MustCompile(`^rdr(?:\s+pass)?\s+on\s+(\S+)\s+inet\s+proto\s+(tcp|udp)\s+from\s+\S+\s+to\s+(\S+)\s+port\s+=?\s*(\d+)\s+->\s+(\S+)\s+port\s+=?\s*(\d+)(?:\s.*)?$`)
+)
 
 // PFAdapter verifies the harry-potter pf anchor and manages jail redirects.
 type PFAdapter struct {
@@ -70,11 +76,7 @@ func (a *PFAdapter) verifyFilterAnchor(ctx context.Context, anchor string) error
 		return fmt.Errorf("running pfctl -sA: %w", err)
 	}
 	if result.ExitCode != 0 {
-		stderr := strings.TrimSpace(string(result.Stderr))
-		if pfUnavailable(stderr) {
-			return fmt.Errorf("%w: %s", ErrPFDisabled, stderr)
-		}
-		return fmt.Errorf("pfctl -sA: %s", stderr)
+		return pfFailure("pfctl -sA", result.Stderr)
 	}
 
 	for _, line := range strings.Split(string(result.Stdout), "\n") {
@@ -96,11 +98,7 @@ func (a *PFAdapter) verifyRedirectAnchor(ctx context.Context, anchor string) err
 		return fmt.Errorf("running pfctl -sn: %w", err)
 	}
 	if result.ExitCode != 0 {
-		stderr := strings.TrimSpace(string(result.Stderr))
-		if pfUnavailable(stderr) {
-			return fmt.Errorf("%w: %s", ErrPFDisabled, stderr)
-		}
-		return fmt.Errorf("pfctl -sn: %s", stderr)
+		return pfFailure("pfctl -sn", result.Stderr)
 	}
 
 	for _, line := range strings.Split(string(result.Stdout), "\n") {
@@ -197,11 +195,7 @@ func (a *PFAdapter) ApplyRedirects(ctx context.Context, jailID string, redirects
 		return Report{}, fmt.Errorf("applying pf rules for %s: %w", jailID, err)
 	}
 	if result.ExitCode != 0 {
-		stderr := strings.TrimSpace(string(result.Stderr))
-		if pfUnavailable(stderr) {
-			return Report{}, fmt.Errorf("%w: %s", ErrPFDisabled, stderr)
-		}
-		return Report{}, fmt.Errorf("applying pf rules for %s: %s", jailID, stderr)
+		return Report{}, pfFailure("applying pf rules for "+jailID, result.Stderr)
 	}
 	return Report{Interface: a.externalInterface}, nil
 }
@@ -215,10 +209,10 @@ func (a *PFAdapter) PruneRedirects(ctx context.Context, keep map[string]bool) er
 	}
 	if result.ExitCode != 0 {
 		stderr := strings.TrimSpace(string(result.Stderr))
-		if pfUnavailable(stderr) || strings.Contains(strings.ToLower(stderr), "not found") {
+		if pfUnavailable(stderr) || pfAnchorMissing(stderr) {
 			return nil
 		}
-		return fmt.Errorf("listing pf anchors: %s", stderr)
+		return pfFailure("listing pf anchors", result.Stderr)
 	}
 
 	for _, line := range strings.Split(string(result.Stdout), "\n") {
@@ -246,12 +240,109 @@ func (a *PFAdapter) RemoveRedirects(ctx context.Context, jailID string) error {
 	}
 	if result.ExitCode != 0 {
 		stderr := strings.TrimSpace(string(result.Stderr))
-		if pfUnavailable(stderr) {
+		if pfUnavailable(stderr) || pfAnchorMissing(stderr) {
 			return nil
 		}
-		return fmt.Errorf("removing pf rules for %s: %s", jailID, stderr)
+		return pfFailure("removing pf rules for "+jailID, result.Stderr)
 	}
 	return nil
+}
+
+// ListRedirects reads the translation rules inside harry-potter/<jailID>.
+// pfctl -sn lists NAT and rdr rules; the filter rules that -sr shows are not
+// redirects. A missing anchor has no redirects, while a disabled pf is
+// reported so the operator can restore it.
+func (a *PFAdapter) ListRedirects(ctx context.Context, jailID string) ([]Redirect, error) {
+	if !jailIDPattern.MatchString(jailID) {
+		return nil, fmt.Errorf("pfctl: invalid jail id %q", jailID)
+	}
+	result, err := a.runner.Run(ctx, a.binary, "-P", "-a", DefaultAnchor+"/"+jailID, "-sn")
+	if err != nil {
+		return nil, fmt.Errorf("listing pf rules for %s: %w", jailID, err)
+	}
+	if result.ExitCode != 0 {
+		stderr := strings.TrimSpace(string(result.Stderr))
+		if pfAnchorMissing(stderr) {
+			return nil, nil
+		}
+		return nil, pfFailure("listing pf rules for "+jailID, result.Stderr)
+	}
+
+	redirects := make([]Redirect, 0)
+	for _, line := range strings.Split(string(result.Stdout), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || !strings.HasPrefix(line, "rdr") {
+			continue
+		}
+		redirect, err := parseRedirect(line)
+		if err != nil {
+			return nil, fmt.Errorf("listing pf rules for %s: %w", jailID, err)
+		}
+		redirects = append(redirects, redirect)
+	}
+	return redirects, nil
+}
+
+func parseRedirect(line string) (Redirect, error) {
+	match := redirectPattern.FindStringSubmatch(line)
+	if match == nil {
+		return Redirect{}, fmt.Errorf("unrecognised redirect rule %q", line)
+	}
+	hostIP := match[3]
+	if hostIP == "any" {
+		hostIP = "0.0.0.0"
+	}
+	hostPort, err := strconv.Atoi(match[4])
+	if err != nil {
+		return Redirect{}, fmt.Errorf("parsing host port in %q: %w", line, err)
+	}
+	jailPort, err := strconv.Atoi(match[6])
+	if err != nil {
+		return Redirect{}, fmt.Errorf("parsing jail port in %q: %w", line, err)
+	}
+	redirect := Redirect{
+		HostIP:   hostIP,
+		HostPort: hostPort,
+		JailIP:   match[5],
+		JailPort: jailPort,
+		Protocol: match[2],
+	}
+	if err := validateRedirect(redirect); err != nil {
+		return Redirect{}, fmt.Errorf("invalid redirect rule %q: %w", line, err)
+	}
+	return redirect, nil
+}
+
+// pfFailure classifies non-zero pfctl stderr into the classes callers act on.
+func pfFailure(operation string, stderr []byte) error {
+	text := strings.TrimSpace(string(stderr))
+	switch {
+	case pfUnavailable(text):
+		return fmt.Errorf("%w: %s", ErrPFDisabled, text)
+	case pfSyntaxError(text):
+		return fmt.Errorf("%w: %s", ErrPFSyntax, text)
+	case pfAnchorMissing(text):
+		return fmt.Errorf("%w: %s", ErrAnchorMissing, text)
+	case text == "":
+		return fmt.Errorf("%s: pfctl failed", operation)
+	default:
+		return fmt.Errorf("%s: %s", operation, text)
+	}
+}
+
+func pfSyntaxError(stderr string) bool {
+	lowered := strings.ToLower(stderr)
+	return strings.Contains(lowered, "syntax error") ||
+		strings.Contains(lowered, "parse error")
+}
+
+func pfAnchorMissing(stderr string) bool {
+	lowered := strings.ToLower(stderr)
+	if strings.Contains(lowered, "no such anchor") {
+		return true
+	}
+	return strings.Contains(lowered, "anchor") &&
+		(strings.Contains(lowered, "not found") || strings.Contains(lowered, "does not exist"))
 }
 
 func pfUnavailable(stderr string) bool {

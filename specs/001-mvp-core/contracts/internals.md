@@ -150,8 +150,10 @@ type Manager interface {
 ```
 
 Rules are loaded only into `harry-potter/<jail-id>` through
-`pfctl -a ... -f -` (R-5) and removed with `-F all`. The adapter never runs
-`pfctl -f`, `pfctl -F` or edits `/etc/pf.conf`.
+`pfctl -a ... -f -` (R-5), listed with `pfctl -P -a ... -sn`, and removed with
+`-F all`. The adapter never runs `pfctl -f`, `pfctl -F` or edits
+`/etc/pf.conf`. Non-zero `pfctl` stderr is classified as `ErrPFDisabled`,
+`ErrAnchorMissing` or `ErrPFSyntax`; a missing sub-anchor has no rules.
 
 ## 🧠 `internal/state`
 
