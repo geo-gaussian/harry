@@ -125,6 +125,7 @@ func RenderConfig(params Params) ([]byte, error) {
 	fmt.Fprintf(&config, "\tpath = %s;\n", quote(params.Path))
 	fmt.Fprintf(&config, "\tip4.addr = %s;\n", quote(address.String()))
 	fmt.Fprintf(&config, "\tdevfs_ruleset = %s;\n", quote(params.DevfsRuleset))
+	config.WriteString("\tmount.devfs;\n")
 	config.WriteString("\tpersist;\n")
 	for _, parameter := range allow {
 		fmt.Fprintf(&config, "\tallow.%s = true;\n", parameter)

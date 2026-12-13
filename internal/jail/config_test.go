@@ -39,6 +39,7 @@ func TestRenderConfigRunControl(t *testing.T) {
 		"\tpath = \"/zroot/azkaban/jails/a1b2c3d4e5\";\n" +
 		"\tip4.addr = \"10.0.0.2\";\n" +
 		"\tdevfs_ruleset = \"10\";\n" +
+		"\tmount.devfs;\n" +
 		"\tpersist;\n" +
 		"\texec.start = \"/bin/sh /etc/rc\";\n" +
 		"\texec.stop = \"/bin/sh /etc/rc.shutdown\";\n" +
@@ -64,6 +65,7 @@ func TestRenderConfigEntryPoint(t *testing.T) {
 		"\tpath = \"/zroot/azkaban/jails/a1b2c3d4e5\";\n" +
 		"\tip4.addr = \"10.0.0.2\";\n" +
 		"\tdevfs_ruleset = \"10\";\n" +
+		"\tmount.devfs;\n" +
 		"\tpersist;\n" +
 		"\tallow.mount.devfs = true;\n" +
 		"\tallow.raw_sockets = true;\n" +

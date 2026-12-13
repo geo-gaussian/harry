@@ -216,6 +216,7 @@ demo {
     path = "/zroot/azkaban/jails/a1b2c3d4e5";
     ip4.addr = "10.0.0.2";
     devfs_ruleset = "4";
+    mount.devfs;
     exec.start = "/bin/sh -c '... ; echo $? > /.harry-potter-exit'";
     exec.stop = "/bin/sh /etc/rc.shutdown";
 }

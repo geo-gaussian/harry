@@ -196,10 +196,14 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 	for _, record := range webJails.Jails {
 		if record.ID == webID {
 			webAddress = record.Address
+			t.Logf("web record ports: %+v", record.Ports)
 		}
 	}
 	if webAddress == "" {
 		t.Fatalf("web jail %s has no recorded address", webID)
+	}
+	if portsFile, err := state.New(dataDir).LoadPorts(ctx); err == nil {
+		t.Logf("port allocations: %+v", portsFile.Ports)
 	}
 	waitForPublishedPort(ctx, t, h, hostPort, "web", webID, webAddress)
 
@@ -451,10 +455,14 @@ func waitForPublishedPort(ctx context.Context, t *testing.T, h *harness, port in
 
 func logPublishedPortDiagnostics(ctx context.Context, t *testing.T, h *harness, jailName, jailID, jailAddress string) {
 	t.Helper()
+	manual := "rdr pass on em0 inet proto tcp from any to any port 12345 -> " + jailAddress + " port 80\n"
+	result, err := h.host.RunInput(ctx, strings.NewReader(manual), "/sbin/pfctl", "-a", "harry-potter/manual", "-f", "-")
+	t.Logf("manual pf load: err=%v exit=%d stdout=%s stderr=%s", err, result.ExitCode, result.Stdout, result.Stderr)
 	commands := [][]string{
 		{"/usr/sbin/jls", "-v"},
 		{"/sbin/pfctl", "-sA"},
 		{"/sbin/pfctl", "-a", "harry-potter/" + jailID, "-sr"},
+		{"/sbin/pfctl", "-a", "harry-potter/manual", "-sr"},
 		{"/sbin/pfctl", "-sr"},
 		{"/sbin/ifconfig"},
 		{"/usr/bin/fetch", "-q", "-o", "-", "http://" + jailAddress + ":80/"},
