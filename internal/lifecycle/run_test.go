@@ -209,6 +209,7 @@ type fakeRunJail struct {
 	execAttached bool
 	execCalls    int
 	stopErr      error
+	stopFunc     func(context.Context, string, string, time.Duration) error
 	stopRef      string
 	stopSignal   string
 	stopTimeout  time.Duration
@@ -256,11 +257,14 @@ func (f *fakeRunJail) Exec(_ context.Context, ref string, command []string, atta
 	return f.execResult, f.execErr
 }
 
-func (f *fakeRunJail) Stop(_ context.Context, ref, signal string, timeout time.Duration) error {
+func (f *fakeRunJail) Stop(ctx context.Context, ref, signal string, timeout time.Duration) error {
 	f.stopCalls++
 	f.stopRef = ref
 	f.stopSignal = signal
 	f.stopTimeout = timeout
+	if f.stopFunc != nil {
+		return f.stopFunc(ctx, ref, signal, timeout)
+	}
 	return f.stopErr
 }
 

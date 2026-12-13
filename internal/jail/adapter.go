@@ -142,14 +142,22 @@ func (a *Adapter) Exec(ctx context.Context, ref string, command []string, attach
 	return a.runner.Run(ctx, a.jexecBinary, args...)
 }
 
-// Stop asks jail(8) to stop ref. Signal escalation and the timeout are applied
-// by the lifecycle stop service; the adapter performs the host operation.
-func (a *Adapter) Stop(ctx context.Context, ref string, _ string, _ time.Duration) error {
+// Stop asks jail(8) to stop ref. The timeout bounds the clean shutdown; the
+// lifecycle stop service applies signal escalation and records the state.
+func (a *Adapter) Stop(ctx context.Context, ref string, _ string, timeout time.Duration) error {
 	if ref == "" {
 		return fmt.Errorf("%w: stop needs a jail", ErrInvalidParams)
 	}
+	if timeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, timeout)
+		defer cancel()
+	}
 	result, err := a.runner.Run(ctx, a.jailBinary, "-r", ref)
 	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			return fmt.Errorf("stopping jail %s: timed out after %s: %w", ref, timeout, err)
+		}
 		return fmt.Errorf("stopping jail %s: %w", ref, err)
 	}
 	if result.ExitCode != 0 {

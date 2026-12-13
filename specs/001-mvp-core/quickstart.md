@@ -124,6 +124,20 @@ and the exit code is propagated. `-t` requires a terminal; for example,
 `hp exec -t shell /bin/true < /dev/null` fails with a clear error. Raw mode and
 window resizing are not added in Phase 1 (R-8).
 
+### 🧰 4c. Run a service host
+
+```sh
+hp run -d --name rc --runtime rc freebsd:14.5-RELEASE
+hp exec rc /bin/ps -ax
+hp stop rc
+hp rm rc
+```
+
+Expected: `/etc/rc` boots inside the jail and a base service such as `cron`
+is running; `stop` runs `/etc/rc.shutdown`, stops the service and removes the
+jail; `rm` leaves no dataset, address, port or `pf` residue. The configured stop
+timeout bounds the clean shutdown before the forced path.
+
 ### 🌐 5. Publish a port
 
 ```sh

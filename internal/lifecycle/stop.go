@@ -72,12 +72,18 @@ func (s *StopService) Stop(ctx context.Context, ref string, options StopOptions)
 	}
 
 	var stopErr error
+	remaining := timeout
 	if target.RuntimeMode == jail.RuntimeRunControl {
+		started := s.now()
 		stopErr = s.jails.Stop(ctx, target.Name, signal, timeout)
+		remaining = timeout - s.now().Sub(started)
+		if remaining < 0 {
+			remaining = 0
+		}
 	} else {
 		_, _ = s.jails.Exec(ctx, target.Name, []string{"/bin/kill", "-" + signalName(signal), "-1"}, false)
 	}
-	gone, err := s.waitGone(ctx, target.Name, timeout)
+	gone, err := s.waitGone(ctx, target.Name, remaining)
 	if err != nil {
 		return jail.Jail{}, err
 	}

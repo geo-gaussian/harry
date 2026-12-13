@@ -210,6 +210,31 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 	}
 	requireQuickstartOutput(t, execTTY.stderr, "requires a terminal")
 
+	// 4d. Run-control boots /etc/rc and shuts services down with /etc/rc.shutdown.
+	rc := runQuickstartCLI(ctx, t, cli, configPath, "run", "-d", "--name", "rc", "--runtime", "rc", "freebsd:14.5-RELEASE")
+	requireQuickstartExit(t, rc, "run-control run")
+	rcID := strings.TrimSpace(rc.stdout)
+	if !quickstartJailID.MatchString(rcID) {
+		t.Fatalf("run-control run printed %q, want a jail id", rcID)
+	}
+	waitForJail(ctx, t, manager, "rc")
+	for _, command := range [][]string{
+		{"/usr/sbin/sysrc", "-f", "/etc/rc.conf", "cron_enable=YES"},
+		{"/usr/sbin/service", "cron", "status"},
+	} {
+		result := runQuickstartCLI(ctx, t, cli, configPath, append([]string{"exec", "rc"}, command...)...)
+		requireQuickstartExit(t, result, "exec "+command[0])
+	}
+	rcProcesses := runHostCommand(ctx, t, h, "/usr/sbin/jexec", "rc", "/bin/ps", "-ax")
+	requireQuickstartOutput(t, rcProcesses, "cron")
+	psRC := runQuickstartCLI(ctx, t, cli, configPath, "ps")
+	requireQuickstartExit(t, psRC, "ps after run-control run")
+	requireQuickstartOutput(t, psRC.stdout, "rc", "running")
+	stopRC := runQuickstartCLI(ctx, t, cli, configPath, "stop", "rc")
+	requireQuickstartExit(t, stopRC, "run-control stop")
+	removeRC := runQuickstartCLI(ctx, t, cli, configPath, "rm", "rc")
+	requireQuickstartExit(t, removeRC, "run-control rm")
+
 	// 5. Publish a port and verify the service is reachable from the host.
 	mainRulesBefore := runHostCommand(ctx, t, h, "/sbin/pfctl", "-sr")
 	mainNatBefore := runHostCommand(ctx, t, h, "/sbin/pfctl", "-sn")
@@ -478,7 +503,7 @@ func quickstartAddresses(t *testing.T, subnet string) (string, string) {
 
 func removeQuickstartJails(ctx context.Context, h *harness) {
 	manager := jail.New(h.host)
-	for _, name := range []string{"web", "demo"} {
+	for _, name := range []string{"web", "demo", "rc", "oneshot", "interactive"} {
 		_ = manager.Remove(ctx, name)
 	}
 }
