@@ -11,13 +11,13 @@ that goal.
 The repository is a Go CLI with `hp host-setup`, `hp pull`, `hp run -d`,
 `hp ps`, `hp exec`, `hp stop`, `hp rm`, `hp images`, `hp rmi` and `run -p`
 implemented and unit-tested. The Phase 1 core lifecycle, entry-point exit
-detection, run-control service boot/shutdown, interactive stdio, image hygiene
-and host-local port publishing are exercised by the FreeBSD 14.5 E2E job.
-`--rm`, crash-recovery tests (#29), the external-interface hardware check,
-remaining adapter gaps (#11, #12, #24) and the pinned hardware exit run (#43)
-remain. Raw mode and window resizing are deferred by R-8. Most of the remaining
-jail, image-build, network, volume, system and registry surface still returns a
-not-implemented error.
+detection, run-control service boot/shutdown, interactive stdio, crash recovery,
+image hygiene and host-local port publishing are exercised by the FreeBSD 14.5
+E2E job. `--rm`, the external-interface hardware check, remaining adapter gaps
+(#11, #12, #24) and the pinned hardware exit run (#43) remain. Raw mode and
+window resizing are deferred by R-8. Most of the remaining jail, image-build,
+network, volume, system and registry surface still returns a not-implemented
+error.
 
 ### 🧭 Phase 1 As Built
 
@@ -28,7 +28,7 @@ not-implemented error.
 | Entry-point and run-control runtime modes | Entry-point records its exit status and `ps -a` reports `exited (code)`; run-control boots `/etc/rc`, shuts services down with `/etc/rc.shutdown` and is E2E-verified | `--rm` |
 | Interactive `run -i` and `exec -i` | Implemented: standard streams are inherited, `-t` requires a terminal and the exit code is propagated | Raw mode and window resizing deferred by R-8 |
 | Port publishing and `pf` redirects | Implemented for `run -p`; per-jail `rdr` rules are released on `stop`/`rm`; host-local reachability is E2E-verified | External-interface hardware check #43 |
-| Crash recovery and partial-create tests | Reconciler present; tests remain #29 |
+| Crash recovery and partial-create tests | Implemented: creating/partial/error records and orphaned allocations are reconciled; crash-after-clone, crash-after-start and orphan-allocation E2E pass | — |
 | Jail and ZFS adapter fixtures and error classes | `jls` and `zfs-list` fixtures replay; #11/#12/#24 remain |
 | Phase 1 exit | Hardware run pending #43 |
 

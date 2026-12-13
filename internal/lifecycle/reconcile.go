@@ -77,7 +77,12 @@ func (r *Reconciler) Reconcile(ctx context.Context) ([]jail.Jail, error) {
 		present[dataset] = true
 	}
 
-	changed := false
+	ports, err := r.store.LoadPorts(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("loading allocations: %w", err)
+	}
+
+	jailsChanged := false
 	events := make([]state.Event, 0)
 	for i := range records.Jails {
 		record := &records.Jails[i]
@@ -140,17 +145,59 @@ func (r *Reconciler) Reconcile(ctx context.Context) ([]jail.Jail, error) {
 				"to":   string(next),
 			},
 		})
-		changed = true
+		jailsChanged = true
 	}
 
-	if changed {
+	known := make(map[string]bool, len(records.Jails))
+	for _, record := range records.Jails {
+		known[record.ID] = true
+	}
+	orphanAddresses := 0
+	addresses := ports.Addresses[:0]
+	for _, allocation := range ports.Addresses {
+		if known[allocation.JailID] {
+			addresses = append(addresses, allocation)
+			continue
+		}
+		orphanAddresses++
+	}
+	ports.Addresses = addresses
+	orphanPorts := 0
+	allocations := ports.Ports[:0]
+	for _, allocation := range ports.Ports {
+		if known[allocation.JailID] {
+			allocations = append(allocations, allocation)
+			continue
+		}
+		orphanPorts++
+	}
+	ports.Ports = allocations
+	portsChanged := orphanAddresses > 0 || orphanPorts > 0
+	if portsChanged {
+		events = append(events, state.Event{
+			Action:  "state.reconcile",
+			Subject: "ports.json",
+			Outcome: state.OutcomeWarning,
+			Detail: map[string]any{
+				"orphaned_addresses": orphanAddresses,
+				"orphaned_ports":     orphanPorts,
+			},
+		})
+	}
+
+	if jailsChanged {
 		if err := r.store.SaveJails(ctx, records); err != nil {
 			return nil, fmt.Errorf("saving reconciled jails: %w", err)
 		}
-		for _, event := range events {
-			if err := r.store.AppendEvent(ctx, event); err != nil {
-				return nil, fmt.Errorf("recording reconciliation for %s: %w", event.Subject, err)
-			}
+	}
+	if portsChanged {
+		if err := r.store.SavePorts(ctx, ports); err != nil {
+			return nil, fmt.Errorf("saving reconciled allocations: %w", err)
+		}
+	}
+	for _, event := range events {
+		if err := r.store.AppendEvent(ctx, event); err != nil {
+			return nil, fmt.Errorf("recording reconciliation for %s: %w", event.Subject, err)
 		}
 	}
 	if r.redirects != nil {

@@ -12,11 +12,12 @@
 > mode boots `/etc/rc` and shuts services down with `/etc/rc.shutdown`, and is
 > E2E-verified. `--rm` remains a follow-up. Attached `run -i` and `exec -i`
 > inherit the host's standard streams, and `-t` requires a terminal; raw mode
-> and window resizing are deferred by R-8. Crash-recovery tests (#29) and the
-> remaining image-build, network, volume, system and registry operations are
-> deferred. Port publishing is E2E-verified on the host-local path; the external
-> path and the pinned hardware exit run are tracked by #43. The examples below
-> describe the intended interface; only the implemented commands work.
+> and window resizing are deferred by R-8. Crash recovery and partial-create
+> reconciliation are E2E-verified; the remaining image-build, network, volume,
+> system and registry operations are deferred. Port publishing is E2E-verified
+> on the host-local path; the external path and the pinned hardware exit run are
+> tracked by #43. The examples below describe the intended interface; only the
+> implemented commands work.
 > [BRD.md](./BRD.md) records the phased plan; the Phase 1 core covers
 > `host-setup`, `pull`, `run`, `ps`, `exec`, `stop`, `rm`, `images`, `rmi` and
 > `run -p`.

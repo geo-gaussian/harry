@@ -39,6 +39,82 @@ func runningRecord() jail.Jail {
 	}
 }
 
+func TestReconcilePrunesOrphanedAllocations(t *testing.T) {
+	reconciler, store, jails, datasets := newReconcileFixture(runningRecord())
+	jails.list = []jail.Runtime{{JID: 4, Name: "demo"}}
+	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
+	store.ports = state.PortsFile{
+		SchemaVersion: state.SchemaVersion,
+		Addresses: []state.AddressAllocation{
+			{Address: "10.0.0.2", JailID: "a1b2c3d4e5"},
+			{Address: "10.0.0.9", JailID: "ffffffffff"},
+		},
+		Ports: []state.PortAllocation{
+			{HostPort: 8080, JailID: "a1b2c3d4e5"},
+			{HostPort: 9090, JailID: "ffffffffff"},
+		},
+	}
+
+	if _, err := reconciler.Reconcile(context.Background()); err != nil {
+		t.Fatalf("Reconcile error: %v", err)
+	}
+	if len(store.ports.Addresses) != 1 || store.ports.Addresses[0].JailID != "a1b2c3d4e5" {
+		t.Errorf("addresses = %+v", store.ports.Addresses)
+	}
+	if len(store.ports.Ports) != 1 || store.ports.Ports[0].JailID != "a1b2c3d4e5" {
+		t.Errorf("ports = %+v", store.ports.Ports)
+	}
+	if store.jailsSaves != 0 || store.portsSaves != 1 || store.appends != 1 {
+		t.Errorf("saves=%d ports=%d appends=%d", store.jailsSaves, store.portsSaves, store.appends)
+	}
+	if store.events[0].Action != "state.reconcile" || store.events[0].Detail["orphaned_addresses"] != 1 ||
+		store.events[0].Detail["orphaned_ports"] != 1 {
+		t.Errorf("event = %+v", store.events[0])
+	}
+}
+
+func TestReconcileKeepsAllocationsForPartialRecords(t *testing.T) {
+	record := runningRecord()
+	record.State = jail.StatePartial
+	reconciler, store, _, _ := newReconcileFixture(record)
+	store.ports = state.PortsFile{
+		SchemaVersion: state.SchemaVersion,
+		Addresses:     []state.AddressAllocation{{Address: "10.0.0.2", JailID: record.ID}},
+		Ports:         []state.PortAllocation{{HostPort: 8080, JailID: record.ID}},
+	}
+
+	if _, err := reconciler.Reconcile(context.Background()); err != nil {
+		t.Fatalf("Reconcile error: %v", err)
+	}
+	if store.portsSaves != 0 || store.appends != 0 {
+		t.Errorf("ports saves=%d appends=%d, want none", store.portsSaves, store.appends)
+	}
+}
+
+func TestReconcileReportsAllocationLoadFailure(t *testing.T) {
+	reconciler, store, _, _ := newReconcileFixture(runningRecord())
+	boom := errors.New("ports load")
+	store.loadPortsAt = map[int]error{1: boom}
+
+	if _, err := reconciler.Reconcile(context.Background()); !errors.Is(err, boom) {
+		t.Fatalf("Reconcile error = %v, want boom", err)
+	}
+}
+
+func TestReconcileReportsAllocationSaveFailure(t *testing.T) {
+	reconciler, store, _, _ := newReconcileFixture(runningRecord())
+	store.ports = state.PortsFile{
+		SchemaVersion: state.SchemaVersion,
+		Addresses:     []state.AddressAllocation{{Address: "10.0.0.9", JailID: "ffffffffff"}},
+	}
+	boom := errors.New("ports save")
+	store.savePortsErr = boom
+
+	if _, err := reconciler.Reconcile(context.Background()); !errors.Is(err, boom) {
+		t.Fatalf("Reconcile error = %v, want boom", err)
+	}
+}
+
 func TestReconcileLeavesConsistentRunningRecordAlone(t *testing.T) {
 	reconciler, store, jails, datasets := newReconcileFixture(runningRecord())
 	jails.list = []jail.Runtime{{JID: 4, Name: "demo"}}
