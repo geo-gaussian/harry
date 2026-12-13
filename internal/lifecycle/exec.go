@@ -53,8 +53,8 @@ func (e *ExecService) Exec(ctx context.Context, ref string, command []string, at
 	if attached {
 		stop = holdInterrupts()
 	}
+	defer stop()
 	result, err := e.jails.Exec(ctx, target.Name, command, attached)
-	stop()
 	if err != nil {
 		return 0, err
 	}

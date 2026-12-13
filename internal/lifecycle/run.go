@@ -401,8 +401,8 @@ func (r *Runner) start(ctx context.Context, plan runPlan) (jail.Jail, error) {
 
 func (r *Runner) attach(ctx context.Context, plan runPlan, running jail.Jail) (jail.Jail, error) {
 	stop := holdInterrupts()
+	defer stop()
 	result, err := r.jails.Exec(ctx, running.Name, running.Command, true)
-	stop()
 	if err != nil {
 		return jail.Jail{}, r.rollback(ctx, plan, true, true, true,
 			fmt.Errorf("running the command: %w", err))
