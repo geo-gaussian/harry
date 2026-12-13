@@ -5,14 +5,16 @@
 **harry-potter** (`hp`, `harry`, `potter`) is a Go command-line tool for a FreeBSD jail manager. It aims to provide a unified interface for jail lifecycle, images, networks, volumes, and system monitoring.
 
 > **Status:** `hp host-setup`, `hp pull`, `hp run -d`, `hp ps`, `hp exec`,
-> `hp stop`, `hp rm`, `hp images` and `hp rmi` are implemented and unit-tested;
-> they have not yet been verified end to end on a FreeBSD host. Attached
-> `run -it`, interactive `exec -it`, ports and the remaining image-build,
-> network, volume, system and registry operations still return a not-implemented
-> error. The examples below describe the intended interface; only the
-> implemented commands work. [BRD.md](./BRD.md) records the phased plan; Phase 1
-> (MVP core) covers `host-setup`, `pull`, `run`, `ps`, `exec`, `stop`, `rm`,
-> `images` and `rmi`.
+> `hp stop`, `hp rm`, `hp images` and `hp rmi` are implemented, unit-tested and
+> exercised by the FreeBSD 14.5 E2E job. The `--runtime` flag selects the
+> entry-point or run-control jail configuration, but the full runtime-mode
+> acceptance coverage remains open (#30, #31). Attached `run -it`, interactive
+> `exec -it` (#32), port publishing (#34, #35), crash-recovery tests (#29) and
+> the remaining image-build, network, volume, system and registry operations are
+> deferred. The pinned hardware exit run is tracked by #43. The examples below
+> describe the intended interface; only the implemented commands work.
+> [BRD.md](./BRD.md) records the phased plan; the Phase 1 core covers
+> `host-setup`, `pull`, `run`, `ps`, `exec`, `stop`, `rm`, `images` and `rmi`.
 
 📚 Documentation and spike evidence: <https://geo-gaussian.github.io/harry-potter/>
 
@@ -51,7 +53,7 @@ support policy for the implemented commands.
 
 | Phase | Focus | Status |
 | --- | --- | --- |
-| **1 — MVP core** | `host-setup`, base image `pull`, `run`/`ps`/`exec`/`stop`/`rm`, `images`/`rmi`, dual runtime modes, `pf` port mapping, durable state. | In progress |
+| **1 — MVP core** | `host-setup`, base image `pull`, `run`/`ps`/`exec`/`stop`/`rm`, `images`/`rmi`, dual runtime modes, `pf` port mapping, durable state. | In progress — core lifecycle and image hygiene implemented; port mapping, interactive sessions and the hardware exit run pending |
 | **2 — Builds** | `init` Jailfile scaffolding, `Jailfile` parsing and content-addressable ZFS layer caching. | Planned |
 | **3 — Operational parity** | Remaining jail commands, logs, statistics, events, structured output, volumes, `rctl` limits, system inspection. | Planned |
 | **4 — Virtual networking** | `epair(4)`/`bridge(4)` networks and VNET jails. | Planned |
@@ -88,8 +90,8 @@ The binary is installed as `harry-potter`. Three symlinks pointing to the same b
 
 `hp host-setup`, `hp pull`, `hp run -d`, `hp ps`, `hp exec`, `hp stop`,
 `hp rm`, `hp images` and `hp rmi` work. Attached mode, interactive `exec -it`,
-logs and the remaining commands in these examples describe the intended
-interface, not working operations. Start with a prepared FreeBSD host.
+port publishing, logs and the remaining commands in these examples describe the
+intended interface, not working operations. Start with a prepared FreeBSD host.
 
 ```sh
 # Prepare the host: datasets, loopback interface, pf anchor (Phase 1)
