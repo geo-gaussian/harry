@@ -180,6 +180,7 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 
 	// 5. Publish a port and verify the service is reachable from the host.
 	mainRulesBefore := runHostCommand(ctx, t, h, "/sbin/pfctl", "-sr")
+	mainNatBefore := runHostCommand(ctx, t, h, "/sbin/pfctl", "-sn")
 	hostPort := 20000 + os.Getpid()%20000
 	web := runQuickstartCLI(ctx, t, cli, configPath, "run", "-d", "--name", "web", "-p", fmt.Sprintf("%d:80", hostPort), "freebsd:14.5-RELEASE", "/bin/sh", "-c", "while true; do printf 'HTTP/1.1 200 OK\\r\\nContent-Length: 2\\r\\nConnection: close\\r\\n\\r\\nok' | /usr/bin/nc -4 -l 80; done")
 	requireQuickstartExit(t, web, "run with -p")
@@ -211,21 +212,29 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 	requireQuickstartExit(t, psWeb, "ps with a published port")
 	requireQuickstartOutput(t, psWeb.stdout, "web", fmt.Sprintf("%d->80/tcp", hostPort))
 
-	webRules := runHostCommand(ctx, t, h, "/sbin/pfctl", "-a", "harry-potter/"+webID, "-sr")
+	webRules := runHostCommand(ctx, t, h, "/sbin/pfctl", "-a", "harry-potter/"+webID, "-sn")
 	requireQuickstartOutput(t, webRules,
-		fmt.Sprintf("port = %d", hostPort),
-		"-> "+webAddress+" port 80",
+		webAddress,
+		fmt.Sprintf("%d", hostPort),
+		"port 80",
 	)
+	mainNatAfter := runHostCommand(ctx, t, h, "/sbin/pfctl", "-sn")
 	mainRulesAfter := runHostCommand(ctx, t, h, "/sbin/pfctl", "-sr")
 	if mainRulesBefore != mainRulesAfter {
 		t.Fatalf("publishing changed the main ruleset:\nbefore:\n%s\nafter:\n%s", mainRulesBefore, mainRulesAfter)
+	}
+	if mainNatBefore != mainNatAfter {
+		t.Fatalf("publishing changed the main NAT ruleset:\nbefore:\n%s\nafter:\n%s", mainNatBefore, mainNatAfter)
 	}
 
 	stopWeb := runQuickstartCLI(ctx, t, cli, configPath, "stop", "web")
 	requireQuickstartExit(t, stopWeb, "stop web")
 	assertPublishedPortClosed(ctx, t, h, hostPort)
+	if rules := runHostCommand(ctx, t, h, "/sbin/pfctl", "-a", "harry-potter/"+webID, "-sn"); strings.TrimSpace(rules) != "" {
+		t.Fatalf("stopped jail anchor still has NAT rules:\n%s", rules)
+	}
 	if rules := runHostCommand(ctx, t, h, "/sbin/pfctl", "-a", "harry-potter/"+webID, "-sr"); strings.TrimSpace(rules) != "" {
-		t.Fatalf("stopped jail anchor still has rules:\n%s", rules)
+		t.Fatalf("stopped jail anchor still has filter rules:\n%s", rules)
 	}
 
 	removeWeb := runQuickstartCLI(ctx, t, cli, configPath, "rm", "web")
@@ -461,8 +470,10 @@ func logPublishedPortDiagnostics(ctx context.Context, t *testing.T, h *harness, 
 	commands := [][]string{
 		{"/usr/sbin/jls", "-v"},
 		{"/sbin/pfctl", "-sA"},
-		{"/sbin/pfctl", "-a", "harry-potter/" + jailID, "-sr"},
-		{"/sbin/pfctl", "-a", "harry-potter/manual", "-sr"},
+		{"/sbin/pfctl", "-a", "harry-potter", "-sA"},
+		{"/sbin/pfctl", "-a", "harry-potter/" + jailID, "-sn"},
+		{"/sbin/pfctl", "-a", "harry-potter/manual", "-sn"},
+		{"/sbin/pfctl", "-sn"},
 		{"/sbin/pfctl", "-sr"},
 		{"/sbin/ifconfig"},
 		{"/usr/bin/fetch", "-q", "-o", "-", "http://" + jailAddress + ":80/"},

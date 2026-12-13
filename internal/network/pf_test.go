@@ -266,14 +266,18 @@ func TestApplyRedirectsReportsFailures(t *testing.T) {
 
 func TestPruneRedirectsFlushesOnlyUnknownJailAnchors(t *testing.T) {
 	fake := runner.NewFake(
-		runner.Response{Stdout: []byte("harry-potter\nharry-potter/a1b2c3d4e5\nharry-potter/ffffffffff\nharry-potter/bad\nother\n")},
+		runner.Response{Stdout: []byte(`harry-potter/a1b2c3d4e5
+ffffffffff
+harry-potter/bad
+other
+`)},
 		runner.Response{},
 	)
 	if err := NewPF(fake).PruneRedirects(context.Background(), map[string]bool{"a1b2c3d4e5": true}); err != nil {
 		t.Fatalf("PruneRedirects error: %v", err)
 	}
 	calls := fake.Calls()
-	if len(calls) != 2 || strings.Join(calls[0].Args, " ") != "-sA" {
+	if len(calls) != 2 || strings.Join(calls[0].Args, " ") != "-a harry-potter -sA" {
 		t.Fatalf("calls = %+v", calls)
 	}
 	if strings.Join(calls[1].Args, " ") != "-a harry-potter/ffffffffff -F rules" {
@@ -283,6 +287,13 @@ func TestPruneRedirectsFlushesOnlyUnknownJailAnchors(t *testing.T) {
 
 func TestPruneRedirectsToleratesDisabledPF(t *testing.T) {
 	adapter := NewPF(runner.NewFake(runner.Response{ExitCode: 1, Stderr: []byte("pf not enabled")}))
+	if err := adapter.PruneRedirects(context.Background(), nil); err != nil {
+		t.Fatalf("PruneRedirects error: %v", err)
+	}
+}
+
+func TestPruneRedirectsToleratesAMissingAnchor(t *testing.T) {
+	adapter := NewPF(runner.NewFake(runner.Response{ExitCode: 1, Stderr: []byte("pfctl: anchor 'harry-potter' not found")}))
 	if err := adapter.PruneRedirects(context.Background(), nil); err != nil {
 		t.Fatalf("PruneRedirects error: %v", err)
 	}

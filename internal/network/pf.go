@@ -174,21 +174,21 @@ func (a *PFAdapter) ApplyRedirects(ctx context.Context, jailID string, redirects
 // PruneRedirects flushes every harry-potter/<jailID> sub-anchor whose jail is
 // not in keep. A disabled pf has no rules to prune.
 func (a *PFAdapter) PruneRedirects(ctx context.Context, keep map[string]bool) error {
-	result, err := a.runner.Run(ctx, a.binary, "-sA")
+	result, err := a.runner.Run(ctx, a.binary, "-a", DefaultAnchor, "-sA")
 	if err != nil {
 		return fmt.Errorf("listing pf anchors: %w", err)
 	}
 	if result.ExitCode != 0 {
 		stderr := strings.TrimSpace(string(result.Stderr))
-		if pfUnavailable(stderr) {
+		if pfUnavailable(stderr) || strings.Contains(strings.ToLower(stderr), "not found") {
 			return nil
 		}
 		return fmt.Errorf("listing pf anchors: %s", stderr)
 	}
 
 	for _, line := range strings.Split(string(result.Stdout), "\n") {
-		id, ok := strings.CutPrefix(strings.TrimSpace(line), DefaultAnchor+"/")
-		if !ok || !jailIDPattern.MatchString(id) || keep[id] {
+		id := strings.TrimPrefix(strings.TrimSpace(line), DefaultAnchor+"/")
+		if !jailIDPattern.MatchString(id) || keep[id] {
 			continue
 		}
 		if err := a.RemoveRedirects(ctx, id); err != nil {
