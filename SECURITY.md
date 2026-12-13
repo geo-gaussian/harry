@@ -22,6 +22,23 @@ data directory non-world-readable; and verify the kernel-versus-userland
 version check before relying on it. Phase 1 jails share the host network stack,
 so they are not isolated at layer 3; virtual network stacks arrive in Phase 4.
 
+## 🔑 Privilege and Error Boundary
+
+The root command checks privilege before running an implemented mutating
+command: `host-setup`, `pull`, `run`, `exec`, `stop`, `rm` and `rmi`, including
+their `image` and `jail` groups. A non-root invocation fails with an actionable
+message naming the command. Read-only commands (`ps`, `images` and `version`)
+remain usable without root.
+
+Configuration and command errors pass through a redaction boundary before they
+are printed. URL userinfo, secret query values and secret-like key/value pairs
+are replaced with `***`, while the rest of the error stays actionable. The
+event log records actions and resource identities, not configuration or
+command-line secret values.
+
+This is a safety boundary, not a hardened security boundary. The runtime still
+does not drop privileges or guarantee jail isolation.
+
 CI checks are not a security audit. Security properties and supported versions
 have not yet been established and must be specified and verified as the
 runtime is implemented.

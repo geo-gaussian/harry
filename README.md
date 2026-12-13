@@ -39,8 +39,9 @@ support policy for the implemented commands.
 
 - FreeBSD `14.5-RELEASE` and its patch levels on `amd64` or `arm64`; older
   releases are unsupported for the MVP
-- Root; the CLI does not drop privileges and must not be installed setuid or
-  setgid
+- Root; implemented mutating commands fail early when the process is not
+  privileged, while `ps`, `images` and `version` remain usable. The CLI does
+  not drop privileges and must not be installed setuid or setgid
 - ZFS required (`kern.features.zfs=1`) for image layering, cloning, and snapshots
 - `pf(4)` enabled for port forwarding
 - Phase 1 addresses jails on a dedicated loopback interface; virtual network

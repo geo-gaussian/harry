@@ -5,14 +5,33 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 
 	"github.com/geo-gaussian/harry-potter/internal/config"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
 
+// ErrRootRequired reports a mutating command run without privilege.
+var ErrRootRequired = errors.New("root privileges required")
+
+// mutatingCommands lists the implemented commands that change host or state.
+// Read-only commands stay usable without root.
+var mutatingCommands = map[string]bool{
+	"host-setup": true,
+	"pull":       true,
+	"run":        true,
+	"exec":       true,
+	"stop":       true,
+	"rm":         true,
+	"rmi":        true,
+}
+
 var (
 	configFile string
+	initErr    error
+	// isRoot is a seam so tests can exercise the privilege check without root.
+	isRoot = runningAsRoot
 	// exitProcess is a seam so tests can exercise Execute's failure path.
 	exitProcess = os.Exit
 	rootCommand = &cobra.Command{
@@ -22,9 +41,16 @@ var (
 
 It provides a unified interface for creating, configuring, and operating
 jails, virtual networks, ZFS-backed snapshots, and base system templates.`,
-		SilenceErrors: true,
-		SilenceUsage:  true,
+		SilenceErrors:     true,
+		SilenceUsage:      true,
+		PersistentPreRunE: rootPreRun,
 	}
+)
+
+var (
+	urlUserinfoPattern = regexp.MustCompile(`(?i)([a-z][a-z0-9+.-]*://)[^/@\s]+@`)
+	secretQueryPattern = regexp.MustCompile(`(?i)([?&](?:token|password|secret|key|access_token|api_key)=)[^&\s]+`)
+	secretPairPattern  = regexp.MustCompile(`(?i)\b(password|token|secret|api[_-]?key)\s*[=:]\s*[^\s,;]+`)
 )
 
 func Execute() {
@@ -39,8 +65,19 @@ func Execute() {
 		return
 	}
 
-	fmt.Fprintln(rootCommand.ErrOrStderr(), "Error:", err)
+	fmt.Fprintln(rootCommand.ErrOrStderr(), "Error:", redactSecrets(err.Error()))
 	exitProcess(1)
+}
+
+func rootPreRun(cmd *cobra.Command, _ []string) error {
+	if initErr != nil {
+		return initErr
+	}
+	if isRoot() || !mutatingCommands[cmd.Name()] {
+		return nil
+	}
+	return fmt.Errorf("%w: %s requires root; run it as root or with sudo",
+		ErrRootRequired, cmd.CommandPath())
 }
 
 func init() {
@@ -50,19 +87,44 @@ func init() {
 }
 
 func initConfig() {
+	initErr = nil
 	if configFile != "" {
 		viper.SetConfigFile(configFile)
 	} else {
 		home, err := os.UserHomeDir()
-		cobra.CheckErr(err)
+		if err != nil {
+			initErr = fmt.Errorf("finding the home directory: %w", err)
+			return
+		}
 		viper.AddConfigPath(filepath.Join(home, config.DefaultConfigDir))
 		viper.SetConfigType("yaml")
 		viper.SetConfigName("config")
 	}
-	_ = viper.ReadInConfig()
 
-	_, err := config.Load(viper.GetViper())
-	cobra.CheckErr(err)
+	if err := viper.ReadInConfig(); err != nil {
+		if configFile != "" {
+			initErr = fmt.Errorf("reading configuration %s: %w", configFile, err)
+			return
+		}
+		var notFound viper.ConfigFileNotFoundError
+		if !errors.As(err, &notFound) {
+			initErr = fmt.Errorf("reading configuration: %w", err)
+			return
+		}
+	}
+
+	if _, err := config.Load(viper.GetViper()); err != nil {
+		initErr = err
+	}
+}
+
+// redactSecrets removes URL userinfo, secret query values and secret-like
+// key/value pairs from an error before it is printed.
+func redactSecrets(message string) string {
+	message = urlUserinfoPattern.ReplaceAllString(message, `${1}***@`)
+	message = secretQueryPattern.ReplaceAllString(message, `${1}***`)
+	message = secretPairPattern.ReplaceAllString(message, `${1}=***`)
+	return message
 }
 
 func binaryName() string {

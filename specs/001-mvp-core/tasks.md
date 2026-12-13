@@ -407,8 +407,8 @@ back, and confirm `hp ps -a` never reports it as running.
       `specs/001-mvp-core/quickstart.md` (#43)
 - [ ] T094 Update the specification, architecture and README as-built in
       `specs/001-mvp-core/spec.md`, `ARCHITECTURE.md` and `README.md` (#44)
-- [ ] T095 [P] Add the root privilege check and the secret-free error boundary
-      in `command/root.go` (#10, #22)
+- [x] T095 [P] Add the root privilege check and the secret-free error boundary
+      in `command/root.go` (#154)
 
 **Progress**: T087 is complete; the harness creates a unique file-backed pool
 and test anchor per run, exercises real ZFS and jail operations, reports the
@@ -423,7 +423,9 @@ complete; the capture job recorded host, ZFS, pfctl and jls fixtures on
 14.5-RELEASE with PROVENANCE, and adapter tests replay the new jail and
 zfs-list fixtures. T092 is complete; every included package is at 100%
 statement coverage, the exclusions are documented, and `make coverage-report`
-prints the function-level report before enforcing the gate.
+prints the function-level report before enforcing the gate. T095 is complete;
+implemented mutating commands fail early without root, read-only commands stay
+usable, and configuration and command errors are redacted before printing.
 
 ## 🔗 Dependencies and Execution Order
 
