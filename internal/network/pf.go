@@ -341,6 +341,10 @@ func pfAnchorMissing(stderr string) bool {
 	if strings.Contains(lowered, "no such anchor") {
 		return true
 	}
+	if strings.Contains(lowered, "diocgetrulesets") &&
+		strings.Contains(lowered, "no such file or directory") {
+		return true
+	}
 	return strings.Contains(lowered, "anchor") &&
 		(strings.Contains(lowered, "not found") || strings.Contains(lowered, "does not exist"))
 }
@@ -348,6 +352,5 @@ func pfAnchorMissing(stderr string) bool {
 func pfUnavailable(stderr string) bool {
 	lowered := strings.ToLower(stderr)
 	return strings.Contains(lowered, "pf not enabled") ||
-		strings.Contains(lowered, "/dev/pf") ||
-		strings.Contains(lowered, "no such file or directory")
+		strings.Contains(lowered, "/dev/pf")
 }

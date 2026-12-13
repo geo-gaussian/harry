@@ -60,6 +60,19 @@ pfctl -a "$fixture_anchor" -sr >"$network_dir/pfctl-sr.txt"
 printf 'rdr pass on lo0 inet proto tcp from any to 127.0.0.1 port 8080 -> 10.0.0.2 port 80\n' |
 	pfctl -a "$redirect_anchor" -f - >/dev/null
 pfctl -P -a "$redirect_anchor" -sn >"$network_dir/pfctl-sn.txt"
+status=0
+pfctl -a "$fixture_anchor/missing" -sA >/dev/null 2>"$network_dir/pfctl-anchor-missing.txt" || status=$?
+printf '%s\n' "$status" >"$network_dir/pfctl-anchor-missing.exit"
+status=0
+pfctl -P -a "$fixture_anchor/missing" -sn >/dev/null 2>"$network_dir/pfctl-missing-sn.txt" || status=$?
+printf '%s\n' "$status" >"$network_dir/pfctl-missing-sn.exit"
+status=0
+pfctl -a "$fixture_anchor/missing" -F all >/dev/null 2>"$network_dir/pfctl-missing-flush.txt" || status=$?
+printf '%s\n' "$status" >"$network_dir/pfctl-missing-flush.exit"
+status=0
+printf 'rdr nonsense\n' |
+	pfctl -a "$fixture_anchor/syntax" -f - >/dev/null 2>"$network_dir/pfctl-syntax-error.txt" || status=$?
+printf '%s\n' "$status" >"$network_dir/pfctl-syntax-error.exit"
 cleanup_anchor
 trap - EXIT INT TERM
 
@@ -113,7 +126,15 @@ write_provenance "$host_dir" "🧾 Host Version Fixtures" \
 write_provenance "$network_dir" "🧾 Network Fixtures" \
 	'`pfctl-sa.txt` | `pfctl -sA` with the test anchor loaded' \
 	'`pfctl-sr.txt` | `pfctl -a harry-potter/fixture -sr`' \
-	'`pfctl-sn.txt` | `pfctl -P -a harry-potter/fixture/redirects -sn`'
+	'`pfctl-sn.txt` | `pfctl -P -a harry-potter/fixture/redirects -sn`' \
+	'`pfctl-anchor-missing.txt` | `pfctl -a harry-potter/fixture/missing -sA` stderr' \
+	'`pfctl-anchor-missing.exit` | exit status of the missing-anchor `-sA` call' \
+	'`pfctl-missing-sn.txt` | `pfctl -P -a harry-potter/fixture/missing -sn` stderr' \
+	'`pfctl-missing-sn.exit` | exit status of the missing-anchor `-sn` call' \
+	'`pfctl-missing-flush.txt` | `pfctl -a harry-potter/fixture/missing -F all` stderr' \
+	'`pfctl-missing-flush.exit` | exit status of the missing-anchor `-F all` call' \
+	'`pfctl-syntax-error.txt` | `pfctl -a harry-potter/fixture/syntax -f -` stderr for an invalid rule' \
+	'`pfctl-syntax-error.exit` | exit status of the invalid-rule load'
 
 write_provenance "$zfs_dir" "🧾 ZFS Fixtures" \
 	'`zfs-list.txt` | `zfs list -H -p -o name`' \

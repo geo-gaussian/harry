@@ -1,1 +1,1 @@
-pfctl: DIOCGETRULES: Invalid argument
+pfctl: DIOCGETRULES: Device not configured

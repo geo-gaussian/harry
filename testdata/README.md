@@ -20,7 +20,7 @@ testdata/
 ├── jail/
 │   └── 14.5-RELEASE/         # jls --libxo json from a minimal persistent jail
 └── network/
-    └── 14.5-RELEASE/         # pfctl -sA with the test anchor loaded
+    └── 14.5-RELEASE/         # pfctl listings, error messages and exit statuses
 ```
 
 Each adapter owns one directory. The pinned-release directory is named after the
@@ -30,7 +30,9 @@ a pending reboot or an unsupported release.
 
 Name each file after the command and the output shape, for example
 `zfs-list.txt`, `jls.json` or `pfctl-sa.txt`. Keep one file per recorded output
-so a changed command produces a reviewable diff.
+so a changed command produces a reviewable diff. A `pfctl` error capture pairs
+the stderr file (`pfctl-syntax-error.txt`) with an `.exit` file recording the
+command's status.
 
 ## 🧾 Provenance
 

@@ -4,7 +4,7 @@
 adapter tests
 **Architecture:** not applicable
 **Source:** crafted by hand from the documented FreeBSD output shapes
-**Captured:** 2026-12-11
+**Captured:** 2026-12-13
 
 ## 📄 Files
 
@@ -15,7 +15,7 @@ adapter tests
 | `anchor-absent.txt` | `pfctl -sA` without the configured anchor |
 | `pf-disabled.txt` | `pfctl -sA` with `/dev/pf` missing |
 | `pf-not-enabled.txt` | `pfctl -sA` with pf disabled |
-| `pf-failure.txt` | `pfctl -sA` failing for an unrelated reason |
+| `pf-failure.txt` | `pfctl -sA` failing for an unrelated reason (device not configured) |
 | `netstat-routes.txt` | `netstat -rn -f inet -n` with a default, loopback, LAN and block route |
 
 The pinned-release set under `testdata/network/14.5-RELEASE/` records the
