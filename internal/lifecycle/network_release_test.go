@@ -93,7 +93,11 @@ func TestNetworkReleaseReportsPFError(t *testing.T) {
 
 func TestNetworkReleaseReportsAddressError(t *testing.T) {
 	boom := errors.New("address")
-	release := NewNetworkRelease(&fakeAddressReleaser{err: boom}, &fakeRedirectReleaser{}, &fakeRunStore{}, "lo1", "10.0.0.0/24")
+	store := &fakeRunStore{ports: state.PortsFile{
+		SchemaVersion: state.SchemaVersion,
+		Addresses:     []state.AddressAllocation{{Address: "10.0.0.2", JailID: "a1b2c3d4e5"}},
+	}}
+	release := NewNetworkRelease(&fakeAddressReleaser{err: boom}, &fakeRedirectReleaser{}, store, "lo1", "10.0.0.0/24")
 
 	if err := release.Release(context.Background(), jail.Jail{ID: "a1b2c3d4e5", Address: "10.0.0.2"}); !errors.Is(err, boom) {
 		t.Fatalf("Release error = %v, want boom", err)
@@ -101,7 +105,11 @@ func TestNetworkReleaseReportsAddressError(t *testing.T) {
 }
 
 func TestNetworkReleaseReportsInvalidSubnet(t *testing.T) {
-	release := NewNetworkRelease(&fakeAddressReleaser{}, &fakeRedirectReleaser{}, &fakeRunStore{}, "lo1", "bad")
+	store := &fakeRunStore{ports: state.PortsFile{
+		SchemaVersion: state.SchemaVersion,
+		Addresses:     []state.AddressAllocation{{Address: "10.0.0.2", JailID: "a1b2c3d4e5"}},
+	}}
+	release := NewNetworkRelease(&fakeAddressReleaser{}, &fakeRedirectReleaser{}, store, "lo1", "bad")
 
 	if err := release.Release(context.Background(), jail.Jail{ID: "a1b2c3d4e5", Address: "10.0.0.2"}); err == nil {
 		t.Fatal("Release returned no error")
@@ -109,10 +117,68 @@ func TestNetworkReleaseReportsInvalidSubnet(t *testing.T) {
 }
 
 func TestNetworkReleaseReportsMissingInterface(t *testing.T) {
-	release := NewNetworkRelease(&fakeAddressReleaser{}, &fakeRedirectReleaser{}, &fakeRunStore{}, "", "10.0.0.0/24")
+	store := &fakeRunStore{ports: state.PortsFile{
+		SchemaVersion: state.SchemaVersion,
+		Addresses:     []state.AddressAllocation{{Address: "10.0.0.2", JailID: "a1b2c3d4e5"}},
+	}}
+	release := NewNetworkRelease(&fakeAddressReleaser{}, &fakeRedirectReleaser{}, store, "", "10.0.0.0/24")
 
 	if err := release.Release(context.Background(), jail.Jail{ID: "a1b2c3d4e5", Address: "10.0.0.2"}); err == nil {
 		t.Fatal("Release returned no error")
+	}
+}
+
+func TestNetworkReleaseDoesNotRemoveAnotherJailsAddress(t *testing.T) {
+	addresses := &fakeAddressReleaser{}
+	store := &fakeRunStore{ports: state.PortsFile{
+		SchemaVersion: state.SchemaVersion,
+		Addresses:     []state.AddressAllocation{{Address: "10.0.0.2", JailID: "ffffffffff"}},
+		Ports:         []state.PortAllocation{{HostPort: 8080, JailID: "a1b2c3d4e5"}},
+	}}
+	release := NewNetworkRelease(addresses, &fakeRedirectReleaser{}, store, "lo1", "10.0.0.0/24")
+
+	if err := release.Release(context.Background(), jail.Jail{ID: "a1b2c3d4e5", Address: "10.0.0.2"}); err != nil {
+		t.Fatalf("Release error: %v", err)
+	}
+	if addresses.calls != 0 {
+		t.Errorf("removed another jail's address: %+v", addresses)
+	}
+	if len(store.ports.Addresses) != 1 || store.ports.Addresses[0].JailID != "ffffffffff" {
+		t.Errorf("addresses = %+v", store.ports.Addresses)
+	}
+	if len(store.ports.Ports) != 0 {
+		t.Errorf("ports = %+v", store.ports.Ports)
+	}
+}
+
+func TestNetworkReleaseSkipsAMissingAddressAllocation(t *testing.T) {
+	addresses := &fakeAddressReleaser{}
+	release := NewNetworkRelease(addresses, &fakeRedirectReleaser{}, &fakeRunStore{}, "lo1", "10.0.0.0/24")
+
+	if err := release.Release(context.Background(), jail.Jail{ID: "a1b2c3d4e5", Address: "10.0.0.2"}); err != nil {
+		t.Fatalf("Release error: %v", err)
+	}
+	if addresses.calls != 0 {
+		t.Errorf("removed an unallocated address: %+v", addresses)
+	}
+}
+
+func TestNetworkReleaseSkipsAnEmptyAddress(t *testing.T) {
+	addresses := &fakeAddressReleaser{}
+	store := &fakeRunStore{ports: state.PortsFile{
+		SchemaVersion: state.SchemaVersion,
+		Addresses:     []state.AddressAllocation{{JailID: "a1b2c3d4e5"}},
+	}}
+	release := NewNetworkRelease(addresses, &fakeRedirectReleaser{}, store, "lo1", "10.0.0.0/24")
+
+	if err := release.Release(context.Background(), jail.Jail{ID: "a1b2c3d4e5"}); err != nil {
+		t.Fatalf("Release error: %v", err)
+	}
+	if addresses.calls != 0 {
+		t.Errorf("removed an empty address: %+v", addresses)
+	}
+	if len(store.ports.Addresses) != 0 {
+		t.Errorf("addresses = %+v", store.ports.Addresses)
 	}
 }
 

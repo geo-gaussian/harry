@@ -51,36 +51,19 @@ func NewNetworkRelease(
 	}
 }
 
-// Release removes the jail's pf rules and address, then returns its address and
-// port allocations to the pool. A failed host step leaves the state untouched.
+// Release removes the jail's pf rules and, when the address allocation still
+// belongs to it, its loopback address. It then returns its address and port
+// allocations to the pool. A failed host step leaves the state untouched.
 func (r *NetworkRelease) Release(ctx context.Context, target jail.Jail) error {
 	if r.redirects != nil {
 		if err := r.redirects.RemoveRedirects(ctx, target.ID); err != nil {
 			return fmt.Errorf("removing pf rules: %w", err)
 		}
 	}
-	if target.Address != "" {
-		prefix, err := netip.ParsePrefix(r.subnet)
-		if err != nil {
-			return fmt.Errorf("releasing address %s: %w", target.Address, err)
-		}
-		if r.interfaceName == "" {
-			return fmt.Errorf("releasing address %s: no loopback interface configured", target.Address)
-		}
-		if r.addresses != nil {
-			cidr := target.Address + "/" + strconv.Itoa(prefix.Bits())
-			if err := r.addresses.RemoveAddress(ctx, r.interfaceName, cidr); err != nil {
-				return fmt.Errorf("releasing address %s: %w", cidr, err)
-			}
-		}
-	}
-	return r.releaseAllocations(ctx, target.ID)
-}
-
-func (r *NetworkRelease) releaseAllocations(ctx context.Context, jailID string) error {
 	if r.store == nil {
-		return nil
+		return r.removeHostAddress(ctx, target)
 	}
+
 	unlock, err := r.store.Lock(ctx)
 	if err != nil {
 		return fmt.Errorf("locking state: %w", err)
@@ -93,22 +76,55 @@ func (r *NetworkRelease) releaseAllocations(ctx context.Context, jailID string) 
 	if err != nil {
 		return fmt.Errorf("loading allocations: %w", err)
 	}
+	ownsAddress := false
+	for _, allocation := range ports.Addresses {
+		if allocation.Address == target.Address && allocation.JailID == target.ID {
+			ownsAddress = true
+			break
+		}
+	}
+	if ownsAddress {
+		if err := r.removeHostAddress(ctx, target); err != nil {
+			return err
+		}
+	}
+
 	addresses := ports.Addresses[:0]
 	for _, allocation := range ports.Addresses {
-		if allocation.JailID != jailID {
+		if allocation.JailID != target.ID {
 			addresses = append(addresses, allocation)
 		}
 	}
 	ports.Addresses = addresses
 	allocations := ports.Ports[:0]
 	for _, allocation := range ports.Ports {
-		if allocation.JailID != jailID {
+		if allocation.JailID != target.ID {
 			allocations = append(allocations, allocation)
 		}
 	}
 	ports.Ports = allocations
 	if err := r.store.SavePorts(ctx, ports); err != nil {
 		return fmt.Errorf("saving released allocations: %w", err)
+	}
+	return nil
+}
+
+func (r *NetworkRelease) removeHostAddress(ctx context.Context, target jail.Jail) error {
+	if target.Address == "" {
+		return nil
+	}
+	prefix, err := netip.ParsePrefix(r.subnet)
+	if err != nil {
+		return fmt.Errorf("releasing address %s: %w", target.Address, err)
+	}
+	if r.interfaceName == "" {
+		return fmt.Errorf("releasing address %s: no loopback interface configured", target.Address)
+	}
+	if r.addresses != nil {
+		cidr := target.Address + "/" + strconv.Itoa(prefix.Bits())
+		if err := r.addresses.RemoveAddress(ctx, r.interfaceName, cidr); err != nil {
+			return fmt.Errorf("releasing address %s: %w", cidr, err)
+		}
 	}
 	return nil
 }

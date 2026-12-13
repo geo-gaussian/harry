@@ -400,7 +400,9 @@ func (r *Runner) start(ctx context.Context, plan runPlan) (jail.Jail, error) {
 }
 
 func (r *Runner) attach(ctx context.Context, plan runPlan, running jail.Jail) (jail.Jail, error) {
+	stop := holdInterrupts()
 	result, err := r.jails.Exec(ctx, running.Name, running.Command, true)
+	stop()
 	if err != nil {
 		return jail.Jail{}, r.rollback(ctx, plan, true, true, true,
 			fmt.Errorf("running the command: %w", err))
@@ -408,12 +410,20 @@ func (r *Runner) attach(ctx context.Context, plan runPlan, running jail.Jail) (j
 	if err := r.jails.Remove(ctx, running.Name); err != nil {
 		return jail.Jail{}, fmt.Errorf("stopping the jail after the command: %w", err)
 	}
+	var failures []error
 	if r.release != nil {
 		if err := r.release.Release(ctx, running); err != nil {
-			return jail.Jail{}, err
+			failures = append(failures, fmt.Errorf("releasing network resources: %w", err))
 		}
 	}
-	return r.markExited(ctx, running, result.ExitCode)
+	record, markErr := r.markExited(ctx, running, result.ExitCode)
+	if markErr != nil {
+		failures = append(failures, markErr)
+	}
+	if len(failures) > 0 {
+		return jail.Jail{}, errors.Join(failures...)
+	}
+	return record, nil
 }
 
 func (r *Runner) markExited(ctx context.Context, target jail.Jail, code int) (jail.Jail, error) {

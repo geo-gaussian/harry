@@ -101,6 +101,9 @@ func (r osExecRunner) execute(ctx context.Context, stdin io.Reader, stdout io.Wr
 	var exitError *exec.ExitError
 	if errors.As(err, &exitError) {
 		result.ExitCode = exitError.ExitCode()
+		if code, ok := signalExitCode(exitError); ok {
+			result.ExitCode = code
+		}
 		return result, nil
 	}
 	return result, err

@@ -536,6 +536,7 @@ func TestRunAttachedReportsRemoveFailure(t *testing.T) {
 func TestRunAttachedReportsReleaseFailure(t *testing.T) {
 	fixture := newRunFixture(t)
 	fixture.options.Attach = true
+	fixture.jails.execResult = runner.Result{ExitCode: 9}
 	fixture.release.err = errors.New("release failed")
 
 	if _, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options); err == nil {
@@ -543,6 +544,24 @@ func TestRunAttachedReportsReleaseFailure(t *testing.T) {
 	}
 	if fixture.release.calls != 1 {
 		t.Errorf("release calls = %d, want 1", fixture.release.calls)
+	}
+	if len(fixture.store.savedJails.Jails) != 1 || fixture.store.savedJails.Jails[0].State != jail.StateExited {
+		t.Errorf("saved jails = %+v, want an exited record", fixture.store.savedJails.Jails)
+	}
+	if fixture.store.savedJails.Jails[0].ExitCode == nil || *fixture.store.savedJails.Jails[0].ExitCode != 9 {
+		t.Errorf("saved exit code = %v, want 9", fixture.store.savedJails.Jails[0].ExitCode)
+	}
+}
+
+func TestRunAttachedReportsMarkExitedFailure(t *testing.T) {
+	fixture := newRunFixture(t)
+	fixture.options.Attach = true
+	boom := errors.New("save failed")
+	fixture.store.saveJailsAt = 3
+	fixture.store.saveJailsErr = boom
+
+	if _, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options); !errors.Is(err, boom) {
+		t.Fatalf("Run error = %v, want boom", err)
 	}
 }
 
