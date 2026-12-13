@@ -42,6 +42,10 @@ var jailIDPattern = regexp.MustCompile(`^[0-9a-f]{10}$`)
 
 var randRead = rand.Read
 
+// attachedPlaceholder keeps the jail alive while an attached command runs
+// through jexec.
+var attachedPlaceholder = []string{"/bin/sh", "-c", "while :; do sleep 3600; done"}
+
 // RunOptions is everything one run needs from configuration and flags.
 type RunOptions struct {
 	Name              string
@@ -50,6 +54,7 @@ type RunOptions struct {
 	RuntimeMode       jail.RuntimeMode
 	Command           []string
 	Publish           []string
+	Attach            bool
 	DatasetRoot       string
 	DataDir           string
 	Subnet            string
@@ -76,6 +81,7 @@ type Runner struct {
 	jails     jail.Manager
 	addresses addressManager
 	redirects redirectManager
+	release   NetworkReleaser
 	store     state.Store
 	now       func() time.Time
 	newID     func() (string, error)
@@ -103,6 +109,13 @@ func (r *Runner) WithRedirects(redirects redirectManager) *Runner {
 	return r
 }
 
+// WithNetworkRelease returns the runner configured to release host resources
+// after an attached command exits.
+func (r *Runner) WithNetworkRelease(release NetworkReleaser) *Runner {
+	r.release = release
+	return r
+}
+
 type runPlan struct {
 	record        jail.Jail
 	image         jail.Image
@@ -111,6 +124,7 @@ type runPlan struct {
 	devfsRuleset  string
 	allow         []string
 	startScript   []byte
+	attach        bool
 	redirects     []network.Redirect
 }
 
@@ -159,9 +173,13 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 	}
 	var startScript []byte
 	if mode == jail.RuntimeEntryPoint {
-		startScript, err = jail.RenderStartScript(command)
-		if err != nil {
+		if _, err := jail.RenderStartScript(command); err != nil {
 			return runPlan{}, fmt.Errorf("%w: %w", ErrInvalidOptions, err)
+		}
+		if options.Attach {
+			startScript, _ = jail.RenderStartScript(attachedPlaceholder)
+		} else {
+			startScript, _ = jail.RenderStartScript(command)
 		}
 	}
 
@@ -310,6 +328,7 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 		devfsRuleset:  options.DevfsRuleset,
 		allow:         jailAllowances(allocations),
 		startScript:   startScript,
+		attach:        options.Attach,
 		redirects:     redirectsFor(allocations, address),
 	}, nil
 }
@@ -374,7 +393,70 @@ func (r *Runner) start(ctx context.Context, plan runPlan) (jail.Jail, error) {
 				fmt.Errorf("publishing ports: %w", err))
 		}
 	}
+	if plan.attach {
+		return r.attach(ctx, plan, running)
+	}
 	return running, nil
+}
+
+func (r *Runner) attach(ctx context.Context, plan runPlan, running jail.Jail) (jail.Jail, error) {
+	result, err := r.jails.Exec(ctx, running.Name, running.Command, true)
+	if err != nil {
+		return jail.Jail{}, r.rollback(ctx, plan, true, true, true,
+			fmt.Errorf("running the command: %w", err))
+	}
+	if err := r.jails.Remove(ctx, running.Name); err != nil {
+		return jail.Jail{}, fmt.Errorf("stopping the jail after the command: %w", err)
+	}
+	if r.release != nil {
+		if err := r.release.Release(ctx, running); err != nil {
+			return jail.Jail{}, err
+		}
+	}
+	return r.markExited(ctx, running, result.ExitCode)
+}
+
+func (r *Runner) markExited(ctx context.Context, target jail.Jail, code int) (jail.Jail, error) {
+	unlock, err := r.store.Lock(ctx)
+	if err != nil {
+		return jail.Jail{}, fmt.Errorf("locking state: %w", err)
+	}
+	defer func() {
+		_ = unlock()
+	}()
+
+	records, err := r.store.LoadJails(ctx)
+	if err != nil {
+		return jail.Jail{}, fmt.Errorf("loading jails: %w", err)
+	}
+	for i := range records.Jails {
+		record := &records.Jails[i]
+		if record.ID != target.ID {
+			continue
+		}
+		record.State = jail.StateExited
+		record.JID = 0
+		record.ExitCode = &code
+		finished := r.now().UTC()
+		record.FinishedAt = &finished
+		if err := r.store.SaveJails(ctx, records); err != nil {
+			return jail.Jail{}, fmt.Errorf("saving exited jail: %w", err)
+		}
+		outcome := state.OutcomeSuccess
+		if code != 0 {
+			outcome = state.OutcomeWarning
+		}
+		if err := r.store.AppendEvent(ctx, state.Event{
+			Action:  "jail.exit",
+			Subject: record.ID,
+			Outcome: outcome,
+			Detail:  map[string]any{"exit_code": code},
+		}); err != nil {
+			return jail.Jail{}, fmt.Errorf("recording exit for %s: %w", record.ID, err)
+		}
+		return *record, nil
+	}
+	return jail.Jail{}, fmt.Errorf("%w: %s", ErrJailNotFound, target.ID)
 }
 
 func (r *Runner) checkMounted(ctx context.Context, dataset string) error {

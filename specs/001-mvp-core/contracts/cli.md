@@ -86,7 +86,7 @@ hp run [OPTIONS] IMAGE [COMMAND] [ARG...]
 | :--- | :--- | :--- |
 | `-d`, `--detach` | false | Return once the jail runs; print the identifier. |
 | `-i`, `--interactive` | false | Keep standard input open. |
-| `-t`, `--tty` | false | Allocate a terminal; requires a terminal. |
+| `-t`, `--tty` | false | Inherit a terminal; requires a terminal. |
 | `--name NAME` | generated | Unique jail name. |
 | `--ip ADDRESS` | allocated | Address inside the configured block. |
 | `-p`, `--publish` | none | `[host_ip:]host_port:jail_port[/protocol]`, repeatable. |
@@ -118,9 +118,11 @@ Status always comes from the host reconciled with state (FR-029).
 hp exec [-i] [-t] JAIL COMMAND [ARG...]
 ```
 
-Runs through `jexec(8)`, forwards stdin, stdout and stderr, and exits with the
-command's status. A stopped, absent or ambiguous jail fails without starting
-anything (FR-031).
+Runs through `jexec(8)` and exits with the command's status. `-i` or `-t`
+inherits the host's standard streams; `-t` requires a terminal. Without either
+flag, stdout and stderr are captured and written, and the exit code is
+propagated. A stopped, absent or ambiguous jail fails without starting anything
+(FR-031).
 
 ## 🛑 `hp stop`
 

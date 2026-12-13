@@ -35,10 +35,12 @@ func resetRun(t *testing.T) {
 	oldFactory := runFactory
 	oldDevfs := devfsRulesetFactory
 	oldReconcile := reconcileFactory
+	oldTerminal := stdinIsTerminal
 	t.Cleanup(func() {
 		runFactory = oldFactory
 		devfsRulesetFactory = oldDevfs
 		reconcileFactory = oldReconcile
+		stdinIsTerminal = oldTerminal
 		for _, command := range []*cobra.Command{jailRunCommand, runCommand} {
 			command.Flags().VisitAll(func(flag *pflag.Flag) {
 				if flag.Changed {
@@ -132,6 +134,9 @@ func TestRunStartsDetached(t *testing.T) {
 	if service.options.DevfsRuleset != "10" {
 		t.Errorf("DevfsRuleset = %q", service.options.DevfsRuleset)
 	}
+	if service.options.Attach {
+		t.Error("detached run requested attachment")
+	}
 }
 
 func TestRunPassesPublishedPorts(t *testing.T) {
@@ -176,18 +181,98 @@ func TestRunJailSubcommandUsesTheSameHandler(t *testing.T) {
 	}
 }
 
-func TestRunRequiresDetach(t *testing.T) {
+func TestRunAttachesWithoutDetach(t *testing.T) {
 	resetRun(t)
-	pull := &stubRunService{}
+	service := &stubRunService{record: jail.Jail{ID: "a1b2c3d4e5", State: jail.StateExited}}
 	runFactory = func() (runService, lifecycle.RunOptions, error) {
-		return pull, lifecycle.RunOptions{}, nil
+		return service, lifecycle.RunOptions{}, nil
 	}
 
-	if err := runJail(runCommand, []string{"freebsd:14.5-RELEASE"}); err == nil {
-		t.Fatal("runJail returned no error without -d")
+	stdout := &bytes.Buffer{}
+	runCommand.SetOut(stdout)
+	if err := runJail(runCommand, []string{"freebsd:14.5-RELEASE"}); err != nil {
+		t.Fatalf("runJail error: %v", err)
 	}
-	if pull.calls != 0 {
-		t.Error("an attached run reached the service")
+	if service.calls != 1 {
+		t.Errorf("calls = %d, want 1", service.calls)
+	}
+	if !service.options.Attach {
+		t.Error("attached run did not request attachment")
+	}
+	if stdout.Len() != 0 {
+		t.Errorf("attached run printed %q", stdout.String())
+	}
+}
+
+func TestRunAttachedPropagatesExitCode(t *testing.T) {
+	resetRun(t)
+	code := 7
+	service := &stubRunService{record: jail.Jail{ID: "a1b2c3d4e5", State: jail.StateExited, ExitCode: &code}}
+	runFactory = func() (runService, lifecycle.RunOptions, error) {
+		return service, lifecycle.RunOptions{}, nil
+	}
+
+	err := runJail(runCommand, []string{"freebsd:14.5-RELEASE", "false"})
+	var exitErr interface{ ExitCode() int }
+	if !errors.As(err, &exitErr) || exitErr.ExitCode() != 7 {
+		t.Fatalf("runJail error = %v, want exit status 7", err)
+	}
+}
+
+func TestRunAttachedRejectsRunControl(t *testing.T) {
+	resetRun(t)
+	service := &stubRunService{}
+	runFactory = func() (runService, lifecycle.RunOptions, error) {
+		return service, lifecycle.RunOptions{}, nil
+	}
+	if err := runCommand.Flags().Set("runtime", "rc"); err != nil {
+		t.Fatalf("set runtime: %v", err)
+	}
+	err := runJail(runCommand, []string{"freebsd:14.5-RELEASE"})
+	if err == nil || !strings.Contains(err.Error(), "entry-point runtime") {
+		t.Fatalf("runJail error = %v, want an entry-point error", err)
+	}
+	if service.calls != 0 {
+		t.Error("attached run-control reached the service")
+	}
+}
+
+func TestRunTTYRequiresATerminal(t *testing.T) {
+	resetRun(t)
+	service := &stubRunService{}
+	runFactory = func() (runService, lifecycle.RunOptions, error) {
+		return service, lifecycle.RunOptions{}, nil
+	}
+	stdinIsTerminal = func() bool { return false }
+
+	if err := runCommand.Flags().Set("tty", "true"); err != nil {
+		t.Fatalf("set tty: %v", err)
+	}
+	err := runJail(runCommand, []string{"freebsd:14.5-RELEASE"})
+	if err == nil || !strings.Contains(err.Error(), "requires a terminal") {
+		t.Fatalf("runJail error = %v, want a terminal error", err)
+	}
+	if service.calls != 0 {
+		t.Error("a non-terminal run reached the service")
+	}
+}
+
+func TestRunTTYAttachesOnATerminal(t *testing.T) {
+	resetRun(t)
+	service := &stubRunService{record: jail.Jail{ID: "a1b2c3d4e5", State: jail.StateExited}}
+	runFactory = func() (runService, lifecycle.RunOptions, error) {
+		return service, lifecycle.RunOptions{}, nil
+	}
+	stdinIsTerminal = func() bool { return true }
+
+	if err := runCommand.Flags().Set("tty", "true"); err != nil {
+		t.Fatalf("set tty: %v", err)
+	}
+	if err := runJail(runCommand, []string{"freebsd:14.5-RELEASE"}); err != nil {
+		t.Fatalf("runJail error: %v", err)
+	}
+	if !service.options.Attach {
+		t.Error("tty run did not request attachment")
 	}
 }
 
@@ -269,8 +354,6 @@ func TestRunRejectsUnsupportedFlags(t *testing.T) {
 		flag  string
 		value string
 	}{
-		{flag: "interactive", value: "true"},
-		{flag: "tty", value: "true"},
 		{flag: "rm", value: "true"},
 		{flag: "hostname", value: "demo"},
 		{flag: "env", value: "A=B"},

@@ -226,7 +226,7 @@ confirm `hp exec` propagates exit code 7.
       (#23, #25)
 
 **Progress**: T049, T050, T051, T052 and T053 are complete; `hp ps` and
-`hp exec` are registered. Interactive `exec -it` remains T071 and T075.
+`hp exec` are registered. Interactive `exec -i` is complete with T071 and T075.
 
 **Checkpoint**: `ps` reflects the host and `exec` preserves the status.
 
@@ -316,8 +316,8 @@ boots `/etc/rc` and stops cleanly.
       follow-up (#31)
 - [ ] T070 [P] [US6] Add run-control tests for `/etc/rc` and shutdown in
       `internal/jail/runcontrol_test.go` (#30)
-- [ ] T071 [P] [US6] Add interactive `-it` tests for stdio and a non-terminal
-      error in `command/jail_test.go` (#32)
+- [x] T071 [P] [US6] Add interactive `-i` tests for stdio and a non-terminal
+      `-t` error in `command/exec_test.go` and `command/run_test.go` (#32)
 
 ### 🏁 Implementation for User Story 6
 
@@ -328,13 +328,15 @@ boots `/etc/rc` and stops cleanly.
       `internal/jail/entrypoint.go`, following research R-7 (#31)
 - [ ] T074 [US6] Implement `run-control` start and graceful shutdown in
       `internal/jail/runcontrol.go` (#30)
-- [ ] T075 [US6] Implement interactive `-it` stdio attachment in
-      `internal/lifecycle/exec.go`, following research R-8 (#32)
+- [x] T075 [US6] Implement interactive `-i` stdio attachment in
+      `internal/lifecycle/exec.go` and `run.go`, following research R-8 (#32)
 
-**Progress**: T069 and T073 are complete for entry-point mode. The jail runs
-`/.harry-potter-start`, records the status in `/.harry-potter-exit`, stops when
-the process exits, and reconciliation reports `exited (code)`. T068, T070 and
-T072 remain with #30; T071 and T075 remain with #32; `--rm` is a follow-up.
+**Progress**: T069, T071, T073 and T075 are complete. Entry-point jails run
+`/.harry-potter-start`, record the status in `/.harry-potter-exit`, stop when
+the process exits, and reconciliation reports `exited (code)`. Interactive
+`-i` inherits standard streams and propagates the exit code; `-t` requires a
+terminal. T068, T070 and T072 remain with #30; `--rm` is a follow-up. Raw mode
+and window resizing are deferred by R-8.
 
 **Checkpoint**: the recorded mode and exit code match the workload.
 

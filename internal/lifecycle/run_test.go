@@ -325,6 +325,7 @@ type runFixture struct {
 	jails     *fakeRunJail
 	addresses *fakeRunAddresses
 	redirects *fakeRunRedirects
+	release   *fakeNetworkRelease
 	store     *fakeRunStore
 	options   RunOptions
 }
@@ -341,7 +342,10 @@ func newRunFixture(t *testing.T) *runFixture {
 	jails := &fakeRunJail{jid: 7, writeConfig: true}
 	addresses := &fakeRunAddresses{}
 	redirects := &fakeRunRedirects{}
-	runner := New(datasets, jails, addresses, store).WithRedirects(redirects)
+	release := &fakeNetworkRelease{}
+	runner := New(datasets, jails, addresses, store).
+		WithRedirects(redirects).
+		WithNetworkRelease(release)
 	runner.now = func() time.Time {
 		return time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
 	}
@@ -353,6 +357,7 @@ func newRunFixture(t *testing.T) *runFixture {
 		jails:     jails,
 		addresses: addresses,
 		redirects: redirects,
+		release:   release,
 		store:     store,
 		options: RunOptions{
 			DatasetRoot:       "zroot/azkaban",
@@ -447,6 +452,171 @@ func TestRunStartsAJail(t *testing.T) {
 	}
 	if len(fixture.datasets.destroyed) != 0 || len(fixture.jails.removes) != 0 {
 		t.Error("a successful run rolled back resources")
+	}
+}
+
+func TestRunAttached(t *testing.T) {
+	fixture := newRunFixture(t)
+	fixture.options.Attach = true
+	fixture.jails.execResult = runner.Result{ExitCode: 7}
+
+	record, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options)
+	if err != nil {
+		t.Fatalf("Run error: %v", err)
+	}
+	if record.State != jail.StateExited || record.ExitCode == nil || *record.ExitCode != 7 {
+		t.Errorf("record = %+v, want exited with code 7", record)
+	}
+	if !fixture.jails.execAttached {
+		t.Error("attached run did not attach jexec")
+	}
+	if strings.Join(fixture.jails.execCommand, " ") != "/bin/sh -c sleep 60" {
+		t.Errorf("exec command = %v", fixture.jails.execCommand)
+	}
+	if fixture.jails.removeCalls != 1 {
+		t.Errorf("jail removes = %d, want 1", fixture.jails.removeCalls)
+	}
+	if fixture.release.calls != 1 || len(fixture.release.targets) != 1 || fixture.release.targets[0].ID != record.ID {
+		t.Errorf("release = %+v", fixture.release)
+	}
+	if len(fixture.store.savedJails.Jails) != 1 || fixture.store.savedJails.Jails[0].State != jail.StateExited {
+		t.Errorf("saved jails = %+v", fixture.store.savedJails.Jails)
+	}
+	if fixture.store.savedJails.Jails[0].ExitCode == nil || *fixture.store.savedJails.Jails[0].ExitCode != 7 {
+		t.Errorf("saved exit code = %v", fixture.store.savedJails.Jails[0].ExitCode)
+	}
+	if len(fixture.store.events) != 1 || fixture.store.events[0].Action != "jail.exit" {
+		t.Errorf("events = %+v", fixture.store.events)
+	}
+	script, err := os.ReadFile(filepath.Join(fixture.datasets.mountpoint, ".harry-potter-start"))
+	if err != nil {
+		t.Fatalf("start script was not written: %v", err)
+	}
+	if !strings.Contains(string(script), "sleep 3600") {
+		t.Errorf("attached start script = %q, want the placeholder", script)
+	}
+}
+
+func TestRunAttachedRollsBackWhenExecFails(t *testing.T) {
+	fixture := newRunFixture(t)
+	fixture.options.Attach = true
+	fixture.jails.execErr = errors.New("jexec failed")
+
+	_, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options)
+	if err == nil {
+		t.Fatal("Run returned no error")
+	}
+	if fixture.jails.removeCalls != 1 {
+		t.Errorf("jail removes = %d, want 1", fixture.jails.removeCalls)
+	}
+	if len(fixture.datasets.destroyed) != 1 || len(fixture.addresses.removes) != 1 {
+		t.Errorf("destroyed=%v address removes=%v", fixture.datasets.destroyed, fixture.addresses.removes)
+	}
+	if fixture.release.calls != 0 {
+		t.Errorf("release calls = %d, want 0", fixture.release.calls)
+	}
+	if len(fixture.store.savedJails.Jails) != 0 || len(fixture.store.savedPorts.Ports) != 0 {
+		t.Errorf("state remains after rollback: %+v %+v", fixture.store.savedJails, fixture.store.savedPorts)
+	}
+}
+
+func TestRunAttachedReportsRemoveFailure(t *testing.T) {
+	fixture := newRunFixture(t)
+	fixture.options.Attach = true
+	fixture.jails.removeErr = errors.New("remove failed")
+
+	if _, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options); err == nil {
+		t.Fatal("Run returned no error")
+	}
+	if fixture.release.calls != 0 {
+		t.Errorf("release calls = %d, want 0", fixture.release.calls)
+	}
+}
+
+func TestRunAttachedReportsReleaseFailure(t *testing.T) {
+	fixture := newRunFixture(t)
+	fixture.options.Attach = true
+	fixture.release.err = errors.New("release failed")
+
+	if _, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options); err == nil {
+		t.Fatal("Run returned no error")
+	}
+	if fixture.release.calls != 1 {
+		t.Errorf("release calls = %d, want 1", fixture.release.calls)
+	}
+}
+
+func TestMarkExitedReportsLockFailure(t *testing.T) {
+	fixture := newRunFixture(t)
+	target := jail.Jail{ID: "a1b2c3d4e5"}
+	fixture.store.jails.Jails = []jail.Jail{target}
+	boom := errors.New("lock failed")
+	fixture.store.lockErrAt = 1
+	fixture.store.lockErr = boom
+
+	if _, err := fixture.runner.markExited(context.Background(), target, 0); !errors.Is(err, boom) {
+		t.Fatalf("markExited error = %v, want boom", err)
+	}
+}
+
+func TestMarkExitedReportsLoadFailure(t *testing.T) {
+	fixture := newRunFixture(t)
+	target := jail.Jail{ID: "a1b2c3d4e5"}
+	boom := errors.New("load failed")
+	fixture.store.loadJailsAt = map[int]error{1: boom}
+
+	if _, err := fixture.runner.markExited(context.Background(), target, 0); !errors.Is(err, boom) {
+		t.Fatalf("markExited error = %v, want boom", err)
+	}
+}
+
+func TestMarkExitedReportsSaveFailure(t *testing.T) {
+	fixture := newRunFixture(t)
+	target := jail.Jail{ID: "a1b2c3d4e5"}
+	fixture.store.jails.Jails = []jail.Jail{target}
+	boom := errors.New("save failed")
+	fixture.store.saveJailsAt = 1
+	fixture.store.saveJailsErr = boom
+
+	if _, err := fixture.runner.markExited(context.Background(), target, 0); !errors.Is(err, boom) {
+		t.Fatalf("markExited error = %v, want boom", err)
+	}
+}
+
+func TestMarkExitedReportsEventFailure(t *testing.T) {
+	fixture := newRunFixture(t)
+	target := jail.Jail{ID: "a1b2c3d4e5"}
+	fixture.store.jails.Jails = []jail.Jail{target}
+	boom := errors.New("event failed")
+	fixture.store.appendErr = boom
+
+	if _, err := fixture.runner.markExited(context.Background(), target, 0); !errors.Is(err, boom) {
+		t.Fatalf("markExited error = %v, want boom", err)
+	}
+}
+
+func TestMarkExitedReportsAMissingRecord(t *testing.T) {
+	fixture := newRunFixture(t)
+	if _, err := fixture.runner.markExited(context.Background(), jail.Jail{ID: "missing"}, 0); !errors.Is(err, ErrJailNotFound) {
+		t.Fatalf("markExited error = %v, want ErrJailNotFound", err)
+	}
+}
+
+func TestMarkExitedSkipsOtherRecords(t *testing.T) {
+	fixture := newRunFixture(t)
+	other := jail.Jail{ID: "ffffffffff", State: jail.StateRunning}
+	target := jail.Jail{ID: "a1b2c3d4e5", State: jail.StateRunning}
+	fixture.store.jails.Jails = []jail.Jail{other, target}
+
+	record, err := fixture.runner.markExited(context.Background(), target, 3)
+	if err != nil {
+		t.Fatalf("markExited error: %v", err)
+	}
+	if record.State != jail.StateExited || record.ExitCode == nil || *record.ExitCode != 3 {
+		t.Errorf("record = %+v", record)
+	}
+	if fixture.store.savedJails.Jails[0].State != jail.StateRunning {
+		t.Errorf("other record changed: %+v", fixture.store.savedJails.Jails[0])
 	}
 }
 
