@@ -4,7 +4,7 @@
 
 **Created:** 7 December 2026
 
-**Status:** Draft for review
+**Status:** Phase 1 core as built; phase exit pending (#43)
 
 **Input:** HP-003 (#2); Phase 1 of [BRD.md](../../BRD.md)
 
@@ -713,7 +713,7 @@ host (`14.5-RELEASE-p5`, amd64) on 2026-12-08.
 
 | ID | Decision | Status | Value or proposal | Why it matters |
 | :--- | :--- | :--- | :--- | :--- |
-| **OD-1** | Pinned FreeBSD release and supported range | **Resolved** | `14.5-RELEASE` with any `-pN` patch level, on `amd64` and `arm64`; fixtures and the reference host are pinned at `14.5-RELEASE-p5` | Patch levels are security updates and must be accepted; the release branch is what fixtures and version checks depend on. |
+| **OD-1** | Pinned FreeBSD release and supported range | **Resolved** | `14.5-RELEASE` with any `-pN` patch level, on `amd64` and `arm64`; fixtures are captured from the `14.5-RELEASE` `vmactions` guest and the reference host runs `14.5-RELEASE-p5` | Patch levels are security updates and must be accepted; the release branch is what fixtures and version checks depend on. |
 | **OD-2** | Kernel-versus-userland comparison mechanism | **Resolved** | `freebsd-version -k`, `-r` and `-u` are authoritative; `uname -K`, `-U` and `-m` are advisory cross-checks because `uname` honours `UNAME_*`; `14.5-RELEASE` plus any `-pN` is accepted, patch-level differences are legitimate, a release mismatch between the running kernel and the installed userland is an error, and an installed kernel with a newer patch level is a reboot-pending warning. Confirmed on the reference host: all three probes report `14.5-RELEASE-p5`, `uname -K` and `-U` report `1405000`, and `UNAME_r=99.9-RELEASE` changes `uname -r` but not `freebsd-version` | The BRD requires the check and forbids assuming a flag; the captured behaviour fixes the mechanism and avoids rejecting patched hosts. |
 | **OD-3** | Reversible dataset-name escaping scheme | **Resolved** | UTF-8 byte-wise whitelist: `A-Z`, `a-z`, `0-9`, `.` and `-` pass through, `_` becomes `_5F`, and every other byte becomes `_` plus two uppercase hexadecimal digits; the identity is one component, so `/`, `@` and `#` cannot create hierarchy or snapshot and bookmark semantics; `encoding_version: 1` is stored on the image record and as `harry-potter:encoding`, with the canonical identity in `harry-potter:identity`; `reconcile` renames datasets on a version bump; a 200-byte safety budget sits below the 255-byte ZFS path limit | The scheme must be reversible, collision-free and safe to change in a later release without data loss. |
 | **OD-4** | FreeBSD CI runner and E2E environment | **Resolved** | `vmactions/freebsd-vm@v1` on `ubuntu-latest` with `release: 14.5` runs amd64 E2E per pull request and aarch64 build/smoke under emulation; a bhyve guest on the pinned 14.5 host provides isolated E2E; one direct host run per phase exit; Graviton or a native arm VM host covers native arm64 | `vmactions` gives reproducible per-PR coverage, bhyve gives an isolated real-kernel environment, and the phase-exit run covers the real NIC and LAN path. |
@@ -723,6 +723,53 @@ host (`14.5-RELEASE-p5`, amd64) on 2026-12-08.
 | **OD-8** | Port-redirect interface and reachability scope | **Resolved** | `rdr` on the configured external interface; host-local traffic arrives on `lo0` and needs a separate rule or the LAN address; assert host and LAN reachability at the phase-exit hardware run | Defines the `pf` rules and what "reachable" means in E2E. |
 | **OD-9** | `rm` behaviour for a running jail | **Resolved** | Refuse and require `stop`, as Docker does; Phase 1 has no `-f` or `kill` override | Matches Docker's refusal and keeps Phase 1 free of a force-removal surface. |
 | **OD-10** | State schema version and file split | **Resolved** | `schema_version: 1` in `jails.json`, `images.json`, `ports.json` and `events.jsonl`; the first three are rewritten atomically, the event log is appended and `fsync`ed; a newer version refuses and a corrupt file fails without being overwritten; YAML remains configuration-only, with an explicit `export --format yaml` later | Sets the migration contract and the atomic-write boundary for later phases. |
+
+## 📌 As-Built Status
+
+The Phase 1 core lifecycle and image hygiene are built and exercised by the
+FreeBSD 14.5 E2E job. The full phase exit is not claimed.
+
+| Area | As built | Remaining |
+| :--- | :--- | :--- |
+| `host-setup`, `pull`, `run -d`, `ps`, `exec`, `stop`, `rm`, `images`, `rmi` | Implemented, unit-tested and exercised by the E2E quickstart | — |
+| Durable state, reconciliation, root check and error boundary | Implemented | Out-of-band and crash-between-write E2E #29 |
+| Entry-point and run-control runtime modes | `--runtime` and the jail configuration are wired | Full acceptance coverage and `--rm` #30/#31 |
+| Interactive `run -it` and `exec -it` | Not implemented | #32 |
+| Port publishing and `pf` redirects | Not implemented; `run --publish` is refused | #34/#35 |
+| Jail and ZFS adapter fixtures and error classes | `jls` and `zfs-list` fixtures are captured and replayed | ZFS mount/busy retry #11/#12; jail error classes #24 |
+| Pinned hardware exit run | Not run | #43 |
+
+### 🧭 Deviations and Rationale
+
+- **Port publishing is deferred.** The `-p` surface needs host-level `pf`
+  redirects, address and port allocation and a reviewed ruleset lifecycle.
+  Phase 1 refuses `--publish` rather than silently ignoring it; the quickstart
+  marks the flow pending. This is the main reason SC-004 is open.
+- **Interactive sessions are deferred.** Raw TTY handling, signal forwarding
+  and exit-code propagation need a dedicated manual and automated strategy.
+  Detached `run -d` and non-interactive `exec` deliver the core lifecycle.
+- **Runtime modes are wired but not fully accepted.** `--runtime` selects the
+  entry-point or run-control jail configuration; the full exit-status,
+  run-control and `--rm` acceptance remains #30/#31.
+- **Crash recovery is partial.** Reconciliation and out-of-band removal are
+  covered; the crash-between-clone/start/state-write and partial-create E2E
+  remain #29. The encoding migration is not yet exercised end to end; SC-010
+  remains open.
+- **Adapter gaps remain.** ZFS mount/unmount and busy retry (#11/#12) and the
+  jail error classes (#24) are not complete. The captured `jls` and
+  `zfs-list` fixtures are replayed.
+- **The hardware exit run remains.** The `vmactions` guest proves the clean
+  amd64 path; the pinned host run for the real NIC and LAN path, and SC-009's
+  hardware check, is #43.
+
+### 🚦 Exit Criteria
+
+- Met in CI/E2E: SC-001 (clean `vmactions` guest), SC-002, SC-005, SC-006,
+  SC-007 and SC-008.
+- Partially met: SC-003 (CLI restart and reconciliation are covered; the
+  out-of-band E2E remains #29) and SC-009 (14.4 refusal is unit-tested; the
+  hardware run is #43).
+- Pending: SC-004 (ports) and SC-010 (encoding migration).
 
 ## 🔗 Traceability
 

@@ -94,8 +94,9 @@ is safe to re-run.
 **Progress**: T020 to T032 are implemented. T020 to T022 are captured from the
 `vmactions` FreeBSD 14.5 guest by the `capture-fixtures` workflow job and
 committed under `testdata/`; the synthetic sets remain for the conditions a real
-host cannot easily produce. `hp host-setup` has not yet been run against a
-FreeBSD host, so SC-009 remains open.
+host cannot easily produce. `hp host-setup` is exercised by the FreeBSD 14.5
+E2E job; SC-009's 14.4 refusal is unit-tested, and the pinned hardware check
+remains #43.
 
 **Independent Test**: run `host-setup` twice on a clean guest, capture
 `zfs list`, `ifconfig` and `pfctl -sA`, and confirm the second run changes
@@ -405,7 +406,7 @@ back, and confirm `hp ps -a` never reports it as running.
       `internal/` packages (#42)
 - [ ] T093 Verify the Phase 1 exit criteria and record the hardware run in
       `specs/001-mvp-core/quickstart.md` (#43)
-- [ ] T094 Update the specification, architecture and README as-built in
+- [x] T094 Update the specification, architecture and README as-built in
       `specs/001-mvp-core/spec.md`, `ARCHITECTURE.md` and `README.md` (#44)
 - [x] T095 [P] Add the root privilege check and the secret-free error boundary
       in `command/root.go` (#154)
@@ -425,7 +426,9 @@ zfs-list fixtures. T092 is complete; every included package is at 100%
 statement coverage, the exclusions are documented, and `make coverage-report`
 prints the function-level report before enforcing the gate. T095 is complete;
 implemented mutating commands fail early without root, read-only commands stay
-usable, and configuration and command errors are redacted before printing.
+usable, and configuration and command errors are redacted before printing. T094
+is complete; the specification records the as-built core, deviations and open
+exit criteria, and ARCHITECTURE and README reflect the E2E-verified core.
 
 ## 🔗 Dependencies and Execution Order
 
