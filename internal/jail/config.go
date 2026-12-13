@@ -93,7 +93,10 @@ func RenderConfig(params Params) ([]byte, error) {
 		}
 		// The entry-point command must run in the background: jail(8) waits
 		// for exec.start to exit, and the jail persists so jls can see it.
-		script := "(" + strings.Join(shellQuoteAll(command), " ") + "; echo $? > /.harry-potter-exit) &"
+		// Detach the command's standard streams so it cannot hold the pipes
+		// that the caller captures while jail(8) creates the jail.
+		script := "(" + strings.Join(shellQuoteAll(command), " ") +
+			" </dev/null >/dev/null 2>&1; echo $? > /.harry-potter-exit) &"
 		start = "/bin/sh -c " + shellQuote(script)
 	case RuntimeRunControl:
 		if len(params.Command) != 0 {
