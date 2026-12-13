@@ -1,0 +1,2 @@
+stdin:1: syntax error
+pfctl: Syntax error in config file: pf rules not loaded

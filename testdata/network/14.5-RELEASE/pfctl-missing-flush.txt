@@ -1,0 +1,4 @@
+Ethernet rules cleared
+rules cleared
+nat cleared
+pfctl: Anchor or Ruleset does not exist.

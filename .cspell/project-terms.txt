@@ -6,6 +6,7 @@ devd
 devfs
 devfsrules
 DIOCGETRULES
+DIOCGETRULESETS
 epair
 Forgejo
 FreeBSD
