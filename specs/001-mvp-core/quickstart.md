@@ -16,7 +16,9 @@ that must pass before the phase exits. It is not an implementation guide.
 - A FreeBSD `14.5-RELEASE` host on `amd64` or `arm64`, with any `-pN` patch
   level, ZFS and `pf` enabled. The reference host runs `14.5-RELEASE-p5`.
 - Root access. The CLI is not installed setuid or setgid.
-- `anchor "harry-potter/*"` included once in the active `pf` configuration.
+- `rdr-anchor "harry-potter/*"` and `anchor "harry-potter/*"` included once
+  in the active `pf` configuration, with the translation anchor before any
+  filter rules.
 - A dedicated test pool or a file-backed pool for E2E, never production
   datasets.
 - Outbound HTTPS access to the configured FreeBSD mirror.

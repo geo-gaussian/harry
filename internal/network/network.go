@@ -35,7 +35,7 @@ type LoopbackManager interface {
 // Manager manages the jail address block and the harry-potter pf anchor.
 //
 // Rules are loaded only into harry-potter/<jail-id> and removed with
-// pfctl -a ... -F rules. The adapter never runs pfctl -f, pfctl -F or edits
+// pfctl -a ... -F all. The adapter never runs pfctl -f, pfctl -F or edits
 // /etc/pf.conf.
 type Manager interface {
 	AnchorVerifier

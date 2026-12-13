@@ -665,8 +665,9 @@ running.
 - Images with older userland may run under a 14.5 kernel; the verified
   combination is 14.5 userland on 14.5.
 - The operator runs the CLI as root and does not install it setuid or setgid.
-- The operator has included `anchor "harry-potter/*"` in the active `pf`
-  configuration once; harry-potter never edits it.
+- The operator has included `rdr-anchor "harry-potter/*"` before any filter
+  rules and `anchor "harry-potter/*"` in the active `pf` configuration once;
+  harry-potter never edits it.
 - The dataset root defaults to `zroot/azkaban`, with `potions/` and
   `jails/` beneath it.
 - The default address block can be changed when it overlaps the host's LAN; no

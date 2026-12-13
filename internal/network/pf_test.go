@@ -23,7 +23,7 @@ func TestVerifyAnchorFromTheCapturedFixture(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read captured fixture: %v", err)
 	}
-	fake := runner.NewFake(runner.Response{Stdout: data})
+	fake := runner.NewFake(runner.Response{Stdout: data}, redirectAnchorResponse())
 
 	if err := NewPF(fake).VerifyAnchor(context.Background(), "harry-potter"); err != nil {
 		t.Fatalf("VerifyAnchor error: %v", err)
@@ -31,7 +31,7 @@ func TestVerifyAnchorFromTheCapturedFixture(t *testing.T) {
 }
 
 func TestVerifyAnchorFindsTheBaseAnchor(t *testing.T) {
-	fake := runner.NewFake(runner.Response{Stdout: fixture(t, "anchor-present.txt")})
+	fake := runner.NewFake(runner.Response{Stdout: fixture(t, "anchor-present.txt")}, redirectAnchorResponse())
 
 	if err := NewPF(fake).VerifyAnchor(context.Background(), "harry-potter"); err != nil {
 		t.Fatalf("VerifyAnchor error: %v", err)
@@ -39,7 +39,7 @@ func TestVerifyAnchorFindsTheBaseAnchor(t *testing.T) {
 }
 
 func TestVerifyAnchorFindsAChildAnchor(t *testing.T) {
-	fake := runner.NewFake(runner.Response{Stdout: fixture(t, "anchor-child.txt")})
+	fake := runner.NewFake(runner.Response{Stdout: fixture(t, "anchor-child.txt")}, redirectAnchorResponse())
 
 	if err := NewPF(fake).VerifyAnchor(context.Background(), "harry-potter"); err != nil {
 		t.Fatalf("VerifyAnchor error: %v", err)
@@ -53,8 +53,25 @@ func TestVerifyAnchorNamesTheMissingLines(t *testing.T) {
 	if !errors.Is(err, ErrAnchorMissing) {
 		t.Fatalf("VerifyAnchor error = %v, want ErrAnchorMissing", err)
 	}
-	if !strings.Contains(err.Error(), `anchor "harry-potter/*"`) {
-		t.Errorf("error %q does not name the line to add", err)
+	for _, want := range []string{`rdr-anchor "harry-potter/*"`, `anchor "harry-potter/*"`} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q does not name %q", err, want)
+		}
+	}
+}
+
+func TestVerifyAnchorNamesTheMissingRedirectAnchor(t *testing.T) {
+	fake := runner.NewFake(
+		runner.Response{Stdout: fixture(t, "anchor-present.txt")},
+		runner.Response{Stdout: []byte("pass all flags S/SA keep state\n")},
+	)
+
+	err := NewPF(fake).VerifyAnchor(context.Background(), "harry-potter")
+	if !errors.Is(err, ErrAnchorMissing) {
+		t.Fatalf("VerifyAnchor error = %v, want ErrAnchorMissing", err)
+	}
+	if !strings.Contains(err.Error(), `rdr-anchor "harry-potter/*"`) {
+		t.Errorf("error %q does not name the redirect anchor", err)
 	}
 }
 
@@ -74,6 +91,16 @@ func TestVerifyAnchorReportsDisabledPF(t *testing.T) {
 	}
 }
 
+func TestVerifyAnchorReportsDisabledPFForTheRedirectAnchor(t *testing.T) {
+	fake := runner.NewFake(
+		runner.Response{Stdout: fixture(t, "anchor-present.txt")},
+		runner.Response{ExitCode: 1, Stderr: fixture(t, "pf-disabled.txt")},
+	)
+	if err := NewPF(fake).VerifyAnchor(context.Background(), "harry-potter"); !errors.Is(err, ErrPFDisabled) {
+		t.Fatalf("VerifyAnchor error = %v, want ErrPFDisabled", err)
+	}
+}
+
 func TestVerifyAnchorReportsAnUnrelatedFailure(t *testing.T) {
 	fake := runner.NewFake(runner.Response{
 		ExitCode: 1,
@@ -89,6 +116,16 @@ func TestVerifyAnchorReportsAnUnrelatedFailure(t *testing.T) {
 	}
 }
 
+func TestVerifyAnchorReportsARedirectFailure(t *testing.T) {
+	fake := runner.NewFake(
+		runner.Response{Stdout: fixture(t, "anchor-present.txt")},
+		runner.Response{ExitCode: 1, Stderr: []byte("syntax error")},
+	)
+	if err := NewPF(fake).VerifyAnchor(context.Background(), "harry-potter"); err == nil {
+		t.Fatal("VerifyAnchor returned no error for a redirect failure")
+	}
+}
+
 func TestVerifyAnchorReportsAnExecutionError(t *testing.T) {
 	boom := errors.New("exec failed")
 	fake := runner.NewFake(runner.Response{Err: boom})
@@ -96,6 +133,21 @@ func TestVerifyAnchorReportsAnExecutionError(t *testing.T) {
 	if err := NewPF(fake).VerifyAnchor(context.Background(), "harry-potter"); !errors.Is(err, boom) {
 		t.Fatalf("VerifyAnchor error = %v, want %v", err, boom)
 	}
+}
+
+func TestVerifyAnchorReportsARedirectExecutionError(t *testing.T) {
+	boom := errors.New("exec failed")
+	fake := runner.NewFake(
+		runner.Response{Stdout: fixture(t, "anchor-present.txt")},
+		runner.Response{Err: boom},
+	)
+	if err := NewPF(fake).VerifyAnchor(context.Background(), "harry-potter"); !errors.Is(err, boom) {
+		t.Fatalf("VerifyAnchor error = %v, want %v", err, boom)
+	}
+}
+
+func redirectAnchorResponse() runner.Response {
+	return runner.Response{Stdout: []byte("rdr-anchor \"harry-potter/*\" all\n")}
 }
 
 func TestPFUnavailable(t *testing.T) {
@@ -228,7 +280,7 @@ func TestApplyRedirectsFlushesWhenThereAreNoRules(t *testing.T) {
 		t.Fatalf("ApplyRedirects error: %v", err)
 	}
 	calls := fake.Calls()
-	if len(calls) != 1 || strings.Join(calls[0].Args, " ") != "-a harry-potter/a1b2c3d4e5 -F rules" {
+	if len(calls) != 1 || strings.Join(calls[0].Args, " ") != "-a harry-potter/a1b2c3d4e5 -F all" {
 		t.Fatalf("calls = %+v", calls)
 	}
 }
@@ -280,7 +332,7 @@ other
 	if len(calls) != 2 || strings.Join(calls[0].Args, " ") != "-a harry-potter -sA" {
 		t.Fatalf("calls = %+v", calls)
 	}
-	if strings.Join(calls[1].Args, " ") != "-a harry-potter/ffffffffff -F rules" {
+	if strings.Join(calls[1].Args, " ") != "-a harry-potter/ffffffffff -F all" {
 		t.Errorf("prune call = %+v", calls[1])
 	}
 }
@@ -329,7 +381,7 @@ func TestRemoveRedirectsFlushesTheJailAnchor(t *testing.T) {
 	}
 	calls := fake.Calls()
 	if len(calls) != 1 || calls[0].Name != DefaultPFCTLBinary ||
-		strings.Join(calls[0].Args, " ") != "-a harry-potter/a1b2c3d4e5 -F rules" {
+		strings.Join(calls[0].Args, " ") != "-a harry-potter/a1b2c3d4e5 -F all" {
 		t.Fatalf("calls = %+v", calls)
 	}
 }

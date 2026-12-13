@@ -55,8 +55,16 @@ func (a *PFAdapter) WithExternalInterface(name string) *PFAdapter {
 }
 
 // VerifyAnchor checks that anchor, or one of its children, is listed by
-// pfctl -sA. The error names the exact /etc/pf.conf line to add.
+// pfctl -sA and that the rdr-anchor is part of the translation ruleset. The
+// error names the exact /etc/pf.conf lines to add.
 func (a *PFAdapter) VerifyAnchor(ctx context.Context, anchor string) error {
+	if err := a.verifyFilterAnchor(ctx, anchor); err != nil {
+		return err
+	}
+	return a.verifyRedirectAnchor(ctx, anchor)
+}
+
+func (a *PFAdapter) verifyFilterAnchor(ctx context.Context, anchor string) error {
 	result, err := a.runner.Run(ctx, a.binary, "-sA")
 	if err != nil {
 		return fmt.Errorf("running pfctl -sA: %w", err)
@@ -79,8 +87,35 @@ func (a *PFAdapter) VerifyAnchor(ctx context.Context, anchor string) error {
 		}
 	}
 
-	return fmt.Errorf("%w: add these lines to /etc/pf.conf, reload pf and retry:\n\nanchor %q",
-		ErrAnchorMissing, anchor+"/*")
+	return fmt.Errorf("%w: %s", ErrAnchorMissing, anchorInstructions(anchor))
+}
+
+func (a *PFAdapter) verifyRedirectAnchor(ctx context.Context, anchor string) error {
+	result, err := a.runner.Run(ctx, a.binary, "-sn")
+	if err != nil {
+		return fmt.Errorf("running pfctl -sn: %w", err)
+	}
+	if result.ExitCode != 0 {
+		stderr := strings.TrimSpace(string(result.Stderr))
+		if pfUnavailable(stderr) {
+			return fmt.Errorf("%w: %s", ErrPFDisabled, stderr)
+		}
+		return fmt.Errorf("pfctl -sn: %s", stderr)
+	}
+
+	for _, line := range strings.Split(string(result.Stdout), "\n") {
+		if strings.Contains(line, `rdr-anchor "`+anchor+`/*"`) {
+			return nil
+		}
+	}
+	return fmt.Errorf("%w: %s", ErrAnchorMissing, anchorInstructions(anchor))
+}
+
+func anchorInstructions(anchor string) string {
+	return fmt.Sprintf(`add these lines to /etc/pf.conf before any filter rules, reload pf and retry:
+
+rdr-anchor %q
+anchor %q`, anchor+"/*", anchor+"/*")
 }
 
 // RenderRedirects returns the pf rules for one jail. A wildcard host address
@@ -198,13 +233,14 @@ func (a *PFAdapter) PruneRedirects(ctx context.Context, keep map[string]bool) er
 	return nil
 }
 
-// RemoveRedirects flushes the per-jail rules inside harry-potter/<jailID>.
+// RemoveRedirects flushes the per-jail filter and translation rules inside
+// harry-potter/<jailID>.
 // A disabled pf means there are no rules to remove, so that is not an error.
 func (a *PFAdapter) RemoveRedirects(ctx context.Context, jailID string) error {
 	if !jailIDPattern.MatchString(jailID) {
 		return fmt.Errorf("pfctl: invalid jail id %q", jailID)
 	}
-	result, err := a.runner.Run(ctx, a.binary, "-a", DefaultAnchor+"/"+jailID, "-F", "rules")
+	result, err := a.runner.Run(ctx, a.binary, "-a", DefaultAnchor+"/"+jailID, "-F", "all")
 	if err != nil {
 		return fmt.Errorf("removing pf rules for %s: %w", jailID, err)
 	}
