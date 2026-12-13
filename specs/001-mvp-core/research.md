@@ -131,7 +131,7 @@ out-of-subnet cases, plus an assertion that a freed address is reusable.
 
 **Decision**: render rules for one jail and load them with
 `pfctl -a harry-potter/<jail-id> -f -`, reading the rules from standard input.
-Remove them with `pfctl -a harry-potter/<jail-id> -F rules`. The parent anchor
+Remove them with `pfctl -a harry-potter/<jail-id> -F all`. The parent anchor
 `harry-potter` is verified, never created by editing `/etc/pf.conf`.
 
 **Rationale**: a sub-anchor per jail makes removal independent and idempotent,

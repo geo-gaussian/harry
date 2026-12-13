@@ -16,7 +16,9 @@ that must pass before the phase exits. It is not an implementation guide.
 - A FreeBSD `14.5-RELEASE` host on `amd64` or `arm64`, with any `-pN` patch
   level, ZFS and `pf` enabled. The reference host runs `14.5-RELEASE-p5`.
 - Root access. The CLI is not installed setuid or setgid.
-- `anchor "harry-potter/*"` included once in the active `pf` configuration.
+- `rdr-anchor "harry-potter/*"` and `anchor "harry-potter/*"` included once
+  in the active `pf` configuration, with the translation anchor before any
+  filter rules.
 - A dedicated test pool or a file-backed pool for E2E, never production
   datasets.
 - Outbound HTTPS access to the configured FreeBSD mirror.
@@ -110,22 +112,19 @@ echo $?
 Expected: `7`. The same command against a stopped jail fails and starts
 nothing.
 
-### 🌐 5. Publish a port (pending)
-
-> [!NOTE]
-> Port publishing is not implemented in the current Phase 1 slice. The
-> acceptance harness asserts that `--publish` is refused until #34/#35 land.
+### 🌐 5. Publish a port
 
 ```sh
 hp run -d --name web -p 8080:80 freebsd:14.5-RELEASE \
-  /bin/sh -c 'while true; do nc -l 80; done' &
+  /bin/sh -c 'while true; do nc -l 80; done'
 curl -fsS http://127.0.0.1:8080/
 ```
 
-Expected: `run` refuses `--publish` with a Phase 1 message and creates nothing.
-Once #34/#35 land, the connection must succeed within 5 seconds of `run`
-returning and `pfctl -a harry-potter/web -sr` must show the redirect while the
-main ruleset is unchanged (SC-004).
+Expected: the connection succeeds within 5 seconds of `run` returning,
+`hp ps` shows `8080->80/tcp`, and `pfctl -a harry-potter/<id> -sr` shows the
+redirect while the main ruleset is unchanged (SC-004). The E2E quickstart
+asserts the host-local path; the external-interface path is exercised by the
+pinned hardware exit run (#43).
 
 ### 🧹 6. Stop, remove and clean up
 

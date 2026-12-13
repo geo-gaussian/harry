@@ -8,6 +8,7 @@ import (
 	"github.com/geo-gaussian/harry-potter/internal/config"
 	"github.com/geo-gaussian/harry-potter/internal/jail"
 	"github.com/geo-gaussian/harry-potter/internal/lifecycle"
+	"github.com/geo-gaussian/harry-potter/internal/network"
 	"github.com/geo-gaussian/harry-potter/internal/runner"
 	"github.com/geo-gaussian/harry-potter/internal/state"
 	"github.com/geo-gaussian/harry-potter/internal/zfs"
@@ -34,7 +35,7 @@ var imagesFactory = func() (imagesService, error) {
 		jail.New(hostRunner),
 		zfs.New(hostRunner),
 		store,
-	)
+	).WithRedirects(network.NewPF(hostRunner))
 	return lifecycle.NewImages(store, zfs.New(hostRunner), reconciler), nil
 }
 

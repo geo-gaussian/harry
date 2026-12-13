@@ -5,16 +5,18 @@
 **harry-potter** (`hp`, `harry`, `potter`) is a Go command-line tool for a FreeBSD jail manager. It aims to provide a unified interface for jail lifecycle, images, networks, volumes, and system monitoring.
 
 > **Status:** `hp host-setup`, `hp pull`, `hp run -d`, `hp ps`, `hp exec`,
-> `hp stop`, `hp rm`, `hp images` and `hp rmi` are implemented, unit-tested and
-> exercised by the FreeBSD 14.5 E2E job. The `--runtime` flag selects the
-> entry-point or run-control jail configuration, but the full runtime-mode
-> acceptance coverage remains open (#30, #31). Attached `run -it`, interactive
-> `exec -it` (#32), port publishing (#34, #35), crash-recovery tests (#29) and
-> the remaining image-build, network, volume, system and registry operations are
-> deferred. The pinned hardware exit run is tracked by #43. The examples below
-> describe the intended interface; only the implemented commands work.
+> `hp stop`, `hp rm`, `hp images`, `hp rmi` and `run -p` are implemented,
+> unit-tested and exercised by the FreeBSD 14.5 E2E job. The `--runtime` flag
+> selects the entry-point or run-control jail configuration, but the full
+> runtime-mode acceptance coverage remains open (#30, #31). Attached `run -it`,
+> interactive `exec -it` (#32), crash-recovery tests (#29) and the remaining
+> image-build, network, volume, system and registry operations are deferred.
+> Port publishing is E2E-verified on the host-local path; the external path and
+> the pinned hardware exit run are tracked by #43. The examples below describe
+> the intended interface; only the implemented commands work.
 > [BRD.md](./BRD.md) records the phased plan; the Phase 1 core covers
-> `host-setup`, `pull`, `run`, `ps`, `exec`, `stop`, `rm`, `images` and `rmi`.
+> `host-setup`, `pull`, `run`, `ps`, `exec`, `stop`, `rm`, `images`, `rmi` and
+> `run -p`.
 
 📚 Documentation and spike evidence: <https://geo-gaussian.github.io/harry-potter/>
 
@@ -53,7 +55,7 @@ support policy for the implemented commands.
 
 | Phase | Focus | Status |
 | --- | --- | --- |
-| **1 — MVP core** | `host-setup`, base image `pull`, `run`/`ps`/`exec`/`stop`/`rm`, `images`/`rmi`, dual runtime modes, `pf` port mapping, durable state. | In progress — core lifecycle and image hygiene implemented; port mapping, interactive sessions and the hardware exit run pending |
+| **1 — MVP core** | `host-setup`, base image `pull`, `run`/`ps`/`exec`/`stop`/`rm`, `images`/`rmi`, dual runtime modes, `pf` port mapping, durable state. | In progress — core lifecycle, image hygiene and port publishing implemented; interactive sessions and the hardware exit run pending |
 | **2 — Builds** | `init` Jailfile scaffolding, `Jailfile` parsing and content-addressable ZFS layer caching. | Planned |
 | **3 — Operational parity** | Remaining jail commands, logs, statistics, events, structured output, volumes, `rctl` limits, system inspection. | Planned |
 | **4 — Virtual networking** | `epair(4)`/`bridge(4)` networks and VNET jails. | Planned |
@@ -89,8 +91,8 @@ The binary is installed as `harry-potter`. Three symlinks pointing to the same b
 ## 🚀 Quick Start
 
 `hp host-setup`, `hp pull`, `hp run -d`, `hp ps`, `hp exec`, `hp stop`,
-`hp rm`, `hp images` and `hp rmi` work. Attached mode, interactive `exec -it`,
-port publishing, logs and the remaining commands in these examples describe the
+`hp rm`, `hp images`, `hp rmi` and `run -p` work. Attached mode, interactive
+`exec -it`, logs and the remaining commands in these examples describe the
 intended interface, not working operations. Start with a prepared FreeBSD host.
 
 ```sh
@@ -105,6 +107,10 @@ hp run --rm -it freebsd:14.5-RELEASE /bin/sh
 
 # Run a jail in the background with a name
 hp run -d --name web01 --ip 10.0.0.10 freebsd:14.5-RELEASE /usr/local/sbin/nginx
+
+# Publish jail port 80 on host port 8080
+hp run -d --name web -p 8080:80 freebsd:14.5-RELEASE /usr/local/sbin/nginx
+curl -fsS http://127.0.0.1:8080/
 
 # List running jails
 hp ps
@@ -133,9 +139,9 @@ hp init
 hp system df
 ```
 
-Phase 1 covers `host-setup`, `pull`, `run`, `ps`, `exec`, `stop`, `rm`,
-`images` and `rmi`. The remaining commands are scheduled in later phases; see
-[BRD.md](./BRD.md).
+Phase 1 covers `host-setup`, `pull`, `run` (including `-p`), `ps`, `exec`,
+`stop`, `rm`, `images` and `rmi`. The remaining commands are scheduled in later
+phases; see [BRD.md](./BRD.md).
 
 ## 🛠️ Management commands
 

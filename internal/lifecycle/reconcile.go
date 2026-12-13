@@ -12,10 +12,16 @@ import (
 
 // Reconciler corrects durable jail records against jls and zfs list.
 type Reconciler struct {
-	jails    jail.Manager
-	datasets zfs.Manager
-	store    state.Store
-	now      func() time.Time
+	jails     jail.Manager
+	datasets  zfs.Manager
+	store     state.Store
+	redirects redirectPruner
+	now       func() time.Time
+}
+
+// redirectPruner flushes pf sub-anchors for jails that no longer run.
+type redirectPruner interface {
+	PruneRedirects(ctx context.Context, keep map[string]bool) error
 }
 
 // NewReconciler returns a reconciler over the jail and dataset adapters.
@@ -26,6 +32,12 @@ func NewReconciler(jails jail.Manager, datasets zfs.Manager, store state.Store) 
 		store:    store,
 		now:      time.Now,
 	}
+}
+
+// WithRedirects returns the reconciler configured to prune stale pf anchors.
+func (r *Reconciler) WithRedirects(redirects redirectPruner) *Reconciler {
+	r.redirects = redirects
+	return r
 }
 
 // Reconcile loads state, compares every record with the host and records each
@@ -100,18 +112,32 @@ func (r *Reconciler) Reconcile(ctx context.Context) ([]jail.Jail, error) {
 		changed = true
 	}
 
-	if !changed {
-		return records.Jails, nil
+	if changed {
+		if err := r.store.SaveJails(ctx, records); err != nil {
+			return nil, fmt.Errorf("saving reconciled jails: %w", err)
+		}
+		for _, event := range events {
+			if err := r.store.AppendEvent(ctx, event); err != nil {
+				return nil, fmt.Errorf("recording reconciliation for %s: %w", event.Subject, err)
+			}
+		}
 	}
-	if err := r.store.SaveJails(ctx, records); err != nil {
-		return nil, fmt.Errorf("saving reconciled jails: %w", err)
-	}
-	for _, event := range events {
-		if err := r.store.AppendEvent(ctx, event); err != nil {
-			return nil, fmt.Errorf("recording reconciliation for %s: %w", event.Subject, err)
+	if r.redirects != nil {
+		if err := r.redirects.PruneRedirects(ctx, runningIDs(records.Jails)); err != nil {
+			return nil, fmt.Errorf("pruning pf rules: %w", err)
 		}
 	}
 	return records.Jails, nil
+}
+
+func runningIDs(records []jail.Jail) map[string]bool {
+	keep := make(map[string]bool, len(records))
+	for _, record := range records {
+		if record.State == jail.StateRunning {
+			keep[record.ID] = true
+		}
+	}
+	return keep
 }
 
 // matchRuntime finds the running jail for record by name and, when both sides

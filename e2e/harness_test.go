@@ -196,6 +196,7 @@ func (h *harness) script(ctx context.Context, action string) (string, error) {
 func prepareQuickstartEnvironment(ctx context.Context) error {
 	const pfConf = "/etc/pf.conf"
 	const anchorLine = `anchor "harry-potter/*"`
+	const rdrAnchorLine = `rdr-anchor "harry-potter/*"`
 
 	// scripts/test-env.sh enables pf, but the quickstart prerequisites are
 	// prepared before that script runs, so load and enable pf first.
@@ -203,21 +204,22 @@ func prepareQuickstartEnvironment(ctx context.Context) error {
 	_ = exec.CommandContext(ctx, "/sbin/pfctl", "-e").Run()
 
 	contents, err := os.ReadFile(pfConf)
-	if errors.Is(err, os.ErrNotExist) {
-		contents = []byte("pass all\n")
-	} else if err != nil {
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("reading %s: %w", pfConf, err)
 	}
-	if !strings.Contains(string(contents), anchorLine) {
-		if err := os.WriteFile(pfConf, append(contents, []byte("\n"+anchorLine+"\n")...), 0o644); err != nil {
+	if !strings.Contains(string(contents), anchorLine) ||
+		!strings.Contains(string(contents), rdrAnchorLine) {
+		// Translation rules must precede filter rules.
+		contents = []byte(rdrAnchorLine + "\npass all\n" + anchorLine + "\n")
+		if err := os.WriteFile(pfConf, contents, 0o644); err != nil {
 			return fmt.Errorf("writing %s: %w", pfConf, err)
 		}
-		command := exec.CommandContext(ctx, "/sbin/pfctl", "-f", pfConf)
-		if output, err := command.CombinedOutput(); err != nil {
-			return fmt.Errorf("reloading %s: %w: %s", pfConf, err, output)
-		}
 	}
-	command := exec.CommandContext(ctx, "/sbin/pfctl", "-a", "harry-potter", "-f", "-")
+	command := exec.CommandContext(ctx, "/sbin/pfctl", "-f", pfConf)
+	if output, err := command.CombinedOutput(); err != nil {
+		return fmt.Errorf("reloading %s: %w: %s", pfConf, err, output)
+	}
+	command = exec.CommandContext(ctx, "/sbin/pfctl", "-a", "harry-potter", "-f", "-")
 	command.Stdin = strings.NewReader("pass in quick on lo0 all\n")
 	if output, err := command.CombinedOutput(); err != nil {
 		return fmt.Errorf("loading the harry-potter anchor: %w: %s", err, output)

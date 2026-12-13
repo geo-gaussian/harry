@@ -9,13 +9,14 @@ system inspection. [BRD.md](./BRD.md) is the phased requirements baseline for
 that goal.
 
 The repository is a Go CLI with `hp host-setup`, `hp pull`, `hp run -d`,
-`hp ps`, `hp exec`, `hp stop`, `hp rm`, `hp images` and `hp rmi` implemented
-and unit-tested. The Phase 1 core lifecycle and image hygiene are exercised by
-the FreeBSD 14.5 E2E job. Port publishing (#34, #35), interactive `exec -it`
-(#32), full runtime-mode acceptance (#30, #31), crash-recovery tests (#29),
-remaining adapter gaps (#11, #12, #24) and the pinned hardware exit run (#43)
-remain. Most of the remaining jail, image-build, network, volume, system and
-registry surface still returns a not-implemented error.
+`hp ps`, `hp exec`, `hp stop`, `hp rm`, `hp images`, `hp rmi` and `run -p`
+implemented and unit-tested. The Phase 1 core lifecycle, image hygiene and
+host-local port publishing are exercised by the FreeBSD 14.5 E2E job.
+Interactive `exec -it` (#32), full runtime-mode acceptance (#30, #31),
+crash-recovery tests (#29), the external-interface hardware check, remaining
+adapter gaps (#11, #12, #24) and the pinned hardware exit run (#43) remain. Most
+of the remaining jail, image-build, network, volume, system and registry
+surface still returns a not-implemented error.
 
 ### 🧭 Phase 1 As Built
 
@@ -25,7 +26,7 @@ registry surface still returns a not-implemented error.
 | Durable state, reconciliation, root check and error boundary | Implemented |
 | Entry-point and run-control runtime modes | Wired through `--runtime`; full acceptance coverage remains #30/#31 |
 | Interactive `run -it` and `exec -it` | Deferred #32 |
-| Port publishing and `pf` redirects | Deferred #34/#35 |
+| Port publishing and `pf` redirects | Implemented for `run -p`; per-jail `rdr` rules are released on `stop`/`rm`; host-local reachability is E2E-verified | External-interface hardware check #43 |
 | Crash recovery and partial-create tests | Reconciler present; tests remain #29 |
 | Jail and ZFS adapter fixtures and error classes | `jls` and `zfs-list` fixtures replay; #11/#12/#24 remain |
 | Phase 1 exit | Hardware run pending #43 |

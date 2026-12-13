@@ -46,17 +46,13 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 	gateway, jailAddress := quickstartAddresses(t, subnet)
 	configPath := writeQuickstartConfig(t, h, datasetRoot, dataDir, interfaceName, subnet)
 
+	// A failed attempt can leave a jail behind in the shared guest. Remove the
+	// names this test owns before starting and after finishing.
+	removeQuickstartJails(ctx, h)
 	t.Cleanup(func() {
 		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 5*time.Minute)
 		defer cleanupCancel()
-		manager := jail.New(h.host)
-		if runtimes, err := manager.List(cleanupCtx); err == nil {
-			for _, runtime := range runtimes {
-				if strings.HasPrefix(runtime.Path, datasetRoot+"/") {
-					_ = manager.Remove(cleanupCtx, runtime.Name)
-				}
-			}
-		}
+		removeQuickstartJails(cleanupCtx, h)
 		_ = zfs.New(h.host).Destroy(cleanupCtx, datasetRoot, true)
 		_, _ = h.host.Run(cleanupCtx, "/sbin/ifconfig", interfaceName, "destroy")
 	})
@@ -182,20 +178,67 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 		t.Fatalf("exec exit = %d, want 7\nstdout:\n%s\nstderr:\n%s", execResult.exit, execResult.stdout, execResult.stderr)
 	}
 
-	// Port publishing is not implemented in this Phase 1 slice. The quickstart
-	// documents that refusal until #34/#35 land.
-	publish := runQuickstartCLI(ctx, t, cli, configPath, "run", "-d", "--name", "web", "-p", "8080:80", "freebsd:14.5-RELEASE", "/bin/sh", "-c", "true")
-	if publish.exit == 0 {
-		t.Fatal("run accepted --publish before port publishing is implemented")
+	// 5. Publish a port and verify the service is reachable from the host.
+	mainRulesBefore := runHostCommand(ctx, t, h, "/sbin/pfctl", "-sr")
+	mainNatBefore := runHostCommand(ctx, t, h, "/sbin/pfctl", "-sn")
+	hostPort := 20000 + os.Getpid()%20000
+	web := runQuickstartCLI(ctx, t, cli, configPath, "run", "-d", "--name", "web", "-p", fmt.Sprintf("%d:80", hostPort), "freebsd:14.5-RELEASE", "/bin/sh", "-c", "while true; do printf 'HTTP/1.1 200 OK\\r\\nContent-Length: 2\\r\\nConnection: close\\r\\n\\r\\nok' | /usr/bin/nc -4 -l 80; done")
+	requireQuickstartExit(t, web, "run with -p")
+	webID := strings.TrimSpace(web.stdout)
+	if !quickstartJailID.MatchString(webID) {
+		t.Fatalf("run with -p printed %q, want a jail id", webID)
 	}
-	requireQuickstartOutput(t, publish.stderr, "not supported in Phase 1")
-	if runtimes, err := manager.List(ctx); err == nil {
-		for _, runtime := range runtimes {
-			if runtime.Name == "web" {
-				t.Fatal("refused run left a web jail behind")
-			}
+
+	webJails, err := state.New(dataDir).LoadJails(ctx)
+	if err != nil {
+		t.Fatalf("loading jails state: %v", err)
+	}
+	webAddress := ""
+	for _, record := range webJails.Jails {
+		if record.ID == webID {
+			webAddress = record.Address
+			t.Logf("web record ports: %+v", record.Ports)
 		}
 	}
+	if webAddress == "" {
+		t.Fatalf("web jail %s has no recorded address", webID)
+	}
+	if portsFile, err := state.New(dataDir).LoadPorts(ctx); err == nil {
+		t.Logf("port allocations: %+v", portsFile.Ports)
+	}
+	waitForPublishedPort(ctx, t, h, hostPort, "web", webID, webAddress)
+
+	psWeb := runQuickstartCLI(ctx, t, cli, configPath, "ps")
+	requireQuickstartExit(t, psWeb, "ps with a published port")
+	requireQuickstartOutput(t, psWeb.stdout, "web", fmt.Sprintf("%d->80/tcp", hostPort))
+
+	webRules := runHostCommand(ctx, t, h, "/sbin/pfctl", "-a", "harry-potter/"+webID, "-sn")
+	requireQuickstartOutput(t, webRules,
+		webAddress,
+		fmt.Sprintf("%d", hostPort),
+		"port 80",
+	)
+	mainNatAfter := runHostCommand(ctx, t, h, "/sbin/pfctl", "-sn")
+	mainRulesAfter := runHostCommand(ctx, t, h, "/sbin/pfctl", "-sr")
+	if mainRulesBefore != mainRulesAfter {
+		t.Fatalf("publishing changed the main ruleset:\nbefore:\n%s\nafter:\n%s", mainRulesBefore, mainRulesAfter)
+	}
+	if mainNatBefore != mainNatAfter {
+		t.Fatalf("publishing changed the main NAT ruleset:\nbefore:\n%s\nafter:\n%s", mainNatBefore, mainNatAfter)
+	}
+
+	stopWeb := runQuickstartCLI(ctx, t, cli, configPath, "stop", "web")
+	requireQuickstartExit(t, stopWeb, "stop web")
+	assertPublishedPortClosed(ctx, t, h, hostPort)
+	if rules := runHostCommand(ctx, t, h, "/sbin/pfctl", "-a", "harry-potter/"+webID, "-sn"); strings.TrimSpace(rules) != "" {
+		t.Fatalf("stopped jail anchor still has NAT rules:\n%s", rules)
+	}
+	if rules := runHostCommand(ctx, t, h, "/sbin/pfctl", "-a", "harry-potter/"+webID, "-sr"); strings.TrimSpace(rules) != "" {
+		t.Fatalf("stopped jail anchor still has filter rules:\n%s", rules)
+	}
+
+	removeWeb := runQuickstartCLI(ctx, t, cli, configPath, "rm", "web")
+	requireQuickstartExit(t, removeWeb, "rm web")
 
 	// 6. Stop, remove and clean up. rm must refuse a running jail first.
 	rmRunning := runQuickstartCLI(ctx, t, cli, configPath, "rm", "demo")
@@ -393,4 +436,69 @@ func quickstartAddresses(t *testing.T, subnet string) (string, string) {
 	}
 	gateway := prefix.Masked().Addr().Next()
 	return gateway.String(), gateway.Next().String()
+}
+
+func removeQuickstartJails(ctx context.Context, h *harness) {
+	manager := jail.New(h.host)
+	for _, name := range []string{"web", "demo"} {
+		_ = manager.Remove(ctx, name)
+	}
+}
+
+func waitForPublishedPort(ctx context.Context, t *testing.T, h *harness, port int, jailName, jailID, jailAddress string) {
+	t.Helper()
+	url := fmt.Sprintf("http://127.0.0.1:%d/", port)
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		result, err := h.host.Run(ctx, "/usr/bin/fetch", "-q", "-o", "-", url)
+		if err == nil && result.ExitCode == 0 && strings.Contains(string(result.Stdout), "ok") {
+			return
+		}
+		if time.Now().After(deadline) {
+			logPublishedPortDiagnostics(ctx, t, h, jailName, jailID, jailAddress)
+			t.Fatalf("published port %d was not reachable: err=%v stderr=%s", port, err, result.Stderr)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+func logPublishedPortDiagnostics(ctx context.Context, t *testing.T, h *harness, jailName, jailID, jailAddress string) {
+	t.Helper()
+	manual := "rdr pass on em0 inet proto tcp from any to any port 12345 -> " + jailAddress + " port 80\n"
+	result, err := h.host.RunInput(ctx, strings.NewReader(manual), "/sbin/pfctl", "-a", "harry-potter/manual", "-f", "-")
+	t.Logf("manual pf load: err=%v exit=%d stdout=%s stderr=%s", err, result.ExitCode, result.Stdout, result.Stderr)
+	commands := [][]string{
+		{"/usr/sbin/jls", "-v"},
+		{"/sbin/pfctl", "-sA"},
+		{"/sbin/pfctl", "-a", "harry-potter", "-sA"},
+		{"/sbin/pfctl", "-a", "harry-potter/" + jailID, "-sn"},
+		{"/sbin/pfctl", "-a", "harry-potter/manual", "-sn"},
+		{"/sbin/pfctl", "-sn"},
+		{"/sbin/pfctl", "-sr"},
+		{"/sbin/ifconfig"},
+		{"/usr/bin/fetch", "-q", "-o", "-", "http://" + jailAddress + ":80/"},
+		{"/usr/sbin/jexec", jailName, "/bin/ps", "aux"},
+		{"/usr/sbin/jexec", jailName, "/usr/bin/sockstat", "-4", "-l"},
+		{"/usr/sbin/jexec", jailName, "/bin/cat", "/.harry-potter-exit"},
+	}
+	for _, command := range commands {
+		result, err := h.host.Run(ctx, command[0], command[1:]...)
+		t.Logf("%v: err=%v exit=%d stdout=%s stderr=%s", command, err, result.ExitCode, result.Stdout, result.Stderr)
+	}
+}
+
+func assertPublishedPortClosed(ctx context.Context, t *testing.T, h *harness, port int) {
+	t.Helper()
+	url := fmt.Sprintf("http://127.0.0.1:%d/", port)
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		result, err := h.host.Run(ctx, "/usr/bin/fetch", "-q", "-o", "-", url)
+		if err != nil || result.ExitCode != 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("published port %d is still reachable", port)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 }

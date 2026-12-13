@@ -91,10 +91,13 @@ func RenderConfig(params Params) ([]byte, error) {
 				return nil, fmt.Errorf("%w: command arguments cannot contain control characters", ErrInvalidParams)
 			}
 		}
-		// The entry-point command must run in the background: jail(8) waits
-		// for exec.start to exit, and the jail persists so jls can see it.
-		script := "(" + strings.Join(shellQuoteAll(command), " ") + "; echo $? > /.harry-potter-exit) &"
-		start = "/bin/sh -c " + shellQuote(script)
+		// The entry-point command must run as a daemon: jail(8) waits for
+		// exec.start to exit, while the jail persists so jls can see it.
+		// daemon -f closes the inherited file descriptors, so the command
+		// cannot hold the caller's pipes open.
+		script := "(" + strings.Join(shellQuoteAll(command), " ") +
+			"; echo $? > /.harry-potter-exit)"
+		start = "/usr/sbin/daemon -f /bin/sh -c " + shellQuote(script)
 	case RuntimeRunControl:
 		if len(params.Command) != 0 {
 			return nil, fmt.Errorf("%w: run-control does not accept a command", ErrInvalidParams)
@@ -125,6 +128,7 @@ func RenderConfig(params Params) ([]byte, error) {
 	fmt.Fprintf(&config, "\tpath = %s;\n", quote(params.Path))
 	fmt.Fprintf(&config, "\tip4.addr = %s;\n", quote(address.String()))
 	fmt.Fprintf(&config, "\tdevfs_ruleset = %s;\n", quote(params.DevfsRuleset))
+	config.WriteString("\tmount.devfs;\n")
 	config.WriteString("\tpersist;\n")
 	for _, parameter := range allow {
 		fmt.Fprintf(&config, "\tallow.%s = true;\n", parameter)

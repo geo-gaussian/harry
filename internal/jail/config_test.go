@@ -39,6 +39,7 @@ func TestRenderConfigRunControl(t *testing.T) {
 		"\tpath = \"/zroot/azkaban/jails/a1b2c3d4e5\";\n" +
 		"\tip4.addr = \"10.0.0.2\";\n" +
 		"\tdevfs_ruleset = \"10\";\n" +
+		"\tmount.devfs;\n" +
 		"\tpersist;\n" +
 		"\texec.start = \"/bin/sh /etc/rc\";\n" +
 		"\texec.stop = \"/bin/sh /etc/rc.shutdown\";\n" +
@@ -64,10 +65,11 @@ func TestRenderConfigEntryPoint(t *testing.T) {
 		"\tpath = \"/zroot/azkaban/jails/a1b2c3d4e5\";\n" +
 		"\tip4.addr = \"10.0.0.2\";\n" +
 		"\tdevfs_ruleset = \"10\";\n" +
+		"\tmount.devfs;\n" +
 		"\tpersist;\n" +
 		"\tallow.mount.devfs = true;\n" +
 		"\tallow.raw_sockets = true;\n" +
-		"\texec.start = \"/bin/sh -c "
+		"\texec.start = \"/usr/sbin/daemon -f /bin/sh -c "
 	if !strings.HasPrefix(text, wantPrefix) {
 		t.Errorf("RenderConfig prefix = %q, want %q", text, wantPrefix)
 	}
@@ -113,7 +115,7 @@ func TestRenderConfigDefaults(t *testing.T) {
 	if !strings.Contains(text, "\thost.hostname = \"demo\";\n") {
 		t.Error("hostname did not default to the jail name")
 	}
-	if !strings.Contains(text, "\texec.start = \"/bin/sh -c ") {
+	if !strings.Contains(text, "\texec.start = \"/usr/sbin/daemon -f /bin/sh -c ") {
 		t.Error("entry-point did not default to /bin/sh")
 	}
 	if !strings.Contains(text, "\tpersist;\n") {
