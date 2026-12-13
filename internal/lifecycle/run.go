@@ -107,6 +107,7 @@ type runPlan struct {
 	interfaceName string
 	addressCIDR   string
 	devfsRuleset  string
+	allow         []string
 	redirects     []network.Redirect
 }
 
@@ -297,6 +298,7 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 		interfaceName: options.Interface,
 		addressCIDR:   addressCIDR,
 		devfsRuleset:  options.DevfsRuleset,
+		allow:         jailAllowances(allocations),
 		redirects:     redirectsFor(allocations, address),
 	}, nil
 }
@@ -335,6 +337,7 @@ func (r *Runner) start(ctx context.Context, plan runPlan) (jail.Jail, error) {
 		DevfsRuleset: plan.devfsRuleset,
 		RuntimeMode:  record.RuntimeMode,
 		Command:      record.Command,
+		Allow:        plan.allow,
 		ConfigPath:   record.ConfigPath,
 	}
 	jid, err := r.jails.Start(ctx, params)
@@ -575,4 +578,13 @@ func redirectsFor(allocations []state.PortAllocation, address string) []network.
 		})
 	}
 	return redirects
+}
+
+func jailAllowances(allocations []state.PortAllocation) []string {
+	for _, allocation := range allocations {
+		if allocation.JailPort < 1024 {
+			return []string{"reserved_ports"}
+		}
+	}
+	return nil
 }

@@ -472,6 +472,21 @@ func TestRunPublishesPorts(t *testing.T) {
 	if fixture.redirects.applied[0].HostPort != 8080 || fixture.redirects.applied[1].Protocol != "udp" {
 		t.Errorf("applied redirects = %+v", fixture.redirects.applied)
 	}
+	if len(fixture.jails.params.Allow) != 1 || fixture.jails.params.Allow[0] != "reserved_ports" {
+		t.Errorf("allow = %v, want reserved_ports for a low jail port", fixture.jails.params.Allow)
+	}
+}
+
+func TestRunDoesNotGrantReservedPortsForAHighJailPort(t *testing.T) {
+	fixture := newRunFixture(t)
+	fixture.options.Publish = []string{"8080:8080"}
+
+	if _, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options); err != nil {
+		t.Fatalf("Run error: %v", err)
+	}
+	if len(fixture.jails.params.Allow) != 0 {
+		t.Errorf("allow = %v, want none for a high jail port", fixture.jails.params.Allow)
+	}
 }
 
 func TestRunRejectsAConflictingHostPortBeforeCreatingResources(t *testing.T) {

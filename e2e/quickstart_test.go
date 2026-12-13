@@ -46,17 +46,13 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 	gateway, jailAddress := quickstartAddresses(t, subnet)
 	configPath := writeQuickstartConfig(t, h, datasetRoot, dataDir, interfaceName, subnet)
 
+	// A failed attempt can leave a jail behind in the shared guest. Remove the
+	// names this test owns before starting and after finishing.
+	removeQuickstartJails(ctx, h)
 	t.Cleanup(func() {
 		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 5*time.Minute)
 		defer cleanupCancel()
-		manager := jail.New(h.host)
-		if runtimes, err := manager.List(cleanupCtx); err == nil {
-			for _, runtime := range runtimes {
-				if strings.HasPrefix(runtime.Path, datasetRoot+"/") {
-					_ = manager.Remove(cleanupCtx, runtime.Name)
-				}
-			}
-		}
+		removeQuickstartJails(cleanupCtx, h)
 		_ = zfs.New(h.host).Destroy(cleanupCtx, datasetRoot, true)
 		_, _ = h.host.Run(cleanupCtx, "/sbin/ifconfig", interfaceName, "destroy")
 	})
@@ -185,17 +181,12 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 	// 5. Publish a port and verify the service is reachable from the host.
 	mainRulesBefore := runHostCommand(ctx, t, h, "/sbin/pfctl", "-sr")
 	hostPort := 20000 + os.Getpid()%20000
-	web := runQuickstartCLI(ctx, t, cli, configPath, "run", "-d", "--name", "web", "-p", fmt.Sprintf("%d:80", hostPort), "freebsd:14.5-RELEASE", "/bin/sh", "-c", "while true; do printf 'HTTP/1.1 200 OK\\r\\nContent-Length: 2\\r\\nConnection: close\\r\\n\\r\\nok' | /usr/bin/nc -l 80; done")
+	web := runQuickstartCLI(ctx, t, cli, configPath, "run", "-d", "--name", "web", "-p", fmt.Sprintf("%d:80", hostPort), "freebsd:14.5-RELEASE", "/bin/sh", "-c", "while true; do printf 'HTTP/1.1 200 OK\\r\\nContent-Length: 2\\r\\nConnection: close\\r\\n\\r\\nok' | /usr/bin/nc -4 -l 80; done")
 	requireQuickstartExit(t, web, "run with -p")
 	webID := strings.TrimSpace(web.stdout)
 	if !quickstartJailID.MatchString(webID) {
 		t.Fatalf("run with -p printed %q, want a jail id", webID)
 	}
-	waitForPublishedPort(ctx, t, h, hostPort)
-
-	psWeb := runQuickstartCLI(ctx, t, cli, configPath, "ps")
-	requireQuickstartExit(t, psWeb, "ps with a published port")
-	requireQuickstartOutput(t, psWeb.stdout, "web", fmt.Sprintf("%d->80/tcp", hostPort))
 
 	webJails, err := state.New(dataDir).LoadJails(ctx)
 	if err != nil {
@@ -210,6 +201,12 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 	if webAddress == "" {
 		t.Fatalf("web jail %s has no recorded address", webID)
 	}
+	waitForPublishedPort(ctx, t, h, hostPort, "web", webID, webAddress)
+
+	psWeb := runQuickstartCLI(ctx, t, cli, configPath, "ps")
+	requireQuickstartExit(t, psWeb, "ps with a published port")
+	requireQuickstartOutput(t, psWeb.stdout, "web", fmt.Sprintf("%d->80/tcp", hostPort))
+
 	webRules := runHostCommand(ctx, t, h, "/sbin/pfctl", "-a", "harry-potter/"+webID, "-sr")
 	requireQuickstartOutput(t, webRules,
 		fmt.Sprintf("port = %d", hostPort),
@@ -428,7 +425,14 @@ func quickstartAddresses(t *testing.T, subnet string) (string, string) {
 	return gateway.String(), gateway.Next().String()
 }
 
-func waitForPublishedPort(ctx context.Context, t *testing.T, h *harness, port int) {
+func removeQuickstartJails(ctx context.Context, h *harness) {
+	manager := jail.New(h.host)
+	for _, name := range []string{"web", "demo"} {
+		_ = manager.Remove(ctx, name)
+	}
+}
+
+func waitForPublishedPort(ctx context.Context, t *testing.T, h *harness, port int, jailName, jailID, jailAddress string) {
 	t.Helper()
 	url := fmt.Sprintf("http://127.0.0.1:%d/", port)
 	deadline := time.Now().Add(5 * time.Second)
@@ -438,9 +442,29 @@ func waitForPublishedPort(ctx context.Context, t *testing.T, h *harness, port in
 			return
 		}
 		if time.Now().After(deadline) {
+			logPublishedPortDiagnostics(ctx, t, h, jailName, jailID, jailAddress)
 			t.Fatalf("published port %d was not reachable: err=%v stderr=%s", port, err, result.Stderr)
 		}
 		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+func logPublishedPortDiagnostics(ctx context.Context, t *testing.T, h *harness, jailName, jailID, jailAddress string) {
+	t.Helper()
+	commands := [][]string{
+		{"/usr/sbin/jls", "-v"},
+		{"/sbin/pfctl", "-sA"},
+		{"/sbin/pfctl", "-a", "harry-potter/" + jailID, "-sr"},
+		{"/sbin/pfctl", "-sr"},
+		{"/sbin/ifconfig"},
+		{"/usr/bin/fetch", "-q", "-o", "-", "http://" + jailAddress + ":80/"},
+		{"/usr/sbin/jexec", jailName, "/bin/ps", "aux"},
+		{"/usr/sbin/jexec", jailName, "/usr/bin/sockstat", "-4", "-l"},
+		{"/usr/sbin/jexec", jailName, "/bin/cat", "/.harry-potter-exit"},
+	}
+	for _, command := range commands {
+		result, err := h.host.Run(ctx, command[0], command[1:]...)
+		t.Logf("%v: err=%v exit=%d stdout=%s stderr=%s", command, err, result.ExitCode, result.Stdout, result.Stderr)
 	}
 }
 
