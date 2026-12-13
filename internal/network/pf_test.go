@@ -119,8 +119,8 @@ func TestVerifyAnchorReportsAnUnrelatedFailure(t *testing.T) {
 
 func TestVerifyAnchorReportsASyntaxError(t *testing.T) {
 	fake := runner.NewFake(runner.Response{
-		ExitCode: 1,
-		Stderr:   []byte("pfctl: syntax error"),
+		ExitCode: capturedExitCode(t, "pfctl-syntax-error.exit"),
+		Stderr:   capturedFixture(t, "pfctl-syntax-error.txt"),
 	})
 	if err := NewPF(fake).VerifyAnchor(context.Background(), "harry-potter"); !errors.Is(err, ErrPFSyntax) {
 		t.Fatalf("VerifyAnchor error = %v, want ErrPFSyntax", err)
@@ -130,10 +130,10 @@ func TestVerifyAnchorReportsASyntaxError(t *testing.T) {
 func TestVerifyAnchorReportsARedirectFailure(t *testing.T) {
 	fake := runner.NewFake(
 		runner.Response{Stdout: fixture(t, "anchor-present.txt")},
-		runner.Response{ExitCode: 1, Stderr: []byte("syntax error")},
+		runner.Response{ExitCode: capturedExitCode(t, "pfctl-syntax-error.exit"), Stderr: capturedFixture(t, "pfctl-syntax-error.txt")},
 	)
-	if err := NewPF(fake).VerifyAnchor(context.Background(), "harry-potter"); err == nil {
-		t.Fatal("VerifyAnchor returned no error for a redirect failure")
+	if err := NewPF(fake).VerifyAnchor(context.Background(), "harry-potter"); !errors.Is(err, ErrPFSyntax) {
+		t.Fatalf("VerifyAnchor error = %v, want ErrPFSyntax", err)
 	}
 }
 
@@ -163,10 +163,11 @@ func redirectAnchorResponse() runner.Response {
 
 func TestPFUnavailable(t *testing.T) {
 	cases := map[string]bool{
-		"pfctl: pf not enabled":                     true,
-		"pfctl: /dev/pf: No such file or directory": true,
-		"pfctl: no such file or directory":          true,
-		"pfctl: DIOCGETRULES: Invalid argument":     false,
+		"pfctl: pf not enabled":                             true,
+		"pfctl: /dev/pf: No such file or directory":         true,
+		"pfctl: no such file or directory":                  false,
+		"pfctl: DIOCGETRULESETS: No such file or directory": false,
+		"pfctl: DIOCGETRULES: Invalid argument":             false,
 	}
 	for stderr, want := range cases {
 		if got := pfUnavailable(stderr); got != want {
@@ -337,17 +338,17 @@ func TestApplyRedirectsReportsFailures(t *testing.T) {
 		t.Fatalf("ApplyRedirects error = %v, want boom", err)
 	}
 
-	adapter = NewPF(runner.NewFake(runner.Response{ExitCode: 1, Stderr: []byte("pf not enabled")})).WithExternalInterface("em0")
+	adapter = NewPF(runner.NewFake(runner.Response{ExitCode: 1, Stderr: fixture(t, "pf-not-enabled.txt")})).WithExternalInterface("em0")
 	if _, err := adapter.ApplyRedirects(context.Background(), "a1b2c3d4e5", redirects); !errors.Is(err, ErrPFDisabled) {
 		t.Fatalf("ApplyRedirects error = %v, want ErrPFDisabled", err)
 	}
 
-	adapter = NewPF(runner.NewFake(runner.Response{ExitCode: 1, Stderr: []byte("syntax error")})).WithExternalInterface("em0")
+	adapter = NewPF(runner.NewFake(runner.Response{ExitCode: capturedExitCode(t, "pfctl-syntax-error.exit"), Stderr: capturedFixture(t, "pfctl-syntax-error.txt")})).WithExternalInterface("em0")
 	if _, err := adapter.ApplyRedirects(context.Background(), "a1b2c3d4e5", redirects); !errors.Is(err, ErrPFSyntax) {
 		t.Fatalf("ApplyRedirects error = %v, want ErrPFSyntax", err)
 	}
 
-	adapter = NewPF(runner.NewFake(runner.Response{ExitCode: 1, Stderr: []byte("DIOCGETRULES")})).WithExternalInterface("em0")
+	adapter = NewPF(runner.NewFake(runner.Response{ExitCode: 1, Stderr: fixture(t, "pf-failure.txt")})).WithExternalInterface("em0")
 	if _, err := adapter.ApplyRedirects(context.Background(), "a1b2c3d4e5", redirects); err == nil {
 		t.Fatal("ApplyRedirects returned no error for a pf failure")
 	}
@@ -375,14 +376,17 @@ other
 }
 
 func TestPruneRedirectsToleratesDisabledPF(t *testing.T) {
-	adapter := NewPF(runner.NewFake(runner.Response{ExitCode: 1, Stderr: []byte("pf not enabled")}))
+	adapter := NewPF(runner.NewFake(runner.Response{ExitCode: 1, Stderr: fixture(t, "pf-not-enabled.txt")}))
 	if err := adapter.PruneRedirects(context.Background(), nil); err != nil {
 		t.Fatalf("PruneRedirects error: %v", err)
 	}
 }
 
 func TestPruneRedirectsToleratesAMissingAnchor(t *testing.T) {
-	adapter := NewPF(runner.NewFake(runner.Response{ExitCode: 1, Stderr: []byte("pfctl: anchor 'harry-potter' not found")}))
+	adapter := NewPF(runner.NewFake(runner.Response{
+		ExitCode: capturedExitCode(t, "pfctl-anchor-missing.exit"),
+		Stderr:   capturedFixture(t, "pfctl-anchor-missing.txt"),
+	}))
 	if err := adapter.PruneRedirects(context.Background(), nil); err != nil {
 		t.Fatalf("PruneRedirects error: %v", err)
 	}
@@ -395,14 +399,14 @@ func TestPruneRedirectsReportsFailures(t *testing.T) {
 		t.Fatalf("PruneRedirects error = %v, want boom", err)
 	}
 
-	adapter = NewPF(runner.NewFake(runner.Response{ExitCode: 1, Stderr: []byte("syntax error")}))
+	adapter = NewPF(runner.NewFake(runner.Response{ExitCode: capturedExitCode(t, "pfctl-syntax-error.exit"), Stderr: capturedFixture(t, "pfctl-syntax-error.txt")}))
 	if err := adapter.PruneRedirects(context.Background(), nil); !errors.Is(err, ErrPFSyntax) {
 		t.Fatalf("PruneRedirects error = %v, want ErrPFSyntax", err)
 	}
 
 	adapter = NewPF(runner.NewFake(
 		runner.Response{Stdout: []byte("harry-potter/ffffffffff\n")},
-		runner.Response{ExitCode: 1, Stderr: []byte("syntax error")},
+		runner.Response{ExitCode: capturedExitCode(t, "pfctl-syntax-error.exit"), Stderr: capturedFixture(t, "pfctl-syntax-error.txt")},
 	))
 	if err := adapter.PruneRedirects(context.Background(), nil); !errors.Is(err, ErrPFSyntax) {
 		t.Fatalf("PruneRedirects flush error = %v, want ErrPFSyntax", err)
@@ -438,9 +442,39 @@ func TestRemoveRedirectsIsRepeatable(t *testing.T) {
 }
 
 func TestRemoveRedirectsToleratesDisabledPF(t *testing.T) {
-	adapter := NewPF(runner.NewFake(runner.Response{ExitCode: 1, Stderr: []byte("pf not enabled")}))
+	adapter := NewPF(runner.NewFake(runner.Response{ExitCode: 1, Stderr: fixture(t, "pf-not-enabled.txt")}))
 	if err := adapter.RemoveRedirects(context.Background(), "a1b2c3d4e5"); err != nil {
 		t.Fatalf("RemoveRedirects error: %v", err)
+	}
+}
+
+func TestRemoveRedirectsToleratesAMissingAnchor(t *testing.T) {
+	cases := []struct {
+		name     string
+		response runner.Response
+	}{
+		{
+			name: "captured status",
+			response: runner.Response{
+				ExitCode: capturedExitCode(t, "pfctl-missing-flush.exit"),
+				Stderr:   capturedFixture(t, "pfctl-missing-flush.txt"),
+			},
+		},
+		{
+			name: "non-zero status",
+			response: runner.Response{
+				ExitCode: 1,
+				Stderr:   capturedFixture(t, "pfctl-missing-flush.txt"),
+			},
+		},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			adapter := NewPF(runner.NewFake(testCase.response))
+			if err := adapter.RemoveRedirects(context.Background(), "a1b2c3d4e5"); err != nil {
+				t.Fatalf("RemoveRedirects error: %v", err)
+			}
+		})
 	}
 }
 
@@ -451,7 +485,7 @@ func TestRemoveRedirectsReportsFailures(t *testing.T) {
 		t.Fatalf("RemoveRedirects error = %v, want boom", err)
 	}
 
-	adapter = NewPF(runner.NewFake(runner.Response{ExitCode: 1, Stderr: []byte("syntax error")}))
+	adapter = NewPF(runner.NewFake(runner.Response{ExitCode: capturedExitCode(t, "pfctl-syntax-error.exit"), Stderr: capturedFixture(t, "pfctl-syntax-error.txt")}))
 	if err := adapter.RemoveRedirects(context.Background(), "a1b2c3d4e5"); !errors.Is(err, ErrPFSyntax) {
 		t.Fatalf("RemoveRedirects error = %v, want ErrPFSyntax", err)
 	}
@@ -535,9 +569,9 @@ func TestListRedirectsReportsFailures(t *testing.T) {
 		want     error
 	}{
 		{name: "execution", response: runner.Response{Err: boom}, want: boom},
-		{name: "disabled", response: runner.Response{ExitCode: 1, Stderr: []byte("pfctl: pf not enabled")}, want: ErrPFDisabled},
-		{name: "syntax", response: runner.Response{ExitCode: 1, Stderr: []byte("pfctl: syntax error")}, want: ErrPFSyntax},
-		{name: "unrelated", response: runner.Response{ExitCode: 1, Stderr: []byte("pfctl: DIOCGETRULES: Invalid argument")}},
+		{name: "disabled", response: runner.Response{ExitCode: 1, Stderr: fixture(t, "pf-not-enabled.txt")}, want: ErrPFDisabled},
+		{name: "syntax", response: runner.Response{ExitCode: capturedExitCode(t, "pfctl-syntax-error.exit"), Stderr: capturedFixture(t, "pfctl-syntax-error.txt")}, want: ErrPFSyntax},
+		{name: "unrelated", response: runner.Response{ExitCode: 1, Stderr: fixture(t, "pf-failure.txt")}},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -557,16 +591,36 @@ func TestListRedirectsReportsFailures(t *testing.T) {
 }
 
 func TestListRedirectsTreatsAMissingAnchorAsEmpty(t *testing.T) {
-	fake := runner.NewFake(runner.Response{
-		ExitCode: 1,
-		Stderr:   []byte("pfctl: anchor 'harry-potter/a1b2c3d4e5' not found"),
-	})
-	redirects, err := NewPF(fake).ListRedirects(context.Background(), "a1b2c3d4e5")
-	if err != nil {
-		t.Fatalf("ListRedirects error: %v", err)
+	cases := []struct {
+		name     string
+		response runner.Response
+	}{
+		{
+			name: "translation rules",
+			response: runner.Response{
+				ExitCode: capturedExitCode(t, "pfctl-missing-sn.exit"),
+				Stderr:   capturedFixture(t, "pfctl-missing-sn.txt"),
+			},
+		},
+		{
+			name: "anchor listing",
+			response: runner.Response{
+				ExitCode: capturedExitCode(t, "pfctl-anchor-missing.exit"),
+				Stderr:   capturedFixture(t, "pfctl-anchor-missing.txt"),
+			},
+		},
 	}
-	if len(redirects) != 0 {
-		t.Errorf("redirects = %+v, want none", redirects)
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			redirects, err := NewPF(runner.NewFake(testCase.response)).
+				ListRedirects(context.Background(), "a1b2c3d4e5")
+			if err != nil {
+				t.Fatalf("ListRedirects error: %v", err)
+			}
+			if len(redirects) != 0 {
+				t.Errorf("redirects = %+v, want none", redirects)
+			}
+		})
 	}
 }
 
@@ -601,18 +655,18 @@ func TestListRedirectsRejectsAnInvalidJailID(t *testing.T) {
 func TestPFFailureClassifiesStderr(t *testing.T) {
 	cases := []struct {
 		name   string
-		stderr string
+		stderr []byte
 		want   error
 	}{
-		{name: "disabled", stderr: "pf not enabled", want: ErrPFDisabled},
-		{name: "syntax", stderr: "syntax error", want: ErrPFSyntax},
-		{name: "anchor", stderr: "anchor 'harry-potter' not found", want: ErrAnchorMissing},
-		{name: "anchor absent", stderr: "anchor 'harry-potter' does not exist", want: ErrAnchorMissing},
-		{name: "no such anchor", stderr: "pfctl: no such anchor", want: ErrAnchorMissing},
+		{name: "disabled", stderr: fixture(t, "pf-not-enabled.txt"), want: ErrPFDisabled},
+		{name: "syntax", stderr: capturedFixture(t, "pfctl-syntax-error.txt"), want: ErrPFSyntax},
+		{name: "anchor", stderr: capturedFixture(t, "pfctl-anchor-missing.txt"), want: ErrAnchorMissing},
+		{name: "anchor absent", stderr: []byte("anchor 'harry-potter' does not exist"), want: ErrAnchorMissing},
+		{name: "no such anchor", stderr: []byte("pfctl: no such anchor"), want: ErrAnchorMissing},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			if err := pfFailure("test", []byte(testCase.stderr)); !errors.Is(err, testCase.want) {
+			if err := pfFailure("test", testCase.stderr); !errors.Is(err, testCase.want) {
 				t.Fatalf("pfFailure error = %v, want %v", err, testCase.want)
 			}
 		})
@@ -626,6 +680,94 @@ func TestPFFailureClassifiesStderr(t *testing.T) {
 		if errors.Is(err, class) {
 			t.Errorf("empty stderr was misclassified as %v", class)
 		}
+	}
+}
+
+func TestPFAdapterBuildsScopedCommands(t *testing.T) {
+	const jailID = "a1b2c3d4e5"
+	redirects := []Redirect{{
+		HostIP: "0.0.0.0", HostPort: 8080, JailIP: "10.0.0.2", JailPort: 80, Protocol: "tcp",
+	}}
+	cases := []struct {
+		name      string
+		responses []runner.Response
+		run       func(*PFAdapter) error
+		want      [][]string
+	}{
+		{
+			name: "verify anchor",
+			responses: []runner.Response{
+				{Stdout: fixture(t, "anchor-present.txt")},
+				redirectAnchorResponse(),
+			},
+			run: func(a *PFAdapter) error { return a.VerifyAnchor(context.Background(), DefaultAnchor) },
+			want: [][]string{
+				{"-sA"},
+				{"-sn"},
+			},
+		},
+		{
+			name:      "apply redirects",
+			responses: []runner.Response{{}},
+			run: func(a *PFAdapter) error {
+				_, err := a.ApplyRedirects(context.Background(), jailID, redirects)
+				return err
+			},
+			want: [][]string{{"-a", DefaultAnchor + "/" + jailID, "-f", "-"}},
+		},
+		{
+			name:      "list redirects",
+			responses: []runner.Response{{Stdout: capturedFixture(t, "pfctl-sn.txt")}},
+			run: func(a *PFAdapter) error {
+				_, err := a.ListRedirects(context.Background(), jailID)
+				return err
+			},
+			want: [][]string{{"-P", "-a", DefaultAnchor + "/" + jailID, "-sn"}},
+		},
+		{
+			name:      "remove redirects",
+			responses: []runner.Response{{}},
+			run: func(a *PFAdapter) error {
+				return a.RemoveRedirects(context.Background(), jailID)
+			},
+			want: [][]string{{"-a", DefaultAnchor + "/" + jailID, "-F", "all"}},
+		},
+		{
+			name: "prune redirects",
+			responses: []runner.Response{
+				{Stdout: []byte(DefaultAnchor + "/" + jailID + "\n")},
+				{},
+			},
+			run: func(a *PFAdapter) error {
+				return a.PruneRedirects(context.Background(), nil)
+			},
+			want: [][]string{
+				{"-a", DefaultAnchor, "-sA"},
+				{"-a", DefaultAnchor + "/" + jailID, "-F", "all"},
+			},
+		},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			fake := runner.NewFake(testCase.responses...)
+			adapter := NewPF(fake).WithExternalInterface("em0")
+			if err := testCase.run(adapter); err != nil {
+				t.Fatalf("%s error: %v", testCase.name, err)
+			}
+
+			calls := fake.Calls()
+			if len(calls) != len(testCase.want) {
+				t.Fatalf("calls = %+v, want %d", calls, len(testCase.want))
+			}
+			for i, call := range calls {
+				if call.Name != DefaultPFCTLBinary {
+					t.Errorf("call %d binary = %q, want %q", i, call.Name, DefaultPFCTLBinary)
+				}
+				if !reflect.DeepEqual(call.Args, testCase.want[i]) {
+					t.Errorf("call %d args = %v, want %v", i, call.Args, testCase.want[i])
+				}
+			}
+		})
 	}
 }
 
