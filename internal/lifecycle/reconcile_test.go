@@ -325,6 +325,73 @@ func TestReconcileEmptyState(t *testing.T) {
 	}
 }
 
+func TestReconcilePrunesStaleAnchors(t *testing.T) {
+	reconciler, _, jails, datasets := newReconcileFixture(runningRecord())
+	jails.list = []jail.Runtime{{JID: 4, Name: "demo"}}
+	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
+	pruner := &fakeRedirectPruner{}
+	reconciler.WithRedirects(pruner)
+
+	if _, err := reconciler.Reconcile(context.Background()); err != nil {
+		t.Fatalf("Reconcile error: %v", err)
+	}
+	if pruner.calls != 1 {
+		t.Fatalf("prune calls = %d, want 1", pruner.calls)
+	}
+	if !pruner.keep["a1b2c3d4e5"] || len(pruner.keep) != 1 {
+		t.Errorf("keep = %+v, want only the running jail", pruner.keep)
+	}
+}
+
+func TestReconcilePrunesAfterCorrectingState(t *testing.T) {
+	reconciler, _, _, _ := newReconcileFixture(runningRecord())
+	pruner := &fakeRedirectPruner{}
+	reconciler.WithRedirects(pruner)
+
+	if _, err := reconciler.Reconcile(context.Background()); err != nil {
+		t.Fatalf("Reconcile error: %v", err)
+	}
+	if len(pruner.keep) != 0 {
+		t.Errorf("keep = %+v, want no running jails", pruner.keep)
+	}
+}
+
+func TestReconcileReportsPruneFailures(t *testing.T) {
+	reconciler, _, _, _ := newReconcileFixture(runningRecord())
+	reconciler.WithRedirects(&fakeRedirectPruner{err: errors.New("prune failed")})
+
+	if _, err := reconciler.Reconcile(context.Background()); err == nil {
+		t.Fatal("Reconcile returned no error")
+	}
+}
+
+func TestRunningIDs(t *testing.T) {
+	records := []jail.Jail{
+		{ID: "a1b2c3d4e5", State: jail.StateRunning},
+		{ID: "ffffffffff", State: jail.StateStopped},
+		{ID: "0123456789", State: jail.StateError},
+	}
+	keep := runningIDs(records)
+	if len(keep) != 1 || !keep["a1b2c3d4e5"] {
+		t.Errorf("runningIDs = %+v, want only the running jail", keep)
+	}
+}
+
+type fakeRedirectPruner struct {
+	calls int
+	keep  map[string]bool
+	err   error
+}
+
+func (f *fakeRedirectPruner) PruneRedirects(_ context.Context, keep map[string]bool) error {
+	f.calls++
+	f.keep = make(map[string]bool, len(keep))
+	for id, present := range keep {
+		f.keep[id] = present
+	}
+	return f.err
+}
+
 func assertReconcileEvent(t *testing.T, event state.Event, from, to string) {
 	t.Helper()
 	if event.Action != "jail.reconcile" {

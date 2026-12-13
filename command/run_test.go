@@ -134,6 +134,29 @@ func TestRunStartsDetached(t *testing.T) {
 	}
 }
 
+func TestRunPassesPublishedPorts(t *testing.T) {
+	resetRun(t)
+	service := &stubRunService{record: jail.Jail{ID: "a1b2c3d4e5"}}
+	runFactory = func() (runService, lifecycle.RunOptions, error) {
+		return service, lifecycle.RunOptions{}, nil
+	}
+
+	if err := runCommand.Flags().Set("detach", "true"); err != nil {
+		t.Fatalf("set detach: %v", err)
+	}
+	if err := runCommand.Flags().Set("publish", "8080:80,127.0.0.1:8443:443/udp"); err != nil {
+		t.Fatalf("set publish: %v", err)
+	}
+
+	if err := runJail(runCommand, []string{"freebsd:14.5-RELEASE"}); err != nil {
+		t.Fatalf("runJail error: %v", err)
+	}
+	want := []string{"8080:80", "127.0.0.1:8443:443/udp"}
+	if strings.Join(service.options.Publish, ",") != strings.Join(want, ",") {
+		t.Errorf("Publish = %v, want %v", service.options.Publish, want)
+	}
+}
+
 func TestRunJailSubcommandUsesTheSameHandler(t *testing.T) {
 	resetRun(t)
 	service := &stubRunService{record: jail.Jail{ID: "a1b2c3d4e5"}}
@@ -248,7 +271,6 @@ func TestRunRejectsUnsupportedFlags(t *testing.T) {
 	}{
 		{flag: "interactive", value: "true"},
 		{flag: "tty", value: "true"},
-		{flag: "publish", value: "8080:80"},
 		{flag: "rm", value: "true"},
 		{flag: "hostname", value: "demo"},
 		{flag: "env", value: "A=B"},
@@ -322,6 +344,9 @@ func TestRunFactoryUsesTheConfiguration(t *testing.T) {
 	}
 	if options.Interface != "lo1" {
 		t.Errorf("Interface = %q, want lo1", options.Interface)
+	}
+	if options.ExternalInterface != "em0" {
+		t.Errorf("ExternalInterface = %q, want em0", options.ExternalInterface)
 	}
 }
 

@@ -182,20 +182,53 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 		t.Fatalf("exec exit = %d, want 7\nstdout:\n%s\nstderr:\n%s", execResult.exit, execResult.stdout, execResult.stderr)
 	}
 
-	// Port publishing is not implemented in this Phase 1 slice. The quickstart
-	// documents that refusal until #34/#35 land.
-	publish := runQuickstartCLI(ctx, t, cli, configPath, "run", "-d", "--name", "web", "-p", "8080:80", "freebsd:14.5-RELEASE", "/bin/sh", "-c", "true")
-	if publish.exit == 0 {
-		t.Fatal("run accepted --publish before port publishing is implemented")
+	// 5. Publish a port and verify the service is reachable from the host.
+	mainRulesBefore := runHostCommand(ctx, t, h, "/sbin/pfctl", "-sr")
+	hostPort := 20000 + os.Getpid()%20000
+	web := runQuickstartCLI(ctx, t, cli, configPath, "run", "-d", "--name", "web", "-p", fmt.Sprintf("%d:80", hostPort), "freebsd:14.5-RELEASE", "/bin/sh", "-c", "while true; do printf 'HTTP/1.1 200 OK\\r\\nContent-Length: 2\\r\\nConnection: close\\r\\n\\r\\nok' | /usr/bin/nc -l 80; done")
+	requireQuickstartExit(t, web, "run with -p")
+	webID := strings.TrimSpace(web.stdout)
+	if !quickstartJailID.MatchString(webID) {
+		t.Fatalf("run with -p printed %q, want a jail id", webID)
 	}
-	requireQuickstartOutput(t, publish.stderr, "not supported in Phase 1")
-	if runtimes, err := manager.List(ctx); err == nil {
-		for _, runtime := range runtimes {
-			if runtime.Name == "web" {
-				t.Fatal("refused run left a web jail behind")
-			}
+	waitForPublishedPort(ctx, t, h, hostPort)
+
+	psWeb := runQuickstartCLI(ctx, t, cli, configPath, "ps")
+	requireQuickstartExit(t, psWeb, "ps with a published port")
+	requireQuickstartOutput(t, psWeb.stdout, "web", fmt.Sprintf("%d->80/tcp", hostPort))
+
+	webJails, err := state.New(dataDir).LoadJails(ctx)
+	if err != nil {
+		t.Fatalf("loading jails state: %v", err)
+	}
+	webAddress := ""
+	for _, record := range webJails.Jails {
+		if record.ID == webID {
+			webAddress = record.Address
 		}
 	}
+	if webAddress == "" {
+		t.Fatalf("web jail %s has no recorded address", webID)
+	}
+	webRules := runHostCommand(ctx, t, h, "/sbin/pfctl", "-a", "harry-potter/"+webID, "-sr")
+	requireQuickstartOutput(t, webRules,
+		fmt.Sprintf("port = %d", hostPort),
+		"-> "+webAddress+" port 80",
+	)
+	mainRulesAfter := runHostCommand(ctx, t, h, "/sbin/pfctl", "-sr")
+	if mainRulesBefore != mainRulesAfter {
+		t.Fatalf("publishing changed the main ruleset:\nbefore:\n%s\nafter:\n%s", mainRulesBefore, mainRulesAfter)
+	}
+
+	stopWeb := runQuickstartCLI(ctx, t, cli, configPath, "stop", "web")
+	requireQuickstartExit(t, stopWeb, "stop web")
+	assertPublishedPortClosed(ctx, t, h, hostPort)
+	if rules := runHostCommand(ctx, t, h, "/sbin/pfctl", "-a", "harry-potter/"+webID, "-sr"); strings.TrimSpace(rules) != "" {
+		t.Fatalf("stopped jail anchor still has rules:\n%s", rules)
+	}
+
+	removeWeb := runQuickstartCLI(ctx, t, cli, configPath, "rm", "web")
+	requireQuickstartExit(t, removeWeb, "rm web")
 
 	// 6. Stop, remove and clean up. rm must refuse a running jail first.
 	rmRunning := runQuickstartCLI(ctx, t, cli, configPath, "rm", "demo")
@@ -393,4 +426,36 @@ func quickstartAddresses(t *testing.T, subnet string) (string, string) {
 	}
 	gateway := prefix.Masked().Addr().Next()
 	return gateway.String(), gateway.Next().String()
+}
+
+func waitForPublishedPort(ctx context.Context, t *testing.T, h *harness, port int) {
+	t.Helper()
+	url := fmt.Sprintf("http://127.0.0.1:%d/", port)
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		result, err := h.host.Run(ctx, "/usr/bin/fetch", "-q", "-o", "-", url)
+		if err == nil && result.ExitCode == 0 && strings.Contains(string(result.Stdout), "ok") {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("published port %d was not reachable: err=%v stderr=%s", port, err, result.Stderr)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+func assertPublishedPortClosed(ctx context.Context, t *testing.T, h *harness, port int) {
+	t.Helper()
+	url := fmt.Sprintf("http://127.0.0.1:%d/", port)
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		result, err := h.host.Run(ctx, "/usr/bin/fetch", "-q", "-o", "-", url)
+		if err != nil || result.ExitCode != 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("published port %d is still reachable", port)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 }

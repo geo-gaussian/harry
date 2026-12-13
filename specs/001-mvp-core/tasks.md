@@ -277,7 +277,7 @@ and confirm the connection is refused.
       values in `internal/lifecycle/ports_test.go` (#34)
 - [x] T062 [P] [US5] Add port conflict and exhaustion tests in
       `internal/state/ports_test.go` (#34)
-- [ ] T063 [P] [US5] Add `pf` rendering tests for host-local and external rules
+- [x] T063 [P] [US5] Add `pf` rendering tests for host-local and external rules
       in `internal/network/pf_test.go` (#35)
 
 ### 🔌 Implementation for User Story 5
@@ -289,14 +289,14 @@ and confirm the connection is refused.
 - [x] T065 [P] [US5] Implement host-port allocation and conflict detection in
       `internal/state/ports.go`, citing `data-model.md` `ports[].host_port` and
       `ports[].protocol` (#34)
-- [ ] T066 [US5] Implement redirect rendering and the per-jail sub-anchor in
+- [x] T066 [US5] Implement redirect rendering and the per-jail sub-anchor in
       `internal/network/pf.go`, following research R-5 and R-12 (#35)
-- [ ] T067 [US5] Wire port allocation into `run`, `stop` and `rm` in
+- [x] T067 [US5] Wire port allocation into `run`, `stop` and `rm` in
       `internal/lifecycle/run.go` and `internal/lifecycle/remove.go` (#35)
 
-**Progress**: T061, T062, T064 and T065 are complete; `-p` parsing,
-validation and host-port allocation are in place. T063, T066 and T067 remain
-with #35.
+**Progress**: T061 to T067 are complete. `-p` parsing, validation, host-port
+allocation, per-jail `rdr` rendering and the `run`/`stop`/`rm` lifecycle are in
+place.
 
 **Checkpoint**: SC-004 passes on the guest and the main ruleset is unchanged.
 

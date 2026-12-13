@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/geo-gaussian/harry-potter/internal/jail"
+	"github.com/geo-gaussian/harry-potter/internal/network"
 	"github.com/geo-gaussian/harry-potter/internal/runner"
 	"github.com/geo-gaussian/harry-potter/internal/state"
 	"github.com/geo-gaussian/harry-potter/internal/zfs"
@@ -285,6 +286,28 @@ func (f *fakeRunAddresses) RemoveAddress(_ context.Context, ifName, cidr string)
 	return f.removeErr
 }
 
+type fakeRunRedirects struct {
+	applyErr  error
+	removeErr error
+	applied   []network.Redirect
+	jailIDs   []string
+	applies   int
+	removes   int
+}
+
+func (f *fakeRunRedirects) ApplyRedirects(_ context.Context, jailID string, redirects []network.Redirect) (network.Report, error) {
+	f.applies++
+	f.jailIDs = append(f.jailIDs, jailID)
+	f.applied = append([]network.Redirect(nil), redirects...)
+	return network.Report{Interface: "em0"}, f.applyErr
+}
+
+func (f *fakeRunRedirects) RemoveRedirects(_ context.Context, jailID string) error {
+	f.removes++
+	f.jailIDs = append(f.jailIDs, jailID)
+	return f.removeErr
+}
+
 func testRunImage() jail.Image {
 	return jail.Image{
 		Identity:   "freebsd:14.5-RELEASE@sha256:" + strings.Repeat("a", 64),
@@ -301,6 +324,7 @@ type runFixture struct {
 	datasets  *fakeRunZFS
 	jails     *fakeRunJail
 	addresses *fakeRunAddresses
+	redirects *fakeRunRedirects
 	store     *fakeRunStore
 	options   RunOptions
 }
@@ -316,7 +340,8 @@ func newRunFixture(t *testing.T) *runFixture {
 	datasets := &fakeRunZFS{mounted: "yes", mountpoint: t.TempDir()}
 	jails := &fakeRunJail{jid: 7, writeConfig: true}
 	addresses := &fakeRunAddresses{}
-	runner := New(datasets, jails, addresses, store)
+	redirects := &fakeRunRedirects{}
+	runner := New(datasets, jails, addresses, store).WithRedirects(redirects)
 	runner.now = func() time.Time {
 		return time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
 	}
@@ -327,15 +352,17 @@ func newRunFixture(t *testing.T) *runFixture {
 		datasets:  datasets,
 		jails:     jails,
 		addresses: addresses,
+		redirects: redirects,
 		store:     store,
 		options: RunOptions{
-			DatasetRoot:  "zroot/azkaban",
-			DataDir:      t.TempDir(),
-			Subnet:       "10.0.0.0/24",
-			Interface:    "lo1",
-			DevfsRuleset: "10",
-			RuntimeMode:  jail.RuntimeEntryPoint,
-			Command:      []string{"/bin/sh", "-c", "sleep 60"},
+			DatasetRoot:       "zroot/azkaban",
+			DataDir:           t.TempDir(),
+			Subnet:            "10.0.0.0/24",
+			Interface:         "lo1",
+			ExternalInterface: "em0",
+			DevfsRuleset:      "10",
+			RuntimeMode:       jail.RuntimeEntryPoint,
+			Command:           []string{"/bin/sh", "-c", "sleep 60"},
 		},
 	}
 }
@@ -410,6 +437,137 @@ func TestRunStartsAJail(t *testing.T) {
 	}
 	if len(fixture.datasets.destroyed) != 0 || len(fixture.jails.removes) != 0 {
 		t.Error("a successful run rolled back resources")
+	}
+}
+
+func TestRunPublishesPorts(t *testing.T) {
+	fixture := newRunFixture(t)
+	fixture.options.Publish = []string{"8080:80", "127.0.0.1:8443:443/udp"}
+
+	record, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options)
+	if err != nil {
+		t.Fatalf("Run error: %v", err)
+	}
+	if len(record.Ports) != 2 {
+		t.Fatalf("ports = %+v, want two", record.Ports)
+	}
+	if record.Ports[0] != (jail.PortBinding{HostIP: "0.0.0.0", HostPort: "8080", JailPort: "80", Protocol: "tcp"}) {
+		t.Errorf("ports[0] = %+v", record.Ports[0])
+	}
+	if record.Ports[1] != (jail.PortBinding{HostIP: "127.0.0.1", HostPort: "8443", JailPort: "443", Protocol: "udp"}) {
+		t.Errorf("ports[1] = %+v", record.Ports[1])
+	}
+	if len(fixture.store.savedPorts.Ports) != 2 {
+		t.Fatalf("saved ports = %+v", fixture.store.savedPorts.Ports)
+	}
+	if fixture.store.savedPorts.Ports[0].JailID != record.ID || fixture.store.savedPorts.Ports[0].HostPort != 8080 {
+		t.Errorf("saved ports[0] = %+v", fixture.store.savedPorts.Ports[0])
+	}
+	if fixture.redirects.applies != 1 {
+		t.Fatalf("applies = %d, want 1", fixture.redirects.applies)
+	}
+	if len(fixture.redirects.applied) != 2 || fixture.redirects.applied[0].JailIP != record.Address {
+		t.Errorf("applied redirects = %+v", fixture.redirects.applied)
+	}
+	if fixture.redirects.applied[0].HostPort != 8080 || fixture.redirects.applied[1].Protocol != "udp" {
+		t.Errorf("applied redirects = %+v", fixture.redirects.applied)
+	}
+}
+
+func TestRunRejectsAConflictingHostPortBeforeCreatingResources(t *testing.T) {
+	fixture := newRunFixture(t)
+	fixture.store.ports.Ports = []state.PortAllocation{{
+		HostIP: "0.0.0.0", HostPort: 8080, JailPort: 80, Protocol: "tcp", JailID: "ffffffffff",
+	}}
+	fixture.options.Publish = []string{"8080:80"}
+
+	_, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options)
+	if !errors.Is(err, state.ErrPortInUse) {
+		t.Fatalf("Run error = %v, want ErrPortInUse", err)
+	}
+	if fixture.jails.starts != 0 || len(fixture.datasets.clones) != 0 || len(fixture.addresses.adds) != 0 {
+		t.Error("a conflicting run created host resources")
+	}
+	if fixture.store.portsSaves != 0 || fixture.store.jailsSaves != 0 {
+		t.Errorf("state was written: ports=%d jails=%d", fixture.store.portsSaves, fixture.store.jailsSaves)
+	}
+}
+
+func TestRunRejectsPublishingWithoutAPfAdapter(t *testing.T) {
+	fixture := newRunFixture(t)
+	fixture.runner.redirects = nil
+	fixture.options.Publish = []string{"8080:80"}
+
+	_, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options)
+	if !errors.Is(err, ErrInvalidOptions) {
+		t.Fatalf("Run error = %v, want ErrInvalidOptions", err)
+	}
+	if fixture.jails.starts != 0 || len(fixture.datasets.clones) != 0 {
+		t.Error("run created host resources without a pf adapter")
+	}
+}
+
+func TestRunRejectsPublishingWithoutAnExternalInterface(t *testing.T) {
+	fixture := newRunFixture(t)
+	fixture.options.ExternalInterface = ""
+	fixture.options.Publish = []string{"8080:80"}
+
+	_, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options)
+	if !errors.Is(err, ErrInvalidOptions) {
+		t.Fatalf("Run error = %v, want ErrInvalidOptions", err)
+	}
+}
+
+func TestRunRejectsAnInvalidPublishValue(t *testing.T) {
+	fixture := newRunFixture(t)
+	fixture.options.Publish = []string{"bad"}
+
+	_, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options)
+	if !errors.Is(err, ErrInvalidPortBinding) {
+		t.Fatalf("Run error = %v, want ErrInvalidPortBinding", err)
+	}
+	if fixture.jails.starts != 0 || fixture.store.portsSaves != 0 {
+		t.Error("an invalid publish value created resources")
+	}
+}
+
+func TestRunRollsBackWhenPublishingFails(t *testing.T) {
+	fixture := newRunFixture(t)
+	fixture.redirects.applyErr = errors.New("pf failed")
+	fixture.options.Publish = []string{"8080:80"}
+
+	_, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options)
+	if err == nil {
+		t.Fatal("Run returned no error")
+	}
+	if fixture.jails.removeCalls != 1 {
+		t.Errorf("jail removes = %d, want 1", fixture.jails.removeCalls)
+	}
+	if len(fixture.datasets.destroyed) != 1 {
+		t.Errorf("destroyed = %v, want the clone", fixture.datasets.destroyed)
+	}
+	if len(fixture.addresses.removes) != 1 {
+		t.Errorf("address removes = %v, want one", fixture.addresses.removes)
+	}
+	if fixture.redirects.removes != 1 {
+		t.Errorf("redirect removes = %d, want 1", fixture.redirects.removes)
+	}
+	if len(fixture.store.savedPorts.Ports) != 0 || len(fixture.store.savedPorts.Addresses) != 0 {
+		t.Errorf("allocations remain after rollback: %+v", fixture.store.savedPorts)
+	}
+}
+
+func TestRunReleasesPortsWhenTheRecordCannotBeSaved(t *testing.T) {
+	fixture := newRunFixture(t)
+	fixture.store.saveJailsErr = errors.New("boom")
+	fixture.options.Publish = []string{"8080:80"}
+
+	_, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options)
+	if err == nil {
+		t.Fatal("Run returned no error")
+	}
+	if len(fixture.store.savedPorts.Ports) != 0 || len(fixture.store.savedPorts.Addresses) != 0 {
+		t.Errorf("saved ports = %+v, want none", fixture.store.savedPorts)
 	}
 }
 
@@ -976,6 +1134,14 @@ func TestRunJoinsRollbackFailures(t *testing.T) {
 				f.jails.startErr = cause
 				f.store.savePortsAt = 2
 				f.store.savePortsErr = rollbackErr
+			},
+		},
+		{
+			name: "redirect remove",
+			mutate: func(f *runFixture) {
+				f.options.Publish = []string{"8080:80"}
+				f.redirects.applyErr = cause
+				f.redirects.removeErr = rollbackErr
 			},
 		},
 	}

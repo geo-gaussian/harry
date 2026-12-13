@@ -735,16 +735,18 @@ FreeBSD 14.5 E2E job. The full phase exit is not claimed.
 | Durable state, reconciliation, root check and error boundary | Implemented | Out-of-band and crash-between-write E2E #29 |
 | Entry-point and run-control runtime modes | `--runtime` and the jail configuration are wired | Full acceptance coverage and `--rm` #30/#31 |
 | Interactive `run -it` and `exec -it` | Not implemented | #32 |
-| Port publishing and `pf` redirects | Not implemented; `run --publish` is refused | #34/#35 |
+| Port publishing and `pf` redirects | Implemented: `-p` parsing, host-port allocation, per-jail `rdr` rules and release on `stop`/`rm` | External-interface and hardware reachability #43 |
 | Jail and ZFS adapter fixtures and error classes | `jls` and `zfs-list` fixtures are captured and replayed | ZFS mount/busy retry #11/#12; jail error classes #24 |
 | Pinned hardware exit run | Not run | #43 |
 
 ### 🧭 Deviations and Rationale
 
-- **Port publishing is deferred.** The `-p` surface needs host-level `pf`
-  redirects, address and port allocation and a reviewed ruleset lifecycle.
-  Phase 1 refuses `--publish` rather than silently ignoring it; the quickstart
-  marks the flow pending. This is the main reason SC-004 is open.
+- **Port publishing is host-local in the E2E harness.** The `-p` surface
+  parses and validates bindings, allocates host ports, loads `rdr` rules into
+  the per-jail sub-anchor and releases them on `stop` and `rm`. The quickstart
+  asserts reachability from the host and that the main ruleset is unchanged;
+  the second-host external-interface check remains part of the pinned hardware
+  exit run (#43).
 - **Interactive sessions are deferred.** Raw TTY handling, signal forwarding
   and exit-code propagation need a dedicated manual and automated strategy.
   Detached `run -d` and non-interactive `exec` deliver the core lifecycle.
@@ -767,9 +769,10 @@ FreeBSD 14.5 E2E job. The full phase exit is not claimed.
 - Met in CI/E2E: SC-001 (clean `vmactions` guest), SC-002, SC-005, SC-006,
   SC-007 and SC-008.
 - Partially met: SC-003 (CLI restart and reconciliation are covered; the
-  out-of-band E2E remains #29) and SC-009 (14.4 refusal is unit-tested; the
-  hardware run is #43).
-- Pending: SC-004 (ports) and SC-010 (encoding migration).
+  out-of-band E2E remains #29), SC-004 (host-local reachability is E2E-tested;
+  the external-interface path is #43) and SC-009 (14.4 refusal is unit-tested;
+  the hardware run is #43).
+- Pending: SC-010 (encoding migration).
 
 ## 🔗 Traceability
 

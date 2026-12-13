@@ -45,13 +45,14 @@ var runFactory = func() (runService, lifecycle.RunOptions, error) {
 		jail.New(hostRunner),
 		network.NewLoopback(hostRunner),
 		state.New(cfg.DataDir),
-	)
+	).WithRedirects(network.NewPF(hostRunner).WithExternalInterface(cfg.Network.ExternalInterface))
 	return service, lifecycle.RunOptions{
-		DatasetRoot:  cfg.ZFS.Dataset,
-		DataDir:      cfg.DataDir,
-		Subnet:       cfg.Network.LoopbackSubnet,
-		Interface:    cfg.Network.LoopbackInterface,
-		DevfsRuleset: ruleset,
+		DatasetRoot:       cfg.ZFS.Dataset,
+		DataDir:           cfg.DataDir,
+		Subnet:            cfg.Network.LoopbackSubnet,
+		Interface:         cfg.Network.LoopbackInterface,
+		ExternalInterface: cfg.Network.ExternalInterface,
+		DevfsRuleset:      ruleset,
 	}, nil
 }
 
@@ -74,6 +75,7 @@ func runJail(invoked *cobra.Command, args []string) error {
 	}
 	name, _ := invoked.Flags().GetString("name")
 	ip, _ := invoked.Flags().GetString("ip")
+	publish, _ := invoked.Flags().GetStringSlice("publish")
 
 	reconciler, err := reconcileFactory()
 	if err != nil {
@@ -89,6 +91,7 @@ func runJail(invoked *cobra.Command, args []string) error {
 	}
 	options.Name = name
 	options.IP = ip
+	options.Publish = publish
 	options.RuntimeMode = mode
 	options.Command = args[1:]
 
@@ -105,6 +108,7 @@ func rejectRunFlags(invoked *cobra.Command) error {
 		"detach":  true,
 		"name":    true,
 		"ip":      true,
+		"publish": true,
 		"runtime": true,
 	}
 	unsupported := ""

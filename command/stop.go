@@ -34,7 +34,7 @@ var stopFactory = func() (stopService, lifecycle.StopOptions, error) {
 		jail.New(hostRunner),
 		zfs.New(hostRunner),
 		store,
-	)
+	).WithRedirects(network.NewPF(hostRunner))
 	release := lifecycle.NewNetworkRelease(
 		network.NewLoopback(hostRunner),
 		network.NewPF(hostRunner),

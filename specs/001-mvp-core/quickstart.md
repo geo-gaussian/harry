@@ -110,22 +110,19 @@ echo $?
 Expected: `7`. The same command against a stopped jail fails and starts
 nothing.
 
-### 🌐 5. Publish a port (pending)
-
-> [!NOTE]
-> Port publishing is not implemented in the current Phase 1 slice. The
-> acceptance harness asserts that `--publish` is refused until #34/#35 land.
+### 🌐 5. Publish a port
 
 ```sh
 hp run -d --name web -p 8080:80 freebsd:14.5-RELEASE \
-  /bin/sh -c 'while true; do nc -l 80; done' &
+  /bin/sh -c 'while true; do nc -l 80; done'
 curl -fsS http://127.0.0.1:8080/
 ```
 
-Expected: `run` refuses `--publish` with a Phase 1 message and creates nothing.
-Once #34/#35 land, the connection must succeed within 5 seconds of `run`
-returning and `pfctl -a harry-potter/web -sr` must show the redirect while the
-main ruleset is unchanged (SC-004).
+Expected: the connection succeeds within 5 seconds of `run` returning,
+`hp ps` shows `8080->80/tcp`, and `pfctl -a harry-potter/<id> -sr` shows the
+redirect while the main ruleset is unchanged (SC-004). The E2E quickstart
+asserts the host-local path; the external-interface path is exercised by the
+pinned hardware exit run (#43).
 
 ### 🧹 6. Stop, remove and clean up
 

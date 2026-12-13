@@ -17,6 +17,7 @@ import (
 
 	"github.com/geo-gaussian/harry-potter/internal/image"
 	"github.com/geo-gaussian/harry-potter/internal/jail"
+	"github.com/geo-gaussian/harry-potter/internal/network"
 	"github.com/geo-gaussian/harry-potter/internal/state"
 	"github.com/geo-gaussian/harry-potter/internal/zfs"
 )
@@ -43,16 +44,18 @@ var randRead = rand.Read
 
 // RunOptions is everything one run needs from configuration and flags.
 type RunOptions struct {
-	Name         string
-	IP           string
-	Hostname     string
-	RuntimeMode  jail.RuntimeMode
-	Command      []string
-	DatasetRoot  string
-	DataDir      string
-	Subnet       string
-	Interface    string
-	DevfsRuleset string
+	Name              string
+	IP                string
+	Hostname          string
+	RuntimeMode       jail.RuntimeMode
+	Command           []string
+	Publish           []string
+	DatasetRoot       string
+	DataDir           string
+	Subnet            string
+	Interface         string
+	ExternalInterface string
+	DevfsRuleset      string
 }
 
 // addressManager adds and removes a jail address on the loopback interface.
@@ -61,11 +64,18 @@ type addressManager interface {
 	RemoveAddress(ctx context.Context, ifName, cidr string) error
 }
 
+// redirectManager publishes and removes a jail's pf redirects.
+type redirectManager interface {
+	ApplyRedirects(ctx context.Context, jailID string, redirects []network.Redirect) (network.Report, error)
+	RemoveRedirects(ctx context.Context, jailID string) error
+}
+
 // Runner creates and starts a jail from a registered image.
 type Runner struct {
 	datasets  zfs.Manager
 	jails     jail.Manager
 	addresses addressManager
+	redirects redirectManager
 	store     state.Store
 	now       func() time.Time
 	newID     func() (string, error)
@@ -85,12 +95,19 @@ func New(datasets zfs.Manager, jails jail.Manager, addresses addressManager, sto
 	}
 }
 
+// WithRedirects returns the runner configured to publish and remove pf rules.
+func (r *Runner) WithRedirects(redirects redirectManager) *Runner {
+	r.redirects = redirects
+	return r
+}
+
 type runPlan struct {
 	record        jail.Jail
 	image         jail.Image
 	interfaceName string
 	addressCIDR   string
 	devfsRuleset  string
+	redirects     []network.Redirect
 }
 
 // Run resolves the image, reserves an address and a creating record, clones
@@ -211,6 +228,17 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 	if err != nil {
 		return runPlan{}, fmt.Errorf("loading port allocations: %w", err)
 	}
+	bindings, err := ParsePublish(options.Publish)
+	if err != nil {
+		return runPlan{}, err
+	}
+	if len(bindings) > 0 && (r.redirects == nil || strings.TrimSpace(options.ExternalInterface) == "") {
+		return runPlan{}, fmt.Errorf("%w: publishing ports needs a pf adapter and an external interface", ErrInvalidOptions)
+	}
+	allocations, err := state.AllocatePorts(ports.Ports, bindings, id, r.now().UTC())
+	if err != nil {
+		return runPlan{}, err
+	}
 	address, err := allocateAddress(prefix, options.IP, ports.Addresses)
 	if err != nil {
 		return runPlan{}, err
@@ -232,6 +260,7 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 		NetworkMode:   jail.NetworkLoopbackAlias,
 		Address:       address,
 		Command:       command,
+		Ports:         portBindings(allocations),
 		RestartPolicy: jail.RestartNo,
 		Dataset:       dataset,
 		ConfigPath:    configPath,
@@ -243,18 +272,20 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 		JailID:      id,
 		AllocatedAt: record.CreatedAt,
 	})
+	ports.Ports = append(ports.Ports, allocations...)
 	jails.Jails = append(jails.Jails, record)
 
 	if err := r.store.SavePorts(ctx, ports); err != nil {
-		return runPlan{}, fmt.Errorf("reserving address %s: %w", address, err)
+		return runPlan{}, fmt.Errorf("reserving allocations for %s: %w", address, err)
 	}
 	if err := r.store.SaveJails(ctx, jails); err != nil {
-		// The address reservation succeeded; release it before returning.
+		// The reservations succeeded; release them before returning.
 		ports.Addresses = ports.Addresses[:len(ports.Addresses)-1]
+		ports.Ports = ports.Ports[:len(ports.Ports)-len(allocations)]
 		if rollbackErr := r.store.SavePorts(ctx, ports); rollbackErr != nil {
 			return runPlan{}, errors.Join(
 				fmt.Errorf("creating the jail record: %w", err),
-				fmt.Errorf("releasing address %s: %w", address, rollbackErr),
+				fmt.Errorf("releasing the reservations for %s: %w", address, rollbackErr),
 			)
 		}
 		return runPlan{}, fmt.Errorf("creating the jail record: %w", err)
@@ -266,6 +297,7 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 		interfaceName: options.Interface,
 		addressCIDR:   addressCIDR,
 		devfsRuleset:  options.DevfsRuleset,
+		redirects:     redirectsFor(allocations, address),
 	}, nil
 }
 
@@ -314,6 +346,12 @@ func (r *Runner) start(ctx context.Context, plan runPlan) (jail.Jail, error) {
 	running, err := r.markRunning(ctx, record.ID, jid)
 	if err != nil {
 		return jail.Jail{}, r.rollback(ctx, plan, true, true, true, err)
+	}
+	if len(plan.redirects) > 0 {
+		if _, err := r.redirects.ApplyRedirects(ctx, record.ID, plan.redirects); err != nil {
+			return jail.Jail{}, r.rollback(ctx, plan, true, true, true,
+				fmt.Errorf("publishing ports: %w", err))
+		}
 	}
 	return running, nil
 }
@@ -364,6 +402,11 @@ func (r *Runner) rollback(ctx context.Context, plan runPlan, aliasAdded, cloned,
 	if started {
 		if err := r.jails.Remove(ctx, record.Name); err != nil {
 			failures = append(failures, fmt.Errorf("removing jail %s: %w", record.Name, err))
+		}
+	}
+	if len(plan.redirects) > 0 && r.redirects != nil {
+		if err := r.redirects.RemoveRedirects(ctx, record.ID); err != nil {
+			failures = append(failures, fmt.Errorf("removing pf rules for %s: %w", record.ID, err))
 		}
 	}
 	if cloned {
@@ -505,4 +548,31 @@ func newJailID() (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(bytes), nil
+}
+
+func portBindings(allocations []state.PortAllocation) []jail.PortBinding {
+	bindings := make([]jail.PortBinding, 0, len(allocations))
+	for _, allocation := range allocations {
+		bindings = append(bindings, jail.PortBinding{
+			HostIP:   allocation.HostIP,
+			HostPort: strconv.Itoa(allocation.HostPort),
+			JailPort: strconv.Itoa(allocation.JailPort),
+			Protocol: allocation.Protocol,
+		})
+	}
+	return bindings
+}
+
+func redirectsFor(allocations []state.PortAllocation, address string) []network.Redirect {
+	redirects := make([]network.Redirect, 0, len(allocations))
+	for _, allocation := range allocations {
+		redirects = append(redirects, network.Redirect{
+			HostIP:   allocation.HostIP,
+			HostPort: allocation.HostPort,
+			JailIP:   address,
+			JailPort: allocation.JailPort,
+			Protocol: allocation.Protocol,
+		})
+	}
+	return redirects
 }
