@@ -61,10 +61,17 @@ func Render(w io.Writer, records []jail.Jail) error {
 			imageName(record.Image),
 			dash(record.Address),
 			formatPorts(record.Ports),
-			record.State,
+			stateLabel(record),
 		)
 	}
 	return table.Flush()
+}
+
+func stateLabel(record jail.Jail) string {
+	if record.State == jail.StateExited && record.ExitCode != nil {
+		return fmt.Sprintf("%s (%d)", record.State, *record.ExitCode)
+	}
+	return string(record.State)
 }
 
 func imageName(image jail.ImageRef) string {

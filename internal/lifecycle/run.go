@@ -80,6 +80,7 @@ type Runner struct {
 	now       func() time.Time
 	newID     func() (string, error)
 	remove    func(string) error
+	writeFile func(string, []byte, os.FileMode) error
 }
 
 // New returns a run service.
@@ -92,6 +93,7 @@ func New(datasets zfs.Manager, jails jail.Manager, addresses addressManager, sto
 		now:       time.Now,
 		newID:     newJailID,
 		remove:    os.Remove,
+		writeFile: os.WriteFile,
 	}
 }
 
@@ -108,6 +110,7 @@ type runPlan struct {
 	addressCIDR   string
 	devfsRuleset  string
 	allow         []string
+	startScript   []byte
 	redirects     []network.Redirect
 }
 
@@ -153,6 +156,13 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 		}
 	default:
 		return runPlan{}, fmt.Errorf("%w: unknown runtime mode %q", ErrInvalidOptions, mode)
+	}
+	var startScript []byte
+	if mode == jail.RuntimeEntryPoint {
+		startScript, err = jail.RenderStartScript(command)
+		if err != nil {
+			return runPlan{}, fmt.Errorf("%w: %w", ErrInvalidOptions, err)
+		}
 	}
 
 	id, err := r.newID()
@@ -299,6 +309,7 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 		addressCIDR:   addressCIDR,
 		devfsRuleset:  options.DevfsRuleset,
 		allow:         jailAllowances(allocations),
+		startScript:   startScript,
 		redirects:     redirectsFor(allocations, address),
 	}, nil
 }
@@ -326,6 +337,13 @@ func (r *Runner) start(ctx context.Context, plan runPlan) (jail.Jail, error) {
 	if mountpoint == "" || mountpoint == "none" || mountpoint == "legacy" || !filepath.IsAbs(mountpoint) {
 		return jail.Jail{}, r.rollback(ctx, plan, true, true, false,
 			fmt.Errorf("dataset %s has an unusable mountpoint %q", record.Dataset, mountpoint))
+	}
+	if len(plan.startScript) > 0 {
+		path := filepath.Join(mountpoint, strings.TrimPrefix(jail.DefaultStartScript, "/"))
+		if err := r.writeFile(path, plan.startScript, 0o700); err != nil {
+			return jail.Jail{}, r.rollback(ctx, plan, true, true, false,
+				fmt.Errorf("writing the start script: %w", err))
+		}
 	}
 
 	params := jail.Params{
@@ -413,6 +431,16 @@ func (r *Runner) rollback(ctx context.Context, plan runPlan, aliasAdded, cloned,
 		}
 	}
 	if cloned {
+		if runtimes, err := r.jails.List(ctx); err != nil {
+			failures = append(failures, fmt.Errorf("listing jails for rollback: %w", err))
+		} else if hasRuntime(runtimes, record.Name) {
+			if err := r.jails.Remove(ctx, record.Name); err != nil {
+				failures = append(failures, fmt.Errorf("removing jail %s: %w", record.Name, err))
+			}
+		}
+		if mountpoint, err := r.datasets.GetProperty(ctx, record.Dataset, "mountpoint"); err == nil && usableMountpoint(mountpoint) {
+			_ = r.jails.Unmount(ctx, filepath.Join(mountpoint, "dev"))
+		}
 		if err := r.datasets.Destroy(ctx, record.Dataset, true); err != nil && !errors.Is(err, zfs.ErrNotFound) {
 			failures = append(failures, fmt.Errorf("destroying clone %s: %w", record.Dataset, err))
 		}

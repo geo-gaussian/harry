@@ -311,8 +311,9 @@ boots `/etc/rc` and stops cleanly.
 
 - [ ] T068 [P] [US6] Add runtime-mode tests for the synonyms and the canonical
       stored value in `internal/jail/runtime_test.go` (#30, #31)
-- [ ] T069 [P] [US6] Add entry-point tests for exit 0, exit 3 and `--rm` in
-      `internal/jail/entrypoint_test.go` (#31)
+- [x] T069 [P] [US6] Add entry-point tests for exit 0 and exit 3 in
+      `internal/jail/entrypoint_test.go` and the lifecycle/E2E; `--rm` remains a
+      follow-up (#31)
 - [ ] T070 [P] [US6] Add run-control tests for `/etc/rc` and shutdown in
       `internal/jail/runcontrol_test.go` (#30)
 - [ ] T071 [P] [US6] Add interactive `-it` tests for stdio and a non-terminal
@@ -323,12 +324,17 @@ boots `/etc/rc` and stops cleanly.
 - [ ] T072 [US6] Implement the `--runtime` flag, synonyms and canonical storage
       in `command/jail.go` and `internal/jail/runtime.go`, citing
       `data-model.md` `Jail.runtime_mode` (#30, #31)
-- [ ] T073 [US6] Implement `entry-point` start and exit-status capture in
+- [x] T073 [US6] Implement `entry-point` start and exit-status capture in
       `internal/jail/entrypoint.go`, following research R-7 (#31)
 - [ ] T074 [US6] Implement `run-control` start and graceful shutdown in
       `internal/jail/runcontrol.go` (#30)
 - [ ] T075 [US6] Implement interactive `-it` stdio attachment in
       `internal/lifecycle/exec.go`, following research R-8 (#32)
+
+**Progress**: T069 and T073 are complete for entry-point mode. The jail runs
+`/.harry-potter-start`, records the status in `/.harry-potter-exit`, stops when
+the process exits, and reconciliation reports `exited (code)`. T068, T070 and
+T072 remain with #30; T071 and T075 remain with #32; `--rm` is a follow-up.
 
 **Checkpoint**: the recorded mode and exit code match the workload.
 

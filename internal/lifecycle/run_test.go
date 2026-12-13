@@ -428,6 +428,16 @@ func TestRunStartsAJail(t *testing.T) {
 	if _, err := os.Stat(record.ConfigPath); err != nil {
 		t.Errorf("config file was not written: %v", err)
 	}
+	script, err := os.ReadFile(filepath.Join(fixture.datasets.mountpoint, ".harry-potter-start"))
+	if err != nil {
+		t.Fatalf("start script was not written: %v", err)
+	}
+	if !strings.Contains(string(script), "daemon -f") || !strings.Contains(string(script), "sleep 60") {
+		t.Errorf("start script = %q", script)
+	}
+	if !strings.Contains(string(script), `echo "$status" > /.harry-potter-exit`) {
+		t.Errorf("start script does not record the exit status: %q", script)
+	}
 
 	if len(fixture.store.savedJails.Jails) != 1 || fixture.store.savedJails.Jails[0].State != jail.StateRunning {
 		t.Errorf("saved jails = %+v", fixture.store.savedJails.Jails)
@@ -583,6 +593,19 @@ func TestRunReleasesPortsWhenTheRecordCannotBeSaved(t *testing.T) {
 	}
 	if len(fixture.store.savedPorts.Ports) != 0 || len(fixture.store.savedPorts.Addresses) != 0 {
 		t.Errorf("saved ports = %+v, want none", fixture.store.savedPorts)
+	}
+}
+
+func TestRunRejectsAControlCharacterInTheCommand(t *testing.T) {
+	fixture := newRunFixture(t)
+	fixture.options.Command = []string{"/bin/sh", "-c", "exit\n3"}
+
+	_, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options)
+	if !errors.Is(err, ErrInvalidOptions) {
+		t.Fatalf("Run error = %v, want ErrInvalidOptions", err)
+	}
+	if fixture.jails.starts != 0 || len(fixture.datasets.clones) != 0 || len(fixture.addresses.adds) != 0 {
+		t.Error("an invalid command created host resources")
 	}
 }
 
@@ -1157,6 +1180,42 @@ func TestRunJoinsRollbackFailures(t *testing.T) {
 				f.options.Publish = []string{"8080:80"}
 				f.redirects.applyErr = cause
 				f.redirects.removeErr = rollbackErr
+			},
+		},
+		{
+			name: "start script",
+			mutate: func(f *runFixture) {
+				f.runner.writeFile = func(string, []byte, os.FileMode) error { return cause }
+				f.datasets.destroyErr = rollbackErr
+			},
+		},
+		{
+			name: "rollback list",
+			mutate: func(f *runFixture) {
+				f.jails.startErr = cause
+				calls := 0
+				f.jails.listFunc = func(context.Context) ([]jail.Runtime, error) {
+					calls++
+					if calls == 1 {
+						return nil, nil
+					}
+					return nil, rollbackErr
+				}
+			},
+		},
+		{
+			name: "rollback jail still present",
+			mutate: func(f *runFixture) {
+				f.jails.startErr = cause
+				calls := 0
+				f.jails.listFunc = func(context.Context) ([]jail.Runtime, error) {
+					calls++
+					if calls == 1 {
+						return nil, nil
+					}
+					return []jail.Runtime{{Name: "hp-a1b2c3d4e5"}}, nil
+				}
+				f.jails.removeErr = rollbackErr
 			},
 		},
 	}

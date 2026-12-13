@@ -7,13 +7,14 @@
 > **Status:** `hp host-setup`, `hp pull`, `hp run -d`, `hp ps`, `hp exec`,
 > `hp stop`, `hp rm`, `hp images`, `hp rmi` and `run -p` are implemented,
 > unit-tested and exercised by the FreeBSD 14.5 E2E job. The `--runtime` flag
-> selects the entry-point or run-control jail configuration, but the full
-> runtime-mode acceptance coverage remains open (#30, #31). Attached `run -it`,
-> interactive `exec -it` (#32), crash-recovery tests (#29) and the remaining
-> image-build, network, volume, system and registry operations are deferred.
-> Port publishing is E2E-verified on the host-local path; the external path and
-> the pinned hardware exit run are tracked by #43. The examples below describe
-> the intended interface; only the implemented commands work.
+> selects the entry-point or run-control jail configuration. Entry-point jails
+> record their exit status and `ps -a` reports `exited (code)`; full run-control
+> acceptance and `--rm` remain open (#30). Attached `run -it`, interactive
+> `exec -it` (#32), crash-recovery tests (#29) and the remaining image-build,
+> network, volume, system and registry operations are deferred. Port publishing
+> is E2E-verified on the host-local path; the external path and the pinned
+> hardware exit run are tracked by #43. The examples below describe the intended
+> interface; only the implemented commands work.
 > [BRD.md](./BRD.md) records the phased plan; the Phase 1 core covers
 > `host-setup`, `pull`, `run`, `ps`, `exec`, `stop`, `rm`, `images`, `rmi` and
 > `run -p`.

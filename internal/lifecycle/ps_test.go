@@ -62,6 +62,7 @@ func TestPSListReportsReconcileFailure(t *testing.T) {
 }
 
 func TestRenderTable(t *testing.T) {
+	exitCode := 7
 	records := []jail.Jail{
 		{
 			ID:      "bbbbbbbbbb",
@@ -82,10 +83,11 @@ func TestRenderTable(t *testing.T) {
 			Ports: []jail.PortBinding{{HostIP: "0.0.0.0", HostPort: "5432", JailPort: "5432"}},
 		},
 		{
-			ID:    "cccccccccc",
-			Name:  "cache",
-			Image: jail.ImageRef{Tag: "latest"},
-			State: jail.StateExited,
+			ID:       "cccccccccc",
+			Name:     "cache",
+			Image:    jail.ImageRef{Tag: "latest"},
+			State:    jail.StateExited,
+			ExitCode: &exitCode,
 		},
 	}
 
@@ -100,7 +102,7 @@ func TestRenderTable(t *testing.T) {
 	for _, want := range []string{
 		"aaaaaaaaaa", "db", "freebsd", "-", "5432->5432/tcp", "stopped",
 		"bbbbbbbbbb", "web", "freebsd:14.5-RELEASE", "10.0.0.3", "8080->80/tcp,127.0.0.1:8443->443/tcp", "running",
-		"cccccccccc", "cache", "latest", "exited",
+		"cccccccccc", "cache", "latest", "exited (7)",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("output missing %q:\n%s", want, text)

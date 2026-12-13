@@ -69,33 +69,26 @@ func TestRenderConfigEntryPoint(t *testing.T) {
 		"\tpersist;\n" +
 		"\tallow.mount.devfs = true;\n" +
 		"\tallow.raw_sockets = true;\n" +
-		"\texec.start = \"/usr/sbin/daemon -f /bin/sh -c "
+		"\texec.start = \"/bin/sh /.harry-potter-start\";\n"
 	if !strings.HasPrefix(text, wantPrefix) {
 		t.Errorf("RenderConfig prefix = %q, want %q", text, wantPrefix)
-	}
-	if !strings.Contains(text, "sleep 300") {
-		t.Error("exec.start does not contain the command")
-	}
-	if !strings.Contains(text, ".harry-potter-exit") {
-		t.Error("exec.start does not capture the exit status")
 	}
 	if !strings.HasSuffix(text, "\texec.stop = \"/bin/sh /etc/rc.shutdown\";\n}\n") {
 		t.Errorf("RenderConfig suffix = %q", text)
 	}
 }
 
-func TestRenderConfigQuotesCommandArguments(t *testing.T) {
-	params := validJailParams(t)
-	params.Command = []string{"/bin/echo", "a b", "it's", "$HOME", `"quoted"`, "semi;colon", ""}
+func TestRenderStartScriptQuotesCommandArguments(t *testing.T) {
+	command := []string{"/bin/echo", "a b", "it's", "$HOME", `"quoted"`, "semi;colon", ""}
 
-	got, err := RenderConfig(params)
+	got, err := RenderStartScript(command)
 	if err != nil {
-		t.Fatalf("RenderConfig error: %v", err)
+		t.Fatalf("RenderStartScript error: %v", err)
 	}
 	text := string(got)
-	for _, want := range []string{"a b", "it", "$HOME", `\"quoted\"`, "semi;colon", `'\\''`} {
+	for _, want := range []string{"a b", "it", "$HOME", `"quoted"`, "semi;colon", `'\''`} {
 		if !strings.Contains(text, want) {
-			t.Errorf("RenderConfig does not contain %q:\n%s", want, text)
+			t.Errorf("RenderStartScript does not contain %q:\n%s", want, text)
 		}
 	}
 }
@@ -115,8 +108,8 @@ func TestRenderConfigDefaults(t *testing.T) {
 	if !strings.Contains(text, "\thost.hostname = \"demo\";\n") {
 		t.Error("hostname did not default to the jail name")
 	}
-	if !strings.Contains(text, "\texec.start = \"/usr/sbin/daemon -f /bin/sh -c ") {
-		t.Error("entry-point did not default to /bin/sh")
+	if !strings.Contains(text, "\texec.start = \"/bin/sh /.harry-potter-start\";\n") {
+		t.Error("entry-point did not use the start script")
 	}
 	if !strings.Contains(text, "\tpersist;\n") {
 		t.Error("persistent jail was not requested")

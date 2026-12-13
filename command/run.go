@@ -99,6 +99,11 @@ func runJail(invoked *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	// A short-lived entry-point command may have exited before the start
+	// returned. Reconcile once so its exit status is recorded immediately.
+	if _, err := reconciler.Reconcile(invoked.Context()); err != nil {
+		return fmt.Errorf("reconciling state: %w", err)
+	}
 	fmt.Fprintln(invoked.OutOrStdout(), record.ID)
 	return nil
 }

@@ -2,7 +2,12 @@ package lifecycle
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/geo-gaussian/harry-potter/internal/jail"
@@ -16,6 +21,7 @@ type Reconciler struct {
 	datasets  zfs.Manager
 	store     state.Store
 	redirects redirectPruner
+	readFile  func(string) ([]byte, error)
 	now       func() time.Time
 }
 
@@ -30,6 +36,7 @@ func NewReconciler(jails jail.Manager, datasets zfs.Manager, store state.Store) 
 		jails:    jails,
 		datasets: datasets,
 		store:    store,
+		readFile: os.ReadFile,
 		now:      time.Now,
 	}
 }
@@ -76,6 +83,19 @@ func (r *Reconciler) Reconcile(ctx context.Context) ([]jail.Jail, error) {
 		record := &records.Jails[i]
 		runtime, jailPresent := matchRuntime(*record, runtimes)
 		next, changedState := state.Classify(record.State, jailPresent, present[record.Dataset])
+		if record.State == jail.StateRunning && record.RuntimeMode == jail.RuntimeEntryPoint {
+			code, err := r.exitCode(ctx, *record)
+			if err != nil {
+				return nil, err
+			}
+			if code != nil {
+				// The persisted jail has no entry-point process left.
+				_ = r.jails.Remove(ctx, record.Name)
+				next = jail.StateExited
+				record.ExitCode = code
+				changedState = true
+			}
+		}
 		if !changedState {
 			continue
 		}
@@ -85,13 +105,21 @@ func (r *Reconciler) Reconcile(ctx context.Context) ([]jail.Jail, error) {
 		switch next {
 		case jail.StateRunning:
 			record.JID = runtime.JID
+			record.ExitCode = nil
 			record.FinishedAt = nil
 			if record.StartedAt == nil {
 				started := r.now().UTC()
 				record.StartedAt = &started
 			}
+		case jail.StateExited:
+			record.JID = 0
+			if record.FinishedAt == nil {
+				finished := r.now().UTC()
+				record.FinishedAt = &finished
+			}
 		case jail.StateStopped, jail.StateError:
 			record.JID = 0
+			record.ExitCode = nil
 			if record.FinishedAt == nil {
 				finished := r.now().UTC()
 				record.FinishedAt = &finished
@@ -138,6 +166,33 @@ func runningIDs(records []jail.Jail) map[string]bool {
 		}
 	}
 	return keep
+}
+
+// exitCode reads the entry-point exit status left in the jail dataset. A
+// missing or malformed file means the jail did not report a normal exit.
+func (r *Reconciler) exitCode(ctx context.Context, record jail.Jail) (*int, error) {
+	if record.RuntimeMode != jail.RuntimeEntryPoint || record.Dataset == "" {
+		return nil, nil
+	}
+	mountpoint, err := r.datasets.GetProperty(ctx, record.Dataset, "mountpoint")
+	if err != nil {
+		return nil, fmt.Errorf("reading the mountpoint of %s: %w", record.Dataset, err)
+	}
+	if mountpoint == "" || mountpoint == "none" || mountpoint == "legacy" || !filepath.IsAbs(mountpoint) {
+		return nil, nil
+	}
+	data, err := r.readFile(filepath.Join(mountpoint, strings.TrimPrefix(jail.DefaultExitFile, "/")))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("reading the exit status for %s: %w", record.ID, err)
+	}
+	code, err := strconv.Atoi(strings.TrimSpace(string(data)))
+	if err != nil || code < 0 || code > 255 {
+		return nil, nil
+	}
+	return &code, nil
 }
 
 // matchRuntime finds the running jail for record by name and, when both sides

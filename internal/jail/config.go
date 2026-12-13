@@ -82,22 +82,12 @@ func RenderConfig(params Params) ([]byte, error) {
 	var start string
 	switch mode {
 	case RuntimeEntryPoint:
-		command := params.Command
-		if len(command) == 0 {
-			command = []string{"/bin/sh"}
+		if _, err := RenderStartScript(params.Command); err != nil {
+			return nil, err
 		}
-		for _, argument := range command {
-			if hasControl(argument) {
-				return nil, fmt.Errorf("%w: command arguments cannot contain control characters", ErrInvalidParams)
-			}
-		}
-		// The entry-point command must run as a daemon: jail(8) waits for
-		// exec.start to exit, while the jail persists so jls can see it.
-		// daemon -f closes the inherited file descriptors, so the command
-		// cannot hold the caller's pipes open.
-		script := "(" + strings.Join(shellQuoteAll(command), " ") +
-			"; echo $? > /.harry-potter-exit)"
-		start = "/usr/sbin/daemon -f /bin/sh -c " + shellQuote(script)
+		// jail(8) waits for the start script, which daemonizes the command and
+		// returns. The script records the command's exit status.
+		start = "/bin/sh " + DefaultStartScript
 	case RuntimeRunControl:
 		if len(params.Command) != 0 {
 			return nil, fmt.Errorf("%w: run-control does not accept a command", ErrInvalidParams)
