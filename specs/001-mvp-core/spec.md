@@ -733,7 +733,7 @@ FreeBSD 14.5 E2E job. The full phase exit is not claimed.
 | Area | As built | Remaining |
 | :--- | :--- | :--- |
 | `host-setup`, `pull`, `run -d`, `ps`, `exec`, `stop`, `rm`, `images`, `rmi` | Implemented, unit-tested and exercised by the E2E quickstart | — |
-| Durable state, reconciliation, root check and error boundary | Implemented | Out-of-band and crash-between-write E2E #29 |
+| Durable state, reconciliation, root check and error boundary | Implemented; crash-between-write, partial-create and orphaned-allocation E2E verified | — |
 | Entry-point runtime mode | Runs the command, stops the jail when it exits and records the exit code; `ps -a` shows `exited (code)` | `--rm` |
 | Run-control runtime mode | Implemented: `/etc/rc` boots, `/etc/rc.shutdown` stops services and the stop timeout bounds the clean shutdown; E2E verifies a base service | — |
 | Interactive `run -i` and `exec -i` | Implemented: standard streams are inherited, `-t` requires a terminal and the exit code is propagated | Raw mode and window resizing deferred by R-8 |
@@ -757,10 +757,11 @@ FreeBSD 14.5 E2E job. The full phase exit is not claimed.
   Entry-point jails auto-remove when their command exits, and reconciliation
   records the status from `/.harry-potter-exit` so `ps -a` reports
   `exited (code)`. Full run-control acceptance (#30) and `--rm` remain.
-- **Crash recovery is partial.** Reconciliation and out-of-band removal are
-  covered; the crash-between-clone/start/state-write and partial-create E2E
-  remain #29. The encoding migration is not yet exercised end to end; SC-010
-  remains open.
+- **Crash recovery is covered.** Reconciliation corrects `creating`, `partial`
+  and `error` records, prunes allocations with no owning jail and records each
+  correction in the event log. The E2E covers a crash after clone, a crash
+  after jail start and orphaned allocations. The encoding migration remains
+  SC-010.
 - **Adapter gaps remain.** ZFS mount/unmount and busy retry (#11/#12) and the
   jail error classes (#24) are not complete. The captured `jls` and
   `zfs-list` fixtures are replayed.
@@ -770,12 +771,11 @@ FreeBSD 14.5 E2E job. The full phase exit is not claimed.
 
 ### 🚦 Exit Criteria
 
-- Met in CI/E2E: SC-001 (clean `vmactions` guest), SC-002, SC-005, SC-006,
-  SC-007 and SC-008.
-- Partially met: SC-003 (CLI restart and reconciliation are covered; the
-  out-of-band E2E remains #29), SC-004 (host-local reachability is E2E-tested;
-  the external-interface path is #43) and SC-009 (14.4 refusal is unit-tested;
-  the hardware run is #43).
+- Met in CI/E2E: SC-001 (clean `vmactions` guest), SC-002, SC-003, SC-005,
+  SC-006, SC-007 and SC-008.
+- Partially met: SC-004 (host-local reachability is E2E-tested; the
+  external-interface path is #43) and SC-009 (14.4 refusal is unit-tested; the
+  hardware run is #43).
 - Pending: SC-010 (encoding migration).
 
 ## 🔗 Traceability

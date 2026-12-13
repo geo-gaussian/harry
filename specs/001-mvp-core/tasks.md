@@ -383,8 +383,9 @@ back, and confirm `hp ps -a` never reports it as running.
 
 - [x] T081 [P] [US8] Add reconciliation tests for every state-table row in
       `internal/state/reconcile_test.go` (#20)
-- [ ] T082 [P] [US8] Add crash-recovery tests for `creating`, `partial` and
-      `error` records in `internal/state/reconcile_test.go` (#29)
+- [x] T082 [P] [US8] Add crash-recovery tests for `creating`, `partial` and
+      `error` records in `internal/lifecycle/reconcile_test.go` and the E2E
+      (#29)
 - [ ] T083 [P] [US8] Add encoding-migration crash-point tests in
       `internal/state/migrate_test.go` (SC-010) (#18, #20)
 
@@ -398,8 +399,11 @@ back, and confirm `hp ps -a` never reports it as running.
 - [x] T086 [US8] Implement the jail-removed-outside-the-CLI correction in
       `internal/lifecycle/reconcile.go` (#20)
 
-**Progress**: T081, T084 and T086 are complete; reconciliation runs from `hp ps`,
-`hp run` and `hp pull`. T082, T083 and T085 remain.
+**Progress**: T081, T082, T084 and T086 are complete; reconciliation runs from
+`hp ps`, `hp run` and `hp pull`, corrects creating/partial/error records and
+prunes allocations with no owning jail. The E2E covers a crash after clone, a
+crash after jail start and orphaned allocations. T083 and T085 remain for the
+encoding migration (SC-010).
 
 **Checkpoint**: SC-003 and SC-010 pass after a CLI restart and a reboot.
 

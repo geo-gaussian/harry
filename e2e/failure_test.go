@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/geo-gaussian/harry-potter/internal/jail"
+	"github.com/geo-gaussian/harry-potter/internal/network"
 	"github.com/geo-gaussian/harry-potter/internal/state"
 	"github.com/geo-gaussian/harry-potter/internal/zfs"
 )
@@ -46,6 +47,164 @@ func TestFailureInjection(t *testing.T) {
 	t.Run("start", func(t *testing.T) { testStartFailure(t, h) })
 	t.Run("stop", func(t *testing.T) { testStopFailure(t, h) })
 	t.Run("destroy", func(t *testing.T) { testDestroyFailure(t, h) })
+}
+
+func TestCrashRecovery(t *testing.T) {
+	h := requireHarness(t)
+	t.Run("after clone before start", func(t *testing.T) { testCrashAfterClone(t, h) })
+	t.Run("after start before state", func(t *testing.T) { testCrashAfterStart(t, h) })
+	t.Run("orphaned allocations", func(t *testing.T) { testOrphanedAllocations(t, h) })
+}
+
+func testCrashAfterClone(t *testing.T, h *harness) {
+	ctx, cancel := testContext(t)
+	defer cancel()
+
+	env := newFailureEnvironment(t, ctx, h, 5, true, true, defaultE2EMirror)
+	id := "aaaaaaaaa1"
+	name := "crash-" + id
+	clone := env.datasetRoot + "/jails/" + id
+	config := filepath.Join(env.dataDir, "jails", id+".conf")
+	datasets := zfs.New(h.host)
+	if err := datasets.Clone(ctx, env.imageDataset+"@base", clone); err != nil {
+		t.Fatalf("cloning the crashed jail: %v", err)
+	}
+	if err := network.NewLoopback(h.host).AddAddress(ctx, env.interfaceName, env.jailAddress+"/24"); err != nil {
+		t.Fatalf("adding the crashed jail address: %v", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(config), 0o700); err != nil {
+		t.Fatalf("creating the config directory: %v", err)
+	}
+	if err := os.WriteFile(config, []byte("crashed {}\n"), 0o600); err != nil {
+		t.Fatalf("writing the crashed jail config: %v", err)
+	}
+	store := state.New(env.dataDir)
+	now := time.Now().UTC()
+	if err := store.SavePorts(ctx, state.PortsFile{
+		SchemaVersion: state.SchemaVersion,
+		Addresses:     []state.AddressAllocation{{Address: env.jailAddress, JailID: id, AllocatedAt: now}},
+	}); err != nil {
+		t.Fatalf("saving the crashed allocation: %v", err)
+	}
+	if err := store.SaveJails(ctx, state.JailsFile{
+		SchemaVersion: state.SchemaVersion,
+		Jails: []jail.Jail{{
+			ID: id, Name: name, Hostname: name, State: jail.StateCreating,
+			RuntimeMode: jail.RuntimeEntryPoint, NetworkMode: jail.NetworkLoopbackAlias,
+			Address: env.jailAddress, Dataset: clone, ConfigPath: config, CreatedAt: now,
+		}},
+	}); err != nil {
+		t.Fatalf("saving the crashed record: %v", err)
+	}
+
+	ps := runQuickstartCLI(ctx, t, quickstartCLIPath(t), env.config, "ps", "-a")
+	requireQuickstartExit(t, ps, "ps after a clone crash")
+	requireQuickstartOutput(t, ps.stdout, name, "partial")
+
+	rm := runQuickstartCLI(ctx, t, quickstartCLIPath(t), env.config, "rm", id)
+	requireQuickstartExit(t, rm, "rm after a clone crash")
+
+	env.assertNoJail(t, ctx, name)
+	env.assertNoClone(t, ctx)
+	env.assertNoConfig(t)
+	env.assertNoAllocations(t, ctx)
+	env.assertNoAddress(t, ctx)
+	env.assertNoJailAnchor(t, ctx, id)
+}
+
+func testCrashAfterStart(t *testing.T, h *harness) {
+	ctx, cancel := testContext(t)
+	defer cancel()
+
+	env := newFailureEnvironment(t, ctx, h, 6, true, true, defaultE2EMirror)
+	id := "bbbbbbbbb2"
+	name := "crash-" + id
+	clone := env.datasetRoot + "/jails/" + id
+	config := filepath.Join(env.dataDir, "jails", id+".conf")
+	datasets := zfs.New(h.host)
+	if err := datasets.Clone(ctx, env.imageDataset+"@base", clone); err != nil {
+		t.Fatalf("cloning the crashed jail: %v", err)
+	}
+	mountpoint, err := datasets.GetProperty(ctx, clone, "mountpoint")
+	if err != nil {
+		t.Fatalf("reading the crashed clone mountpoint: %v", err)
+	}
+	if err := network.NewLoopback(h.host).AddAddress(ctx, env.interfaceName, env.jailAddress+"/24"); err != nil {
+		t.Fatalf("adding the crashed jail address: %v", err)
+	}
+	store := state.New(env.dataDir)
+	now := time.Now().UTC()
+	if err := store.SavePorts(ctx, state.PortsFile{
+		SchemaVersion: state.SchemaVersion,
+		Addresses:     []state.AddressAllocation{{Address: env.jailAddress, JailID: id, AllocatedAt: now}},
+	}); err != nil {
+		t.Fatalf("saving the crashed allocation: %v", err)
+	}
+	if err := store.SaveJails(ctx, state.JailsFile{
+		SchemaVersion: state.SchemaVersion,
+		Jails: []jail.Jail{{
+			ID: id, Name: name, Hostname: name, State: jail.StateCreating,
+			RuntimeMode: jail.RuntimeRunControl, NetworkMode: jail.NetworkLoopbackAlias,
+			Address: env.jailAddress, Dataset: clone, ConfigPath: config, CreatedAt: now,
+		}},
+	}); err != nil {
+		t.Fatalf("saving the crashed record: %v", err)
+	}
+	params := jail.Params{
+		ID: id, Name: name, Path: mountpoint, Hostname: name,
+		IP4Addr: env.jailAddress, DevfsRuleset: "10",
+		RuntimeMode: jail.RuntimeRunControl, ConfigPath: config,
+	}
+	if _, err := jail.New(h.host).Start(ctx, params); err != nil {
+		t.Fatalf("starting the crashed jail: %v", err)
+	}
+
+	ps := runQuickstartCLI(ctx, t, quickstartCLIPath(t), env.config, "ps", "-a")
+	requireQuickstartExit(t, ps, "ps after a start crash")
+	requireQuickstartOutput(t, ps.stdout, name, "partial")
+
+	rm := runQuickstartCLI(ctx, t, quickstartCLIPath(t), env.config, "rm", id)
+	requireQuickstartExit(t, rm, "rm after a start crash")
+
+	env.assertNoJail(t, ctx, name)
+	env.assertNoClone(t, ctx)
+	env.assertNoConfig(t)
+	env.assertNoAllocations(t, ctx)
+	env.assertNoAddress(t, ctx)
+	env.assertNoJailAnchor(t, ctx, id)
+}
+
+func testOrphanedAllocations(t *testing.T, h *harness) {
+	ctx, cancel := testContext(t)
+	defer cancel()
+
+	env := newFailureEnvironment(t, ctx, h, 7, true, false, defaultE2EMirror)
+	id := "ffffffffff"
+	now := time.Now().UTC()
+	if err := state.New(env.dataDir).SavePorts(ctx, state.PortsFile{
+		SchemaVersion: state.SchemaVersion,
+		Addresses:     []state.AddressAllocation{{Address: env.jailAddress, JailID: id, AllocatedAt: now}},
+		Ports: []state.PortAllocation{{
+			HostIP: "0.0.0.0", HostPort: 9999, JailPort: 80,
+			Protocol: "tcp", JailID: id, AllocatedAt: now,
+		}},
+	}); err != nil {
+		t.Fatalf("saving the orphaned allocations: %v", err)
+	}
+
+	ps := runQuickstartCLI(ctx, t, quickstartCLIPath(t), env.config, "ps")
+	requireQuickstartExit(t, ps, "ps after orphaned allocations")
+	env.assertNoAllocations(t, ctx)
+
+	found := false
+	for _, event := range loadFailureEvents(t, env.dataDir) {
+		if event.Action == "state.reconcile" && event.Subject == "ports.json" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("reconciliation did not record the orphaned allocations")
+	}
 }
 
 func testPullFailure(t *testing.T, h *harness) {
