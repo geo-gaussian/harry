@@ -217,7 +217,7 @@ demo {
     ip4.addr = "10.0.0.2";
     devfs_ruleset = "4";
     mount.devfs;
-    exec.start = "/usr/sbin/daemon -f /bin/sh -c '... ; echo $? > /.harry-potter-exit'";
+    exec.start = "/bin/sh /.harry-potter-start &";
     exec.stop = "/bin/sh /etc/rc.shutdown";
 }
 ```
@@ -225,7 +225,9 @@ demo {
 The file is created with mode `0600`, never sourced by a shell, and removed by
 `rm`. The jail is started with `jail -f <file> -c` and stopped with
 `jail -r <name>`; `jail -f <file> -r` is invalid without a name. `exec.stop`
-must name a valid FreeBSD path.
+must name a valid FreeBSD path. Entry-point jails omit `persist;`; `run` writes
+`/.harry-potter-start`, which records the command status in
+`/.harry-potter-exit`. Run-control jails keep `persist;` and boot `/etc/rc`.
 
 ## 🔄 State Machine
 

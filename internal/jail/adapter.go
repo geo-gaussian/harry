@@ -84,6 +84,10 @@ func (a *Adapter) jid(ctx context.Context, name string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	if len(jails) == 0 {
+		// The entry-point command may have exited before jls ran.
+		return 0, nil
+	}
 	if len(jails) != 1 {
 		return 0, fmt.Errorf("jls reported %d jails for %s", len(jails), name)
 	}

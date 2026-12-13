@@ -178,6 +178,16 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 		t.Fatalf("exec exit = %d, want 7\nstdout:\n%s\nstderr:\n%s", execResult.exit, execResult.stdout, execResult.stderr)
 	}
 
+	// 4b. Run a short-lived entry-point process and read its exit status.
+	oneshot := runQuickstartCLI(ctx, t, cli, configPath, "run", "-d", "--name", "oneshot", "freebsd:14.5-RELEASE", "/bin/sh", "-c", "exit 3")
+	requireQuickstartExit(t, oneshot, "short-lived run")
+	waitForJailGone(ctx, t, manager, "oneshot")
+	psOneshot := runQuickstartCLI(ctx, t, cli, configPath, "ps", "-a")
+	requireQuickstartExit(t, psOneshot, "ps after a short-lived run")
+	requireQuickstartOutput(t, psOneshot.stdout, "oneshot", "exited (3)")
+	removeOneshot := runQuickstartCLI(ctx, t, cli, configPath, "rm", "oneshot")
+	requireQuickstartExit(t, removeOneshot, "rm after a short-lived run")
+
 	// 5. Publish a port and verify the service is reachable from the host.
 	mainRulesBefore := runHostCommand(ctx, t, h, "/sbin/pfctl", "-sr")
 	mainNatBefore := runHostCommand(ctx, t, h, "/sbin/pfctl", "-sn")
@@ -442,6 +452,31 @@ func removeQuickstartJails(ctx context.Context, h *harness) {
 	manager := jail.New(h.host)
 	for _, name := range []string{"web", "demo"} {
 		_ = manager.Remove(ctx, name)
+	}
+}
+
+func waitForJailGone(ctx context.Context, t *testing.T, manager *jail.Adapter, name string) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		runtimes, err := manager.List(ctx)
+		if err != nil {
+			t.Fatalf("listing jails while waiting for %s: %v", name, err)
+		}
+		found := false
+		for _, runtime := range runtimes {
+			if runtime.Name == name {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("jail %s did not stop", name)
+		}
+		time.Sleep(100 * time.Millisecond)
 	}
 }
 

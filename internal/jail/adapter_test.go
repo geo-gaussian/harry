@@ -157,7 +157,6 @@ func TestStartReportsJLSFailures(t *testing.T) {
 		{name: "exit", response: runner.Response{ExitCode: 1, Stderr: []byte("no jail")}, want: "no jail"},
 		{name: "bad json", response: runner.Response{Stdout: []byte("{")}},
 		{name: "version", response: runner.Response{Stdout: []byte(`{"__version":"3","jail-information":{"jail":[]}}`)}},
-		{name: "empty", response: runner.Response{Stdout: []byte(jlsJSON())}},
 		{
 			name: "multiple",
 			response: runner.Response{Stdout: []byte(jlsJSON(
@@ -180,6 +179,21 @@ func TestStartReportsJLSFailures(t *testing.T) {
 				t.Errorf("Start error = %v, want %q", err, testCase.want)
 			}
 		})
+	}
+}
+
+func TestStartAcceptsAJailThatExitedBeforeJLS(t *testing.T) {
+	params := validJailParams(t)
+	fake := runner.NewFake(
+		runner.Response{},
+		runner.Response{Stdout: []byte(jlsJSON())},
+	)
+	jid, err := New(fake).Start(context.Background(), params)
+	if err != nil {
+		t.Fatalf("Start error: %v", err)
+	}
+	if jid != 0 {
+		t.Errorf("jid = %d, want 0 for an already-exited jail", jid)
 	}
 }
 

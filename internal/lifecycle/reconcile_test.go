@@ -3,6 +3,8 @@ package lifecycle
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -28,11 +30,12 @@ func newReconcileFixture(record jail.Jail) (*Reconciler, *fakeRunStore, *fakeRun
 
 func runningRecord() jail.Jail {
 	return jail.Jail{
-		ID:      "a1b2c3d4e5",
-		Name:    "demo",
-		State:   jail.StateRunning,
-		JID:     4,
-		Dataset: "zroot/azkaban/jails/a1b2c3d4e5",
+		ID:          "a1b2c3d4e5",
+		Name:        "demo",
+		State:       jail.StateRunning,
+		RuntimeMode: jail.RuntimeEntryPoint,
+		JID:         4,
+		Dataset:     "zroot/azkaban/jails/a1b2c3d4e5",
 	}
 }
 
@@ -75,6 +78,148 @@ func TestReconcileMarksMissingJailStopped(t *testing.T) {
 		t.Errorf("saves=%d appends=%d", store.jailsSaves, store.appends)
 	}
 	assertReconcileEvent(t, store.events[0], "running", "stopped")
+}
+
+func TestReconcileWithoutAnExitFileMarksStopped(t *testing.T) {
+	reconciler, _, _, datasets := newReconcileFixture(runningRecord())
+	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
+	datasets.mountpoint = t.TempDir()
+
+	records, err := reconciler.Reconcile(context.Background())
+	if err != nil {
+		t.Fatalf("Reconcile error: %v", err)
+	}
+	if records[0].State != jail.StateStopped || records[0].ExitCode != nil {
+		t.Errorf("record = %+v, want stopped without an exit code", records[0])
+	}
+}
+
+func TestReconcileRecordsEntryPointExitCode(t *testing.T) {
+	reconciler, store, _, datasets := newReconcileFixture(runningRecord())
+	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
+	datasets.mountpoint = t.TempDir()
+	if err := os.WriteFile(filepath.Join(datasets.mountpoint, ".harry-potter-exit"), []byte("7\n"), 0o600); err != nil {
+		t.Fatalf("writing the exit status: %v", err)
+	}
+
+	records, err := reconciler.Reconcile(context.Background())
+	if err != nil {
+		t.Fatalf("Reconcile error: %v", err)
+	}
+	record := records[0]
+	if record.State != jail.StateExited {
+		t.Errorf("state = %q, want exited", record.State)
+	}
+	if record.ExitCode == nil || *record.ExitCode != 7 {
+		t.Errorf("ExitCode = %v, want 7", record.ExitCode)
+	}
+	if record.JID != 0 {
+		t.Errorf("JID = %d, want 0", record.JID)
+	}
+	if record.FinishedAt == nil || !record.FinishedAt.Equal(reconcileNow) {
+		t.Errorf("FinishedAt = %v, want %v", record.FinishedAt, reconcileNow)
+	}
+	assertReconcileEvent(t, store.events[0], "running", "exited")
+}
+
+func TestReconcileAcceptsExitCodeZero(t *testing.T) {
+	reconciler, _, _, datasets := newReconcileFixture(runningRecord())
+	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
+	datasets.mountpoint = t.TempDir()
+	if err := os.WriteFile(filepath.Join(datasets.mountpoint, ".harry-potter-exit"), []byte("0\n"), 0o600); err != nil {
+		t.Fatalf("writing the exit status: %v", err)
+	}
+
+	records, err := reconciler.Reconcile(context.Background())
+	if err != nil {
+		t.Fatalf("Reconcile error: %v", err)
+	}
+	if records[0].State != jail.StateExited || records[0].ExitCode == nil || *records[0].ExitCode != 0 {
+		t.Errorf("record = %+v, want exited with code 0", records[0])
+	}
+}
+
+func TestReconcileIgnoresAMalformedExitCode(t *testing.T) {
+	for _, value := range []string{"not-a-number", "-1", "256", ""} {
+		t.Run(value, func(t *testing.T) {
+			reconciler, _, _, datasets := newReconcileFixture(runningRecord())
+			datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
+			datasets.mountpoint = t.TempDir()
+			if err := os.WriteFile(filepath.Join(datasets.mountpoint, ".harry-potter-exit"), []byte(value), 0o600); err != nil {
+				t.Fatalf("writing the exit status: %v", err)
+			}
+
+			records, err := reconciler.Reconcile(context.Background())
+			if err != nil {
+				t.Fatalf("Reconcile error: %v", err)
+			}
+			if records[0].State != jail.StateStopped || records[0].ExitCode != nil {
+				t.Errorf("record = %+v, want stopped without an exit code", records[0])
+			}
+		})
+	}
+}
+
+func TestReconcileIgnoresTheExitFileForRunControl(t *testing.T) {
+	record := runningRecord()
+	record.RuntimeMode = jail.RuntimeRunControl
+	reconciler, _, _, datasets := newReconcileFixture(record)
+	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
+	datasets.mountpoint = t.TempDir()
+	if err := os.WriteFile(filepath.Join(datasets.mountpoint, ".harry-potter-exit"), []byte("7\n"), 0o600); err != nil {
+		t.Fatalf("writing the exit status: %v", err)
+	}
+
+	records, err := reconciler.Reconcile(context.Background())
+	if err != nil {
+		t.Fatalf("Reconcile error: %v", err)
+	}
+	if records[0].State != jail.StateStopped || records[0].ExitCode != nil {
+		t.Errorf("record = %+v, want stopped without an exit code", records[0])
+	}
+}
+
+func TestReconcileReportsAnExitFileReadFailure(t *testing.T) {
+	reconciler, _, _, datasets := newReconcileFixture(runningRecord())
+	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
+	datasets.mountpoint = t.TempDir()
+	boom := errors.New("read failed")
+	reconciler.readFile = func(string) ([]byte, error) { return nil, boom }
+
+	if _, err := reconciler.Reconcile(context.Background()); !errors.Is(err, boom) {
+		t.Fatalf("Reconcile error = %v, want boom", err)
+	}
+}
+
+func TestReconcileReportsAMountpointFailure(t *testing.T) {
+	reconciler, _, _, datasets := newReconcileFixture(runningRecord())
+	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
+	boom := errors.New("mountpoint failed")
+	datasets.getErrAt = "mountpoint"
+	datasets.getErr = boom
+
+	if _, err := reconciler.Reconcile(context.Background()); !errors.Is(err, boom) {
+		t.Fatalf("Reconcile error = %v, want boom", err)
+	}
+}
+
+func TestReconcileClearsTheExitCodeWhenAJailIsRunningAgain(t *testing.T) {
+	record := runningRecord()
+	record.State = jail.StateExited
+	record.JID = 0
+	exitCode := 7
+	record.ExitCode = &exitCode
+	reconciler, _, jails, datasets := newReconcileFixture(record)
+	jails.list = []jail.Runtime{{JID: 4, Name: "demo"}}
+	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
+
+	records, err := reconciler.Reconcile(context.Background())
+	if err != nil {
+		t.Fatalf("Reconcile error: %v", err)
+	}
+	if records[0].State != jail.StateRunning || records[0].ExitCode != nil {
+		t.Errorf("record = %+v, want running without an exit code", records[0])
+	}
 }
 
 func TestReconcileMarksMissingJailAndDatasetError(t *testing.T) {

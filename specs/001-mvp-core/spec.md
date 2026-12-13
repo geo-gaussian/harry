@@ -734,7 +734,8 @@ FreeBSD 14.5 E2E job. The full phase exit is not claimed.
 | :--- | :--- | :--- |
 | `host-setup`, `pull`, `run -d`, `ps`, `exec`, `stop`, `rm`, `images`, `rmi` | Implemented, unit-tested and exercised by the E2E quickstart | — |
 | Durable state, reconciliation, root check and error boundary | Implemented | Out-of-band and crash-between-write E2E #29 |
-| Entry-point and run-control runtime modes | `--runtime` and the jail configuration are wired | Full acceptance coverage and `--rm` #30/#31 |
+| Entry-point runtime mode | Runs the command, stops the jail when it exits and records the exit code; `ps -a` shows `exited (code)` | `--rm` |
+| Run-control runtime mode | `/etc/rc` boot and shutdown are wired | Full acceptance coverage #30 |
 | Interactive `run -it` and `exec -it` | Not implemented | #32 |
 | Port publishing and `pf` redirects | Implemented: `-p` parsing, host-port allocation, per-jail `rdr` rules and release on `stop`/`rm` | External-interface and hardware reachability #43 |
 | Jail and ZFS adapter fixtures and error classes | `jls` and `zfs-list` fixtures are captured and replayed | ZFS mount/busy retry #11/#12; jail error classes #24 |
@@ -751,9 +752,10 @@ FreeBSD 14.5 E2E job. The full phase exit is not claimed.
 - **Interactive sessions are deferred.** Raw TTY handling, signal forwarding
   and exit-code propagation need a dedicated manual and automated strategy.
   Detached `run -d` and non-interactive `exec` deliver the core lifecycle.
-- **Runtime modes are wired but not fully accepted.** `--runtime` selects the
-  entry-point or run-control jail configuration; the full exit-status,
-  run-control and `--rm` acceptance remains #30/#31.
+- **Entry-point exit detection is implemented; run-control and `--rm` remain.**
+  Entry-point jails auto-remove when their command exits, and reconciliation
+  records the status from `/.harry-potter-exit` so `ps -a` reports
+  `exited (code)`. Full run-control acceptance (#30) and `--rm` remain.
 - **Crash recovery is partial.** Reconciliation and out-of-band removal are
   covered; the crash-between-clone/start/state-write and partial-create E2E
   remain #29. The encoding migration is not yet exercised end to end; SC-010
