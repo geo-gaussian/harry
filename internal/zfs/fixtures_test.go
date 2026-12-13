@@ -9,6 +9,16 @@ import (
 	"github.com/geo-gaussian/harry-potter/internal/runner"
 )
 
+func fixture(t *testing.T, name string) []byte {
+	t.Helper()
+
+	data, err := os.ReadFile(filepath.Join("..", "..", "testdata", "zfs", "synthetic", name))
+	if err != nil {
+		t.Fatalf("read fixture %s: %v", name, err)
+	}
+	return data
+}
+
 func TestListFromTheCapturedFixture(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("..", "..", "testdata", "zfs", "14.5-RELEASE", "zfs-list.txt"))
 	if err != nil {

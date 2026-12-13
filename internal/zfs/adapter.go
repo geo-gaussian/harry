@@ -132,7 +132,7 @@ func (a *Adapter) run(ctx context.Context, args ...string) ([]byte, error) {
 		return nil, fmt.Errorf("running zfs %s: %w", strings.Join(args, " "), err)
 	}
 	if result.ExitCode != 0 {
-		return nil, classify(result.Stderr)
+		return nil, fmt.Errorf("zfs %s: %w", strings.Join(args, " "), classify(result.Stderr))
 	}
 	return result.Stdout, nil
 }

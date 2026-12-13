@@ -27,6 +27,7 @@ type RemoveService struct {
 	removeFile func(string) error
 	attempts   int
 	delay      time.Duration
+	maxDelay   time.Duration
 }
 
 // NewRemove returns a remove service.
@@ -41,6 +42,7 @@ func NewRemove(reconciler ReconcileService, jails jail.Manager, datasets zfs.Man
 		removeFile: os.Remove,
 		attempts:   5,
 		delay:      100 * time.Millisecond,
+		maxDelay:   2 * time.Second,
 	}
 }
 
@@ -127,6 +129,7 @@ func usableMountpoint(mountpoint string) bool {
 }
 
 func (s *RemoveService) destroy(ctx context.Context, dataset string) error {
+	delay := s.delay
 	for attempt := 1; attempt <= s.attempts; attempt++ {
 		err := s.datasets.Destroy(ctx, dataset, true)
 		if err == nil || errors.Is(err, zfs.ErrNotFound) {
@@ -135,7 +138,14 @@ func (s *RemoveService) destroy(ctx context.Context, dataset string) error {
 		if !errors.Is(err, zfs.ErrBusy) || attempt == s.attempts {
 			return err
 		}
-		s.sleep(s.delay)
+		s.sleep(delay)
+		if delay < s.maxDelay {
+			if delay > s.maxDelay/2 {
+				delay = s.maxDelay
+			} else {
+				delay *= 2
+			}
+		}
 	}
 	return nil
 }

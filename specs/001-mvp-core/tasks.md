@@ -150,8 +150,9 @@ nothing.
 **Progress**: T033, T034 and T036–T048 are complete and merged in PRs #103 and
 #104. T035 is complete; the jail adapter replays captured `jls` and error
 fixtures, classifies exists/not-found/permission failures and asserts command
-arguments independently. #12 remains open for ZFS busy retry and error context
-beyond the narrower T024/T025 work.
+arguments independently. The ZFS adapter now includes mount/unmount, classified
+failures with operation and dataset context, and bounded exponential retry for
+busy datasets during teardown.
 
 ### 🧪 Tests for User Story 2
 
