@@ -28,6 +28,18 @@ func TestRenderStartScript(t *testing.T) {
 	}
 }
 
+func TestRenderAttachedScript(t *testing.T) {
+	script := string(RenderAttachedScript())
+	for _, want := range []string{"#!/bin/sh\n", "/usr/sbin/daemon -f /bin/sh -c ", "sleep 3600"} {
+		if !strings.Contains(script, want) {
+			t.Errorf("script does not contain %q:\n%s", want, script)
+		}
+	}
+	if strings.Contains(script, ".harry-potter-exit") {
+		t.Errorf("attached script writes the workload exit file:\n%s", script)
+	}
+}
+
 func TestRenderStartScriptDefaultsToShell(t *testing.T) {
 	script, err := RenderStartScript(nil)
 	if err != nil {

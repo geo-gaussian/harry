@@ -455,8 +455,20 @@ func TestRunStartsAJail(t *testing.T) {
 	}
 }
 
+func attachJailList(f *runFixture) {
+	calls := 0
+	f.jails.listFunc = func(context.Context) ([]jail.Runtime, error) {
+		calls++
+		if calls == 1 {
+			return nil, nil
+		}
+		return []jail.Runtime{{JID: 7, Name: "hp-a1b2c3d4e5"}}, nil
+	}
+}
+
 func TestRunAttached(t *testing.T) {
 	fixture := newRunFixture(t)
+	attachJailList(fixture)
 	fixture.options.Attach = true
 	fixture.jails.execResult = runner.Result{ExitCode: 7}
 
@@ -495,6 +507,13 @@ func TestRunAttached(t *testing.T) {
 	if !strings.Contains(string(script), "sleep 3600") {
 		t.Errorf("attached start script = %q, want the placeholder", script)
 	}
+	status, err := os.ReadFile(filepath.Join(fixture.datasets.mountpoint, ".harry-potter-exit"))
+	if err != nil {
+		t.Fatalf("exit status was not written: %v", err)
+	}
+	if strings.TrimSpace(string(status)) != "7" {
+		t.Errorf("exit status = %q, want 7", status)
+	}
 }
 
 func TestRunAttachedRollsBackWhenExecFails(t *testing.T) {
@@ -522,6 +541,7 @@ func TestRunAttachedRollsBackWhenExecFails(t *testing.T) {
 
 func TestRunAttachedReportsRemoveFailure(t *testing.T) {
 	fixture := newRunFixture(t)
+	attachJailList(fixture)
 	fixture.options.Attach = true
 	fixture.jails.removeErr = errors.New("remove failed")
 
@@ -535,6 +555,7 @@ func TestRunAttachedReportsRemoveFailure(t *testing.T) {
 
 func TestRunAttachedReportsReleaseFailure(t *testing.T) {
 	fixture := newRunFixture(t)
+	attachJailList(fixture)
 	fixture.options.Attach = true
 	fixture.jails.execResult = runner.Result{ExitCode: 9}
 	fixture.release.err = errors.New("release failed")
@@ -553,8 +574,147 @@ func TestRunAttachedReportsReleaseFailure(t *testing.T) {
 	}
 }
 
+func TestRunAttachedReportsExitStatusWriteFailure(t *testing.T) {
+	fixture := newRunFixture(t)
+	fixture.options.Attach = true
+	attachJailList(fixture)
+	boom := errors.New("write failed")
+	fixture.runner.writeFile = func(path string, data []byte, mode os.FileMode) error {
+		if strings.HasSuffix(path, ".harry-potter-exit") {
+			return boom
+		}
+		return os.WriteFile(path, data, mode)
+	}
+
+	if _, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options); !errors.Is(err, boom) {
+		t.Fatalf("Run error = %v, want boom", err)
+	}
+}
+
+func TestWriteExitStatusRequiresAMountpoint(t *testing.T) {
+	fixture := newRunFixture(t)
+	if err := fixture.runner.writeExitStatus(runPlan{}, 0); err == nil {
+		t.Fatal("writeExitStatus returned no error without a mountpoint")
+	}
+}
+
+func TestRunAttachedReplacementJailIsLeftAlone(t *testing.T) {
+	fixture := newRunFixture(t)
+	fixture.options.Attach = true
+	calls := 0
+	fixture.jails.listFunc = func(context.Context) ([]jail.Runtime, error) {
+		calls++
+		if calls == 1 {
+			return nil, nil
+		}
+		return []jail.Runtime{{JID: 8, Name: "hp-a1b2c3d4e5"}}, nil
+	}
+
+	record, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options)
+	if err != nil {
+		t.Fatalf("Run error: %v", err)
+	}
+	if fixture.jails.removeCalls != 0 {
+		t.Errorf("removed a replacement jail: %v", fixture.jails.removes)
+	}
+	if record.State != jail.StateExited {
+		t.Errorf("record = %+v, want exited", record)
+	}
+}
+
+func TestRunAttachedReportsListFailure(t *testing.T) {
+	fixture := newRunFixture(t)
+	fixture.options.Attach = true
+	boom := errors.New("list failed")
+	calls := 0
+	fixture.jails.listFunc = func(context.Context) ([]jail.Runtime, error) {
+		calls++
+		if calls == 1 {
+			return nil, nil
+		}
+		return nil, boom
+	}
+
+	if _, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options); !errors.Is(err, boom) {
+		t.Fatalf("Run error = %v, want boom", err)
+	}
+	if fixture.release.calls != 0 {
+		t.Errorf("release calls = %d, want 0", fixture.release.calls)
+	}
+}
+
+func TestRunAttachedReportsRecordCheckLockFailure(t *testing.T) {
+	fixture := newRunFixture(t)
+	fixture.options.Attach = true
+	attachJailList(fixture)
+	boom := errors.New("lock failed")
+	fixture.store.lockErrAt = 3
+	fixture.store.lockErr = boom
+
+	if _, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options); !errors.Is(err, boom) {
+		t.Fatalf("Run error = %v, want boom", err)
+	}
+}
+
+func TestRunAttachedReportsRecordCheckLoadFailure(t *testing.T) {
+	fixture := newRunFixture(t)
+	fixture.options.Attach = true
+	attachJailList(fixture)
+	boom := errors.New("load failed")
+	fixture.store.loadJailsAt = map[int]error{3: boom}
+
+	if _, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options); !errors.Is(err, boom) {
+		t.Fatalf("Run error = %v, want boom", err)
+	}
+}
+
+func TestAttachedRecordMatchesRejectsAChangedJail(t *testing.T) {
+	fixture := newRunFixture(t)
+	target := jail.Jail{ID: "a1b2c3d4e5", Name: "hp-a1b2c3d4e5", JID: 7, State: jail.StateRunning}
+	fixture.store.jails.Jails = []jail.Jail{{ID: target.ID, Name: target.Name, JID: 8, State: jail.StateRunning}}
+
+	matches, err := fixture.runner.attachedRecordMatches(context.Background(), target)
+	if err != nil {
+		t.Fatalf("attachedRecordMatches error: %v", err)
+	}
+	if matches {
+		t.Error("attachedRecordMatches accepted a changed JID")
+	}
+}
+
+func TestRunAttachedSkipsAChangedRecord(t *testing.T) {
+	fixture := newRunFixture(t)
+	fixture.jails.listFunc = func(context.Context) ([]jail.Runtime, error) {
+		return []jail.Runtime{{JID: 7, Name: "hp-a1b2c3d4e5"}}, nil
+	}
+	target := jail.Jail{ID: "a1b2c3d4e5", Name: "hp-a1b2c3d4e5", JID: 7, State: jail.StateRunning}
+	fixture.store.jails.Jails = []jail.Jail{{ID: target.ID, Name: target.Name, JID: 8, State: jail.StateRunning}}
+
+	removed, err := fixture.runner.removeAttachedJail(context.Background(), target)
+	if err != nil {
+		t.Fatalf("removeAttachedJail error: %v", err)
+	}
+	if removed {
+		t.Error("removeAttachedJail removed a changed record")
+	}
+}
+
+func TestAttachedRecordMatchesReportsAMissingRecord(t *testing.T) {
+	fixture := newRunFixture(t)
+	target := jail.Jail{ID: "missing", Name: "hp-a1b2c3d4e5", JID: 7, State: jail.StateRunning}
+
+	matches, err := fixture.runner.attachedRecordMatches(context.Background(), target)
+	if err != nil {
+		t.Fatalf("attachedRecordMatches error: %v", err)
+	}
+	if matches {
+		t.Error("attachedRecordMatches accepted a missing record")
+	}
+}
+
 func TestRunAttachedReportsMarkExitedFailure(t *testing.T) {
 	fixture := newRunFixture(t)
+	attachJailList(fixture)
 	fixture.options.Attach = true
 	boom := errors.New("save failed")
 	fixture.store.saveJailsAt = 3

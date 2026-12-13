@@ -42,10 +42,6 @@ var jailIDPattern = regexp.MustCompile(`^[0-9a-f]{10}$`)
 
 var randRead = rand.Read
 
-// attachedPlaceholder keeps the jail alive while an attached command runs
-// through jexec.
-var attachedPlaceholder = []string{"/bin/sh", "-c", "while :; do sleep 3600; done"}
-
 // RunOptions is everything one run needs from configuration and flags.
 type RunOptions struct {
 	Name              string
@@ -124,6 +120,7 @@ type runPlan struct {
 	devfsRuleset  string
 	allow         []string
 	startScript   []byte
+	mountpoint    string
 	attach        bool
 	redirects     []network.Redirect
 }
@@ -177,7 +174,7 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 			return runPlan{}, fmt.Errorf("%w: %w", ErrInvalidOptions, err)
 		}
 		if options.Attach {
-			startScript, _ = jail.RenderStartScript(attachedPlaceholder)
+			startScript = jail.RenderAttachedScript()
 		} else {
 			startScript, _ = jail.RenderStartScript(command)
 		}
@@ -357,6 +354,7 @@ func (r *Runner) start(ctx context.Context, plan runPlan) (jail.Jail, error) {
 		return jail.Jail{}, r.rollback(ctx, plan, true, true, false,
 			fmt.Errorf("dataset %s has an unusable mountpoint %q", record.Dataset, mountpoint))
 	}
+	plan.mountpoint = mountpoint
 	if len(plan.startScript) > 0 {
 		path := filepath.Join(mountpoint, strings.TrimPrefix(jail.DefaultStartScript, "/"))
 		if err := r.writeFile(path, plan.startScript, 0o700); err != nil {
@@ -407,10 +405,16 @@ func (r *Runner) attach(ctx context.Context, plan runPlan, running jail.Jail) (j
 		return jail.Jail{}, r.rollback(ctx, plan, true, true, true,
 			fmt.Errorf("running the command: %w", err))
 	}
-	if err := r.jails.Remove(ctx, running.Name); err != nil {
-		return jail.Jail{}, fmt.Errorf("stopping the jail after the command: %w", err)
-	}
+
 	var failures []error
+	if err := r.writeExitStatus(plan, result.ExitCode); err != nil {
+		failures = append(failures, err)
+	}
+	_, removeErr := r.removeAttachedJail(ctx, running)
+	if removeErr != nil {
+		failures = append(failures, removeErr)
+		return jail.Jail{}, errors.Join(failures...)
+	}
 	if r.release != nil {
 		if err := r.release.Release(ctx, running); err != nil {
 			failures = append(failures, fmt.Errorf("releasing network resources: %w", err))
@@ -424,6 +428,72 @@ func (r *Runner) attach(ctx context.Context, plan runPlan, running jail.Jail) (j
 		return jail.Jail{}, errors.Join(failures...)
 	}
 	return record, nil
+}
+
+func (r *Runner) writeExitStatus(plan runPlan, code int) error {
+	if plan.mountpoint == "" {
+		return fmt.Errorf("recording the exit status: no mountpoint")
+	}
+	path := filepath.Join(plan.mountpoint, strings.TrimPrefix(jail.DefaultExitFile, "/"))
+	if err := r.writeFile(path, []byte(strconv.Itoa(code)+"\n"), 0o600); err != nil {
+		return fmt.Errorf("recording the exit status: %w", err)
+	}
+	return nil
+}
+
+// removeAttachedJail removes the original jail only when the captured runtime
+// JID and the running state record still match. A replacement with the same
+// name is left alone, and an already-absent original counts as cleaned up.
+func (r *Runner) removeAttachedJail(ctx context.Context, target jail.Jail) (bool, error) {
+	runtimes, err := r.jails.List(ctx)
+	if err != nil {
+		return false, fmt.Errorf("listing jails before cleanup: %w", err)
+	}
+	if !hasRuntimeJID(runtimes, target.Name, target.JID) {
+		return false, nil
+	}
+	matches, err := r.attachedRecordMatches(ctx, target)
+	if err != nil {
+		return false, err
+	}
+	if !matches {
+		return false, nil
+	}
+	if err := r.jails.Remove(ctx, target.Name); err != nil {
+		return false, fmt.Errorf("stopping the jail after the command: %w", err)
+	}
+	return true, nil
+}
+
+func (r *Runner) attachedRecordMatches(ctx context.Context, target jail.Jail) (bool, error) {
+	unlock, err := r.store.Lock(ctx)
+	if err != nil {
+		return false, fmt.Errorf("locking state before cleanup: %w", err)
+	}
+	defer func() {
+		_ = unlock()
+	}()
+	records, err := r.store.LoadJails(ctx)
+	if err != nil {
+		return false, fmt.Errorf("loading jails before cleanup: %w", err)
+	}
+	for _, record := range records.Jails {
+		if record.ID == target.ID {
+			return record.Name == target.Name &&
+				record.JID == target.JID &&
+				record.State == jail.StateRunning, nil
+		}
+	}
+	return false, nil
+}
+
+func hasRuntimeJID(runtimes []jail.Runtime, name string, jid int) bool {
+	for _, runtime := range runtimes {
+		if runtime.Name == name && runtime.JID == jid {
+			return true
+		}
+	}
+	return false
 }
 
 func (r *Runner) markExited(ctx context.Context, target jail.Jail, code int) (jail.Jail, error) {
