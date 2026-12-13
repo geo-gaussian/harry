@@ -66,7 +66,7 @@ func (a *Adapter) Start(ctx context.Context, params Params) (int, error) {
 		return 0, fmt.Errorf("starting jail %s: %w", params.Name, err)
 	}
 	if result.ExitCode != 0 {
-		return 0, fmt.Errorf("starting jail %s: %s", params.Name, strings.TrimSpace(string(result.Stderr)))
+		return 0, jailFailure("starting jail", params.Name, result.Stderr)
 	}
 	return a.jid(ctx, params.Name)
 }
@@ -77,12 +77,11 @@ func (a *Adapter) jid(ctx context.Context, name string) (int, error) {
 		return 0, fmt.Errorf("reading the JID of %s: %w", name, err)
 	}
 	if result.ExitCode != 0 {
-		stderr := strings.TrimSpace(string(result.Stderr))
-		if strings.Contains(strings.ToLower(stderr), "not found") {
+		if errors.Is(classify(result.Stderr), ErrNotFound) {
 			// The entry-point command may have exited before jls ran.
 			return 0, nil
 		}
-		return 0, fmt.Errorf("reading the JID of %s: %s", name, stderr)
+		return 0, jailFailure("reading the JID of", name, result.Stderr)
 	}
 
 	jails, err := parseJLS(result.Stdout)
@@ -110,7 +109,7 @@ func (a *Adapter) List(ctx context.Context) ([]Runtime, error) {
 		return nil, fmt.Errorf("listing jails: %w", err)
 	}
 	if result.ExitCode != 0 {
-		return nil, fmt.Errorf("listing jails: %s", strings.TrimSpace(string(result.Stderr)))
+		return nil, jailFailure("listing jails", "", result.Stderr)
 	}
 
 	jails, err := parseJLS(result.Stdout)
@@ -136,10 +135,17 @@ func (a *Adapter) Exec(ctx context.Context, ref string, command []string, attach
 		return runner.Result{}, fmt.Errorf("%w: exec needs a jail and a command", ErrInvalidParams)
 	}
 	args := append([]string{ref}, command...)
+	var result runner.Result
+	var err error
 	if attached {
-		return a.runner.RunAttached(ctx, a.jexecBinary, args...)
+		result, err = a.runner.RunAttached(ctx, a.jexecBinary, args...)
+	} else {
+		result, err = a.runner.Run(ctx, a.jexecBinary, args...)
 	}
-	return a.runner.Run(ctx, a.jexecBinary, args...)
+	if err != nil {
+		return runner.Result{}, fmt.Errorf("executing in jail %s: %w", ref, err)
+	}
+	return result, nil
 }
 
 // Stop asks jail(8) to stop ref. The timeout bounds the clean shutdown; the
@@ -161,7 +167,7 @@ func (a *Adapter) Stop(ctx context.Context, ref string, _ string, timeout time.D
 		return fmt.Errorf("stopping jail %s: %w", ref, err)
 	}
 	if result.ExitCode != 0 {
-		return fmt.Errorf("stopping jail %s: %s", ref, strings.TrimSpace(string(result.Stderr)))
+		return jailFailure("stopping jail", ref, result.Stderr)
 	}
 	return nil
 }
@@ -192,7 +198,7 @@ func (a *Adapter) Remove(ctx context.Context, ref string) error {
 		return fmt.Errorf("removing jail %s: %w", ref, err)
 	}
 	if result.ExitCode != 0 {
-		return fmt.Errorf("removing jail %s: %s", ref, strings.TrimSpace(string(result.Stderr)))
+		return jailFailure("removing jail", ref, result.Stderr)
 	}
 	return nil
 }

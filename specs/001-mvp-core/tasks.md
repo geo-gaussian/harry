@@ -148,8 +148,10 @@ nothing.
 `hp run -d --name demo ...`, and confirm the jail is in `jls` and `hp ps`.
 
 **Progress**: T033, T034 and T036–T048 are complete and merged in PRs #103 and
-#104. T035 remains open with #24. #11 and #12 remain open for ZFS mount/unmount
-and busy retry beyond the narrower T024/T025 work.
+#104. T035 is complete; the jail adapter replays captured `jls` and error
+fixtures, classifies exists/not-found/permission failures and asserts command
+arguments independently. #11 and #12 remain open for ZFS mount/unmount and busy
+retry beyond the narrower T024/T025 work.
 
 ### 🧪 Tests for User Story 2
 
@@ -158,9 +160,9 @@ and busy retry beyond the narrower T024/T025 work.
 - [x] T034 [P] [US2] Add pull tests for checksum mismatch, missing checksum,
       interrupted extraction and rollback in `internal/image/pull_test.go`
       (#14, #16)
-- [ ] T035 [P] [US2] Add jail adapter tests and fixtures under
-      `internal/jail/adapter_test.go` and `testdata/jail/14.5-RELEASE-p5/`
-      (#24)
+- [x] T035 [P] [US2] Add jail adapter tests and fixtures under
+      `internal/jail/adapter_test.go`, `internal/jail/errors_test.go`,
+      `testdata/jail/14.5-RELEASE/` and `testdata/jail/synthetic/` (#24)
 - [x] T036 [P] [US2] Add run tests for a missing image, duplicate name, rollback
       and address exhaustion in `internal/lifecycle/run_test.go` (#22)
 
