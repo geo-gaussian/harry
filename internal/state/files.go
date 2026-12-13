@@ -160,6 +160,9 @@ func (f PortsFile) validate(path string) error {
 
 	ports := make(map[string]bool, len(f.Ports))
 	for _, allocation := range f.Ports {
+		if ip := net.ParseIP(allocation.HostIP); ip == nil || ip.To4() == nil {
+			return corrupt(path, "host address %q is not IPv4", allocation.HostIP)
+		}
 		if !portProtocols[allocation.Protocol] {
 			return corrupt(path, "port allocation has an unknown protocol %q", allocation.Protocol)
 		}
