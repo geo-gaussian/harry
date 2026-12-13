@@ -77,7 +77,12 @@ func (a *Adapter) jid(ctx context.Context, name string) (int, error) {
 		return 0, fmt.Errorf("reading the JID of %s: %w", name, err)
 	}
 	if result.ExitCode != 0 {
-		return 0, fmt.Errorf("reading the JID of %s: %s", name, strings.TrimSpace(string(result.Stderr)))
+		stderr := strings.TrimSpace(string(result.Stderr))
+		if strings.Contains(strings.ToLower(stderr), "not found") {
+			// The entry-point command may have exited before jls ran.
+			return 0, nil
+		}
+		return 0, fmt.Errorf("reading the JID of %s: %s", name, stderr)
 	}
 
 	jails, err := parseJLS(result.Stdout)

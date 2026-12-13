@@ -11,14 +11,20 @@ func TestRenderStartScript(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RenderStartScript error: %v", err)
 	}
-	want := "#!/bin/sh\n" +
-		"exec </dev/null >/dev/null 2>&1\n" +
-		"'/bin/sh' '-c' 'exit 3'\n" +
-		"status=$?\n" +
-		"echo \"$status\" > /.harry-potter-exit\n" +
-		"exit \"$status\"\n"
-	if string(script) != want {
-		t.Errorf("script =\n%s\nwant:\n%s", script, want)
+	for _, want := range []string{
+		"#!/bin/sh\n",
+		"exec </dev/null >/dev/null 2>&1\n",
+		"/usr/sbin/daemon -f /bin/sh -c ",
+		"'/bin/sh'",
+		"'-c'",
+		"'exit 3'",
+		"status=$?",
+		`echo "$status" > /.harry-potter-exit`,
+		`exit "$status"`,
+	} {
+		if !strings.Contains(string(script), want) {
+			t.Errorf("script does not contain %q:\n%s", want, script)
+		}
 	}
 }
 
@@ -27,8 +33,8 @@ func TestRenderStartScriptDefaultsToShell(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RenderStartScript error: %v", err)
 	}
-	if !strings.Contains(string(script), "'/bin/sh'\n") {
-		t.Errorf("script = %q, want /bin/sh", script)
+	if !strings.Contains(string(script), "/bin/sh") || !strings.Contains(string(script), "daemon -f") {
+		t.Errorf("script = %q, want /bin/sh through daemon", script)
 	}
 }
 

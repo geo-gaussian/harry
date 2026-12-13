@@ -83,14 +83,17 @@ func (r *Reconciler) Reconcile(ctx context.Context) ([]jail.Jail, error) {
 		record := &records.Jails[i]
 		runtime, jailPresent := matchRuntime(*record, runtimes)
 		next, changedState := state.Classify(record.State, jailPresent, present[record.Dataset])
-		if changedState && next == jail.StateStopped {
+		if record.State == jail.StateRunning && record.RuntimeMode == jail.RuntimeEntryPoint {
 			code, err := r.exitCode(ctx, *record)
 			if err != nil {
 				return nil, err
 			}
 			if code != nil {
+				// The persisted jail has no entry-point process left.
+				_ = r.jails.Remove(ctx, record.Name)
 				next = jail.StateExited
 				record.ExitCode = code
+				changedState = true
 			}
 		}
 		if !changedState {

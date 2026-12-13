@@ -431,6 +431,16 @@ func (r *Runner) rollback(ctx context.Context, plan runPlan, aliasAdded, cloned,
 		}
 	}
 	if cloned {
+		if runtimes, err := r.jails.List(ctx); err != nil {
+			failures = append(failures, fmt.Errorf("listing jails for rollback: %w", err))
+		} else if hasRuntime(runtimes, record.Name) {
+			if err := r.jails.Remove(ctx, record.Name); err != nil {
+				failures = append(failures, fmt.Errorf("removing jail %s: %w", record.Name, err))
+			}
+		}
+		if mountpoint, err := r.datasets.GetProperty(ctx, record.Dataset, "mountpoint"); err == nil && usableMountpoint(mountpoint) {
+			_ = r.jails.Unmount(ctx, filepath.Join(mountpoint, "dev"))
+		}
 		if err := r.datasets.Destroy(ctx, record.Dataset, true); err != nil && !errors.Is(err, zfs.ErrNotFound) {
 			failures = append(failures, fmt.Errorf("destroying clone %s: %w", record.Dataset, err))
 		}

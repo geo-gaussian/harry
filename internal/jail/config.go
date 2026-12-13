@@ -85,9 +85,9 @@ func RenderConfig(params Params) ([]byte, error) {
 		if _, err := RenderStartScript(params.Command); err != nil {
 			return nil, err
 		}
-		// jail(8) treats a trailing '&' as a background command and returns
-		// without waiting. The script records the command's exit status.
-		start = "/bin/sh " + DefaultStartScript + " &"
+		// jail(8) waits for the start script, which daemonizes the command and
+		// returns. The script records the command's exit status.
+		start = "/bin/sh " + DefaultStartScript
 	case RuntimeRunControl:
 		if len(params.Command) != 0 {
 			return nil, fmt.Errorf("%w: run-control does not accept a command", ErrInvalidParams)
@@ -119,9 +119,7 @@ func RenderConfig(params Params) ([]byte, error) {
 	fmt.Fprintf(&config, "\tip4.addr = %s;\n", quote(address.String()))
 	fmt.Fprintf(&config, "\tdevfs_ruleset = %s;\n", quote(params.DevfsRuleset))
 	config.WriteString("\tmount.devfs;\n")
-	if mode == RuntimeRunControl {
-		config.WriteString("\tpersist;\n")
-	}
+	config.WriteString("\tpersist;\n")
 	for _, parameter := range allow {
 		fmt.Fprintf(&config, "\tallow.%s = true;\n", parameter)
 	}

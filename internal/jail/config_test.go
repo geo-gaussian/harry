@@ -66,14 +66,12 @@ func TestRenderConfigEntryPoint(t *testing.T) {
 		"\tip4.addr = \"10.0.0.2\";\n" +
 		"\tdevfs_ruleset = \"10\";\n" +
 		"\tmount.devfs;\n" +
+		"\tpersist;\n" +
 		"\tallow.mount.devfs = true;\n" +
 		"\tallow.raw_sockets = true;\n" +
-		"\texec.start = \"/bin/sh /.harry-potter-start &\";\n"
+		"\texec.start = \"/bin/sh /.harry-potter-start\";\n"
 	if !strings.HasPrefix(text, wantPrefix) {
 		t.Errorf("RenderConfig prefix = %q, want %q", text, wantPrefix)
-	}
-	if strings.Contains(text, "\tpersist;\n") {
-		t.Error("entry-point jail was made persistent")
 	}
 	if !strings.HasSuffix(text, "\texec.stop = \"/bin/sh /etc/rc.shutdown\";\n}\n") {
 		t.Errorf("RenderConfig suffix = %q", text)
@@ -110,11 +108,11 @@ func TestRenderConfigDefaults(t *testing.T) {
 	if !strings.Contains(text, "\thost.hostname = \"demo\";\n") {
 		t.Error("hostname did not default to the jail name")
 	}
-	if !strings.Contains(text, "\texec.start = \"/bin/sh /.harry-potter-start &\";\n") {
+	if !strings.Contains(text, "\texec.start = \"/bin/sh /.harry-potter-start\";\n") {
 		t.Error("entry-point did not use the start script")
 	}
-	if strings.Contains(text, "\tpersist;\n") {
-		t.Error("entry-point jail was made persistent")
+	if !strings.Contains(text, "\tpersist;\n") {
+		t.Error("persistent jail was not requested")
 	}
 	if strings.Contains(text, "\tallow.") {
 		t.Error("an empty allow list rendered a parameter")

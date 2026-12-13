@@ -181,10 +181,8 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 	// 4b. Run a short-lived entry-point process and read its exit status.
 	oneshot := runQuickstartCLI(ctx, t, cli, configPath, "run", "-d", "--name", "oneshot", "freebsd:14.5-RELEASE", "/bin/sh", "-c", "exit 3")
 	requireQuickstartExit(t, oneshot, "short-lived run")
-	waitForJailGone(ctx, t, manager, "oneshot")
-	psOneshot := runQuickstartCLI(ctx, t, cli, configPath, "ps", "-a")
-	requireQuickstartExit(t, psOneshot, "ps after a short-lived run")
-	requireQuickstartOutput(t, psOneshot.stdout, "oneshot", "exited (3)")
+	psOneshot := waitForExited(ctx, t, cli, configPath, "oneshot", "exited (3)")
+	requireQuickstartOutput(t, psOneshot, "oneshot", "exited (3)")
 	removeOneshot := runQuickstartCLI(ctx, t, cli, configPath, "rm", "oneshot")
 	requireQuickstartExit(t, removeOneshot, "rm after a short-lived run")
 
@@ -455,26 +453,19 @@ func removeQuickstartJails(ctx context.Context, h *harness) {
 	}
 }
 
-func waitForJailGone(ctx context.Context, t *testing.T, manager *jail.Adapter, name string) {
+func waitForExited(ctx context.Context, t *testing.T, cli, config, name, status string) string {
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
 	for {
-		runtimes, err := manager.List(ctx)
-		if err != nil {
-			t.Fatalf("listing jails while waiting for %s: %v", name, err)
+		result := runQuickstartCLI(ctx, t, cli, config, "ps", "-a")
+		if result.exit != 0 {
+			t.Fatalf("ps -a exited %d\nstdout:\n%s\nstderr:\n%s", result.exit, result.stdout, result.stderr)
 		}
-		found := false
-		for _, runtime := range runtimes {
-			if runtime.Name == name {
-				found = true
-				break
-			}
-		}
-		if !found {
-			return
+		if strings.Contains(result.stdout, name) && strings.Contains(result.stdout, status) {
+			return result.stdout
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("jail %s did not stop", name)
+			t.Fatalf("jail %s did not reach %q:\n%s", name, status, result.stdout)
 		}
 		time.Sleep(100 * time.Millisecond)
 	}

@@ -203,6 +203,20 @@ func TestReconcileReportsAMountpointFailure(t *testing.T) {
 	}
 }
 
+func TestExitCodeIgnoresNonEntryPointRecords(t *testing.T) {
+	reconciler, _, _, _ := newReconcileFixture(runningRecord())
+	record := runningRecord()
+	record.RuntimeMode = jail.RuntimeRunControl
+	if code, err := reconciler.exitCode(context.Background(), record); err != nil || code != nil {
+		t.Errorf("exitCode for run-control = %v, %v; want nil, nil", code, err)
+	}
+	record.RuntimeMode = jail.RuntimeEntryPoint
+	record.Dataset = ""
+	if code, err := reconciler.exitCode(context.Background(), record); err != nil || code != nil {
+		t.Errorf("exitCode without a dataset = %v, %v; want nil, nil", code, err)
+	}
+}
+
 func TestReconcileClearsTheExitCodeWhenAJailIsRunningAgain(t *testing.T) {
 	record := runningRecord()
 	record.State = jail.StateExited

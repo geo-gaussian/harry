@@ -432,10 +432,10 @@ func TestRunStartsAJail(t *testing.T) {
 	if err != nil {
 		t.Fatalf("start script was not written: %v", err)
 	}
-	if !strings.Contains(string(script), "'/bin/sh' '-c' 'sleep 60'") {
+	if !strings.Contains(string(script), "daemon -f") || !strings.Contains(string(script), "sleep 60") {
 		t.Errorf("start script = %q", script)
 	}
-	if !strings.Contains(string(script), "echo \"$status\" > /.harry-potter-exit") {
+	if !strings.Contains(string(script), `echo "$status" > /.harry-potter-exit`) {
 		t.Errorf("start script does not record the exit status: %q", script)
 	}
 
@@ -1187,6 +1187,35 @@ func TestRunJoinsRollbackFailures(t *testing.T) {
 			mutate: func(f *runFixture) {
 				f.runner.writeFile = func(string, []byte, os.FileMode) error { return cause }
 				f.datasets.destroyErr = rollbackErr
+			},
+		},
+		{
+			name: "rollback list",
+			mutate: func(f *runFixture) {
+				f.jails.startErr = cause
+				calls := 0
+				f.jails.listFunc = func(context.Context) ([]jail.Runtime, error) {
+					calls++
+					if calls == 1 {
+						return nil, nil
+					}
+					return nil, rollbackErr
+				}
+			},
+		},
+		{
+			name: "rollback jail still present",
+			mutate: func(f *runFixture) {
+				f.jails.startErr = cause
+				calls := 0
+				f.jails.listFunc = func(context.Context) ([]jail.Runtime, error) {
+					calls++
+					if calls == 1 {
+						return nil, nil
+					}
+					return []jail.Runtime{{Name: "hp-a1b2c3d4e5"}}, nil
+				}
+				f.jails.removeErr = rollbackErr
 			},
 		},
 	}

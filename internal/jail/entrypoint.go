@@ -13,8 +13,9 @@ const (
 )
 
 // RenderStartScript returns the shell script that runs an entry-point command
-// and records its exit status in DefaultExitFile. The script redirects its
-// standard streams so it cannot hold the caller's pipes open.
+// and records its exit status in DefaultExitFile. The command is started by
+// daemon(8) with its file descriptors closed, so jail(8) can return while the
+// command keeps running.
 func RenderStartScript(command []string) ([]byte, error) {
 	if len(command) == 0 {
 		command = []string{"/bin/sh"}
@@ -25,12 +26,11 @@ func RenderStartScript(command []string) ([]byte, error) {
 		}
 	}
 
+	inner := strings.Join(shellQuoteAll(command), " ") +
+		"; status=$?; echo \"$status\" > " + DefaultExitFile + "; exit \"$status\""
 	var script strings.Builder
 	script.WriteString("#!/bin/sh\n")
 	script.WriteString("exec </dev/null >/dev/null 2>&1\n")
-	script.WriteString(strings.Join(shellQuoteAll(command), " "))
-	script.WriteString("\nstatus=$?\n")
-	script.WriteString("echo \"$status\" > " + DefaultExitFile + "\n")
-	script.WriteString("exit \"$status\"\n")
+	script.WriteString("/usr/sbin/daemon -f /bin/sh -c " + shellQuote(inner) + "\n")
 	return []byte(script.String()), nil
 }

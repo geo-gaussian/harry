@@ -197,6 +197,21 @@ func TestStartAcceptsAJailThatExitedBeforeJLS(t *testing.T) {
 	}
 }
 
+func TestStartAcceptsAJailNotFoundByJLS(t *testing.T) {
+	params := validJailParams(t)
+	fake := runner.NewFake(
+		runner.Response{},
+		runner.Response{ExitCode: 1, Stderr: []byte(`jls: jail "demo" not found`)},
+	)
+	jid, err := New(fake).Start(context.Background(), params)
+	if err != nil {
+		t.Fatalf("Start error: %v", err)
+	}
+	if jid != 0 {
+		t.Errorf("jid = %d, want 0 for an already-exited jail", jid)
+	}
+}
+
 func TestList(t *testing.T) {
 	fake := runner.NewFake(runner.Response{Stdout: []byte(jlsJSON(
 		jlsEntryJSON(1, "demo", "/zroot/azkaban/jails/a1b2c3d4e5", "10.0.0.2"),
