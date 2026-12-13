@@ -40,12 +40,20 @@ var runFactory = func() (runService, lifecycle.RunOptions, error) {
 	}
 
 	hostRunner := runner.New()
+	store := state.New(cfg.DataDir)
 	service := lifecycle.New(
 		zfs.New(hostRunner),
 		jail.New(hostRunner),
 		network.NewLoopback(hostRunner),
-		state.New(cfg.DataDir),
-	).WithRedirects(network.NewPF(hostRunner).WithExternalInterface(cfg.Network.ExternalInterface))
+		store,
+	).WithRedirects(network.NewPF(hostRunner).WithExternalInterface(cfg.Network.ExternalInterface)).
+		WithNetworkRelease(lifecycle.NewNetworkRelease(
+			network.NewLoopback(hostRunner),
+			network.NewPF(hostRunner),
+			store,
+			cfg.Network.LoopbackInterface,
+			cfg.Network.LoopbackSubnet,
+		))
 	return service, lifecycle.RunOptions{
 		DatasetRoot:       cfg.ZFS.Dataset,
 		DataDir:           cfg.DataDir,
@@ -61,8 +69,9 @@ func runJail(invoked *cobra.Command, args []string) error {
 		return err
 	}
 	detach, _ := invoked.Flags().GetBool("detach")
-	if !detach {
-		return fmt.Errorf("run: attached mode is not implemented yet; pass -d")
+	tty, _ := invoked.Flags().GetBool("tty")
+	if tty && !stdinIsTerminal() {
+		return fmt.Errorf("run: --tty requires a terminal")
 	}
 	if len(args) == 0 {
 		return fmt.Errorf("run: an image is required")
@@ -72,6 +81,9 @@ func runJail(invoked *cobra.Command, args []string) error {
 	mode, err := runtimeMode(runtimeFlag)
 	if err != nil {
 		return err
+	}
+	if !detach && mode == jail.RuntimeRunControl {
+		return fmt.Errorf("run: attached mode requires the entry-point runtime")
 	}
 	name, _ := invoked.Flags().GetString("name")
 	ip, _ := invoked.Flags().GetString("ip")
@@ -92,12 +104,19 @@ func runJail(invoked *cobra.Command, args []string) error {
 	options.Name = name
 	options.IP = ip
 	options.Publish = publish
+	options.Attach = !detach
 	options.RuntimeMode = mode
 	options.Command = args[1:]
 
 	record, err := service.Run(invoked.Context(), args[0], options)
 	if err != nil {
 		return err
+	}
+	if !detach {
+		if record.ExitCode != nil && *record.ExitCode != 0 {
+			return &exitStatusError{code: *record.ExitCode}
+		}
+		return nil
 	}
 	// A short-lived entry-point command may have exited before the start
 	// returned. Reconcile once so its exit status is recorded immediately.
@@ -110,11 +129,13 @@ func runJail(invoked *cobra.Command, args []string) error {
 
 func rejectRunFlags(invoked *cobra.Command) error {
 	supported := map[string]bool{
-		"detach":  true,
-		"name":    true,
-		"ip":      true,
-		"publish": true,
-		"runtime": true,
+		"detach":      true,
+		"interactive": true,
+		"name":        true,
+		"ip":          true,
+		"publish":     true,
+		"runtime":     true,
+		"tty":         true,
 	}
 	unsupported := ""
 	invoked.Flags().Visit(func(flag *pflag.Flag) {

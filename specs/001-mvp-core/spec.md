@@ -736,7 +736,7 @@ FreeBSD 14.5 E2E job. The full phase exit is not claimed.
 | Durable state, reconciliation, root check and error boundary | Implemented | Out-of-band and crash-between-write E2E #29 |
 | Entry-point runtime mode | Runs the command, stops the jail when it exits and records the exit code; `ps -a` shows `exited (code)` | `--rm` |
 | Run-control runtime mode | `/etc/rc` boot and shutdown are wired | Full acceptance coverage #30 |
-| Interactive `run -it` and `exec -it` | Not implemented | #32 |
+| Interactive `run -i` and `exec -i` | Implemented: standard streams are inherited, `-t` requires a terminal and the exit code is propagated | Raw mode and window resizing deferred by R-8 |
 | Port publishing and `pf` redirects | Implemented: `-p` parsing, host-port allocation, per-jail `rdr` rules and release on `stop`/`rm` | External-interface and hardware reachability #43 |
 | Jail and ZFS adapter fixtures and error classes | `jls` and `zfs-list` fixtures are captured and replayed | ZFS mount/busy retry #11/#12; jail error classes #24 |
 | Pinned hardware exit run | Not run | #43 |
@@ -749,9 +749,10 @@ FreeBSD 14.5 E2E job. The full phase exit is not claimed.
   asserts reachability from the host and that the main ruleset is unchanged;
   the second-host external-interface check remains part of the pinned hardware
   exit run (#43).
-- **Interactive sessions are deferred.** Raw TTY handling, signal forwarding
-  and exit-code propagation need a dedicated manual and automated strategy.
-  Detached `run -d` and non-interactive `exec` deliver the core lifecycle.
+- **Interactive sessions use inherited standard streams.** `run -i` and
+  `exec -i` attach the host's stdin, stdout and stderr, propagate the exit code
+  and require a terminal for `-t`. Raw mode and window resizing are deferred by
+  R-8; the host terminal remains in its normal mode.
 - **Entry-point exit detection is implemented; run-control and `--rm` remain.**
   Entry-point jails auto-remove when their command exits, and reconciliation
   records the status from `/.harry-potter-exit` so `ps -a` reports

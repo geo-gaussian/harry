@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/netip"
 	"os"
 	"os/exec"
@@ -186,6 +187,29 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 	removeOneshot := runQuickstartCLI(ctx, t, cli, configPath, "rm", "oneshot")
 	requireQuickstartExit(t, removeOneshot, "rm after a short-lived run")
 
+	// 4c. Interactive stdio and exit codes.
+	interactive := runQuickstartCLIInput(ctx, t, cli, configPath, strings.NewReader("hello\n"),
+		"run", "-i", "--name", "interactive", "freebsd:14.5-RELEASE", "/bin/sh", "-c", "read line; echo $line; exit 5")
+	if interactive.exit != 5 {
+		t.Fatalf("interactive run exit = %d, want 5\nstdout:\n%s\nstderr:\n%s", interactive.exit, interactive.stdout, interactive.stderr)
+	}
+	requireQuickstartOutput(t, interactive.stdout, "hello")
+	removeInteractive := runQuickstartCLI(ctx, t, cli, configPath, "rm", "interactive")
+	requireQuickstartExit(t, removeInteractive, "rm after an interactive run")
+
+	execInteractive := runQuickstartCLIInput(ctx, t, cli, configPath, strings.NewReader("world\n"),
+		"exec", "-i", "demo", "/bin/sh", "-c", "read line; echo $line; exit 6")
+	if execInteractive.exit != 6 {
+		t.Fatalf("interactive exec exit = %d, want 6\nstdout:\n%s\nstderr:\n%s", execInteractive.exit, execInteractive.stdout, execInteractive.stderr)
+	}
+	requireQuickstartOutput(t, execInteractive.stdout, "world")
+
+	execTTY := runQuickstartCLI(ctx, t, cli, configPath, "exec", "-t", "demo", "/bin/true")
+	if execTTY.exit == 0 {
+		t.Fatal("exec -t succeeded without a terminal")
+	}
+	requireQuickstartOutput(t, execTTY.stderr, "requires a terminal")
+
 	// 5. Publish a port and verify the service is reachable from the host.
 	mainRulesBefore := runHostCommand(ctx, t, h, "/sbin/pfctl", "-sr")
 	mainNatBefore := runHostCommand(ctx, t, h, "/sbin/pfctl", "-sn")
@@ -358,8 +382,14 @@ func quickstartCLIPath(t *testing.T) string {
 
 func runQuickstartCLI(ctx context.Context, t *testing.T, cli, config string, args ...string) quickstartResult {
 	t.Helper()
+	return runQuickstartCLIInput(ctx, t, cli, config, nil, args...)
+}
+
+func runQuickstartCLIInput(ctx context.Context, t *testing.T, cli, config string, stdin io.Reader, args ...string) quickstartResult {
+	t.Helper()
 	full := append([]string{"--config", config}, args...)
 	command := exec.CommandContext(ctx, cli, full...)
+	command.Stdin = stdin
 	var stdout, stderr bytes.Buffer
 	command.Stdout = &stdout
 	command.Stderr = &stderr

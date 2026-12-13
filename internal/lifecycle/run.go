@@ -50,6 +50,7 @@ type RunOptions struct {
 	RuntimeMode       jail.RuntimeMode
 	Command           []string
 	Publish           []string
+	Attach            bool
 	DatasetRoot       string
 	DataDir           string
 	Subnet            string
@@ -76,6 +77,7 @@ type Runner struct {
 	jails     jail.Manager
 	addresses addressManager
 	redirects redirectManager
+	release   NetworkReleaser
 	store     state.Store
 	now       func() time.Time
 	newID     func() (string, error)
@@ -103,6 +105,13 @@ func (r *Runner) WithRedirects(redirects redirectManager) *Runner {
 	return r
 }
 
+// WithNetworkRelease returns the runner configured to release host resources
+// after an attached command exits.
+func (r *Runner) WithNetworkRelease(release NetworkReleaser) *Runner {
+	r.release = release
+	return r
+}
+
 type runPlan struct {
 	record        jail.Jail
 	image         jail.Image
@@ -111,6 +120,8 @@ type runPlan struct {
 	devfsRuleset  string
 	allow         []string
 	startScript   []byte
+	mountpoint    string
+	attach        bool
 	redirects     []network.Redirect
 }
 
@@ -159,9 +170,13 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 	}
 	var startScript []byte
 	if mode == jail.RuntimeEntryPoint {
-		startScript, err = jail.RenderStartScript(command)
-		if err != nil {
+		if _, err := jail.RenderStartScript(command); err != nil {
 			return runPlan{}, fmt.Errorf("%w: %w", ErrInvalidOptions, err)
+		}
+		if options.Attach {
+			startScript = jail.RenderAttachedScript()
+		} else {
+			startScript, _ = jail.RenderStartScript(command)
 		}
 	}
 
@@ -310,6 +325,7 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 		devfsRuleset:  options.DevfsRuleset,
 		allow:         jailAllowances(allocations),
 		startScript:   startScript,
+		attach:        options.Attach,
 		redirects:     redirectsFor(allocations, address),
 	}, nil
 }
@@ -338,6 +354,7 @@ func (r *Runner) start(ctx context.Context, plan runPlan) (jail.Jail, error) {
 		return jail.Jail{}, r.rollback(ctx, plan, true, true, false,
 			fmt.Errorf("dataset %s has an unusable mountpoint %q", record.Dataset, mountpoint))
 	}
+	plan.mountpoint = mountpoint
 	if len(plan.startScript) > 0 {
 		path := filepath.Join(mountpoint, strings.TrimPrefix(jail.DefaultStartScript, "/"))
 		if err := r.writeFile(path, plan.startScript, 0o700); err != nil {
@@ -374,7 +391,152 @@ func (r *Runner) start(ctx context.Context, plan runPlan) (jail.Jail, error) {
 				fmt.Errorf("publishing ports: %w", err))
 		}
 	}
+	if plan.attach {
+		return r.attach(ctx, plan, running)
+	}
 	return running, nil
+}
+
+func (r *Runner) attach(ctx context.Context, plan runPlan, running jail.Jail) (jail.Jail, error) {
+	stop := holdInterrupts()
+	defer stop()
+	result, err := r.jails.Exec(ctx, running.Name, running.Command, true)
+	if err != nil {
+		return jail.Jail{}, r.rollback(ctx, plan, true, true, true,
+			fmt.Errorf("running the command: %w", err))
+	}
+
+	var failures []error
+	if err := r.writeExitStatus(plan, result.ExitCode); err != nil {
+		failures = append(failures, err)
+	}
+	_, removeErr := r.removeAttachedJail(ctx, running)
+	if removeErr != nil {
+		failures = append(failures, removeErr)
+		return jail.Jail{}, errors.Join(failures...)
+	}
+	if r.release != nil {
+		if err := r.release.Release(ctx, running); err != nil {
+			failures = append(failures, fmt.Errorf("releasing network resources: %w", err))
+		}
+	}
+	record, markErr := r.markExited(ctx, running, result.ExitCode)
+	if markErr != nil {
+		failures = append(failures, markErr)
+	}
+	if len(failures) > 0 {
+		return jail.Jail{}, errors.Join(failures...)
+	}
+	return record, nil
+}
+
+func (r *Runner) writeExitStatus(plan runPlan, code int) error {
+	if plan.mountpoint == "" {
+		return fmt.Errorf("recording the exit status: no mountpoint")
+	}
+	path := filepath.Join(plan.mountpoint, strings.TrimPrefix(jail.DefaultExitFile, "/"))
+	if err := r.writeFile(path, []byte(strconv.Itoa(code)+"\n"), 0o600); err != nil {
+		return fmt.Errorf("recording the exit status: %w", err)
+	}
+	return nil
+}
+
+// removeAttachedJail removes the original jail only when the captured runtime
+// JID and the running state record still match. A replacement with the same
+// name is left alone, and an already-absent original counts as cleaned up.
+func (r *Runner) removeAttachedJail(ctx context.Context, target jail.Jail) (bool, error) {
+	runtimes, err := r.jails.List(ctx)
+	if err != nil {
+		return false, fmt.Errorf("listing jails before cleanup: %w", err)
+	}
+	if !hasRuntimeJID(runtimes, target.Name, target.JID) {
+		return false, nil
+	}
+	matches, err := r.attachedRecordMatches(ctx, target)
+	if err != nil {
+		return false, err
+	}
+	if !matches {
+		return false, nil
+	}
+	if err := r.jails.Remove(ctx, target.Name); err != nil {
+		return false, fmt.Errorf("stopping the jail after the command: %w", err)
+	}
+	return true, nil
+}
+
+func (r *Runner) attachedRecordMatches(ctx context.Context, target jail.Jail) (bool, error) {
+	unlock, err := r.store.Lock(ctx)
+	if err != nil {
+		return false, fmt.Errorf("locking state before cleanup: %w", err)
+	}
+	defer func() {
+		_ = unlock()
+	}()
+	records, err := r.store.LoadJails(ctx)
+	if err != nil {
+		return false, fmt.Errorf("loading jails before cleanup: %w", err)
+	}
+	for _, record := range records.Jails {
+		if record.ID == target.ID {
+			return record.Name == target.Name &&
+				record.JID == target.JID &&
+				record.State == jail.StateRunning, nil
+		}
+	}
+	return false, nil
+}
+
+func hasRuntimeJID(runtimes []jail.Runtime, name string, jid int) bool {
+	for _, runtime := range runtimes {
+		if runtime.Name == name && runtime.JID == jid {
+			return true
+		}
+	}
+	return false
+}
+
+func (r *Runner) markExited(ctx context.Context, target jail.Jail, code int) (jail.Jail, error) {
+	unlock, err := r.store.Lock(ctx)
+	if err != nil {
+		return jail.Jail{}, fmt.Errorf("locking state: %w", err)
+	}
+	defer func() {
+		_ = unlock()
+	}()
+
+	records, err := r.store.LoadJails(ctx)
+	if err != nil {
+		return jail.Jail{}, fmt.Errorf("loading jails: %w", err)
+	}
+	for i := range records.Jails {
+		record := &records.Jails[i]
+		if record.ID != target.ID {
+			continue
+		}
+		record.State = jail.StateExited
+		record.JID = 0
+		record.ExitCode = &code
+		finished := r.now().UTC()
+		record.FinishedAt = &finished
+		if err := r.store.SaveJails(ctx, records); err != nil {
+			return jail.Jail{}, fmt.Errorf("saving exited jail: %w", err)
+		}
+		outcome := state.OutcomeSuccess
+		if code != 0 {
+			outcome = state.OutcomeWarning
+		}
+		if err := r.store.AppendEvent(ctx, state.Event{
+			Action:  "jail.exit",
+			Subject: record.ID,
+			Outcome: outcome,
+			Detail:  map[string]any{"exit_code": code},
+		}); err != nil {
+			return jail.Jail{}, fmt.Errorf("recording exit for %s: %w", record.ID, err)
+		}
+		return *record, nil
+	}
+	return jail.Jail{}, fmt.Errorf("%w: %s", ErrJailNotFound, target.ID)
 }
 
 func (r *Runner) checkMounted(ctx context.Context, dataset string) error {

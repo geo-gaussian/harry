@@ -9,12 +9,13 @@
 > unit-tested and exercised by the FreeBSD 14.5 E2E job. The `--runtime` flag
 > selects the entry-point or run-control jail configuration. Entry-point jails
 > record their exit status and `ps -a` reports `exited (code)`; full run-control
-> acceptance and `--rm` remain open (#30). Attached `run -it`, interactive
-> `exec -it` (#32), crash-recovery tests (#29) and the remaining image-build,
-> network, volume, system and registry operations are deferred. Port publishing
-> is E2E-verified on the host-local path; the external path and the pinned
-> hardware exit run are tracked by #43. The examples below describe the intended
-> interface; only the implemented commands work.
+> acceptance and `--rm` remain open (#30). Attached `run -i` and `exec -i`
+> inherit the host's standard streams, and `-t` requires a terminal; raw mode
+> and window resizing are deferred by R-8. Crash-recovery tests (#29) and the
+> remaining image-build, network, volume, system and registry operations are
+> deferred. Port publishing is E2E-verified on the host-local path; the external
+> path and the pinned hardware exit run are tracked by #43. The examples below
+> describe the intended interface; only the implemented commands work.
 > [BRD.md](./BRD.md) records the phased plan; the Phase 1 core covers
 > `host-setup`, `pull`, `run`, `ps`, `exec`, `stop`, `rm`, `images`, `rmi` and
 > `run -p`.
@@ -56,7 +57,7 @@ support policy for the implemented commands.
 
 | Phase | Focus | Status |
 | --- | --- | --- |
-| **1 — MVP core** | `host-setup`, base image `pull`, `run`/`ps`/`exec`/`stop`/`rm`, `images`/`rmi`, dual runtime modes, `pf` port mapping, durable state. | In progress — core lifecycle, image hygiene and port publishing implemented; interactive sessions and the hardware exit run pending |
+| **1 — MVP core** | `host-setup`, base image `pull`, `run`/`ps`/`exec`/`stop`/`rm`, `images`/`rmi`, dual runtime modes, `pf` port mapping, durable state. | In progress — core lifecycle, entry-point exit detection, interactive stdio, image hygiene and port publishing implemented; run-control acceptance and the hardware exit run pending |
 | **2 — Builds** | `init` Jailfile scaffolding, `Jailfile` parsing and content-addressable ZFS layer caching. | Planned |
 | **3 — Operational parity** | Remaining jail commands, logs, statistics, events, structured output, volumes, `rctl` limits, system inspection. | Planned |
 | **4 — Virtual networking** | `epair(4)`/`bridge(4)` networks and VNET jails. | Planned |
@@ -92,8 +93,8 @@ The binary is installed as `harry-potter`. Three symlinks pointing to the same b
 ## 🚀 Quick Start
 
 `hp host-setup`, `hp pull`, `hp run -d`, `hp ps`, `hp exec`, `hp stop`,
-`hp rm`, `hp images`, `hp rmi` and `run -p` work. Attached mode, interactive
-`exec -it`, logs and the remaining commands in these examples describe the
+`hp rm`, `hp images`, `hp rmi`, `run -p`, attached `run -i` and `exec -i`
+work. `--rm`, logs and the remaining commands in these examples describe the
 intended interface, not working operations. Start with a prepared FreeBSD host.
 
 ```sh
@@ -103,8 +104,8 @@ hp host-setup
 # Pull a base image
 hp pull freebsd:14.5-RELEASE
 
-# Run a jail interactively, remove it on exit
-hp run --rm -it freebsd:14.5-RELEASE /bin/sh
+# Run a jail interactively
+hp run -it freebsd:14.5-RELEASE /bin/sh
 
 # Run a jail in the background with a name
 hp run -d --name web01 --ip 10.0.0.10 freebsd:14.5-RELEASE /usr/local/sbin/nginx

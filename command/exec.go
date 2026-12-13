@@ -14,7 +14,7 @@ import (
 
 // execService is the part of lifecycle.ExecService the command needs.
 type execService interface {
-	Exec(ctx context.Context, ref string, command []string, stdout, stderr io.Writer) (int, error)
+	Exec(ctx context.Context, ref string, command []string, attached bool, stdout, stderr io.Writer) (int, error)
 }
 
 // execFactory is a seam so command tests never touch the host.
@@ -30,6 +30,11 @@ func runExec(invoked *cobra.Command, args []string) error {
 	if err := rejectExecFlags(invoked); err != nil {
 		return err
 	}
+	interactive, _ := invoked.Flags().GetBool("interactive")
+	tty, _ := invoked.Flags().GetBool("tty")
+	if tty && !stdinIsTerminal() {
+		return fmt.Errorf("exec: --tty requires a terminal")
+	}
 
 	service, err := execFactory()
 	if err != nil {
@@ -39,6 +44,7 @@ func runExec(invoked *cobra.Command, args []string) error {
 		invoked.Context(),
 		args[0],
 		args[1:],
+		interactive || tty,
 		invoked.OutOrStdout(),
 		invoked.ErrOrStderr(),
 	)
@@ -52,9 +58,13 @@ func runExec(invoked *cobra.Command, args []string) error {
 }
 
 func rejectExecFlags(invoked *cobra.Command) error {
+	supported := map[string]bool{
+		"interactive": true,
+		"tty":         true,
+	}
 	unsupported := ""
 	invoked.Flags().Visit(func(flag *pflag.Flag) {
-		if flag.Changed && !globalFlag(flag.Name) && unsupported == "" {
+		if flag.Changed && !supported[flag.Name] && !globalFlag(flag.Name) && unsupported == "" {
 			unsupported = flag.Name
 		}
 	})

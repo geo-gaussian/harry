@@ -112,6 +112,18 @@ echo $?
 Expected: `7`. The same command against a stopped jail fails and starts
 nothing.
 
+### ⌨️ 4b. Use an interactive session
+
+```sh
+hp run -i --name shell freebsd:14.5-RELEASE /bin/sh
+hp exec -i shell /bin/sh
+```
+
+Expected: both commands inherit the host's standard input, output and error,
+and the exit code is propagated. `-t` requires a terminal; for example,
+`hp exec -t shell /bin/true < /dev/null` fails with a clear error. Raw mode and
+window resizing are not added in Phase 1 (R-8).
+
 ### 🌐 5. Publish a port
 
 ```sh

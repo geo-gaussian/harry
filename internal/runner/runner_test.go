@@ -57,6 +57,17 @@ func TestRunReportsExitCode(t *testing.T) {
 	}
 }
 
+func TestRunMapsSignalExitCode(t *testing.T) {
+	skipPOSIXShell(t)
+	result, err := New().Run(context.Background(), "/bin/sh", "-c", "kill -TERM $$")
+	if err != nil {
+		t.Fatalf("Run error: %v", err)
+	}
+	if result.ExitCode != 143 {
+		t.Errorf("ExitCode = %d, want 143", result.ExitCode)
+	}
+}
+
 func TestRunNonZeroIsNotAnError(t *testing.T) {
 	skipPOSIXShell(t)
 	result, err := New().Run(context.Background(), "/bin/sh", "-c", "exit 1")

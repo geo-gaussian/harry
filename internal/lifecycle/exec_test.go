@@ -21,7 +21,7 @@ func TestExecRunsCommandInRunningJail(t *testing.T) {
 	service := NewExec(&stubReconciler{records: []jail.Jail{record}}, jails)
 
 	var stdout, stderr bytes.Buffer
-	code, err := service.Exec(context.Background(), "demo", []string{"sh", "-c", "echo out"}, &stdout, &stderr)
+	code, err := service.Exec(context.Background(), "demo", []string{"sh", "-c", "echo out"}, false, &stdout, &stderr)
 	if err != nil {
 		t.Fatalf("Exec error: %v", err)
 	}
@@ -45,7 +45,7 @@ func TestExecMatchesByID(t *testing.T) {
 	service := NewExec(&stubReconciler{records: []jail.Jail{record}}, jails)
 
 	var stdout, stderr bytes.Buffer
-	if _, err := service.Exec(context.Background(), "a1b2c3d4e5", []string{"true"}, &stdout, &stderr); err != nil {
+	if _, err := service.Exec(context.Background(), "a1b2c3d4e5", []string{"true"}, false, &stdout, &stderr); err != nil {
 		t.Fatalf("Exec error: %v", err)
 	}
 	if jails.execRef != "demo" {
@@ -59,7 +59,7 @@ func TestExecPropagatesExitCode(t *testing.T) {
 	service := NewExec(&stubReconciler{records: []jail.Jail{record}}, jails)
 
 	var stdout, stderr bytes.Buffer
-	code, err := service.Exec(context.Background(), "demo", []string{"false"}, &stdout, &stderr)
+	code, err := service.Exec(context.Background(), "demo", []string{"false"}, false, &stdout, &stderr)
 	if err != nil {
 		t.Fatalf("Exec error: %v", err)
 	}
@@ -73,7 +73,7 @@ func TestExecAcceptsEmptyOutput(t *testing.T) {
 	service := NewExec(&stubReconciler{records: []jail.Jail{record}}, &fakeRunJail{})
 
 	var stdout, stderr bytes.Buffer
-	code, err := service.Exec(context.Background(), "demo", []string{"true"}, &stdout, &stderr)
+	code, err := service.Exec(context.Background(), "demo", []string{"true"}, false, &stdout, &stderr)
 	if err != nil {
 		t.Fatalf("Exec error: %v", err)
 	}
@@ -88,7 +88,7 @@ func TestExecRejectsStoppedJail(t *testing.T) {
 	service := NewExec(&stubReconciler{records: []jail.Jail{record}}, jails)
 
 	var stdout, stderr bytes.Buffer
-	_, err := service.Exec(context.Background(), "demo", []string{"true"}, &stdout, &stderr)
+	_, err := service.Exec(context.Background(), "demo", []string{"true"}, false, &stdout, &stderr)
 	if !errors.Is(err, ErrJailNotRunning) {
 		t.Fatalf("Exec error = %v, want ErrJailNotRunning", err)
 	}
@@ -102,7 +102,7 @@ func TestExecRejectsUnknownJail(t *testing.T) {
 	service := NewExec(&stubReconciler{records: []jail.Jail{record}}, &fakeRunJail{})
 
 	var stdout, stderr bytes.Buffer
-	_, err := service.Exec(context.Background(), "missing", []string{"true"}, &stdout, &stderr)
+	_, err := service.Exec(context.Background(), "missing", []string{"true"}, false, &stdout, &stderr)
 	if !errors.Is(err, ErrJailNotFound) {
 		t.Fatalf("Exec error = %v, want ErrJailNotFound", err)
 	}
@@ -116,7 +116,7 @@ func TestExecRejectsAmbiguousReference(t *testing.T) {
 	service := NewExec(&stubReconciler{records: records}, &fakeRunJail{})
 
 	var stdout, stderr bytes.Buffer
-	_, err := service.Exec(context.Background(), "same", []string{"true"}, &stdout, &stderr)
+	_, err := service.Exec(context.Background(), "same", []string{"true"}, false, &stdout, &stderr)
 	if !errors.Is(err, ErrJailAmbiguous) {
 		t.Fatalf("Exec error = %v, want ErrJailAmbiguous", err)
 	}
@@ -136,7 +136,7 @@ func TestExecRejectsInvalidArguments(t *testing.T) {
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
-			_, err := service.Exec(context.Background(), testCase.ref, testCase.command, &stdout, &stderr)
+			_, err := service.Exec(context.Background(), testCase.ref, testCase.command, false, &stdout, &stderr)
 			if !errors.Is(err, jail.ErrInvalidParams) {
 				t.Fatalf("Exec error = %v, want ErrInvalidParams", err)
 			}
@@ -149,7 +149,7 @@ func TestExecReportsReconcileFailure(t *testing.T) {
 	service := NewExec(&stubReconciler{err: boom}, &fakeRunJail{})
 
 	var stdout, stderr bytes.Buffer
-	_, err := service.Exec(context.Background(), "demo", []string{"true"}, &stdout, &stderr)
+	_, err := service.Exec(context.Background(), "demo", []string{"true"}, false, &stdout, &stderr)
 	if !errors.Is(err, boom) {
 		t.Fatalf("Exec error = %v, want boom", err)
 	}
@@ -161,7 +161,7 @@ func TestExecReportsHostFailure(t *testing.T) {
 	service := NewExec(&stubReconciler{records: []jail.Jail{record}}, &fakeRunJail{execErr: boom})
 
 	var stdout, stderr bytes.Buffer
-	_, err := service.Exec(context.Background(), "demo", []string{"true"}, &stdout, &stderr)
+	_, err := service.Exec(context.Background(), "demo", []string{"true"}, false, &stdout, &stderr)
 	if !errors.Is(err, boom) {
 		t.Fatalf("Exec error = %v, want boom", err)
 	}
@@ -179,7 +179,7 @@ func TestExecReportsStdoutWriteFailure(t *testing.T) {
 		execResult: runner.Result{Stdout: []byte("out")},
 	})
 
-	_, err := service.Exec(context.Background(), "demo", []string{"true"}, execFailingWriter{}, &bytes.Buffer{})
+	_, err := service.Exec(context.Background(), "demo", []string{"true"}, false, execFailingWriter{}, &bytes.Buffer{})
 	if err == nil {
 		t.Fatal("Exec returned no error")
 	}
@@ -191,8 +191,29 @@ func TestExecReportsStderrWriteFailure(t *testing.T) {
 		execResult: runner.Result{Stderr: []byte("err")},
 	})
 
-	_, err := service.Exec(context.Background(), "demo", []string{"true"}, &bytes.Buffer{}, execFailingWriter{})
+	_, err := service.Exec(context.Background(), "demo", []string{"true"}, false, &bytes.Buffer{}, execFailingWriter{})
 	if err == nil {
 		t.Fatal("Exec returned no error")
+	}
+}
+
+func TestExecAttachesWithoutCapturingOutput(t *testing.T) {
+	record := execJail("a1b2c3d4e5", "demo", jail.StateRunning)
+	jails := &fakeRunJail{execResult: runner.Result{Stdout: []byte("out"), Stderr: []byte("err"), ExitCode: 5}}
+	service := NewExec(&stubReconciler{records: []jail.Jail{record}}, jails)
+
+	var stdout, stderr bytes.Buffer
+	code, err := service.Exec(context.Background(), "demo", []string{"sh"}, true, &stdout, &stderr)
+	if err != nil {
+		t.Fatalf("Exec error: %v", err)
+	}
+	if code != 5 {
+		t.Errorf("code = %d, want 5", code)
+	}
+	if !jails.execAttached {
+		t.Error("Exec did not attach")
+	}
+	if stdout.Len() != 0 || stderr.Len() != 0 {
+		t.Errorf("attached exec captured stdout=%q stderr=%q", stdout.String(), stderr.String())
 	}
 }

@@ -95,12 +95,13 @@ func TestReconcileWithoutAnExitFileMarksStopped(t *testing.T) {
 }
 
 func TestReconcileRecordsEntryPointExitCode(t *testing.T) {
-	reconciler, store, _, datasets := newReconcileFixture(runningRecord())
+	reconciler, store, jails, datasets := newReconcileFixture(runningRecord())
 	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
 	datasets.mountpoint = t.TempDir()
 	if err := os.WriteFile(filepath.Join(datasets.mountpoint, ".harry-potter-exit"), []byte("7\n"), 0o600); err != nil {
 		t.Fatalf("writing the exit status: %v", err)
 	}
+	jails.list = []jail.Runtime{{JID: 4, Name: "demo"}}
 
 	records, err := reconciler.Reconcile(context.Background())
 	if err != nil {
@@ -119,7 +120,31 @@ func TestReconcileRecordsEntryPointExitCode(t *testing.T) {
 	if record.FinishedAt == nil || !record.FinishedAt.Equal(reconcileNow) {
 		t.Errorf("FinishedAt = %v, want %v", record.FinishedAt, reconcileNow)
 	}
+	if jails.removeCalls != 1 {
+		t.Errorf("jail removes = %d, want 1", jails.removeCalls)
+	}
 	assertReconcileEvent(t, store.events[0], "running", "exited")
+}
+
+func TestReconcileDoesNotRemoveAReplacementJail(t *testing.T) {
+	reconciler, _, jails, datasets := newReconcileFixture(runningRecord())
+	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
+	datasets.mountpoint = t.TempDir()
+	if err := os.WriteFile(filepath.Join(datasets.mountpoint, ".harry-potter-exit"), []byte("7\n"), 0o600); err != nil {
+		t.Fatalf("writing the exit status: %v", err)
+	}
+	jails.list = []jail.Runtime{{JID: 8, Name: "demo"}}
+
+	records, err := reconciler.Reconcile(context.Background())
+	if err != nil {
+		t.Fatalf("Reconcile error: %v", err)
+	}
+	if records[0].State != jail.StateExited {
+		t.Errorf("state = %q, want exited", records[0].State)
+	}
+	if jails.removeCalls != 0 {
+		t.Errorf("removed a replacement jail: %v", jails.removes)
+	}
 }
 
 func TestReconcileAcceptsExitCodeZero(t *testing.T) {

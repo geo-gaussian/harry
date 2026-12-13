@@ -32,9 +32,10 @@ func NewExec(reconciler ReconcileService, jails jail.Manager) *ExecService {
 }
 
 // Exec resolves ref from reconciled state, runs command through jexec and
-// writes its captured stdout and stderr. The returned code is the command's
-// exit status.
-func (e *ExecService) Exec(ctx context.Context, ref string, command []string, stdout, stderr io.Writer) (int, error) {
+// writes its captured stdout and stderr. With attached, jexec inherits the
+// host's standard streams instead. The returned code is the command's exit
+// status.
+func (e *ExecService) Exec(ctx context.Context, ref string, command []string, attached bool, stdout, stderr io.Writer) (int, error) {
 	if strings.TrimSpace(ref) == "" || len(command) == 0 {
 		return 0, fmt.Errorf("%w: exec needs a jail and a command", jail.ErrInvalidParams)
 	}
@@ -48,9 +49,17 @@ func (e *ExecService) Exec(ctx context.Context, ref string, command []string, st
 		return 0, err
 	}
 
-	result, err := e.jails.Exec(ctx, target.Name, command, false)
+	stop := func() {}
+	if attached {
+		stop = holdInterrupts()
+	}
+	defer stop()
+	result, err := e.jails.Exec(ctx, target.Name, command, attached)
 	if err != nil {
 		return 0, err
+	}
+	if attached {
+		return result.ExitCode, nil
 	}
 	if len(result.Stdout) > 0 {
 		if _, err := stdout.Write(result.Stdout); err != nil {

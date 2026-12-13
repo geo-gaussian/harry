@@ -12,6 +12,16 @@ const (
 	DefaultExitFile = "/.harry-potter-exit"
 )
 
+// RenderAttachedScript returns the placeholder launcher used while an attached
+// command runs through jexec. It keeps the jail alive without writing the
+// workload's exit-status file.
+func RenderAttachedScript() []byte {
+	inner := "while :; do sleep 3600; done"
+	return []byte("#!/bin/sh\n" +
+		"exec </dev/null >/dev/null 2>&1\n" +
+		"/usr/sbin/daemon -f /bin/sh -c " + shellQuote(inner) + "\n")
+}
+
 // RenderStartScript returns the shell script that runs an entry-point command
 // and records its exit status in DefaultExitFile. The command is started by
 // daemon(8) with its file descriptors closed, so jail(8) can return while the
