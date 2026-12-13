@@ -738,7 +738,7 @@ FreeBSD 14.5 E2E job. The full phase exit is not claimed.
 | Run-control runtime mode | Implemented: `/etc/rc` boots, `/etc/rc.shutdown` stops services and the stop timeout bounds the clean shutdown; E2E verifies a base service | — |
 | Interactive `run -i` and `exec -i` | Implemented: standard streams are inherited, `-t` requires a terminal and the exit code is propagated | Raw mode and window resizing deferred by R-8 |
 | Port publishing and `pf` redirects | Implemented: `-p` parsing, host-port allocation, per-jail `rdr` rules, listing inside the anchor and release on `stop`/`rm`; disabled pf, missing anchor and syntax errors are classified | External-interface and hardware reachability #43 |
-| Jail and ZFS adapter fixtures and error classes | `jls` and `zfs-list` fixtures replay; jail error classes and command arguments are covered | ZFS mount/busy retry #11/#12 |
+| Jail and ZFS adapter fixtures and error classes | `jls` and `zfs-list` fixtures replay; jail error classes, ZFS mount/unmount and command arguments are covered | ZFS busy retry and error context #12 |
 | Pinned hardware exit run | Not run | #43 |
 
 ### 🧭 Deviations and Rationale
@@ -753,16 +753,15 @@ FreeBSD 14.5 E2E job. The full phase exit is not claimed.
   `exec -i` attach the host's stdin, stdout and stderr, propagate the exit code
   and require a terminal for `-t`. Raw mode and window resizing are deferred by
   R-8; the host terminal remains in its normal mode.
-- **Entry-point exit detection is implemented; run-control and `--rm` remain.**
-  Entry-point jails auto-remove when their command exits, and reconciliation
-  records the status from `/.harry-potter-exit` so `ps -a` reports
-  `exited (code)`. Full run-control acceptance (#30) and `--rm` remain.
+- **Entry-point exit detection is implemented; `--rm` remains.** Entry-point
+  jails record their exit status and reconciliation records it from
+  `/.harry-potter-exit`, so `ps -a` reports `exited (code)`. `--rm` remains.
 - **Crash recovery is covered.** Reconciliation corrects `creating`, `partial`
   and `error` records, prunes allocations with no owning jail and records each
   correction in the event log. The E2E covers a crash after clone, a crash
   after jail start and orphaned allocations. The encoding migration remains
   SC-010.
-- **Adapter gaps remain.** ZFS mount/unmount and busy retry (#11/#12) are not
+- **Adapter gaps remain.** ZFS busy retry and error context (#12) are not
   complete. The captured `jls`, `zfs-list` and `pfctl` fixtures are replayed,
   and the jail and pf adapters classify their error classes.
 - **The hardware exit run remains.** The `vmactions` guest proves the clean

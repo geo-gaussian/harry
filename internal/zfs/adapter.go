@@ -77,6 +77,23 @@ func (a *Adapter) Clone(ctx context.Context, snapshot, target string) error {
 	return err
 }
 
+// Mount mounts dataset at its configured mountpoint.
+func (a *Adapter) Mount(ctx context.Context, dataset string) error {
+	_, err := a.run(ctx, "mount", dataset)
+	return err
+}
+
+// Unmount unmounts dataset, forcing the operation when requested.
+func (a *Adapter) Unmount(ctx context.Context, dataset string, force bool) error {
+	args := []string{"unmount"}
+	if force {
+		args = append(args, "-f")
+	}
+	args = append(args, dataset)
+	_, err := a.run(ctx, args...)
+	return err
+}
+
 // Destroy destroys dataset, recursively when requested.
 func (a *Adapter) Destroy(ctx context.Context, dataset string, recursive bool) error {
 	args := []string{"destroy"}

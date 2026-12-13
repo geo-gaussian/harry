@@ -120,6 +120,8 @@ func (f *fakePullZFS) Snapshot(_ context.Context, dataset, snapshot string) erro
 }
 
 func (f *fakePullZFS) Clone(context.Context, string, string) error { return nil }
+func (f *fakePullZFS) Mount(context.Context, string) error         { return nil }
+func (f *fakePullZFS) Unmount(context.Context, string, bool) error { return nil }
 
 func (f *fakePullZFS) Destroy(_ context.Context, dataset string, recursive bool) error {
 	f.calls = append(f.calls, "destroy "+dataset)
