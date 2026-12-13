@@ -309,34 +309,36 @@ boots `/etc/rc` and stops cleanly.
 
 ### 🧪 Tests for User Story 6
 
-- [ ] T068 [P] [US6] Add runtime-mode tests for the synonyms and the canonical
-      stored value in `internal/jail/runtime_test.go` (#30, #31)
+- [x] T068 [P] [US6] Add runtime-mode tests for the synonyms and the canonical
+      stored value in `command/run_test.go` and
+      `internal/lifecycle/run_test.go` (#30, #31)
 - [x] T069 [P] [US6] Add entry-point tests for exit 0 and exit 3 in
       `internal/jail/entrypoint_test.go` and the lifecycle/E2E; `--rm` remains a
       follow-up (#31)
-- [ ] T070 [P] [US6] Add run-control tests for `/etc/rc` and shutdown in
-      `internal/jail/runcontrol_test.go` (#30)
+- [x] T070 [P] [US6] Add run-control tests for `/etc/rc` and shutdown in the
+      FreeBSD E2E (#30)
 - [x] T071 [P] [US6] Add interactive `-i` tests for stdio and a non-terminal
       `-t` error in `command/exec_test.go` and `command/run_test.go` (#32)
 
 ### 🏁 Implementation for User Story 6
 
-- [ ] T072 [US6] Implement the `--runtime` flag, synonyms and canonical storage
+- [x] T072 [US6] Implement the `--runtime` flag, synonyms and canonical storage
       in `command/jail.go` and `internal/jail/runtime.go`, citing
       `data-model.md` `Jail.runtime_mode` (#30, #31)
 - [x] T073 [US6] Implement `entry-point` start and exit-status capture in
       `internal/jail/entrypoint.go`, following research R-7 (#31)
-- [ ] T074 [US6] Implement `run-control` start and graceful shutdown in
-      `internal/jail/runcontrol.go` (#30)
+- [x] T074 [US6] Implement `run-control` start and graceful shutdown in
+      `internal/jail/config.go` and `internal/lifecycle/stop.go` (#30)
 - [x] T075 [US6] Implement interactive `-i` stdio attachment in
       `internal/lifecycle/exec.go` and `run.go`, following research R-8 (#32)
 
-**Progress**: T069, T071, T073 and T075 are complete. Entry-point jails run
+**Progress**: T068 to T075 are complete. Entry-point jails run
 `/.harry-potter-start`, record the status in `/.harry-potter-exit`, stop when
-the process exits, and reconciliation reports `exited (code)`. Interactive
-`-i` inherits standard streams and propagates the exit code; `-t` requires a
-terminal. T068, T070 and T072 remain with #30; `--rm` is a follow-up. Raw mode
-and window resizing are deferred by R-8.
+the process exits, and reconciliation reports `exited (code)`. Run-control
+boots `/etc/rc`, stops services with `/etc/rc.shutdown` and bounds the clean
+shutdown by the configured timeout. Interactive `-i` inherits standard streams
+and propagates the exit code; `-t` requires a terminal. `--rm` is a follow-up;
+raw mode and window resizing are deferred by R-8.
 
 **Checkpoint**: the recorded mode and exit code match the workload.
 

@@ -8,8 +8,9 @@
 > `hp stop`, `hp rm`, `hp images`, `hp rmi` and `run -p` are implemented,
 > unit-tested and exercised by the FreeBSD 14.5 E2E job. The `--runtime` flag
 > selects the entry-point or run-control jail configuration. Entry-point jails
-> record their exit status and `ps -a` reports `exited (code)`; full run-control
-> acceptance and `--rm` remain open (#30). Attached `run -i` and `exec -i`
+> record their exit status and `ps -a` reports `exited (code)`; run-control
+> mode boots `/etc/rc` and shuts services down with `/etc/rc.shutdown`, and is
+> E2E-verified. `--rm` remains a follow-up. Attached `run -i` and `exec -i`
 > inherit the host's standard streams, and `-t` requires a terminal; raw mode
 > and window resizing are deferred by R-8. Crash-recovery tests (#29) and the
 > remaining image-build, network, volume, system and registry operations are
@@ -57,7 +58,7 @@ support policy for the implemented commands.
 
 | Phase | Focus | Status |
 | --- | --- | --- |
-| **1 — MVP core** | `host-setup`, base image `pull`, `run`/`ps`/`exec`/`stop`/`rm`, `images`/`rmi`, dual runtime modes, `pf` port mapping, durable state. | In progress — core lifecycle, entry-point exit detection, interactive stdio, image hygiene and port publishing implemented; run-control acceptance and the hardware exit run pending |
+| **1 — MVP core** | `host-setup`, base image `pull`, `run`/`ps`/`exec`/`stop`/`rm`, `images`/`rmi`, dual runtime modes, `pf` port mapping, durable state. | In progress — core lifecycle, both runtime modes, interactive stdio, image hygiene and port publishing implemented; `--rm` and the hardware exit run pending |
 | **2 — Builds** | `init` Jailfile scaffolding, `Jailfile` parsing and content-addressable ZFS layer caching. | Planned |
 | **3 — Operational parity** | Remaining jail commands, logs, statistics, events, structured output, volumes, `rctl` limits, system inspection. | Planned |
 | **4 — Virtual networking** | `epair(4)`/`bridge(4)` networks and VNET jails. | Planned |

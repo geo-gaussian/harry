@@ -197,6 +197,46 @@ func TestStopForcesAfterTimeout(t *testing.T) {
 	}
 }
 
+func TestStopRunControlUsesTheRemainingWindow(t *testing.T) {
+	for _, clean := range []time.Duration{4 * time.Second, 12 * time.Second} {
+		t.Run(clean.String(), func(t *testing.T) {
+			record := stopJail("a1b2c3d4e5", "demo", jail.StateRunning)
+			record.RuntimeMode = jail.RuntimeRunControl
+			service, store, jails, _ := newStopFixture(record)
+			service.pollInterval = time.Second
+			clock := stopNow
+			service.now = func() time.Time { return clock }
+			service.sleep = func(duration time.Duration) { clock = clock.Add(duration) }
+			jails.stopFunc = func(context.Context, string, string, time.Duration) error {
+				if jails.stopCalls == 1 {
+					clock = clock.Add(clean)
+				}
+				return nil
+			}
+			jails.listFunc = func(context.Context) ([]jail.Runtime, error) {
+				if clock.Before(stopNow.Add(14 * time.Second)) {
+					return []jail.Runtime{{JID: 4, Name: "demo"}}, nil
+				}
+				return nil, nil
+			}
+
+			stopped, err := service.Stop(context.Background(), "demo", StopOptions{Signal: "SIGTERM", Timeout: 10 * time.Second})
+			if err != nil {
+				t.Fatalf("Stop error: %v", err)
+			}
+			if stopped.State != jail.StateStopped {
+				t.Errorf("state = %q", stopped.State)
+			}
+			if jails.stopCalls != 2 {
+				t.Errorf("stop calls = %d, want clean plus forced", jails.stopCalls)
+			}
+			if store.events[0].Detail["forced"] != true {
+				t.Errorf("event = %+v, want forced", store.events[0])
+			}
+		})
+	}
+}
+
 func TestStopReportsTimeout(t *testing.T) {
 	record := stopJail("a1b2c3d4e5", "demo", jail.StateRunning)
 	service, _, jails, _ := newStopFixture(record)

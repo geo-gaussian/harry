@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -297,6 +298,39 @@ func TestExecRejectsInvalidParameters(t *testing.T) {
 	}
 	if _, err := adapter.Exec(context.Background(), "demo", nil, false); !errors.Is(err, ErrInvalidParams) {
 		t.Fatalf("Exec empty command error = %v", err)
+	}
+}
+
+type blockingRunner struct{}
+
+func (blockingRunner) Run(ctx context.Context, _ string, _ ...string) (runner.Result, error) {
+	<-ctx.Done()
+	return runner.Result{}, ctx.Err()
+}
+
+func (blockingRunner) RunInput(ctx context.Context, _ io.Reader, _ string, _ ...string) (runner.Result, error) {
+	<-ctx.Done()
+	return runner.Result{}, ctx.Err()
+}
+
+func (blockingRunner) RunAttached(ctx context.Context, _ string, _ ...string) (runner.Result, error) {
+	<-ctx.Done()
+	return runner.Result{}, ctx.Err()
+}
+
+func (blockingRunner) Stream(ctx context.Context, _ io.Writer, _ string, _ ...string) (runner.Result, error) {
+	<-ctx.Done()
+	return runner.Result{}, ctx.Err()
+}
+
+func TestStopHonoursTheTimeout(t *testing.T) {
+	adapter := New(blockingRunner{})
+	err := adapter.Stop(context.Background(), "demo", "SIGTERM", 10*time.Millisecond)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Stop error = %v, want context.DeadlineExceeded", err)
+	}
+	if !strings.Contains(err.Error(), "timed out") {
+		t.Errorf("Stop error = %v, want a timeout message", err)
 	}
 }
 
