@@ -273,26 +273,30 @@ and confirm the connection is refused.
 
 ### 🧪 Tests for User Story 5
 
-- [ ] T061 [P] [US5] Add `-p` parsing tests for host IP, protocol and invalid
+- [x] T061 [P] [US5] Add `-p` parsing tests for host IP, protocol and invalid
       values in `internal/lifecycle/ports_test.go` (#34)
-- [ ] T062 [P] [US5] Add port conflict and exhaustion tests in
+- [x] T062 [P] [US5] Add port conflict and exhaustion tests in
       `internal/state/ports_test.go` (#34)
 - [ ] T063 [P] [US5] Add `pf` rendering tests for host-local and external rules
       in `internal/network/pf_test.go` (#35)
 
 ### 🔌 Implementation for User Story 5
 
-- [ ] T064 [P] [US5] Implement `-p` parsing and validation in
+- [x] T064 [P] [US5] Implement `-p` parsing and validation in
       `internal/lifecycle/ports.go`, citing `data-model.md`
       `PortBinding.host_port`, `PortBinding.jail_port` and
       `PortBinding.protocol` (#34)
-- [ ] T065 [P] [US5] Implement host-port allocation and conflict detection in
+- [x] T065 [P] [US5] Implement host-port allocation and conflict detection in
       `internal/state/ports.go`, citing `data-model.md` `ports[].host_port` and
       `ports[].protocol` (#34)
 - [ ] T066 [US5] Implement redirect rendering and the per-jail sub-anchor in
       `internal/network/pf.go`, following research R-5 and R-12 (#35)
 - [ ] T067 [US5] Wire port allocation into `run`, `stop` and `rm` in
       `internal/lifecycle/run.go` and `internal/lifecycle/remove.go` (#35)
+
+**Progress**: T061, T062, T064 and T065 are complete; `-p` parsing,
+validation and host-port allocation are in place. T063, T066 and T067 remain
+with #35.
 
 **Checkpoint**: SC-004 passes on the guest and the main ruleset is unchanged.
 
