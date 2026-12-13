@@ -144,8 +144,12 @@ address and removes the jail's `pf` rules.
 
 The MVP is a direct, root-privileged CLI with no daemon. Commands query the host
 for live state, persist durable state through `StateStore`, and invoke host
-tools with separate arguments. A daemon may be considered only if
-observability or concurrency requirements later demand it.
+tools with separate arguments. Implemented mutating commands refuse to run
+without root, while `ps`, `images` and `version` remain usable. Configuration
+and command errors pass through a redaction boundary that removes URL userinfo,
+secret query values and secret-like key/value pairs before printing. A daemon
+may be considered only if observability or concurrency requirements later
+demand it.
 
 ### ✅ Testing Strategy
 

@@ -86,16 +86,24 @@ func resetRootState(t *testing.T) {
 	oldRootCommand := rootCommand
 	oldArgs := os.Args
 	oldExitProcess := exitProcess
+	oldInitErr := initErr
+	oldIsRoot := isRoot
 	t.Cleanup(func() {
 		configFile = oldConfigFile
 		rootCommand = oldRootCommand
 		os.Args = oldArgs
 		exitProcess = oldExitProcess
+		initErr = oldInitErr
+		isRoot = oldIsRoot
+		rootCommand.SetOut(nil)
+		rootCommand.SetErr(nil)
 		viper.Reset()
 	})
 
 	viper.Reset()
 	configFile = ""
+	initErr = nil
+	isRoot = runningAsRoot
 }
 
 func TestInitConfigWithExplicitFile(t *testing.T) {
