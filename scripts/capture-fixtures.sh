@@ -59,7 +59,7 @@ printf 'pass in quick on lo0 all\n' |
 pfctl -a "$fixture_anchor" -sr >"$network_dir/pfctl-sr.txt"
 printf 'rdr pass on lo0 inet proto tcp from any to 127.0.0.1 port 8080 -> 10.0.0.2 port 80\n' |
 	pfctl -a "$redirect_anchor" -f - >/dev/null
-pfctl -a "$redirect_anchor" -sn >"$network_dir/pfctl-sn.txt"
+pfctl -P -a "$redirect_anchor" -sn >"$network_dir/pfctl-sn.txt"
 cleanup_anchor
 trap - EXIT INT TERM
 
