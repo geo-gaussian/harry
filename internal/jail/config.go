@@ -91,13 +91,12 @@ func RenderConfig(params Params) ([]byte, error) {
 				return nil, fmt.Errorf("%w: command arguments cannot contain control characters", ErrInvalidParams)
 			}
 		}
-		// The entry-point command must run in the background: jail(8) waits
-		// for exec.start to exit, and the jail persists so jls can see it.
-		// Detach the command's standard streams so it cannot hold the pipes
-		// that the caller captures while jail(8) creates the jail.
+		// The entry-point command must run as a daemon: jail(8) waits for
+		// exec.start to exit, while the jail persists so jls can see it.
+		// daemon(8) detaches the process and its standard streams.
 		script := "(" + strings.Join(shellQuoteAll(command), " ") +
-			" </dev/null >/dev/null 2>&1; echo $? > /.harry-potter-exit) &"
-		start = "/bin/sh -c " + shellQuote(script)
+			"; echo $? > /.harry-potter-exit)"
+		start = "/usr/sbin/daemon /bin/sh -c " + shellQuote(script)
 	case RuntimeRunControl:
 		if len(params.Command) != 0 {
 			return nil, fmt.Errorf("%w: run-control does not accept a command", ErrInvalidParams)
