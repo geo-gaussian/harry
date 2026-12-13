@@ -69,7 +69,7 @@ func TestRenderConfigEntryPoint(t *testing.T) {
 		"\tpersist;\n" +
 		"\tallow.mount.devfs = true;\n" +
 		"\tallow.raw_sockets = true;\n" +
-		"\texec.start = \"/usr/sbin/daemon /bin/sh -c "
+		"\texec.start = \"/usr/sbin/daemon -f /bin/sh -c "
 	if !strings.HasPrefix(text, wantPrefix) {
 		t.Errorf("RenderConfig prefix = %q, want %q", text, wantPrefix)
 	}
@@ -115,7 +115,7 @@ func TestRenderConfigDefaults(t *testing.T) {
 	if !strings.Contains(text, "\thost.hostname = \"demo\";\n") {
 		t.Error("hostname did not default to the jail name")
 	}
-	if !strings.Contains(text, "\texec.start = \"/usr/sbin/daemon /bin/sh -c ") {
+	if !strings.Contains(text, "\texec.start = \"/usr/sbin/daemon -f /bin/sh -c ") {
 		t.Error("entry-point did not default to /bin/sh")
 	}
 	if !strings.Contains(text, "\tpersist;\n") {

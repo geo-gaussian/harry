@@ -217,7 +217,7 @@ demo {
     ip4.addr = "10.0.0.2";
     devfs_ruleset = "4";
     mount.devfs;
-    exec.start = "/usr/sbin/daemon /bin/sh -c '... ; echo $? > /.harry-potter-exit'";
+    exec.start = "/usr/sbin/daemon -f /bin/sh -c '... ; echo $? > /.harry-potter-exit'";
     exec.stop = "/bin/sh /etc/rc.shutdown";
 }
 ```

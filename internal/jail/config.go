@@ -93,10 +93,11 @@ func RenderConfig(params Params) ([]byte, error) {
 		}
 		// The entry-point command must run as a daemon: jail(8) waits for
 		// exec.start to exit, while the jail persists so jls can see it.
-		// daemon(8) detaches the process and its standard streams.
+		// daemon -f closes the inherited file descriptors, so the command
+		// cannot hold the caller's pipes open.
 		script := "(" + strings.Join(shellQuoteAll(command), " ") +
 			"; echo $? > /.harry-potter-exit)"
-		start = "/usr/sbin/daemon /bin/sh -c " + shellQuote(script)
+		start = "/usr/sbin/daemon -f /bin/sh -c " + shellQuote(script)
 	case RuntimeRunControl:
 		if len(params.Command) != 0 {
 			return nil, fmt.Errorf("%w: run-control does not accept a command", ErrInvalidParams)
