@@ -152,6 +152,59 @@ func TestListReportsAFailure(t *testing.T) {
 	}
 }
 
+func TestReadCommandsBuildTheirArguments(t *testing.T) {
+	cases := []struct {
+		name     string
+		response runner.Response
+		call     func(*Adapter) error
+		want     string
+	}{
+		{
+			name:     "exists",
+			response: runner.Response{Stdout: []byte("tank/img\n")},
+			call: func(a *Adapter) error {
+				_, err := a.Exists(context.Background(), "tank/img")
+				return err
+			},
+			want: "list -H -p -o name tank/img",
+		},
+		{
+			name:     "list",
+			response: runner.Response{Stdout: []byte("tank/img\n")},
+			call: func(a *Adapter) error {
+				_, err := a.List(context.Background())
+				return err
+			},
+			want: "list -H -p -o name",
+		},
+		{
+			name:     "get property",
+			response: runner.Response{Stdout: []byte("yes\n")},
+			call: func(a *Adapter) error {
+				_, err := a.GetProperty(context.Background(), "tank/img", "mounted")
+				return err
+			},
+			want: "get -H -p -o value mounted tank/img",
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			fake := runner.NewFake(testCase.response)
+			if err := testCase.call(New(fake)); err != nil {
+				t.Fatalf("command error: %v", err)
+			}
+			calls := fake.Calls()
+			if len(calls) != 1 {
+				t.Fatalf("recorded %d calls, want 1", len(calls))
+			}
+			if got := strings.Join(calls[0].Args, " "); got != testCase.want {
+				t.Errorf("args = %q, want %q", got, testCase.want)
+			}
+		})
+	}
+}
+
 func TestMutatingCommandsBuildTheirArguments(t *testing.T) {
 	cases := []struct {
 		name string
@@ -167,6 +220,21 @@ func TestMutatingCommandsBuildTheirArguments(t *testing.T) {
 			name: "clone",
 			call: func(a *Adapter) error { return a.Clone(context.Background(), "tank/img@base", "tank/clone") },
 			want: "clone tank/img@base tank/clone",
+		},
+		{
+			name: "mount",
+			call: func(a *Adapter) error { return a.Mount(context.Background(), "tank/img") },
+			want: "mount tank/img",
+		},
+		{
+			name: "unmount",
+			call: func(a *Adapter) error { return a.Unmount(context.Background(), "tank/img", false) },
+			want: "unmount tank/img",
+		},
+		{
+			name: "unmount force",
+			call: func(a *Adapter) error { return a.Unmount(context.Background(), "tank/img", true) },
+			want: "unmount -f tank/img",
 		},
 		{
 			name: "destroy",
@@ -213,6 +281,8 @@ func TestMutatingCommandsReportFailures(t *testing.T) {
 	cases := map[string]func(*Adapter) error{
 		"snapshot": func(a *Adapter) error { return a.Snapshot(context.Background(), "tank/img", "base") },
 		"clone":    func(a *Adapter) error { return a.Clone(context.Background(), "tank/img@base", "tank/clone") },
+		"mount":    func(a *Adapter) error { return a.Mount(context.Background(), "tank/img") },
+		"unmount":  func(a *Adapter) error { return a.Unmount(context.Background(), "tank/img", false) },
 		"destroy":  func(a *Adapter) error { return a.Destroy(context.Background(), "tank/clone", false) },
 		"rename":   func(a *Adapter) error { return a.Rename(context.Background(), "a", "b") },
 		"set":      func(a *Adapter) error { return a.SetProperty(context.Background(), "a", "k", "v") },

@@ -187,6 +187,8 @@ func (f *fakeRunZFS) List(context.Context) ([]string, error) {
 	return append([]string(nil), f.datasets...), f.listErr
 }
 func (f *fakeRunZFS) Snapshot(context.Context, string, string) error { return nil }
+func (f *fakeRunZFS) Mount(context.Context, string) error            { return nil }
+func (f *fakeRunZFS) Unmount(context.Context, string, bool) error    { return nil }
 func (f *fakeRunZFS) Rename(context.Context, string, string) error   { return nil }
 func (f *fakeRunZFS) SetProperty(context.Context, string, string, string) error {
 	return nil

@@ -32,6 +32,8 @@ type Manager interface {
 	List(ctx context.Context) ([]string, error)
 	Snapshot(ctx context.Context, dataset, snapshot string) error
 	Clone(ctx context.Context, snapshot, target string) error
+	Mount(ctx context.Context, dataset string) error
+	Unmount(ctx context.Context, dataset string, force bool) error
 	Destroy(ctx context.Context, dataset string, recursive bool) error
 	Rename(ctx context.Context, from, to string) error
 	GetProperty(ctx context.Context, dataset, key string) (string, error)

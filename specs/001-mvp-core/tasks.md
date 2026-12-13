@@ -116,8 +116,8 @@ nothing.
 
 ### 🛠️ Implementation for User Story 1
 
-- [x] T024 [P] [US1] Implement ZFS create, list, snapshot, clone and destroy in
-      `internal/zfs/adapter.go` (#11)
+- [x] T024 [P] [US1] Implement ZFS create, list, snapshot, clone, mount,
+      unmount and destroy in `internal/zfs/adapter.go` (#11)
 - [x] T025 [P] [US1] Implement ZFS error classification with fixtures in
       `internal/zfs/errors.go` (#12)
 - [x] T026 [P] [US1] Implement anchor verification, redirect listing and pf
@@ -150,8 +150,8 @@ nothing.
 **Progress**: T033, T034 and T036–T048 are complete and merged in PRs #103 and
 #104. T035 is complete; the jail adapter replays captured `jls` and error
 fixtures, classifies exists/not-found/permission failures and asserts command
-arguments independently. #11 and #12 remain open for ZFS mount/unmount and busy
-retry beyond the narrower T024/T025 work.
+arguments independently. #12 remains open for ZFS busy retry and error context
+beyond the narrower T024/T025 work.
 
 ### 🧪 Tests for User Story 2
 
