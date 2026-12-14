@@ -41,7 +41,8 @@ shell to Make recipes or workflow `run:` blocks. The current helpers are
 `scripts/check-fmt.sh`, `scripts/check-yaml-ext.sh`,
 `scripts/check-docs.sh`, `scripts/check-windows.sh` and
 `scripts/coverage-gate.sh`. The isolated FreeBSD environment is managed by
-`scripts/test-env.sh`, described below.
+`scripts/test-env.sh` and verified by `scripts/check-test-host.sh`, described
+below.
 
 Use the smallest relevant checks during development and run the applicable
 checks before submitting changes. Race-enabled checks require a supported Go
@@ -195,11 +196,16 @@ runs the same script, uploads `artefacts/e2e/` with the host version and
 per-attempt logs, and is a required check for `main`. A failed attempt is
 retried once by default, and each attempt is logged rather than hidden.
 
-The operator still has to prepare the isolated host: upgrade to
-`14.5-RELEASE`, retain the previous boot environment and document the rollback,
-create the bhyve guest, add the `harry-potter` anchor to `pf.conf` once and
-verify SSH afterwards, confirm console access, and point the test configuration
-at `hp-test`. The script is not a substitute for those host-specific steps.
+The operator prepares the isolated host by following
+[the test-host runbook](./docs/test-host.md): create and retain a rollback boot
+environment, upgrade to `14.5-RELEASE`, create the bhyve guest, add the
+`harry-potter` anchor to `pf.conf` once and verify SSH afterwards, confirm
+console access, and point `~/.harry-potter/test-host.yaml` at `hp-test`. The
+example configuration is
+[docs/test-host-config.yaml](./docs/test-host-config.yaml). Run
+`scripts/check-test-host.sh` on the host as root and record its output in the
+ticket before using the environment. The script is not a substitute for the
+host-specific steps.
 
 ## 🪝 Optional Git Hook
 
