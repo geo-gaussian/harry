@@ -135,64 +135,67 @@ Check that bhyve is available on the host:
 kldload vmm
 kldstat -m vmm
 command -v bhyve
-ls -d /dev/vmm
+sysctl hw.vmm.maxcpu
 ```
 
-`vm-bhyve` is the recommended way to manage the guest. Install it and create a
-dedicated switch or NAT path for the test guest:
+`/dev/vmm` is created when a VM exists; `hw.vmm.maxcpu` greater than zero is
+the check before the first guest.
+
+The host-side lifecycle is scripted. `scripts/bhyve-test-env.sh` creates a ZFS
+dataset, a private NAT switch, the `pf` NAT rules and the guest, then starts it:
 
 ```sh
-pkg install vm-bhyve
-sysrc vm_enable=YES
-sysrc vm_dir=/vm
-vm init
-vm switch create public
-vm switch add public <test-nic>
+scripts/bhyve-test-env.sh create
+scripts/bhyve-test-env.sh console
+scripts/bhyve-test-env.sh status
+scripts/bhyve-test-env.sh e2e
+scripts/bhyve-test-env.sh destroy
 ```
 
-Download the FreeBSD 14.5 installation image and install the guest:
+The defaults are VM `freebsd145`, switch `test` at `10.1.10.1/24`, guest
+`10.1.10.10`, ZFS dataset `<boot-pool>/vm` mounted at `/vm`, 2 vCPUs, 2G memory
+and the official FreeBSD 14.5 ZFS VM image. The script requires `pf` to be
+enabled with the `harry-potter` anchor already present. `destroy` removes the
+guest but keeps the switch and dataset for the next run. `e2e` requires SSH
+root access to the guest and the repository at `/root/harry-potter`.
+
+On the first console login, configure the static guest network and install the
+toolchain:
 
 ```sh
-vm iso https://download.freebsd.org/releases/amd64/amd64/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-amd64-disc1.iso
-vm install 14.5 -i FreeBSD-14.5-RELEASE-amd64-disc1.iso
-vm start 14.5
-vm console 14.5
+sysrc -x ifconfig_DEFAULT
+sysrc ifconfig_vtnet0="inet 10.1.10.10 netmask 255.255.255.0"
+sysrc defaultrouter="10.1.10.1"
+printf 'nameserver 10.1.86.1\n' > /etc/resolv.conf
+service netif restart
+service routing restart
+
+pkg bootstrap -y
+pkg install -y git go127 ca_root_nss
+export PATH="/usr/local/go127/bin:$PATH"
 ```
 
-Adjust the architecture and ISO name for an arm64 host. Use a dedicated test
-switch or a NAT path, not a production bridge, unless the network change has
-been reviewed. The guest disk lives below `/vm`; it must not be a production
-dataset.
+Use the nameserver from the host's `/etc/resolv.conf` in place of
+`10.1.86.1` if the router uses a different resolver.
 
-Inside the guest, install FreeBSD 14.5 with ZFS, then verify the test platform:
-
-```sh
-freebsd-version -kru
-zpool status
-kldload pf
-pfctl -e
-pfctl -sA
-mkdir -p /tmp/hp-smoke/bin
-cp /rescue/sh /tmp/hp-smoke/bin/sh
-jail -c name=hp-smoke path=/tmp/hp-smoke host.hostname=hp-smoke \
-  ip4=disable exec.start="/bin/sh -c 'exit 0'" persist
-jail -r hp-smoke
-rm -rf /tmp/hp-smoke
-```
-
-Clone the repository in the guest, build it, create the file-backed test pool
-and run the E2E suite:
+Install an SSH key for `root` if `scripts/bhyve-test-env.sh e2e` is to be used.
+Otherwise run the E2E commands on the console:
 
 ```sh
+git clone https://github.com/geo-gaussian/harry-potter.git /root/harry-potter
+cd /root/harry-potter
 make build
 scripts/test-env.sh setup
-HP_E2E=1 go test -v ./e2e
+HP_E2E=1 scripts/e2e.sh
 scripts/test-env.sh teardown
 ```
 
-A failed attempt is retried once by the E2E harness; each attempt is logged.
-The guest is disposable: destroy it and recreate it if the platform is
-contaminated.
+A failed attempt is retried once by `scripts/e2e.sh`; each attempt is logged.
+`HP_E2E_TIMEOUT` overrides the 25-minute Go test timeout. The script also
+removes stale E2E pools, `md` devices, anchors and loopback interfaces left by
+a timed-out attempt. `scripts/test-env.sh teardown` only manages the shared
+`hp-test` pool, not the per-run E2E resources. The guest is disposable: destroy
+it and recreate it if the platform is contaminated.
 
 ## 🔥 pf Anchor and SSH
 

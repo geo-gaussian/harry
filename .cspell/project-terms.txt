@@ -44,6 +44,9 @@ speckit
 sysrc
 sysvipc
 tmpfs
+vtnet
+resolv
+zvol
 vmactions
 VNET
 vnode
