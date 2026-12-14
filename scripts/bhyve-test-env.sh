@@ -5,7 +5,9 @@
 # Usage: scripts/bhyve-test-env.sh create|start|stop|status|console|e2e|destroy
 #
 # The script uses vm-bhyve with a ZFS dataset, a private NAT switch and the
-# official FreeBSD 14.5 ZFS VM image. It never touches production datasets.
+# official FreeBSD 14.5 BASIC-CLOUDINIT ZFS VM image. nuageinit supplies the
+# static network and SSH key on first boot. It never touches production
+# datasets.
 #
 # Environment overrides:
 #   HP_VM_NAME          VM name (default freebsd145)
@@ -13,6 +15,7 @@
 #   HP_VM_GATEWAY_CIDR  host bridge address (default 10.1.10.1/24)
 #   HP_VM_NETWORK       guest network (default 10.1.10.0/24)
 #   HP_VM_GUEST         guest address (default 10.1.10.10)
+#   HP_VM_DNS           guest resolver (default first IPv4 nameserver on host)
 #   HP_VM_DIR           dataset mountpoint (default /vm)
 #   HP_VM_DATASET       ZFS dataset (default <boot-pool>/vm)
 #   HP_VM_SIZE          VM disk size (default 32g)
@@ -20,7 +23,13 @@
 #   HP_VM_MEMORY        memory (default 2G)
 #   HP_VM_IMAGE_URL     FreeBSD VM image URL
 #   HP_VM_IMAGE         uncompressed image filename
-#   HP_VM_REPO          repository path inside the guest (/root/harry-potter)
+#   HP_VM_SSH_KEY       SSH private key used for guest access
+#                       (default /root/.ssh/id_ed25519)
+#   HP_VM_SSH_TIMEOUT   seconds to wait for SSH after boot (default 180)
+#   HP_VM_REPO          repository path inside the guest
+#                       (default /root/harry-potter)
+#   HP_VM_REPO_REF      branch cloned into the guest (default current host
+#                       repository branch, or main when detached)
 
 set -eu
 
@@ -34,9 +43,19 @@ vm_dir=${HP_VM_DIR:-/vm}
 vm_size=${HP_VM_SIZE:-32g}
 vm_cpus=${HP_VM_CPUS:-2}
 vm_memory=${HP_VM_MEMORY:-2G}
-vm_image_url=${HP_VM_IMAGE_URL:-https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/amd64/Latest/FreeBSD-14.5-RELEASE-amd64-zfs.raw.xz}
-vm_image=${HP_VM_IMAGE:-FreeBSD-14.5-RELEASE-amd64-zfs.raw}
+vm_image_url=${HP_VM_IMAGE_URL:-https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/amd64/Latest/FreeBSD-14.5-RELEASE-amd64-BASIC-CLOUDINIT-zfs.raw.xz}
+vm_image=${HP_VM_IMAGE:-FreeBSD-14.5-RELEASE-amd64-BASIC-CLOUDINIT-zfs.raw}
 vm_repo=${HP_VM_REPO:-/root/harry-potter}
+host_repo=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+host_ref=$(git -C "$host_repo" rev-parse --abbrev-ref HEAD 2>/dev/null || true)
+[ -n "$host_ref" ] && [ "$host_ref" != "HEAD" ] || host_ref=main
+vm_repo_ref=${HP_VM_REPO_REF:-$host_ref}
+vm_ssh_key=${HP_VM_SSH_KEY:-/root/.ssh/id_ed25519}
+vm_ssh_timeout=${HP_VM_SSH_TIMEOUT:-180}
+vm_template=harry-potter-e2e
+vm_prefix=${vm_gateway_cidr#*/}
+vm_dns=${HP_VM_DNS:-$(awk '/^nameserver[[:space:]]+/ && $2 ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ {print $2; exit}' /etc/resolv.conf 2>/dev/null || true)}
+[ -n "$vm_dns" ] || vm_dns=$vm_gateway
 
 boot_pool=$(zfs list -H -o name 2>/dev/null | sed -n 's#/ROOT/default$##p' | head -n 1 || true)
 [ -n "$boot_pool" ] || boot_pool=zroot
@@ -70,7 +89,7 @@ require_vm_bhyve() {
 
 vm_running() {
   vm list 2>/dev/null | awk -v name="$vm_name" '
-    NR > 1 && $1 == name && /Running/ { found = 1 }
+    NR > 1 && $1 == name && /Running|Stopping|Locked/ { found = 1 }
     END { exit !found }
   '
 }
@@ -102,6 +121,56 @@ ensure_vm_dir() {
   mkdir -p "$vm_dir/.templates"
   if [ ! -f "$vm_dir/.templates/freebsd-zvol.conf" ]; then
     cp /usr/local/share/examples/vm-bhyve/freebsd-zvol.conf "$vm_dir/.templates/"
+  fi
+  sed "s/network0_switch=.*/network0_switch=\"$vm_switch\"/" \
+    "$vm_dir/.templates/freebsd-zvol.conf" >"$vm_dir/.templates/$vm_template.conf"
+}
+
+ensure_ssh_key() {
+  if [ ! -f "$vm_ssh_key" ]; then
+    mkdir -p "$(dirname "$vm_ssh_key")"
+    ssh-keygen -t ed25519 -f "$vm_ssh_key" -N "" >/dev/null
+  fi
+  if [ ! -f "$vm_ssh_key.pub" ]; then
+    ssh-keygen -y -f "$vm_ssh_key" >"$vm_ssh_key.pub"
+  fi
+  [ -s "$vm_ssh_key.pub" ] || die "SSH public key $vm_ssh_key.pub is empty"
+}
+
+ssh_guest() {
+  ssh -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=no \
+    "root@$vm_guest" "$@"
+}
+
+wait_ssh() {
+  elapsed=0
+  while [ "$elapsed" -lt "$vm_ssh_timeout" ]; do
+    if ssh_guest true >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 2
+    elapsed=$((elapsed + 2))
+  done
+  return 1
+}
+
+stop_vm() {
+  if ! vm_running; then
+    return
+  fi
+  vm stop "$vm_name" || true
+  elapsed=0
+  while vm_running && [ "$elapsed" -lt 30 ]; do
+    sleep 1
+    elapsed=$((elapsed + 1))
+  done
+  if vm_running; then
+    vm poweroff -f "$vm_name" || true
+    elapsed=0
+    while vm_running && [ "$elapsed" -lt 10 ]; do
+      sleep 1
+      elapsed=$((elapsed + 1))
+    done
   fi
 }
 
@@ -175,12 +244,35 @@ create() {
   ensure_switch
   ensure_pf_nat
   ensure_image
+  ensure_ssh_key
+
+  user_data=$(mktemp /tmp/harry-potter-user-data.XXXXXX)
+  trap 'rm -f "$user_data"' EXIT INT TERM
+  {
+    printf '#cloud-config\n'
+    printf 'disable_root: false\n'
+    printf 'ssh_pwauth: false\n'
+    printf 'ssh_authorized_keys:\n'
+    printf '  - %s\n' "$(cat "$vm_ssh_key.pub")"
+  } >"$user_data"
+
   if ! vm_exists; then
-    vm create -t freebsd-zvol -s "$vm_size" -c "$vm_cpus" -m "$vm_memory" -i "$vm_image" "$vm_name"
+    vm create -t "$vm_template" -s "$vm_size" -c "$vm_cpus" -m "$vm_memory" \
+      -i "$vm_image" -C \
+      -n "interface=vtnet0;ip=$vm_guest/$vm_prefix;gateway4=$vm_gateway;nameservers=$vm_dns;hostname=$vm_name" \
+      -u "$user_data" "$vm_name"
   fi
+  rm -f "$user_data"
+  trap - EXIT INT TERM
+
   vm_running || vm start "$vm_name"
-  printf 'guest ready: root@%s, gateway %s\n' "$vm_guest" "$vm_gateway"
-  printf 'attach with: %s console\n' "$0"
+  printf 'guest started: root@%s, gateway %s, dns %s\n' "$vm_guest" "$vm_gateway" "$vm_dns"
+  if wait_ssh; then
+    printf 'SSH is ready: root@%s\n' "$vm_guest"
+  else
+    printf 'SSH is not ready; attach with %s console and check /var/log/nuageinit.log\n' "$0" >&2
+    return 1
+  fi
 }
 
 start() {
@@ -195,9 +287,7 @@ stop() {
   require_freebsd
   require_root
   require_vm_bhyve
-  if vm_running; then
-    vm stop "$vm_name" || vm poweroff -f "$vm_name"
-  fi
+  stop_vm
 }
 
 status() {
@@ -208,6 +298,11 @@ status() {
   vm switch info "$vm_switch"
   pfctl -sn
   ifconfig "vm-$vm_switch"
+  if ssh_guest true 2>/dev/null; then
+    printf 'SSH:        ready (root@%s)\n' "$vm_guest"
+  else
+    printf 'SSH:        not ready (root@%s)\n' "$vm_guest"
+  fi
 }
 
 console() {
@@ -222,20 +317,34 @@ run_e2e() {
   require_root
   require_vm_bhyve
   vm_running || die "guest $vm_name is not running"
-  ssh -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=no \
-    "root@$vm_guest" true 2>/dev/null ||
-    die "SSH root access to $vm_guest is not configured; add a key in the console first"
-  ssh -o BatchMode=yes -o StrictHostKeyChecking=no "root@$vm_guest" \
-    "export PATH=/usr/local/go127/bin:\$PATH; cd $vm_repo && HP_E2E=1 scripts/e2e.sh"
+  wait_ssh ||
+    die "SSH root access to $vm_guest is not ready; attach with $0 console and check /var/log/nuageinit.log"
+
+  ssh_guest sh -s <<EOF
+set -eu
+if ! command -v git >/dev/null 2>&1 || ! command -v go >/dev/null 2>&1; then
+  pkg bootstrap -y
+  pkg install -y git go127 ca_root_nss
+fi
+export PATH=/usr/local/go127/bin:\$PATH
+if [ ! -d "$vm_repo/.git" ]; then
+  git clone --branch "$vm_repo_ref" https://github.com/geo-gaussian/harry-potter.git "$vm_repo"
+else
+  git -C "$vm_repo" fetch origin "$vm_repo_ref"
+  git -C "$vm_repo" checkout "$vm_repo_ref"
+  git -C "$vm_repo" pull --ff-only
+fi
+cd "$vm_repo"
+make build
+HP_E2E=1 scripts/e2e.sh
+EOF
 }
 
 destroy() {
   require_freebsd
   require_root
   require_vm_bhyve
-  if vm_running; then
-    vm stop "$vm_name" || vm poweroff -f "$vm_name"
-  fi
+  stop_vm
   if vm_exists; then
     vm destroy -f "$vm_name"
   fi

@@ -44,6 +44,10 @@ speckit
 sysrc
 sysvipc
 tmpfs
+cloudinit
+nuageinit
+nmdm
+pwauth
 vtnet
 resolv
 zvol

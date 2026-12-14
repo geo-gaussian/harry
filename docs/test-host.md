@@ -141,53 +141,55 @@ sysctl hw.vmm.maxcpu
 `/dev/vmm` is created when a VM exists; `hw.vmm.maxcpu` greater than zero is
 the check before the first guest.
 
-The host-side lifecycle is scripted. `scripts/bhyve-test-env.sh` creates a ZFS
-dataset, a private NAT switch, the `pf` NAT rules and the guest, then starts it:
+The lifecycle is scripted. `scripts/bhyve-test-env.sh` creates a ZFS dataset, a
+private NAT switch, the `pf` NAT rules and the guest, then starts it:
 
 ```sh
 scripts/bhyve-test-env.sh create
-scripts/bhyve-test-env.sh console
 scripts/bhyve-test-env.sh status
+scripts/bhyve-test-env.sh console
 scripts/bhyve-test-env.sh e2e
+scripts/bhyve-test-env.sh stop
+scripts/bhyve-test-env.sh start
 scripts/bhyve-test-env.sh destroy
 ```
 
 The defaults are VM `freebsd145`, switch `test` at `10.1.10.1/24`, guest
 `10.1.10.10`, ZFS dataset `<boot-pool>/vm` mounted at `/vm`, 2 vCPUs, 2G memory
-and the official FreeBSD 14.5 ZFS VM image. The script requires `pf` to be
-enabled with the `harry-potter` anchor already present. `destroy` removes the
-guest but keeps the switch and dataset for the next run. `e2e` requires SSH
-root access to the guest and the repository at `/root/harry-potter`.
+and the official FreeBSD 14.5 `BASIC-CLOUDINIT` ZFS VM image. The script
+requires `pf` to be enabled with the `harry-potter` anchor already present.
 
-On the first console login, configure the static guest network and install the
-toolchain:
+`create` generates cloud-init network configuration and user data, injects the
+SSH public key from `/root/.ssh/id_ed25519` (the key is generated if missing),
+creates the guest and waits for SSH. The guest uses `nuageinit`; its first-boot
+log is `/var/log/nuageinit.log`. Override the key with `HP_VM_SSH_KEY` and the
+resolver with `HP_VM_DNS`; otherwise the resolver is taken from the host's
+`/etc/resolv.conf`.
+
+`e2e` waits for SSH, installs `git go127 ca_root_nss` when they are missing,
+clones or updates the repository at `/root/harry-potter` to the host
+repository's current branch (override with `HP_VM_REPO_REF`), builds the CLI
+and runs `scripts/e2e.sh`. `stop` and `start` preserve the configured guest.
+`destroy` waits for shutdown, falls back to `vm poweroff -f`, deletes the guest
+and keeps the switch and dataset; the next `create` provisions a fresh guest
+automatically.
+
+If cloud-init or SSH does not come up, attach with `console` and inspect
+`/var/log/nuageinit.log`. The console can be detached with `~`, then `+`, then
+`Ctrl-D`. If `vm console` reports `all ports busy`, a previous console process
+still holds the nmdm device; find it with:
 
 ```sh
-sysrc -x ifconfig_DEFAULT
-sysrc ifconfig_vtnet0="inet 10.1.10.10 netmask 255.255.255.0"
-sysrc defaultrouter="10.1.10.1"
-printf 'nameserver 10.1.86.1\n' > /etc/resolv.conf
-service netif restart
-service routing restart
-
-pkg bootstrap -y
-pkg install -y git go127 ca_root_nss
-export PATH="/usr/local/go127/bin:$PATH"
+ps -ax | grep -E '[c]u |[v]m console'
 ```
 
-Use the nameserver from the host's `/etc/resolv.conf` in place of
-`10.1.86.1` if the router uses a different resolver.
-
-Install an SSH key for `root` if `scripts/bhyve-test-env.sh e2e` is to be used.
-Otherwise run the E2E commands on the console:
+Exit or kill that process before attaching again. If you need to run the
+suite manually on the console:
 
 ```sh
-git clone https://github.com/geo-gaussian/harry-potter.git /root/harry-potter
 cd /root/harry-potter
 make build
-scripts/test-env.sh setup
 HP_E2E=1 scripts/e2e.sh
-scripts/test-env.sh teardown
 ```
 
 A failed attempt is retried once by `scripts/e2e.sh`; each attempt is logged.

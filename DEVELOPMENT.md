@@ -214,11 +214,12 @@ scripts/bhyve-test-env.sh e2e
 scripts/bhyve-test-env.sh destroy
 ```
 
-`create` prepares the ZFS-backed `vm-bhyve` guest, the private NAT switch and
-the `pf` NAT rules; `e2e` runs the suite over SSH; `destroy` removes the guest
-but keeps the switch and dataset. See
-[the test-host runbook](./docs/test-host.md) for the guest network and toolchain
-setup.
+`create` prepares the ZFS-backed cloud-init `vm-bhyve` guest, the private NAT
+switch and the `pf` NAT rules; `e2e` waits for SSH, installs the toolchain,
+clones the repository and runs the suite; `stop`/`start` preserve the guest;
+`destroy` waits for shutdown and removes the guest but keeps the switch and
+dataset. See [the test-host runbook](./docs/test-host.md) for the guest network,
+keys and troubleshooting.
 
 The operator prepares the isolated host by following
 [the test-host runbook](./docs/test-host.md): create and retain a rollback boot
