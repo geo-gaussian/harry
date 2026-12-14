@@ -42,7 +42,7 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 
 	datasetRoot := h.dataset + "/quickstart"
 	dataDir := filepath.Join(t.TempDir(), "state")
-	interfaceName := fmt.Sprintf("lo%d", os.Getpid())
+	interfaceName := loopbackName(0)
 	subnet := fmt.Sprintf("10.99.%d.0/24", os.Getpid()%250+1)
 	gateway, jailAddress := quickstartAddresses(t, subnet)
 	configPath := writeQuickstartConfig(t, h, datasetRoot, dataDir, interfaceName, subnet)

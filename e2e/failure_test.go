@@ -454,7 +454,7 @@ func newFailureEnvironment(t *testing.T, ctx context.Context, h *harness, index 
 		h:             h,
 		datasetRoot:   fmt.Sprintf("%s/failure-%d", h.dataset, index),
 		dataDir:       filepath.Join(t.TempDir(), "state"),
-		interfaceName: fmt.Sprintf("lo%d%d", os.Getpid(), index),
+		interfaceName: loopbackName(100 + index),
 		subnet:        fmt.Sprintf("10.97.%d.0/24", index+1),
 	}
 	env.gateway, env.jailAddress = quickstartAddresses(t, env.subnet)
