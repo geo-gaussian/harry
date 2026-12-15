@@ -521,20 +521,16 @@ $hp --config "$cfg" run -d --name reboot-demo freebsd:14.5-RELEASE /bin/sh -c 's
 shutdown -r now
 ```
 
-After the host comes back and SSH works, confirm reconciliation before
-reattaching the file-backed pool:
+After the host comes back and SSH works, reattach the file-backed pool first.
+The `md(4)`-backed `hp-test` pool does not attach at boot, and reconciliation
+of an entry-point jail reads its exit status from the dataset, so `ps -a`
+fails while the dataset is absent:
 
 ```sh
 ifconfig lo1
-$hp --config "$cfg" ps -a
-```
-
-The `md(4)`-backed `hp-test` pool does not attach at boot. Reattach it before
-removing the jail so the clone is destroyed too:
-
-```sh
 mdconfig -a -t vnode -f /tmp/harry-potter-test.img
 zpool import hp-test
+$hp --config "$cfg" ps -a
 $hp --config "$cfg" rm reboot-demo
 ```
 

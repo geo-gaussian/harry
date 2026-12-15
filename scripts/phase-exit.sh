@@ -812,6 +812,14 @@ resume_cycle() {
 
   run_ok /sbin/ifconfig "$lo_if"
   require_output "inet "
+
+  if ! /sbin/zpool list -H -o name "$pool" >/dev/null 2>&1; then
+    [ -f /tmp/harry-potter-test.img ] ||
+      die "pool $pool is absent and /tmp/harry-potter-test.img is missing; cannot reattach"
+    run_ok /sbin/mdconfig -a -t vnode -f /tmp/harry-potter-test.img
+    run_ok /sbin/zpool import "$pool"
+  fi
+
   run_ok "$cli" --config "$config" ps -a
   reboot_row=$(printf '%s\n' "$last_output" | awk '$2 == "reboot-demo" { print; exit }')
   case "$reboot_row" in
@@ -821,13 +829,6 @@ resume_cycle() {
   case "$reboot_row" in
     *running*) die "reboot-demo was still reported running after reboot" ;;
   esac
-
-  if ! /sbin/zpool list -H -o name "$pool" >/dev/null 2>&1; then
-    [ -f /tmp/harry-potter-test.img ] ||
-      die "pool $pool is absent and /tmp/harry-potter-test.img is missing; cannot reattach"
-    run_ok /sbin/mdconfig -a -t vnode -f /tmp/harry-potter-test.img
-    run_ok /sbin/zpool import "$pool"
-  fi
   run_ok "$cli" --config "$config" rm reboot-demo
   expect_missing_dataset "$dataset/jails/$reboot_id"
   run_ok "$cli" --config "$config" rmi freebsd:14.5-RELEASE
