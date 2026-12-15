@@ -940,7 +940,7 @@ remove_test_pf_config() {
         die "SSH was not confirmed; inspect the console before continuing"
     fi
     run_ok /usr/sbin/service sshd status
-    execute /usr/sbin/sockstat -4 -l
+    execute /usr/bin/sockstat -4 -l
     printf '%s\n' "$last_output" | grep -Eq ':22[[:space:]]' ||
       die "sshd is not listening on port 22 after pf reload"
   else
