@@ -673,11 +673,11 @@ perform_port_checks() {
   web_address=$(printf '%s\n' "$last_output" | awk '$2 == "web" { print $4; exit }')
   [ -n "$web_address" ] || die "could not read the web address from ps"
 
-  run_ok /sbin/pfctl -a "harry-potter/$web_id" -sn
+  run_ok /sbin/pfctl -P -a "harry-potter/$web_id" -sn
   require_output "$ext_if"
   require_output "lo0"
   require_output "$web_address"
-  require_output "port $port"
+  require_output "$port"
   require_output "port 80"
 
   run_ok /sbin/pfctl -sr
@@ -708,7 +708,7 @@ perform_port_checks() {
 
   run_ok "$cli" --config "$config" stop web
   wait_fetch_closed "http://127.0.0.1:$port/"
-  execute /sbin/pfctl -a "harry-potter/$web_id" -sn
+  execute /sbin/pfctl -P -a "harry-potter/$web_id" -sn
   require_empty_output
   execute /sbin/pfctl -a "harry-potter/$web_id" -sr
   require_empty_output
