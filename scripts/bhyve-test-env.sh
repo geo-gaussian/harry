@@ -73,6 +73,10 @@ die() {
   exit 1
 }
 
+case "$vm_ssh_timeout" in
+  '' | *[!0-9]* | 0) die "HP_VM_SSH_TIMEOUT must be a positive integer" ;;
+esac
+
 require_freebsd() {
   [ "$(uname -s)" = FreeBSD ] || die "this script runs only on FreeBSD"
 }
@@ -143,16 +147,29 @@ ssh_guest() {
     "root@$vm_guest" "$@"
 }
 
+ssh_probe() {
+  timeout 6 ssh -o BatchMode=yes -o ConnectTimeout=3 -o StrictHostKeyChecking=no \
+    -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
+    "root@$vm_guest" true
+}
+
 wait_ssh() {
-  elapsed=0
-  while [ "$elapsed" -lt "$vm_ssh_timeout" ]; do
-    if ssh_guest true >/dev/null 2>&1; then
+  printf 'waiting for root SSH on %s (up to %ss)...\n' "$vm_guest" "$vm_ssh_timeout"
+  start=$(date +%s)
+  deadline=$((start + vm_ssh_timeout))
+  last_report=$start
+  while :; do
+    if ssh_probe >/dev/null 2>&1; then
       return 0
     fi
+    now=$(date +%s)
+    [ "$now" -lt "$deadline" ] || return 1
+    if [ $((now - last_report)) -ge 30 ]; then
+      printf 'still waiting for root SSH on %s...\n' "$vm_guest"
+      last_report=$now
+    fi
     sleep 2
-    elapsed=$((elapsed + 2))
   done
-  return 1
 }
 
 stop_vm() {
@@ -259,6 +276,11 @@ create() {
     printf '  - resolvconf -u\n'
     printf '  - sysrc defaultrouter=%s\n' "$vm_gateway"
     printf '  - service routing restart\n'
+    printf '  - install -d -m 700 /root/.ssh\n'
+    printf '  - install -m 600 /home/freebsd/.ssh/authorized_keys /root/.ssh/authorized_keys\n'
+    printf "  - 'sed -i \"\" \"s/^#*PermitRootLogin.*/PermitRootLogin prohibit-password/\" /etc/ssh/sshd_config'\n"
+    printf '  - sysrc sshd_enable=YES\n'
+    printf '  - service sshd restart\n'
   } >"$user_data"
 
   if ! vm_exists; then
@@ -275,7 +297,8 @@ create() {
   if wait_ssh; then
     printf 'SSH is ready: root@%s\n' "$vm_guest"
   else
-    printf 'SSH is not ready; attach with %s console and check /var/log/nuageinit.log\n' "$0" >&2
+    printf 'SSH is not ready after %ss; attach with %s console and check /var/log/nuageinit.log\n' \
+      "$vm_ssh_timeout" "$0" >&2
     return 1
   fi
 }
@@ -303,7 +326,7 @@ status() {
   vm switch info "$vm_switch"
   pfctl -sn
   ifconfig "vm-$vm_switch"
-  if ssh_guest true 2>/dev/null; then
+  if ssh_probe 2>/dev/null; then
     printf 'SSH:        ready (root@%s)\n' "$vm_guest"
   else
     printf 'SSH:        not ready (root@%s)\n' "$vm_guest"
