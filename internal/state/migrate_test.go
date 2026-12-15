@@ -1,0 +1,503 @@
+package state
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/geo-gaussian/harry-potter/internal/encode"
+	"github.com/geo-gaussian/harry-potter/internal/jail"
+)
+
+const migrationIdentity = "freebsd:14.5-RELEASE@sha256:abc123"
+
+type identityEncoder func(string) (string, error)
+
+func migrationTargetVersion() int { return encode.Version + 1 }
+
+func migrationVersionTwoEncoder(string) (string, error) { return "version-two", nil }
+
+type migrationDatasets struct {
+	properties map[string]map[string]string
+	renames    []string
+	sets       []string
+	existsErr  error
+	getErr     error
+	renameErr  error
+	setErr     error
+}
+
+func newMigrationDatasets() *migrationDatasets {
+	return &migrationDatasets{properties: make(map[string]map[string]string)}
+}
+
+func (d *migrationDatasets) seed(dataset, identity, version string) {
+	properties := map[string]string{}
+	if identity != "" {
+		properties[imageIdentityProperty] = identity
+	}
+	if version != "" {
+		properties[imageEncodingProperty] = version
+	}
+	d.properties[dataset] = properties
+}
+
+func (d *migrationDatasets) Exists(_ context.Context, name string) (bool, error) {
+	if d.existsErr != nil {
+		return false, d.existsErr
+	}
+	_, ok := d.properties[name]
+	return ok, nil
+}
+
+func (d *migrationDatasets) Rename(_ context.Context, from, to string) error {
+	d.renames = append(d.renames, from+" -> "+to)
+	if d.renameErr != nil {
+		return d.renameErr
+	}
+	if properties, ok := d.properties[from]; ok {
+		delete(d.properties, from)
+		d.properties[to] = properties
+	}
+	return nil
+}
+
+func (d *migrationDatasets) GetProperty(_ context.Context, dataset, key string) (string, error) {
+	if d.getErr != nil {
+		return "", d.getErr
+	}
+	return d.properties[dataset][key], nil
+}
+
+func (d *migrationDatasets) SetProperty(_ context.Context, dataset, key, value string) error {
+	d.sets = append(d.sets, dataset+" "+key+"="+value)
+	if d.setErr != nil {
+		return d.setErr
+	}
+	if d.properties[dataset] == nil {
+		d.properties[dataset] = map[string]string{}
+	}
+	d.properties[dataset][key] = value
+	return nil
+}
+
+type failingMigrationStore struct {
+	Store
+	loadErr   error
+	saveErr   error
+	appendErr error
+}
+
+func (f *failingMigrationStore) LoadImages(ctx context.Context) (ImagesFile, error) {
+	if f.loadErr != nil {
+		return ImagesFile{}, f.loadErr
+	}
+	return f.Store.LoadImages(ctx)
+}
+
+func (f *failingMigrationStore) SaveImages(ctx context.Context, file ImagesFile) error {
+	if f.saveErr != nil {
+		return f.saveErr
+	}
+	return f.Store.SaveImages(ctx, file)
+}
+
+func (f *failingMigrationStore) AppendEvent(ctx context.Context, event Event) error {
+	if f.appendErr != nil {
+		return f.appendErr
+	}
+	return f.Store.AppendEvent(ctx, event)
+}
+
+func migrationDatasetsPaths(t *testing.T) (oldDataset, newDataset string) {
+	t.Helper()
+	component, err := encode.Encode(migrationIdentity)
+	if err != nil {
+		t.Fatalf("encoding %q: %v", migrationIdentity, err)
+	}
+	return "zroot/azkaban/potions/" + component, "zroot/azkaban/potions/version-two"
+}
+
+func saveMigrationImages(t *testing.T, store Store, records ...jail.Image) {
+	t.Helper()
+	if err := store.SaveImages(context.Background(), ImagesFile{Images: records}); err != nil {
+		t.Fatalf("saving images: %v", err)
+	}
+}
+
+func oldMigrationImage(dataset string) jail.Image {
+	return jail.Image{
+		Identity:        migrationIdentity,
+		Dataset:         dataset,
+		Snapshot:        "base",
+		EncodingVersion: 1,
+	}
+}
+
+func readMigrationEvents(t *testing.T, dir string) []Event {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(dir, EventsName))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		t.Fatalf("reading events: %v", err)
+	}
+	events := make([]Event, 0)
+	for _, line := range strings.Split(strings.TrimSpace(string(data)), "\n") {
+		if line == "" {
+			continue
+		}
+		var event Event
+		if err := json.Unmarshal([]byte(line), &event); err != nil {
+			t.Fatalf("decoding event %q: %v", line, err)
+		}
+		events = append(events, event)
+	}
+	return events
+}
+
+func TestMigrateImagesRenamesAnOlderDataset(t *testing.T) {
+	oldDataset, newDataset := migrationDatasetsPaths(t)
+	store := New(t.TempDir())
+	saveMigrationImages(t, store, oldMigrationImage(oldDataset))
+	datasets := newMigrationDatasets()
+	datasets.seed(oldDataset, migrationIdentity, "1")
+
+	if err := MigrateImages(context.Background(), store, datasets, migrationTargetVersion(), migrationVersionTwoEncoder); err != nil {
+		t.Fatalf("MigrateImages error: %v", err)
+	}
+
+	file, err := store.LoadImages(context.Background())
+	if err != nil {
+		t.Fatalf("loading images: %v", err)
+	}
+	if len(file.Images) != 1 {
+		t.Fatalf("images = %+v", file.Images)
+	}
+	record := file.Images[0]
+	if record.Dataset != newDataset || record.EncodingVersion != migrationTargetVersion() {
+		t.Errorf("record = %+v, want dataset %s version %d", record, newDataset, migrationTargetVersion())
+	}
+	if record.Snapshot != "base" || record.Identity != migrationIdentity {
+		t.Errorf("record changed identity or snapshot: %+v", record)
+	}
+
+	if len(datasets.renames) != 1 || datasets.renames[0] != oldDataset+" -> "+newDataset {
+		t.Errorf("renames = %v", datasets.renames)
+	}
+	if _, ok := datasets.properties[oldDataset]; ok {
+		t.Errorf("old dataset %s still present", oldDataset)
+	}
+	if got := datasets.properties[newDataset]; got[imageIdentityProperty] != migrationIdentity ||
+		got[imageEncodingProperty] != "2" {
+		t.Errorf("new dataset properties = %+v", got)
+	}
+	if len(datasets.sets) != 1 || datasets.sets[0] != newDataset+" "+imageEncodingProperty+"=2" {
+		t.Errorf("set calls = %v", datasets.sets)
+	}
+
+	events := readMigrationEvents(t, store.dir)
+	if len(events) != 1 {
+		t.Fatalf("events = %+v, want one migration event", events)
+	}
+	event := events[0]
+	if event.Action != "encoding.migrate" || event.Subject != migrationIdentity || event.Outcome != OutcomeSuccess {
+		t.Errorf("event = %+v", event)
+	}
+	if event.Detail["from_dataset"] != oldDataset || event.Detail["to_dataset"] != newDataset ||
+		event.Detail["from_version"] != float64(1) || event.Detail["to_version"] != float64(2) {
+		t.Errorf("event detail = %+v", event.Detail)
+	}
+}
+
+func TestMigrateImagesIsIdempotentAfterMigration(t *testing.T) {
+	oldDataset, newDataset := migrationDatasetsPaths(t)
+	store := New(t.TempDir())
+	saveMigrationImages(t, store, oldMigrationImage(oldDataset))
+	datasets := newMigrationDatasets()
+	datasets.seed(oldDataset, migrationIdentity, "1")
+
+	for attempt := 1; attempt <= 2; attempt++ {
+		if err := MigrateImages(context.Background(), store, datasets, migrationTargetVersion(), migrationVersionTwoEncoder); err != nil {
+			t.Fatalf("attempt %d: MigrateImages error: %v", attempt, err)
+		}
+	}
+
+	if len(datasets.renames) != 1 || len(datasets.sets) != 1 {
+		t.Errorf("renames = %v, sets = %v, want one each", datasets.renames, datasets.sets)
+	}
+	if events := readMigrationEvents(t, store.dir); len(events) != 1 {
+		t.Errorf("events = %+v, want one", events)
+	}
+	file, err := store.LoadImages(context.Background())
+	if err != nil {
+		t.Fatalf("loading images: %v", err)
+	}
+	if file.Images[0].Dataset != newDataset || file.Images[0].EncodingVersion != migrationTargetVersion() {
+		t.Errorf("record = %+v", file.Images[0])
+	}
+}
+
+func TestMigrateImagesRecoversAfterRenameBeforeProperty(t *testing.T) {
+	oldDataset, newDataset := migrationDatasetsPaths(t)
+	store := New(t.TempDir())
+	saveMigrationImages(t, store, oldMigrationImage(oldDataset))
+	datasets := newMigrationDatasets()
+	datasets.seed(newDataset, migrationIdentity, "1")
+
+	if err := MigrateImages(context.Background(), store, datasets, migrationTargetVersion(), migrationVersionTwoEncoder); err != nil {
+		t.Fatalf("MigrateImages error: %v", err)
+	}
+
+	if len(datasets.renames) != 0 {
+		t.Errorf("renames = %v, want none", datasets.renames)
+	}
+	if len(datasets.sets) != 1 || datasets.sets[0] != newDataset+" "+imageEncodingProperty+"=2" {
+		t.Errorf("set calls = %v", datasets.sets)
+	}
+	if got := datasets.properties[newDataset][imageEncodingProperty]; got != "2" {
+		t.Errorf("encoding property = %q, want 2", got)
+	}
+	file, err := store.LoadImages(context.Background())
+	if err != nil {
+		t.Fatalf("loading images: %v", err)
+	}
+	if file.Images[0].Dataset != newDataset || file.Images[0].EncodingVersion != migrationTargetVersion() {
+		t.Errorf("record = %+v", file.Images[0])
+	}
+	if events := readMigrationEvents(t, store.dir); len(events) != 1 || events[0].Action != "encoding.migrate" {
+		t.Errorf("events = %+v", events)
+	}
+}
+
+func TestMigrateImagesRecoversAfterPropertyBeforeRecord(t *testing.T) {
+	oldDataset, newDataset := migrationDatasetsPaths(t)
+	store := New(t.TempDir())
+	saveMigrationImages(t, store, oldMigrationImage(oldDataset))
+	datasets := newMigrationDatasets()
+	datasets.seed(newDataset, migrationIdentity, "2")
+
+	if err := MigrateImages(context.Background(), store, datasets, migrationTargetVersion(), migrationVersionTwoEncoder); err != nil {
+		t.Fatalf("MigrateImages error: %v", err)
+	}
+
+	if len(datasets.renames) != 0 {
+		t.Errorf("renames = %v, want none", datasets.renames)
+	}
+	if len(datasets.sets) != 1 || datasets.sets[0] != newDataset+" "+imageEncodingProperty+"=2" {
+		t.Errorf("set calls = %v", datasets.sets)
+	}
+	file, err := store.LoadImages(context.Background())
+	if err != nil {
+		t.Fatalf("loading images: %v", err)
+	}
+	if file.Images[0].Dataset != newDataset || file.Images[0].EncodingVersion != migrationTargetVersion() {
+		t.Errorf("record = %+v", file.Images[0])
+	}
+	if events := readMigrationEvents(t, store.dir); len(events) != 1 || events[0].Action != "encoding.migrate" {
+		t.Errorf("events = %+v", events)
+	}
+}
+
+func TestMigrateImagesLeavesMigratedRecordAlone(t *testing.T) {
+	_, newDataset := migrationDatasetsPaths(t)
+	record := oldMigrationImage(newDataset)
+	record.EncodingVersion = migrationTargetVersion()
+	store := New(t.TempDir())
+	saveMigrationImages(t, store, record)
+	datasets := newMigrationDatasets()
+	datasets.seed(newDataset, migrationIdentity, "2")
+
+	if err := MigrateImages(context.Background(), store, datasets, migrationTargetVersion(), migrationVersionTwoEncoder); err != nil {
+		t.Fatalf("MigrateImages error: %v", err)
+	}
+	if len(datasets.renames) != 0 || len(datasets.sets) != 0 {
+		t.Errorf("renames = %v, sets = %v, want none", datasets.renames, datasets.sets)
+	}
+	if events := readMigrationEvents(t, store.dir); len(events) != 0 {
+		t.Errorf("events = %+v, want none", events)
+	}
+}
+
+func TestMigrateImagesRefusesANewerEncodingVersion(t *testing.T) {
+	oldDataset, _ := migrationDatasetsPaths(t)
+	record := oldMigrationImage(oldDataset)
+	record.EncodingVersion = encode.Version + 1
+	store := New(t.TempDir())
+	saveMigrationImages(t, store, record)
+	datasets := newMigrationDatasets()
+	datasets.seed(oldDataset, migrationIdentity, "2")
+
+	err := MigrateImages(context.Background(), store, datasets, encode.Version, encode.Encode)
+	if err == nil {
+		t.Fatal("MigrateImages error = nil, want refusal")
+	}
+	if !errors.Is(err, ErrEncodingVersion) {
+		t.Errorf("error = %v, want ErrEncodingVersion", err)
+	}
+	if !strings.Contains(err.Error(), "newer than this binary") {
+		t.Errorf("error = %v, want a newer-version refusal", err)
+	}
+	if len(datasets.renames) != 0 || len(datasets.sets) != 0 {
+		t.Errorf("renames = %v, sets = %v, want none", datasets.renames, datasets.sets)
+	}
+	if _, ok := datasets.properties[oldDataset]; !ok {
+		t.Errorf("dataset %s was touched", oldDataset)
+	}
+	file, loadErr := store.LoadImages(context.Background())
+	if loadErr != nil {
+		t.Fatalf("loading images: %v", loadErr)
+	}
+	if file.Images[0].Dataset != oldDataset || file.Images[0].EncodingVersion != encode.Version+1 {
+		t.Errorf("record changed: %+v", file.Images[0])
+	}
+	if events := readMigrationEvents(t, store.dir); len(events) != 0 {
+		t.Errorf("events = %+v, want none", events)
+	}
+}
+
+func TestMigrateImagesRefusesATargetWithDifferentIdentity(t *testing.T) {
+	oldDataset, newDataset := migrationDatasetsPaths(t)
+	store := New(t.TempDir())
+	saveMigrationImages(t, store, oldMigrationImage(oldDataset))
+	datasets := newMigrationDatasets()
+	datasets.seed(oldDataset, migrationIdentity, "1")
+	datasets.seed(newDataset, "other:1@sha256:zzz", "2")
+
+	err := MigrateImages(context.Background(), store, datasets, migrationTargetVersion(), migrationVersionTwoEncoder)
+	if err == nil {
+		t.Fatal("MigrateImages error = nil, want refusal")
+	}
+	if !strings.Contains(err.Error(), "already exists with identity") {
+		t.Errorf("error = %v, want a conflicting-identity refusal", err)
+	}
+	if len(datasets.renames) != 0 || len(datasets.sets) != 0 {
+		t.Errorf("renames = %v, sets = %v, want none", datasets.renames, datasets.sets)
+	}
+	if datasets.properties[oldDataset][imageIdentityProperty] != migrationIdentity {
+		t.Errorf("old dataset changed: %+v", datasets.properties[oldDataset])
+	}
+	if datasets.properties[newDataset][imageIdentityProperty] != "other:1@sha256:zzz" {
+		t.Errorf("new dataset changed: %+v", datasets.properties[newDataset])
+	}
+	file, loadErr := store.LoadImages(context.Background())
+	if loadErr != nil {
+		t.Fatalf("loading images: %v", loadErr)
+	}
+	if file.Images[0].Dataset != oldDataset || file.Images[0].EncodingVersion != 1 {
+		t.Errorf("record changed: %+v", file.Images[0])
+	}
+	if events := readMigrationEvents(t, store.dir); len(events) != 0 {
+		t.Errorf("events = %+v, want none", events)
+	}
+}
+
+func TestMigrateImagesReportsFailures(t *testing.T) {
+	boom := errors.New("boom")
+	cases := []struct {
+		name     string
+		arrange  func(t *testing.T, store *FileStore, datasets *migrationDatasets) (Store, identityEncoder)
+		contains string
+	}{
+		{
+			name: "load images",
+			arrange: func(_ *testing.T, store *FileStore, _ *migrationDatasets) (Store, identityEncoder) {
+				return &failingMigrationStore{Store: store, loadErr: boom}, migrationVersionTwoEncoder
+			},
+			contains: "loading images for migration",
+		},
+		{
+			name: "missing dataset",
+			arrange: func(t *testing.T, store *FileStore, _ *migrationDatasets) (Store, identityEncoder) {
+				oldDataset, _ := migrationDatasetsPaths(t)
+				record := oldMigrationImage(oldDataset)
+				record.Dataset = ""
+				saveMigrationImages(t, store, record)
+				return store, migrationVersionTwoEncoder
+			},
+			contains: "no dataset to migrate",
+		},
+		{
+			name: "encode identity",
+			arrange: func(_ *testing.T, store *FileStore, _ *migrationDatasets) (Store, identityEncoder) {
+				return store, func(string) (string, error) { return "", boom }
+			},
+			contains: "encoding identity at version",
+		},
+		{
+			name: "check target dataset",
+			arrange: func(_ *testing.T, store *FileStore, datasets *migrationDatasets) (Store, identityEncoder) {
+				datasets.existsErr = boom
+				return store, migrationVersionTwoEncoder
+			},
+			contains: "checking",
+		},
+		{
+			name: "read target identity",
+			arrange: func(_ *testing.T, store *FileStore, datasets *migrationDatasets) (Store, identityEncoder) {
+				_, newDataset := migrationDatasetsPaths(t)
+				datasets.seed(newDataset, migrationIdentity, "1")
+				datasets.getErr = boom
+				return store, migrationVersionTwoEncoder
+			},
+			contains: "reading the identity",
+		},
+		{
+			name: "rename dataset",
+			arrange: func(_ *testing.T, store *FileStore, datasets *migrationDatasets) (Store, identityEncoder) {
+				datasets.renameErr = boom
+				return store, migrationVersionTwoEncoder
+			},
+			contains: "renaming",
+		},
+		{
+			name: "set encoding property",
+			arrange: func(_ *testing.T, store *FileStore, datasets *migrationDatasets) (Store, identityEncoder) {
+				datasets.setErr = boom
+				return store, migrationVersionTwoEncoder
+			},
+			contains: "recording encoding version",
+		},
+		{
+			name: "save images",
+			arrange: func(_ *testing.T, store *FileStore, _ *migrationDatasets) (Store, identityEncoder) {
+				return &failingMigrationStore{Store: store, saveErr: boom}, migrationVersionTwoEncoder
+			},
+			contains: "saving migrated image",
+		},
+		{
+			name: "append event",
+			arrange: func(_ *testing.T, store *FileStore, _ *migrationDatasets) (Store, identityEncoder) {
+				return &failingMigrationStore{Store: store, appendErr: boom}, migrationVersionTwoEncoder
+			},
+			contains: "recording migration",
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			oldDataset, _ := migrationDatasetsPaths(t)
+			store := New(t.TempDir())
+			saveMigrationImages(t, store, oldMigrationImage(oldDataset))
+			datasets := newMigrationDatasets()
+			datasets.seed(oldDataset, migrationIdentity, "1")
+			wrapped, encoder := testCase.arrange(t, store, datasets)
+
+			err := MigrateImages(context.Background(), wrapped, datasets, migrationTargetVersion(), encoder)
+			if err == nil {
+				t.Fatal("MigrateImages error = nil, want failure")
+			}
+			if !strings.Contains(err.Error(), testCase.contains) {
+				t.Errorf("error = %v, want it to contain %q", err, testCase.contains)
+			}
+			if !errors.Is(err, boom) && testCase.name != "missing dataset" {
+				t.Errorf("error = %v, want it to wrap boom", err)
+			}
+		})
+	}
+}

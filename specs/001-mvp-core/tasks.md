@@ -389,7 +389,7 @@ back, and confirm `hp ps -a` never reports it as running.
 - [x] T082 [P] [US8] Add crash-recovery tests for `creating`, `partial` and
       `error` records in `internal/lifecycle/reconcile_test.go` and the E2E
       (#29)
-- [ ] T083 [P] [US8] Add encoding-migration crash-point tests in
+- [x] T083 [P] [US8] Add encoding-migration crash-point tests in
       `internal/state/migrate_test.go` (SC-010) (#18, #20)
 
 ### 🔁 Implementation for User Story 8
@@ -397,16 +397,18 @@ back, and confirm `hp ps -a` never reports it as running.
 - [x] T084 [US8] Implement partial-record detection and correction events in
       `internal/lifecycle/reconcile.go`, citing the State Machine in
       `data-model.md` (#29)
-- [ ] T085 [US8] Implement the encoding-version rename migration in
+- [x] T085 [US8] Implement the encoding-version rename migration in
       `internal/state/migrate.go`, following `contracts/encoding.md` (#18, #20)
 - [x] T086 [US8] Implement the jail-removed-outside-the-CLI correction in
       `internal/lifecycle/reconcile.go` (#20)
 
-**Progress**: T081, T082, T084 and T086 are complete; reconciliation runs from
-`hp ps`, `hp run` and `hp pull`, corrects creating/partial/error records and
-prunes allocations with no owning jail. The E2E covers a crash after clone, a
-crash after jail start and orphaned allocations. T083 and T085 remain for the
-encoding migration (SC-010).
+**Progress**: T081–T086 are complete; reconciliation runs from `hp ps`, `hp run`
+and `hp pull`, corrects creating/partial/error records, prunes allocations with
+no owning jail and migrates image datasets when the encoder version advances
+(SC-010). The E2E covers a crash after clone, a crash after jail start and
+orphaned allocations; `internal/state/migrate_test.go` covers the four rename
+crash points, the conflicting-identity refusal and the unknown future version
+with an injected encoder version.
 
 **Checkpoint**: SC-003 and SC-010 pass after a CLI restart and a reboot.
 
