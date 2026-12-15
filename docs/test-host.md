@@ -608,8 +608,12 @@ pfctl -nf /etc/pf.conf
 pfctl -f /etc/pf.conf
 ```
 
-If the backup is missing, remove the `harry-potter` anchor lines and the bhyve
-NAT lines from `/etc/pf.conf` by hand. From a second terminal, verify SSH still
+If the backup is missing (for example, the host had no `/etc/pf.conf` before
+the anchors were added), `scripts/phase-exit.sh clean` removes only the
+managed `harry-potter` and `10.1.10.0/24` lines and the bhyve `pass out` line;
+if nothing else remains it leaves an empty `/etc/pf.conf` and keeps
+`pf_enable` in `/etc/rc.conf` unchanged. For a manual recovery, remove those
+lines from `/etc/pf.conf` by hand. From a second terminal, verify SSH still
 works; if it fails, use the console to restore `/tmp/pf.conf.pre-cleanup`,
 reload `pf` and investigate before continuing.
 

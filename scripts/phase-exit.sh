@@ -897,18 +897,38 @@ strip_devfs_block() {
   fi
 }
 
+strip_test_pf_rules() {
+  awk '
+    /harry-potter/ { next }
+    /10\.1\.10\.0\/24/ { next }
+    /^[[:space:]]*pass[[:space:]]+out[[:space:]]+on[[:space:]]+[^[:space:]]+[[:space:]]+inet[[:space:]]+from[[:space:]]+any[[:space:]]+to[[:space:]]+any[[:space:]]+keep[[:space:]]+state[[:space:]]*$/ { next }
+    { print }
+  ' "$1"
+}
+
 remove_test_pf_config() {
   current_pf=/etc/pf.conf
   backup_pf=/etc/pf.conf.pre-harry-potter
   saved_pf=/tmp/pf.conf.pre-cleanup
-  if grep -Eq 'harry-potter' "$current_pf" 2>/dev/null; then
-    [ -f "$backup_pf" ] ||
-      die "$backup_pf is missing; remove the harry-potter and bhyve NAT lines from $current_pf manually"
+  if grep -Eq 'harry-potter|10\.1\.10\.0/24' "$current_pf" 2>/dev/null; then
     cp -p "$current_pf" "$saved_pf"
     flush_jail_anchors
     /sbin/pfctl -a harry-potter/test -F all 2>/dev/null || true
     /sbin/pfctl -a harry-potter -F all 2>/dev/null || true
-    cp -p "$backup_pf" "$current_pf"
+    if [ -f "$backup_pf" ]; then
+      cp -p "$backup_pf" "$current_pf"
+      say "restored $current_pf from $backup_pf"
+    else
+      say "$backup_pf is missing; removing managed test rules from $current_pf"
+      strip_test_pf_rules "$current_pf" >"$current_pf.harry-potter.tmp"
+      if [ -s "$current_pf.harry-potter.tmp" ]; then
+        cp "$current_pf.harry-potter.tmp" "$current_pf"
+      else
+        : >"$current_pf"
+        say "$current_pf is now empty; pf_enable in /etc/rc.conf is left unchanged"
+      fi
+      rm -f "$current_pf.harry-potter.tmp"
+    fi
     if ! /sbin/pfctl -nf "$current_pf"; then
       cp -p "$saved_pf" "$current_pf"
       die "restored $current_pf failed pfctl -nf; previous ruleset restored"
@@ -924,7 +944,7 @@ remove_test_pf_config() {
     printf '%s\n' "$last_output" | grep -Eq ':22[[:space:]]' ||
       die "sshd is not listening on port 22 after pf reload"
   else
-    say "no harry-potter rules in $current_pf; nothing to restore"
+    say "no harry-potter or test rules in $current_pf; nothing to restore"
     rm -f "$backup_pf" "$saved_pf"
   fi
 }
