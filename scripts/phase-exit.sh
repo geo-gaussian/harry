@@ -3,15 +3,18 @@
 # Run and clean up a Phase 1 exit hardware cycle on the dedicated test host.
 #
 # Usage:
+#   scripts/phase-exit.sh prepare
 #   scripts/phase-exit.sh run
 #   scripts/phase-exit.sh resume
 #   scripts/phase-exit.sh clean [-y]
 #
-# `run` preflights the test host, builds the CLI, adds the devfs block if
-# needed, resets any partial previous run, runs the host checker and performs
-# the pre-reboot hardware flow. `resume` runs after the reboot, verifies
-# reconciliation and cleans the test resources. `clean` restores the host to a
-# clean FreeBSD 14.5 state with no harry-potter artefacts.
+# `prepare` recreates the Phase 1 operator-owned prerequisites on a clean host:
+# the test configuration, the harry-potter pf anchors with a backup, and the
+# devfs ruleset. `run` preflights the test host, builds the CLI, resets any
+# partial previous run, runs the host checker and performs the pre-reboot
+# hardware flow. `resume` runs after the reboot, verifies reconciliation and
+# cleans the test resources. `clean` restores the host to a clean FreeBSD 14.5
+# state with no harry-potter artefacts.
 #
 # Environment:
 #   HP_EXIT_CONFIG          test configuration (default /root/.harry-potter/test-host.yaml)
@@ -34,7 +37,7 @@ yes=${HP_EXIT_YES:-0}
 
 usage() {
   cat >&2 <<'EOF'
-usage: scripts/phase-exit.sh run|resume|clean [-y]
+usage: scripts/phase-exit.sh prepare|run|resume|clean [-y]
 EOF
   exit 2
 }
@@ -42,7 +45,7 @@ EOF
 action=
 while [ "$#" -gt 0 ]; do
   case "$1" in
-    run | resume | clean)
+    prepare | run | resume | clean)
       [ -z "$action" ] || usage
       action=$1
       ;;
@@ -118,6 +121,20 @@ setup_clean_log() {
     fi
   fi
   setup_new_run
+}
+
+setup_prepare_log() {
+  mkdir -p "$artefacts"
+  stamp=$(date -u +%Y%m%dT%H%M%SZ)
+  run_dir="$artefacts/prepare-$stamp"
+  suffix=1
+  while [ -e "$run_dir" ]; do
+    run_dir="$artefacts/prepare-$stamp-$suffix"
+    suffix=$((suffix + 1))
+  done
+  mkdir -p "$run_dir"
+  log_file="$run_dir/phase-exit.log"
+  : >"$log_file"
 }
 
 write_meta() {
@@ -949,23 +966,97 @@ remove_test_pf_config() {
   fi
 }
 
+prepare_pf_anchors() {
+  pf_conf=/etc/pf.conf
+  backup=/etc/pf.conf.pre-harry-potter
+  tmp="$pf_conf.harry-potter.tmp"
+  has_rdr=0
+  has_filter=0
+  if [ -f "$pf_conf" ]; then
+    grep -Fq 'rdr-anchor "harry-potter/*"' "$pf_conf" && has_rdr=1
+    grep -Fq 'anchor "harry-potter/*"' "$pf_conf" && has_filter=1
+  fi
+  if [ "$has_rdr" -eq 1 ] && [ "$has_filter" -eq 1 ]; then
+    say "$pf_conf already contains the harry-potter anchors"
+  else
+    if [ -f "$pf_conf" ]; then
+      other=$(sed -e 's/#.*$//' "$pf_conf" |
+        awk 'NF && $0 != "rdr-anchor \"harry-potter/*\"" && $0 != "anchor \"harry-potter/*\"" { print }')
+      if [ -n "$other" ]; then
+        die "$pf_conf contains other active rules; add the rdr-anchor and anchor lines manually"
+      fi
+    fi
+    if [ ! -f "$backup" ]; then
+      if [ -f "$pf_conf" ]; then
+        cp -p "$pf_conf" "$backup"
+      else
+        : >"$backup"
+      fi
+    fi
+    {
+      printf 'rdr-anchor "harry-potter/*"\n'
+      printf 'anchor "harry-potter/*"\n'
+      if [ -f "$pf_conf" ]; then
+        awk 'NF && $0 !~ /^[[:space:]]*#/ { next } { print }' "$pf_conf"
+      fi
+    } >"$tmp"
+    if ! /sbin/pfctl -nf "$tmp"; then
+      rm -f "$tmp"
+      die "candidate $tmp failed pfctl -nf"
+    fi
+    cat "$tmp" >"$pf_conf"
+    rm -f "$tmp"
+    say "added harry-potter anchors to $pf_conf (backup $backup)"
+  fi
+  if ! /sbin/pfctl -nf "$pf_conf"; then
+    die "$pf_conf failed pfctl -nf"
+  fi
+  run_ok /sbin/pfctl -f "$pf_conf"
+  run_ok /sbin/pfctl -sA
+  require_output "harry-potter"
+  run_ok /sbin/pfctl -sn
+  require_output 'rdr-anchor "harry-potter/*"'
+  run_ok /sbin/pfctl -sr
+  require_output 'anchor "harry-potter/*"'
+  run_ok /usr/sbin/service sshd status
+  execute /usr/bin/sockstat -4 -l
+  printf '%s\n' "$last_output" | grep -Eq ':22[[:space:]]' ||
+    die "sshd is not listening on port 22 after pf reload"
+}
+
+prepare_cycle() {
+  require_freebsd
+  require_root
+  setup_prepare_log
+  say "== phase-exit prepare ($(date -u +%Y-%m-%dT%H:%M:%SZ)) =="
+  cd "$repo_root"
+  say "commit: $(git -C "$repo_root" rev-parse HEAD 2>/dev/null || true)"
+
+  default_if=$(/sbin/route -n get default 2>/dev/null |
+    awk '/interface:/ { print $2; exit }')
+  [ -n "$default_if" ] || die "no default route interface"
+  template="$repo_root/docs/test-host-config.yaml"
+  [ -f "$template" ] || die "test configuration template $template is missing"
+  if [ -f "$config" ]; then
+    say "test configuration $config already exists; validating"
+  else
+    mkdir -p "$(dirname "$config")"
+    sed -e "s/^[[:space:]]*external_interface:.*/  external_interface: $default_if/" \
+      "$template" >"$config"
+    chmod 600 "$config"
+    say "created $config with external_interface $default_if"
+  fi
+  load_test_config
+  require_interface_matches_default_route
+  prepare_pf_anchors
+  ensure_devfs
+  say "Phase 1 exit prerequisites prepared. Next, run: $0 run"
+  say "transcript: $log_file"
+}
+
 clean_bhyve() {
   vm_name=${HP_VM_NAME:-freebsd145}
   vm_switch=${HP_VM_SWITCH:-test}
-  if [ -x "$repo_root/scripts/bhyve-test-env.sh" ]; then
-    execute "$repo_root/scripts/bhyve-test-env.sh" destroy
-  fi
-  if command -v vm >/dev/null 2>&1; then
-    execute vm switch destroy "$vm_switch"
-    execute vm list
-    if printf '%s\n' "$last_output" | awk -v name="$vm_name" '$1 == name { found=1 } END { exit !found }'; then
-      die "guest $vm_name still exists"
-    fi
-    execute vm switch list
-    if printf '%s\n' "$last_output" | awk -v name="$vm_switch" '$1 == name { found=1 } END { exit !found }'; then
-      die "switch $vm_switch still exists"
-    fi
-  fi
   boot_pool=$(/sbin/zfs list -H -o name 2>/dev/null |
     sed -n 's#/ROOT/default$##p' | head -n 1 || true)
   [ -n "$boot_pool" ] || boot_pool=zroot
@@ -974,7 +1065,29 @@ clean_bhyve() {
   if command -v sysrc >/dev/null 2>&1; then
     current_vm_dir=$(sysrc -n vm_dir 2>/dev/null || true)
   fi
+  dataset_exists=0
   if /sbin/zfs list -H -o name "$vm_dataset" >/dev/null 2>&1; then
+    dataset_exists=1
+  fi
+  if [ "$dataset_exists" -eq 1 ] || [ -n "$current_vm_dir" ]; then
+    if [ -x "$repo_root/scripts/bhyve-test-env.sh" ]; then
+      execute "$repo_root/scripts/bhyve-test-env.sh" destroy
+    fi
+    if command -v vm >/dev/null 2>&1 && [ -n "$current_vm_dir" ]; then
+      execute vm switch destroy "$vm_switch"
+      execute vm list
+      if printf '%s\n' "$last_output" | awk -v name="$vm_name" '$1 == name { found=1 } END { exit !found }'; then
+        die "guest $vm_name still exists"
+      fi
+      execute vm switch list
+      if printf '%s\n' "$last_output" | awk -v name="$vm_switch" '$1 == name { found=1 } END { exit !found }'; then
+        die "switch $vm_switch still exists"
+      fi
+    fi
+  else
+    say "bhyve test guest configuration is already absent; skipping vm cleanup"
+  fi
+  if [ "$dataset_exists" -eq 1 ]; then
     mountpoint=$(/sbin/zfs get -H -o value mountpoint "$vm_dataset" 2>/dev/null || true)
     if [ "$mountpoint" = "/vm" ]; then
       execute /sbin/zfs destroy -r "$vm_dataset"
@@ -1094,6 +1207,9 @@ clean_cycle() {
 }
 
 case "$action" in
+  prepare)
+    prepare_cycle
+    ;;
   run)
     run_cycle
     ;;

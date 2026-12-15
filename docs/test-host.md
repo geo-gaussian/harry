@@ -359,6 +359,7 @@ resources before starting.
 The cycle is scripted with `scripts/phase-exit.sh`:
 
 ```sh
+scripts/phase-exit.sh prepare
 scripts/phase-exit.sh run
 # after it prints the reboot instruction:
 shutdown -r now
@@ -367,14 +368,22 @@ scripts/phase-exit.sh resume
 scripts/phase-exit.sh clean
 ```
 
+`prepare` recreates the Phase 1 operator-owned prerequisites on a clean host:
+`~/.harry-potter/test-host.yaml` from `docs/test-host-config.yaml` with
+`external_interface` set to the default-route NIC, the `harry-potter` `pf`
+anchors (with a `/etc/pf.conf.pre-harry-potter` backup; it refuses if
+`/etc/pf.conf` contains other active rules), and the `devfs` ruleset. It is
+idempotent and logs to its own `prepare-*` directory. Phase 2 (#177) will move
+these prerequisites into `host-setup`; they stay a separate Phase 1 step until
+that reviewed change.
+
 Set `HP_EXIT_ROLLBACK_BE=<dated rollback environment>` if the script cannot
-auto-detect it. `run` checks the repository, builds the CLI, adds the `devfs`
-block with a backup, resets any partial previous run, runs the checker, runs
-the pre-reboot flow and prompts for the second LAN host fetch. After a failure,
-fix the cause and rerun `scripts/phase-exit.sh run`; it resets the test state
-and starts over. Transcripts are written under `artefacts/phase-exit/`. The
-manual commands below document what the script performs and remain available
-for recovery.
+auto-detect it. `run` checks the repository, builds the CLI, resets any partial
+previous run, runs the checker, runs the pre-reboot flow and prompts for the
+second LAN host fetch. After a failure, fix the cause and rerun
+`scripts/phase-exit.sh run`; it resets the test state and starts over.
+Transcripts are written under `artefacts/phase-exit/`. The manual commands
+below document what the script performs and remain available for recovery.
 
 On the host, the manual procedure is:
 
