@@ -216,10 +216,11 @@ Run the operator flow once directly on the pinned 14.5 host with the real NIC:
 - record the commands and output in the phase-exit report below.
 
 The reproducible procedure and safety prerequisites are in the
-[test-host runbook](../../docs/test-host.md#-phase-exit-hardware-run). After
-recording the results, run the runbook's **Full Clean-Host Teardown** so the
-host has no harry-potter pool, configuration, anchors, `devfs` ruleset,
-loopback block or guest before the next phase exit.
+[test-host runbook](../../docs/test-host.md#-phase-exit-hardware-run), scripted
+by `scripts/phase-exit.sh run`, `resume` and `clean`. After recording the
+results, run the runbook's **Full Clean-Host Teardown** so the host has no
+harry-potter pool, configuration, anchors, `devfs` ruleset, loopback block or
+guest before the next phase exit.
 
 ## ✅ Exit Checklist
 

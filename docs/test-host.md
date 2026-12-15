@@ -351,7 +351,27 @@ production configuration. Start with no jails or images under `hp-test/azkaban`
 and no state records in `/var/db/harry-potter-test`; clean only leftover test
 resources before starting.
 
-On the host:
+The cycle is scripted with `scripts/phase-exit.sh`:
+
+```sh
+scripts/phase-exit.sh run
+# after it prints the reboot instruction:
+shutdown -r now
+# after SSH returns:
+scripts/phase-exit.sh resume
+scripts/phase-exit.sh clean
+```
+
+Set `HP_EXIT_ROLLBACK_BE=<dated rollback environment>` if the script cannot
+auto-detect it. `run` checks the repository, builds the CLI, adds the `devfs`
+block with a backup, resets any partial previous run, runs the checker, runs
+the pre-reboot flow and prompts for the second LAN host fetch. After a failure,
+fix the cause and rerun `scripts/phase-exit.sh run`; it resets the test state
+and starts over. Transcripts are written under `artefacts/phase-exit/`. The
+manual commands below document what the script performs and remain available
+for recovery.
+
+On the host, the manual procedure is:
 
 ```sh
 cd ~/harry-potter
@@ -567,6 +587,10 @@ Every phase exit starts on a clean FreeBSD `14.5-RELEASE` host with no
 harry-potter artefacts. After recording the results, remove everything the
 phase created; do not reuse the pool, test configuration, anchors, `devfs`
 ruleset, loopback block or guest in the next phase.
+
+`scripts/phase-exit.sh clean` performs this teardown after a confirmation
+prompt and records the clean-state verification. Run the manual steps below
+only for recovery or if the script fails.
 
 Keep the console session open before reloading `pf`. Save the current ruleset,
 flush the test anchors, restore the pre-harry-potter backup and verify SSH from
