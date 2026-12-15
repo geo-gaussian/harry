@@ -338,7 +338,8 @@ The checker verifies:
 - FreeBSD `14.5-RELEASE` on the kernel, running kernel and userland;
 - at least two boot environments, including the rollback environment;
 - the `hp-test` pool is file-backed and contains `hp-test/azkaban`;
-- bhyve is available (`vmm`, `bhyve` and `/dev/vmm`);
+- bhyve is available (`vmm`, `bhyve` and `hw.vmm.maxcpu` greater than zero;
+  `/dev/vmm` appears while a VM exists);
 - the `harry-potter` anchor and `rdr-anchor` are active;
 - the `harry-potter` `devfs` ruleset is defined in `/etc/devfs.rules`;
 - `sshd` is running and listening;

@@ -139,10 +139,19 @@ check_bhyve() {
 	else
 		fail "bhyve binary is missing"
 	fi
+	maxcpu=$(sysctl -n hw.vmm.maxcpu 2>/dev/null || true)
+	case "$maxcpu" in
+		'' | *[!0-9]* | 0)
+			fail "hw.vmm.maxcpu is missing or zero; check vmm support"
+			;;
+		*)
+			pass "hw.vmm.maxcpu: $maxcpu"
+			;;
+	esac
 	if [ -d /dev/vmm ]; then
-		pass "/dev/vmm is present"
+		info "/dev/vmm is present"
 	else
-		fail "/dev/vmm is missing"
+		info "/dev/vmm appears only while a VM exists"
 	fi
 	if command -v vm >/dev/null 2>&1; then
 		info "vm-bhyve is installed"

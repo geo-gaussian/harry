@@ -251,8 +251,9 @@ names are omitted here.
   rollback.
 - `scripts/check-test-host.sh` passed with 0 warnings: boot environments and
   rollback environment present, `hp-test` backed by an `md(4)` file with
-  `hp-test/azkaban`, `vmm`, `bhyve`, `/dev/vmm`, `harry-potter` and
-  `rdr-anchor` present, `devfs` ruleset defined, `sshd` listening, and the test
+  `hp-test/azkaban`, `vmm`, `bhyve` and `hw.vmm.maxcpu` greater than zero,
+  `harry-potter` and `rdr-anchor` present, `devfs` ruleset defined, `sshd`
+  listening, and the test
   configuration pointing only at `hp-test` and `/var/db/harry-potter-test`.
 
 ### 🛠️ Host setup, image and lifecycle
