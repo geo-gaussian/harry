@@ -40,8 +40,9 @@ shell to Make recipes or workflow `run:` blocks. The current helpers are
 `scripts/check-fmt.sh`, `scripts/check-yaml-ext.sh`,
 `scripts/check-docs.sh`, `scripts/check-windows.sh` and
 `scripts/coverage-gate.sh`. The isolated FreeBSD environment is managed by
-`scripts/test-env.sh`, verified by `scripts/check-test-host.sh` and scripted on
-bhyve by `scripts/bhyve-test-env.sh`, described below.
+`scripts/test-env.sh`, verified by `scripts/check-test-host.sh`, scripted on
+bhyve by `scripts/bhyve-test-env.sh` and exercised end to end on the test host
+by `scripts/phase-exit.sh`, described below.
 
 Use the smallest relevant checks during development and run the applicable
 checks before submitting changes. Race-enabled checks require a supported Go

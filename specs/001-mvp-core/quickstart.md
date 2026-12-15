@@ -149,8 +149,9 @@ curl -fsS http://127.0.0.1:8080/
 Expected: the connection succeeds within 5 seconds of `run` returning,
 `hp ps` shows `8080->80/tcp`, and `pfctl -P -a harry-potter/<id> -sn` shows
 the redirect while the main ruleset is unchanged (SC-004). The E2E quickstart
-asserts the host-local path; the external-interface path is exercised by the
-pinned hardware exit run (#43).
+asserts the host-local path; the external-interface path was exercised by the
+pinned hardware exit run and is recorded in the
+[Phase-Exit Report](#-phase-exit-report).
 
 ### 🧹 6. Stop, remove and clean up
 
@@ -213,18 +214,111 @@ Run the operator flow once directly on the pinned 14.5 host with the real NIC:
 - fetch the published port from the host itself and from a second LAN host;
 - confirm the main ruleset is unchanged and the rule sits under
   `harry-potter/<jail-id>`;
-- record the commands and output in the phase-exit report.
+- record the commands and output in the phase-exit report below.
+
+The reproducible procedure and safety prerequisites are in the
+[test-host runbook](../../docs/test-host.md#-phase-exit-hardware-run), scripted
+by `scripts/phase-exit.sh prepare`, `run`, `resume` and `clean`. After recording the
+results, run the runbook's **Full Clean-Host Teardown** so the host has no
+harry-potter pool, configuration, anchors, `devfs` ruleset, loopback block or
+guest before the next phase exit.
 
 ## ✅ Exit Checklist
 
-- [ ] `host-setup` is idempotent and refuses `14.4-RELEASE`.
-- [ ] `pull` registers an image with `@base` and a verified checksum.
-- [ ] `run -d` returns a running jail with a persisted record.
-- [ ] `entry-point` records an exit code; `run-control` boots `/etc/rc`.
-- [ ] `ps`, `ps -a` and `exec` match the host and propagate exit codes.
-- [ ] `-p` is reachable and disappears on `stop` and `rm`.
-- [ ] `stop` and `rm` leave no dataset, jail, address or rule.
-- [ ] Reconciliation survives a reboot and an out-of-band removal.
-- [ ] Coverage is 100% per non-excluded package and E2E is green.
-- [ ] The binary runs on a base FreeBSD installation with no interpreted
+- [x] `host-setup` is idempotent and refuses `14.4-RELEASE`.
+- [x] `pull` registers an image with `@base` and a verified checksum.
+- [x] `run -d` returns a running jail with a persisted record.
+- [x] `entry-point` records an exit code; `run-control` boots `/etc/rc`.
+- [x] `ps`, `ps -a` and `exec` match the host and propagate exit codes.
+- [x] `-p` is reachable and disappears on `stop` and `rm`.
+- [x] `stop` and `rm` leave no dataset, jail, address or rule.
+- [x] Reconciliation survives a reboot and an out-of-band removal.
+- [x] Coverage is 100% per non-excluded package and E2E is green.
+- [x] The binary runs on a base FreeBSD installation with no interpreted
       runtime and cross-compiles for `freebsd/amd64` and `freebsd/arm64`.
+
+## 🧾 Phase-Exit Report
+
+Recorded on 15 December 2026 on the pinned FreeBSD test host, in the clean-host
+cycle scripted by `scripts/phase-exit.sh prepare`, `run`, `resume` and `clean`.
+The transcript was recorded in #43; host-specific addresses and
+boot-environment names are omitted here.
+
+### 🖥️ Environment and checker
+
+- `freebsd-version -kru` reported `14.5-RELEASE-p5` for the kernel, running
+  kernel and userland on `amd64`; a 14.4 boot environment was retained for
+  rollback.
+- `scripts/check-test-host.sh` passed with 0 warnings: boot environments and
+  rollback environment present, `hp-test` backed by an `md(4)` file with
+  `hp-test/azkaban`, `vmm`, `bhyve` and `hw.vmm.maxcpu` greater than zero,
+  `harry-potter` and `rdr-anchor` present, `devfs` ruleset defined, `sshd`
+  listening, and the test
+  configuration pointing only at `hp-test` and `/var/db/harry-potter-test`.
+- CI cross-compiles the binary for `freebsd/arm64`; the emulated or native
+  arm64 runtime smoke is deferred to the Phase 2 exit (#178).
+
+### 🛠️ Host setup, image and lifecycle
+
+- `host-setup --dry-run` listed the missing `potions` and `jails` datasets,
+  data directory and `lo1` changes and created nothing; the first real run
+  created them; the second reported every check initialised with no changes
+  (SC-005). The pinned `14.5-RELEASE-p5` host was accepted; the
+  `14.4-RELEASE` refusal remains unit-tested with the synthetic fixture (SC-009).
+- `pull freebsd:14.5-RELEASE` printed identity
+  `freebsd:14.5-RELEASE@sha256:d16b68fe0e9e` and the dataset under
+  `hp-test/azkaban/potions/`; `@base` existed, `harry-potter:identity` held the
+  canonical digest and `harry-potter:encoding` was `1`; a repeated pull printed
+  the same output and left `images.json` unchanged.
+- `run -d --name demo` returned a 10-character identifier, `ps` showed it
+  running at `10.0.0.2`, `lo1` carried the address, and `exec demo` propagated
+  exit code `7`. A short-lived entry-point exited as `exited (3)` in `ps -a`.
+  Interactive `run -i` echoed input and exited `5`; run-control `--runtime rc`
+  booted `/etc/rc`, started `cron` (`service cron status` succeeded), and
+  stopped and removed cleanly. `rm` refused a running jail, named `stop`,
+  `exec` on a stopped jail failed, `ps -a` showed it stopped, and a second `rm`
+  reported not found. The clone, loopback address and state record were gone
+  after removal.
+
+### 🌐 Published port
+
+- `run -d --name web -p 8080:80` returned a running jail with
+  `8080->80/tcp`; `fetch http://127.0.0.1:8080/` returned `ok`, and a fetch
+  from a second host on the LAN returned `ok` within 5 seconds.
+- `pfctl -P -a harry-potter/<id> -sn` showed `rdr pass on <external NIC> ...
+  port = 8080 -> 10.0.0.2 port 80` and the `lo0` rule; `pfctl -sr` and
+  `pfctl -sn` before and after publishing were unchanged (SC-004).
+- After `stop web`, the host-local fetch was refused within 5 seconds and
+  `pfctl -sA` no longer listed the jail sub-anchor; `rm web` cleaned the
+  record.
+
+### 🔁 Reconciliation, teardown and clean host
+
+- Out-of-band `jail -r oob` was reported `stopped` by the next `hp ps -a`;
+  `hp rm oob` removed its clone and allocation.
+- After rebooting the host, `lo1` still carried the configured block. The
+  md-backed `hp-test` pool was reattached and imported; `hp ps -a` reported
+  `reboot-demo` `stopped`, never running; `hp rm reboot-demo` and `hp rmi`
+  removed the clone and image. `jails.json`, `ports.json` and `images.json`
+  were empty, no image or jail datasets or per-jail anchors remained, and other
+  host jails were untouched.
+- `scripts/phase-exit.sh clean` verified SSH after reloading `pf`, removed the
+  managed `devfs` ruleset, tore down the `hp-test` pool and `md(4)` image,
+  removed the test state, configuration, logs, managed `lo1` block and
+  installed binaries, and passed the clean-host checks. On the first run the
+  host had no pre-harry-potter `pf.conf` backup, so only the managed test rules
+  were removed, leaving an empty `/etc/pf.conf` with the pre-existing
+  `pf_enable` setting unchanged.
+- The full cycle was then repeated from that clean host with
+  `scripts/phase-exit.sh prepare`, `run`, reboot, `resume` and `clean`.
+  `prepare` recreated the test configuration, saved the empty `/etc/pf.conf` as
+  `/etc/pf.conf.pre-harry-potter` before adding the anchors, and recreated the
+  `devfs` ruleset; the final `clean` restored `/etc/pf.conf`, removed the
+  backup, skipped bhyve cleanup because the guest was absent, and verified no
+  `hp-test` pool, `md(4)` device, `lo1`, anchors, rules, test state,
+  configuration or installed binaries remained, with SSH available.
+
+The script was hardened during the run for pull progress on stderr, the
+FreeBSD base `/bin/sh` readiness probe, numeric `pfctl -P` port listings,
+missing-anchor checks via `pfctl -sA`, pool reattachment before reboot
+reconciliation, missing `pf.conf` backups and the `sockstat` path.

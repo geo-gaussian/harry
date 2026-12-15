@@ -6,8 +6,9 @@
 #   HP_TEST_CONFIG=/root/.harry-potter/test-host.yaml scripts/check-test-host.sh
 #
 # The script checks the release, boot environments, file-backed test pool,
-# bhyve, the harry-potter pf anchor, sshd and the test configuration. Console
-# access and a fresh SSH session after the pf reload remain manual checks.
+# bhyve, the harry-potter pf anchor, the harry-potter devfs ruleset, sshd and
+# the test configuration. Console access and a fresh SSH session after the pf
+# reload remain manual checks.
 
 set -eu
 
@@ -138,10 +139,19 @@ check_bhyve() {
 	else
 		fail "bhyve binary is missing"
 	fi
+	maxcpu=$(sysctl -n hw.vmm.maxcpu 2>/dev/null || true)
+	case "$maxcpu" in
+		'' | *[!0-9]* | 0)
+			fail "hw.vmm.maxcpu is missing or zero; check vmm support"
+			;;
+		*)
+			pass "hw.vmm.maxcpu: $maxcpu"
+			;;
+	esac
 	if [ -d /dev/vmm ]; then
-		pass "/dev/vmm is present"
+		info "/dev/vmm is present"
 	else
-		fail "/dev/vmm is missing"
+		info "/dev/vmm appears only while a VM exists"
 	fi
 	if command -v vm >/dev/null 2>&1; then
 		info "vm-bhyve is installed"
@@ -169,6 +179,19 @@ check_pf() {
 		pass "filter anchor harry-potter/* is present"
 	else
 		fail 'anchor "harry-potter/*" is missing from pfctl -sr'
+	fi
+}
+
+check_devfs() {
+	path=/etc/devfs.rules
+	if [ ! -f "$path" ]; then
+		fail "$path is missing; add the harry-potter devfs ruleset"
+		return
+	fi
+	if grep -Eq '^[[:space:]]*\[harry-potter=[0-9]+\][[:space:]]*$' "$path"; then
+		pass "devfs ruleset harry-potter is defined"
+	else
+		fail "devfs ruleset harry-potter is missing from $path"
 	fi
 }
 
@@ -221,6 +244,7 @@ main() {
 	check_pool
 	check_bhyve
 	check_pf
+	check_devfs
 	check_ssh
 	check_config
 

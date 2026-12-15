@@ -12,12 +12,12 @@ The repository is a Go CLI with `hp host-setup`, `hp pull`, `hp run -d`,
 `hp ps`, `hp exec`, `hp stop`, `hp rm`, `hp images`, `hp rmi` and `run -p`
 implemented and unit-tested. The Phase 1 core lifecycle, entry-point exit
 detection, run-control service boot/shutdown, interactive stdio, crash recovery,
-image hygiene and host-local port publishing are exercised by the FreeBSD 14.5
-E2E job. `--rm`, the external-interface hardware check and the pinned hardware
-exit run (#43) remain. Raw mode and
-window resizing are deferred by R-8. Most of the remaining jail, image-build,
-network, volume, system and registry surface still returns a not-implemented
-error.
+image hygiene and port publishing are exercised by the FreeBSD 14.5 E2E job and
+the pinned hardware phase-exit run recorded in the
+[Phase-Exit Report](specs/001-mvp-core/quickstart.md#-phase-exit-report).
+`--rm` remains. Raw mode and window resizing are deferred by R-8. Most of the
+remaining jail, image-build, network, volume, system and registry surface still
+returns a not-implemented error.
 
 ### 🧭 Phase 1 As Built
 
@@ -28,10 +28,10 @@ error.
 | Encoding-version migration | Implemented: reconcile renames image datasets idempotently when the encoder version advances, updates the record and appends an `encoding.migrate` event; crash-point tests inject a higher encoder version |
 | Entry-point and run-control runtime modes | Entry-point records its exit status and `ps -a` reports `exited (code)`; run-control boots `/etc/rc`, shuts services down with `/etc/rc.shutdown` and is E2E-verified | `--rm` |
 | Interactive `run -i` and `exec -i` | Implemented: standard streams are inherited, `-t` requires a terminal and the exit code is propagated | Raw mode and window resizing deferred by R-8 |
-| Port publishing and `pf` redirects | Implemented for `run -p`; per-jail `rdr` rules are loaded, listed and released on `stop`/`rm`, and disabled pf, missing anchor and syntax errors are classified; host-local reachability is E2E-verified | External-interface hardware check #43 |
+| Port publishing and `pf` redirects | Implemented for `run -p`; per-jail `rdr` rules are loaded, listed and released on `stop`/`rm`, and disabled pf, missing anchor and syntax errors are classified; host-local reachability is E2E-verified and external-interface LAN reachability is verified on the pinned hardware run | — |
 | Crash recovery and partial-create tests | Implemented: creating/partial/error records and orphaned allocations are reconciled; crash-after-clone, crash-after-start and orphan-allocation E2E pass | — |
 | Jail and ZFS adapter fixtures and error classes | `jls` and `zfs-list` fixtures replay; jail and pf error classes are classified; ZFS mount/unmount, busy retry and error context are covered | — |
-| Phase 1 exit | Hardware run pending #43 |
+| Phase 1 exit | Hardware run, clean-host teardown and exit criteria recorded in the [Phase-Exit Report](specs/001-mvp-core/quickstart.md#-phase-exit-report) |
 
 ## 🧩 Current Structure
 

@@ -95,8 +95,9 @@ is safe to re-run.
 `vmactions` FreeBSD 14.5 guest by the `capture-fixtures` workflow job and
 committed under `testdata/`; the synthetic sets remain for the conditions a real
 host cannot easily produce. `hp host-setup` is exercised by the FreeBSD 14.5
-E2E job; SC-009's 14.4 refusal is unit-tested, and the pinned hardware check
-remains #43.
+E2E job; SC-009's `14.5-RELEASE-p5` acceptance was verified on the pinned
+hardware exit run (#43) and the `14.4-RELEASE` refusal is unit-tested with the
+synthetic fixture.
 
 **Independent Test**: run `host-setup` twice on a clean guest, capture
 `zfs list`, `ifconfig` and `pfctl -sA`, and confirm the second run changes
@@ -427,7 +428,7 @@ with an injected encoder version.
       `testdata/` (#41)
 - [x] T092 Run the coverage audit and close gaps in `Makefile` and the
       `internal/` packages (#42)
-- [ ] T093 Verify the Phase 1 exit criteria and record the hardware run in
+- [x] T093 Verify the Phase 1 exit criteria and record the hardware run in
       `specs/001-mvp-core/quickstart.md` (#43)
 - [x] T094 Update the specification, architecture and README as-built in
       `specs/001-mvp-core/spec.md`, `ARCHITECTURE.md` and `README.md` (#44)
@@ -451,7 +452,10 @@ prints the function-level report before enforcing the gate. T095 is complete;
 implemented mutating commands fail early without root, read-only commands stay
 usable, and configuration and command errors are redacted before printing. T094
 is complete; the specification records the as-built core, deviations and open
-exit criteria, and ARCHITECTURE and README reflect the E2E-verified core.
+exit criteria, and ARCHITECTURE and README reflect the E2E-verified core. T093
+is complete; the Phase-Exit Report records the pinned hardware run, the
+external LAN port path, reboot reconciliation, clean-host teardown and all
+Phase 1 exit criteria.
 
 ## 🔗 Dependencies and Execution Order
 
