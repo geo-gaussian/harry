@@ -25,6 +25,7 @@ error.
 | :--- | :--- |
 | `host-setup`, `pull`, `run -d`, `ps`, `exec`, `stop`, `rm`, `images`, `rmi` | Implemented, unit-tested and exercised by the FreeBSD 14.5 E2E job |
 | Durable state, reconciliation, root check and error boundary | Implemented |
+| Encoding-version migration | Implemented: reconcile renames image datasets idempotently when the encoder version advances, updates the record and appends an `encoding.migrate` event; crash-point tests inject a higher encoder version |
 | Entry-point and run-control runtime modes | Entry-point records its exit status and `ps -a` reports `exited (code)`; run-control boots `/etc/rc`, shuts services down with `/etc/rc.shutdown` and is E2E-verified | `--rm` |
 | Interactive `run -i` and `exec -i` | Implemented: standard streams are inherited, `-t` requires a terminal and the exit code is propagated | Raw mode and window resizing deferred by R-8 |
 | Port publishing and `pf` redirects | Implemented for `run -p`; per-jail `rdr` rules are loaded, listed and released on `stop`/`rm`, and disabled pf, missing anchor and syntax errors are classified; host-local reachability is E2E-verified | External-interface hardware check #43 |
@@ -71,9 +72,10 @@ The root command reads and validates configuration on startup. The settings
 drive `host-setup`, `pull`, `run`, `ps`, `exec`, `stop`, `rm`, `images` and
 `rmi`; the remaining commands do not yet use them. `ps`, `run`, `pull`, `exec`,
 `stop` and `rm` reconcile state with `jls` and `zfs list` before reading or
-acting. `stop` and `rm` release the loopback address, port allocations and
-per-jail `pf` rules. `images` lists registered images, and `rmi` refuses an
-image that any jail still uses before destroying its dataset and snapshots. See
+acting, and migrate image dataset names when the encoding version advances.
+`stop` and `rm` release the loopback address, port allocations and per-jail
+`pf` rules. `images` lists registered images, and `rmi` refuses an image that
+any jail still uses before destroying its dataset and snapshots. See
 [DEVELOPMENT.md](./DEVELOPMENT.md) for validation and platform limitations.
 
 ## 🗺️ Planned Architecture

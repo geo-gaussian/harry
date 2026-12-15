@@ -734,6 +734,7 @@ FreeBSD 14.5 E2E job. The full phase exit is not claimed.
 | :--- | :--- | :--- |
 | `host-setup`, `pull`, `run -d`, `ps`, `exec`, `stop`, `rm`, `images`, `rmi` | Implemented, unit-tested and exercised by the E2E quickstart | — |
 | Durable state, reconciliation, root check and error boundary | Implemented; crash-between-write, partial-create and orphaned-allocation E2E verified | — |
+| Encoding-version migration | Implemented: reconcile renames an image dataset idempotently when the encoder version advances, updates the record and appends an `encoding.migrate` event; crash-point tests cover all four steps | — |
 | Entry-point runtime mode | Runs the command, stops the jail when it exits and records the exit code; `ps -a` shows `exited (code)` | `--rm` |
 | Run-control runtime mode | Implemented: `/etc/rc` boots, `/etc/rc.shutdown` stops services and the stop timeout bounds the clean shutdown; E2E verifies a base service | — |
 | Interactive `run -i` and `exec -i` | Implemented: standard streams are inherited, `-t` requires a terminal and the exit code is propagated | Raw mode and window resizing deferred by R-8 |
@@ -759,8 +760,16 @@ FreeBSD 14.5 E2E job. The full phase exit is not claimed.
 - **Crash recovery is covered.** Reconciliation corrects `creating`, `partial`
   and `error` records, prunes allocations with no owning jail and records each
   correction in the event log. The E2E covers a crash after clone, a crash
-  after jail start and orphaned allocations. The encoding migration remains
-  SC-010.
+  after jail start and orphaned allocations.
+- **Encoding migration is implemented.** `reconcile` renames an image dataset
+  whose recorded encoding version is older than the binary's encoder, sets
+  `harry-potter:encoding`, updates the image record and appends an
+  `encoding.migrate` event. The four crash points, a conflicting identity and a
+  newer unknown version are covered in `internal/state/migrate_test.go` with an
+  injected target version and a fake dataset adapter; the binary still ships
+  encoding version 1, so no production version bump triggers a rename yet. The
+  migration uses `zfs rename` only, so the `@base` snapshot and clones survive
+  (SC-010).
 - **Adapter coverage is complete.** The captured `jls`, `zfs-list` and `pfctl`
   fixtures are replayed, and the jail, ZFS and pf adapters classify their error
   classes. ZFS teardown retries a busy dataset with bounded exponential
@@ -773,10 +782,11 @@ FreeBSD 14.5 E2E job. The full phase exit is not claimed.
 
 - Met in CI/E2E: SC-001 (clean `vmactions` guest), SC-002, SC-003, SC-005,
   SC-006, SC-007 and SC-008.
+- Met in unit tests: SC-010 (all four rename crash points with an injected
+  encoder version; the binary still ships encoding version 1).
 - Partially met: SC-004 (host-local reachability is E2E-tested; the
   external-interface path is #43) and SC-009 (14.4 refusal is unit-tested; the
   hardware run is #43).
-- Pending: SC-010 (encoding migration).
 
 ## 🔗 Traceability
 

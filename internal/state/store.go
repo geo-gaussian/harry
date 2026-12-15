@@ -36,6 +36,9 @@ var (
 	ErrSchemaTooNew = errors.New("state schema is newer than this binary")
 	// ErrInvalidEvent reports an event that cannot be appended.
 	ErrInvalidEvent = errors.New("event is invalid")
+	// ErrEncodingVersion reports an image dataset whose encoding version is
+	// newer than this binary understands.
+	ErrEncodingVersion = errors.New("unknown encoding version")
 )
 
 // Unlock releases the state lock.

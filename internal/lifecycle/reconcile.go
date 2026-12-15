@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/geo-gaussian/harry-potter/internal/encode"
 	"github.com/geo-gaussian/harry-potter/internal/jail"
 	"github.com/geo-gaussian/harry-potter/internal/state"
 	"github.com/geo-gaussian/harry-potter/internal/zfs"
@@ -57,6 +58,10 @@ func (r *Reconciler) Reconcile(ctx context.Context) ([]jail.Jail, error) {
 	defer func() {
 		_ = unlock()
 	}()
+
+	if err := state.MigrateImages(ctx, r.store, r.datasets, encode.Version, encode.Encode); err != nil {
+		return nil, fmt.Errorf("migrating image encodings: %w", err)
+	}
 
 	records, err := r.store.LoadJails(ctx)
 	if err != nil {
