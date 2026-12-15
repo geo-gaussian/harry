@@ -708,10 +708,9 @@ perform_port_checks() {
 
   run_ok "$cli" --config "$config" stop web
   wait_fetch_closed "http://127.0.0.1:$port/"
-  execute /sbin/pfctl -P -a "harry-potter/$web_id" -sn
-  require_empty_output
-  execute /sbin/pfctl -a "harry-potter/$web_id" -sr
-  require_empty_output
+  run_ok /sbin/pfctl -sA
+  require_not_output "harry-potter/$web_id"
+  say "jail sub-anchor harry-potter/$web_id is gone after stop"
   run_ok "$cli" --config "$config" rm web
   run_ok "$cli" --config "$config" ps -a
   require_not_output "web"
