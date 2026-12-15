@@ -41,6 +41,7 @@ schg
 SCHILY
 fflags
 speckit
+subr
 sysrc
 sysvipc
 tmpfs

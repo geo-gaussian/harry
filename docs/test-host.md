@@ -279,6 +279,11 @@ Choose an unused ruleset number if `10` is already taken in
 `/etc/devfs.rules`; the CLI reads the number from the file. Neither
 `host-setup` nor any other command edits `/etc/devfs.rules`.
 
+`service devfs restart` may print `eval: harry-potter=N: not found`. FreeBSD's
+`rc.subr` cannot use a hyphenated ruleset name as a shell variable, but it
+still loads the numbered ruleset and jails reference the numeric id. The
+message is harmless.
+
 ## 🖨️ Console Access
 
 Confirm the console path before the upgrade and again after the `pf` reload:

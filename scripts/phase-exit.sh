@@ -147,28 +147,47 @@ load_meta() {
   reboot_id=$(meta_value reboot_id)
 }
 
-execute() {
-  say "\$ $*"
+capture_streams() {
+  stderr_file="$run_dir/.last-stderr"
+  : >"$stderr_file"
   set +e
-  last_output=$("$@" 2>&1)
+  if [ "$1" = input ]; then
+    input_value=$2
+    shift 2
+    last_stdout=$(printf '%s\n' "$input_value" | "$@" 2>"$stderr_file")
+  else
+    shift
+    last_stdout=$("$@" 2>"$stderr_file")
+  fi
   last_code=$?
   set -e
-  if [ -n "$last_output" ]; then
-    printf '%s\n' "$last_output" | tee -a "$log_file"
+  last_stderr=$(cat "$stderr_file")
+  rm -f "$stderr_file"
+  if [ -n "$last_stdout" ]; then
+    printf '%s\n' "$last_stdout" | tee -a "$log_file"
   fi
+  if [ -n "$last_stderr" ]; then
+    printf '%s\n' "$last_stderr" | tee -a "$log_file"
+  fi
+  if [ -n "$last_stdout" ] && [ -n "$last_stderr" ]; then
+    last_output=$(printf '%s\n%s' "$last_stdout" "$last_stderr")
+  elif [ -n "$last_stdout" ]; then
+    last_output=$last_stdout
+  else
+    last_output=$last_stderr
+  fi
+}
+
+execute() {
+  say "\$ $*"
+  capture_streams "$@"
 }
 
 execute_input() {
   input_value=$1
   shift
   say "\$ printf '%s\\n' '<input>' | $*"
-  set +e
-  last_output=$(printf '%s\n' "$input_value" | "$@" 2>&1)
-  last_code=$?
-  set -e
-  if [ -n "$last_output" ]; then
-    printf '%s\n' "$last_output" | tee -a "$log_file"
-  fi
+  capture_streams input "$input_value" "$@"
 }
 
 run_ok() {
@@ -509,7 +528,7 @@ perform_host_setup() {
 perform_image() {
   say "== pull and image checks =="
   run_ok "$cli" --config "$config" pull freebsd:14.5-RELEASE
-  pull_output=$last_output
+  pull_output=$last_stdout
   identity=$(printf '%s\n' "$pull_output" | sed -n '1p')
   image_dataset=$(printf '%s\n' "$pull_output" | sed -n '2p')
   case "$identity" in
@@ -536,7 +555,7 @@ perform_image() {
 
   cp -p "$data_dir/images.json" "$run_dir/images-before-repeat.json"
   run_ok "$cli" --config "$config" pull freebsd:14.5-RELEASE
-  [ "$last_output" = "$pull_output" ] || die "repeated pull output changed"
+  [ "$last_stdout" = "$pull_output" ] || die "repeated pull output changed"
   cmp -s "$data_dir/images.json" "$run_dir/images-before-repeat.json" ||
     die "repeated pull changed images.json"
 }
