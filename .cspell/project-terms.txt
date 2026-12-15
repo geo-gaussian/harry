@@ -1,5 +1,7 @@
 aarch64
 azkaban
+bectl
+beadm
 bhyve
 Codeberg
 devd
@@ -20,6 +22,7 @@ Jailfile
 jailctl
 jexec
 kldload
+kldstat
 Linuxulator
 libxo
 mdconfig
@@ -41,6 +44,14 @@ speckit
 sysrc
 sysvipc
 tmpfs
+cloudinit
+nuageinit
+nmdm
+pwauth
+vtnet
+resolv
+resolvconf
+zvol
 vmactions
 VNET
 vnode

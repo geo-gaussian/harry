@@ -41,7 +41,8 @@ shell to Make recipes or workflow `run:` blocks. The current helpers are
 `scripts/check-fmt.sh`, `scripts/check-yaml-ext.sh`,
 `scripts/check-docs.sh`, `scripts/check-windows.sh` and
 `scripts/coverage-gate.sh`. The isolated FreeBSD environment is managed by
-`scripts/test-env.sh`, described below.
+`scripts/test-env.sh`, verified by `scripts/check-test-host.sh` and scripted on
+bhyve by `scripts/bhyve-test-env.sh`, described below.
 
 Use the smallest relevant checks during development and run the applicable
 checks before submitting changes. Race-enabled checks require a supported Go
@@ -179,10 +180,18 @@ dedicated test anchor and removes it on teardown. The anchor is not referenced
 by `pf.conf`, so it cannot change production filtering.
 
 The acceptance harness is a FreeBSD-only Go test. Run it as root inside the
-isolated guest:
+isolated guest through the wrapper, which defaults to a 25-minute timeout,
+cleans stale E2E pools, `md` devices, anchors and loopback interfaces left by a
+timed-out attempt, and retries once:
 
 ```sh
-HP_E2E=1 go test -v ./e2e
+HP_E2E=1 scripts/e2e.sh
+```
+
+Set `HP_E2E_TIMEOUT` to override the default:
+
+```sh
+HP_E2E_TIMEOUT=30m HP_E2E=1 scripts/e2e.sh
 ```
 
 The harness creates a unique file-backed pool, dataset, state file and test
@@ -195,11 +204,33 @@ runs the same script, uploads `artefacts/e2e/` with the host version and
 per-attempt logs, and is a required check for `main`. A failed attempt is
 retried once by default, and each attempt is logged rather than hidden.
 
-The operator still has to prepare the isolated host: upgrade to
-`14.5-RELEASE`, retain the previous boot environment and document the rollback,
-create the bhyve guest, add the `harry-potter` anchor to `pf.conf` once and
-verify SSH afterwards, confirm console access, and point the test configuration
-at `hp-test`. The script is not a substitute for those host-specific steps.
+On a host with bhyve, `scripts/bhyve-test-env.sh` provides the reproducible
+guest lifecycle:
+
+```sh
+scripts/bhyve-test-env.sh create
+scripts/bhyve-test-env.sh console
+scripts/bhyve-test-env.sh e2e
+scripts/bhyve-test-env.sh destroy
+```
+
+`create` prepares the ZFS-backed cloud-init `vm-bhyve` guest, the private NAT
+switch and the `pf` NAT rules; `e2e` waits for SSH, installs the toolchain,
+clones the repository and runs the suite; `stop`/`start` preserve the guest;
+`destroy` waits for shutdown and removes the guest but keeps the switch and
+dataset. See [the test-host runbook](./docs/test-host.md) for the guest network,
+keys and troubleshooting.
+
+The operator prepares the isolated host by following
+[the test-host runbook](./docs/test-host.md): create and retain a rollback boot
+environment, upgrade to `14.5-RELEASE`, create the bhyve guest, add the
+`harry-potter` anchor to `pf.conf` once and verify SSH afterwards, confirm
+console access, and point `~/.harry-potter/test-host.yaml` at `hp-test`. The
+example configuration is
+[docs/test-host-config.yaml](./docs/test-host-config.yaml). Run
+`scripts/check-test-host.sh` on the host as root and record its output in the
+ticket before using the environment. The script is not a substitute for the
+host-specific steps.
 
 ## 🪝 Optional Git Hook
 

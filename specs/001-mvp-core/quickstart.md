@@ -25,9 +25,9 @@ that must pass before the phase exits. It is not an implementation guide.
 - Go 1.27.4, Node.js 24 and pnpm 12.21.0 for the checks, per
   [DEVELOPMENT.md](../../DEVELOPMENT.md).
 
-For an isolated run, use the `vmactions` guest or the bhyve guest described in
-the plan. Do not test privileged or destructive behaviour on a developer's
-daily host.
+For an isolated run, use the `vmactions` guest or the
+[test-host runbook](../../docs/test-host.md). Do not test privileged or
+destructive behaviour on a developer's daily host.
 
 ## 🧪 Local Checks
 

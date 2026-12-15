@@ -10,11 +10,13 @@
 #   HP_E2E_BINARY     prebuilt FreeBSD test binary (default: go test ./e2e)
 #   HP_E2E_CLI        CLI binary (default bin/harry-potter, built if absent)
 #   HP_E2E_ATTEMPTS   attempts before failing (default 2)
+#   HP_E2E_TIMEOUT    Go test timeout (default 25m)
 #   HP_E2E_ARTEFACTS  log and host-version directory (default artefacts/e2e)
 
 set -eu
 
 attempts=${HP_E2E_ATTEMPTS:-2}
+timeout=${HP_E2E_TIMEOUT:-25m}
 artefacts=${HP_E2E_ARTEFACTS:-artefacts/e2e}
 repo_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 
@@ -29,6 +31,36 @@ die() {
 case "$attempts" in
   '' | *[!0-9]* | 0) die "HP_E2E_ATTEMPTS must be a positive integer" ;;
 esac
+[ -n "$timeout" ] || die "HP_E2E_TIMEOUT must not be empty"
+
+# Remove resources left behind by a timed-out or killed attempt. The harness
+# cleans up after a normal run; a hard timeout kills it before its cleanup can
+# run, and stale loopback routes then collide with the next attempt's subnets.
+cleanup_stale() {
+  for pool in $(zpool list -H -o name 2>/dev/null | grep '^hp-test-e2e-' || true); do
+    zpool destroy -f "$pool" 2>/dev/null || true
+  done
+
+  for unit in $(mdconfig -l -t vnode 2>/dev/null || true); do
+    detail=$(mdconfig -lv -u "$unit" 2>/dev/null || true)
+    case "$detail" in
+      *"/tmp/harry-potter-e2e-"*) mdconfig -d -u "$unit" 2>/dev/null || true ;;
+    esac
+  done
+  rm -f /tmp/harry-potter-e2e-*.img 2>/dev/null || true
+
+  for anchor in $(pfctl -sA 2>/dev/null | awk '$1 ~ /^harry-potter\/test\/e2e-/ {print $1}' || true); do
+    pfctl -a "$anchor" -F all 2>/dev/null || true
+  done
+
+  for interface in $(ifconfig -l 2>/dev/null | tr ' ' '\n' | grep '^lo' || true); do
+    [ "$interface" = "lo0" ] && continue
+    config=$(ifconfig "$interface" 2>/dev/null || true)
+    case "$config" in
+      *"inet 10.97."* | *"inet 10.99."*) ifconfig "$interface" destroy 2>/dev/null || true ;;
+    esac
+  done
+}
 
 cd "$repo_root"
 
@@ -62,18 +94,20 @@ cat "$artefacts/host-version.txt"
 attempt=1
 while [ "$attempt" -le "$attempts" ]; do
   log="$artefacts/e2e-attempt-$attempt.log"
+  cleanup_stale
   printf 'e2e: attempt %s of %s\n' "$attempt" "$attempts" >"$log"
 
   set +e
   if [ -n "${HP_E2E_BINARY:-}" ]; then
-    HP_E2E=1 "$HP_E2E_BINARY" -test.v -test.timeout=20m >>"$log" 2>&1
+    HP_E2E=1 "$HP_E2E_BINARY" -test.v -test.timeout="$timeout" >>"$log" 2>&1
   else
-    HP_E2E=1 go test -v -timeout 20m ./e2e >>"$log" 2>&1
+    HP_E2E=1 go test -v -timeout "$timeout" ./e2e >>"$log" 2>&1
   fi
   status=$?
   set -e
 
   cat "$log"
+  cleanup_stale
   if [ "$status" -eq 0 ]; then
     printf 'e2e: attempt %s passed\n' "$attempt"
     exit 0
