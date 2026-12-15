@@ -569,10 +569,10 @@ potter jails; no image or jail datasets remain below `hp-test/azkaban`; `lo1`
 shows no jail addresses; no per-jail sub-anchors or rules remain; the state
 files contain empty lists.
 
-Record the commands and output in #43 and copy the summary into the phase-exit
-report in `specs/001-mvp-core/quickstart.md`. The `14.4-RELEASE` refusal is
-covered by the unit tests with the synthetic fixture; repeat it on a real 14.4
-host or guest only if one is available.
+Record the commands and output in the phase-exit ticket and copy the summary
+into the phase's phase-exit report. The `14.4-RELEASE` refusal is covered by the
+unit tests with the synthetic fixture; repeat it on a real 14.4 host or guest
+only if one is available.
 
 Then run the **Full Clean-Host Teardown** below so no Phase 1 state, pool,
 configuration, anchor, `devfs` ruleset, loopback block, guest or installed

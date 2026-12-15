@@ -240,9 +240,9 @@ guest before the next phase exit.
 ## 🧾 Phase-Exit Report
 
 Recorded on 15 December 2026 on the pinned FreeBSD test host, in the clean-host
-cycle scripted by `scripts/phase-exit.sh run`, `resume` and `clean`. The
-transcript was recorded in #43; host-specific addresses and boot-environment
-names are omitted here.
+cycle scripted by `scripts/phase-exit.sh prepare`, `run`, `resume` and `clean`.
+The transcript was recorded in #43; host-specific addresses and
+boot-environment names are omitted here.
 
 ### 🖥️ Environment and checker
 
@@ -255,6 +255,8 @@ names are omitted here.
   `harry-potter` and `rdr-anchor` present, `devfs` ruleset defined, `sshd`
   listening, and the test
   configuration pointing only at `hp-test` and `/var/db/harry-potter-test`.
+- CI cross-compiles the binary for `freebsd/arm64`; the emulated or native
+  arm64 runtime smoke is deferred to the Phase 2 exit (#178).
 
 ### 🛠️ Host setup, image and lifecycle
 
@@ -301,13 +303,20 @@ names are omitted here.
   were empty, no image or jail datasets or per-jail anchors remained, and other
   host jails were untouched.
 - `scripts/phase-exit.sh clean` verified SSH after reloading `pf`, removed the
-  managed `devfs` ruleset, destroyed the bhyve guest, switch and test dataset,
-  tore down the `hp-test` pool and `md(4)` image, removed the test state,
-  configuration, logs, managed `lo1` block and installed binaries, and passed
-  the clean-host checks. The host had no pre-harry-potter `pf.conf` backup, so
-  only the managed test rules were removed, leaving an empty `/etc/pf.conf`
-  with the pre-existing `pf_enable` setting unchanged; other host jails and
-  SSH remained available.
+  managed `devfs` ruleset, tore down the `hp-test` pool and `md(4)` image,
+  removed the test state, configuration, logs, managed `lo1` block and
+  installed binaries, and passed the clean-host checks. On the first run the
+  host had no pre-harry-potter `pf.conf` backup, so only the managed test rules
+  were removed, leaving an empty `/etc/pf.conf` with the pre-existing
+  `pf_enable` setting unchanged.
+- The full cycle was then repeated from that clean host with
+  `scripts/phase-exit.sh prepare`, `run`, reboot, `resume` and `clean`.
+  `prepare` recreated the test configuration, saved the empty `/etc/pf.conf` as
+  `/etc/pf.conf.pre-harry-potter` before adding the anchors, and recreated the
+  `devfs` ruleset; the final `clean` restored `/etc/pf.conf`, removed the
+  backup, skipped bhyve cleanup because the guest was absent, and verified no
+  `hp-test` pool, `md(4)` device, `lo1`, anchors, rules, test state,
+  configuration or installed binaries remained, with SSH available.
 
 The script was hardened during the run for pull progress on stderr, the
 FreeBSD base `/bin/sh` readiness probe, numeric `pfctl -P` port listings,
