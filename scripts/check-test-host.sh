@@ -6,8 +6,9 @@
 #   HP_TEST_CONFIG=/root/.harry-potter/test-host.yaml scripts/check-test-host.sh
 #
 # The script checks the release, boot environments, file-backed test pool,
-# bhyve, the harry-potter pf anchor, sshd and the test configuration. Console
-# access and a fresh SSH session after the pf reload remain manual checks.
+# bhyve, the harry-potter pf anchor, the harry-potter devfs ruleset, sshd and
+# the test configuration. Console access and a fresh SSH session after the pf
+# reload remain manual checks.
 
 set -eu
 
@@ -172,6 +173,19 @@ check_pf() {
 	fi
 }
 
+check_devfs() {
+	path=/etc/devfs.rules
+	if [ ! -f "$path" ]; then
+		fail "$path is missing; add the harry-potter devfs ruleset"
+		return
+	fi
+	if grep -Eq '^[[:space:]]*\[harry-potter=[0-9]+\][[:space:]]*$' "$path"; then
+		pass "devfs ruleset harry-potter is defined"
+	else
+		fail "devfs ruleset harry-potter is missing from $path"
+	fi
+}
+
 check_ssh() {
 	if service sshd status >/dev/null 2>&1; then
 		pass "sshd is running"
@@ -221,6 +235,7 @@ main() {
 	check_pool
 	check_bhyve
 	check_pf
+	check_devfs
 	check_ssh
 	check_config
 

@@ -213,7 +213,10 @@ Run the operator flow once directly on the pinned 14.5 host with the real NIC:
 - fetch the published port from the host itself and from a second LAN host;
 - confirm the main ruleset is unchanged and the rule sits under
   `harry-potter/<jail-id>`;
-- record the commands and output in the phase-exit report.
+- record the commands and output in the phase-exit report below.
+
+The reproducible procedure and safety prerequisites are in the
+[test-host runbook](../../docs/test-host.md#-phase-exit-hardware-run).
 
 ## ✅ Exit Checklist
 
