@@ -957,21 +957,6 @@ clean_bhyve() {
   fi
   if command -v vm >/dev/null 2>&1; then
     execute vm switch destroy "$vm_switch"
-  fi
-  boot_pool=$(/sbin/zfs list -H -o name 2>/dev/null |
-    sed -n 's#/ROOT/default$##p' | head -n 1 || true)
-  [ -n "$boot_pool" ] || boot_pool=zroot
-  vm_dataset=${HP_VM_DATASET:-$boot_pool/vm}
-  if /sbin/zfs list -H -o name "$vm_dataset" >/dev/null 2>&1; then
-    mountpoint=$(/sbin/zfs get -H -o value mountpoint "$vm_dataset" 2>/dev/null || true)
-    if [ "$mountpoint" = "/vm" ]; then
-      execute /sbin/zfs destroy -r "$vm_dataset"
-    else
-      say "leaving $vm_dataset: mountpoint '$mountpoint' is not /vm"
-    fi
-  fi
-  rmdir /vm 2>/dev/null || true
-  if command -v vm >/dev/null 2>&1; then
     execute vm list
     if printf '%s\n' "$last_output" | awk -v name="$vm_name" '$1 == name { found=1 } END { exit !found }'; then
       die "guest $vm_name still exists"
@@ -981,6 +966,32 @@ clean_bhyve() {
       die "switch $vm_switch still exists"
     fi
   fi
+  boot_pool=$(/sbin/zfs list -H -o name 2>/dev/null |
+    sed -n 's#/ROOT/default$##p' | head -n 1 || true)
+  [ -n "$boot_pool" ] || boot_pool=zroot
+  vm_dataset=${HP_VM_DATASET:-$boot_pool/vm}
+  current_vm_dir=
+  if command -v sysrc >/dev/null 2>&1; then
+    current_vm_dir=$(sysrc -n vm_dir 2>/dev/null || true)
+  fi
+  if /sbin/zfs list -H -o name "$vm_dataset" >/dev/null 2>&1; then
+    mountpoint=$(/sbin/zfs get -H -o value mountpoint "$vm_dataset" 2>/dev/null || true)
+    if [ "$mountpoint" = "/vm" ]; then
+      execute /sbin/zfs destroy -r "$vm_dataset"
+    else
+      say "leaving $vm_dataset: mountpoint '$mountpoint' is not /vm"
+    fi
+  fi
+  if command -v sysrc >/dev/null 2>&1; then
+    if [ "$current_vm_dir" = "zfs:$vm_dataset" ]; then
+      execute sysrc -x vm_dir
+      execute sysrc -x vm_enable
+    elif [ "$(sysrc -n vm_dir 2>/dev/null || true)" = "zfs:$vm_dataset" ]; then
+      execute sysrc -x vm_dir
+      execute sysrc -x vm_enable
+    fi
+  fi
+  rmdir /vm 2>/dev/null || true
 }
 
 verify_clean_host() {
@@ -992,7 +1003,7 @@ verify_clean_host() {
   fi
   say "pool $pool is absent"
 
-  execute /sbin/mdconfig -l -t vnode
+  execute /sbin/mdconfig -l
   if [ "$last_code" -eq 0 ]; then
     for unit in $last_output; do
       detail=$(/sbin/mdconfig -lv -u "$unit" 2>/dev/null || true)

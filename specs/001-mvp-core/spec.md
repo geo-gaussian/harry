@@ -4,7 +4,7 @@
 
 **Created:** 7 December 2026
 
-**Status:** Phase 1 core as built; phase exit pending (#43)
+**Status:** Phase 1 core as built and phase exit recorded (#43)
 
 **Input:** HP-003 (#2); Phase 1 of [BRD.md](../../BRD.md)
 
@@ -728,7 +728,8 @@ host (`14.5-RELEASE-p5`, amd64) on 2026-12-08.
 ## 📌 As-Built Status
 
 The Phase 1 core lifecycle and image hygiene are built and exercised by the
-FreeBSD 14.5 E2E job. The full phase exit is not claimed.
+FreeBSD 14.5 E2E job. The pinned hardware phase exit was recorded in the
+[Phase-Exit Report](quickstart.md#-phase-exit-report) on 15 December 2026.
 
 | Area | As built | Remaining |
 | :--- | :--- | :--- |
@@ -738,9 +739,9 @@ FreeBSD 14.5 E2E job. The full phase exit is not claimed.
 | Entry-point runtime mode | Runs the command, stops the jail when it exits and records the exit code; `ps -a` shows `exited (code)` | `--rm` |
 | Run-control runtime mode | Implemented: `/etc/rc` boots, `/etc/rc.shutdown` stops services and the stop timeout bounds the clean shutdown; E2E verifies a base service | — |
 | Interactive `run -i` and `exec -i` | Implemented: standard streams are inherited, `-t` requires a terminal and the exit code is propagated | Raw mode and window resizing deferred by R-8 |
-| Port publishing and `pf` redirects | Implemented: `-p` parsing, host-port allocation, per-jail `rdr` rules, listing inside the anchor and release on `stop`/`rm`; disabled pf, missing anchor and syntax errors are classified | External-interface and hardware reachability #43 |
+| Port publishing and `pf` redirects | Implemented: `-p` parsing, host-port allocation, per-jail `rdr` rules, listing inside the anchor and release on `stop`/`rm`; disabled pf, missing anchor and syntax errors are classified; host-local and external-interface LAN reachability verified on the pinned hardware run | — |
 | Jail and ZFS adapter fixtures and error classes | `jls` and `zfs-list` fixtures replay; jail error classes, ZFS mount/unmount, busy retry and command arguments are covered | — |
-| Pinned hardware exit run | Not run | #43 |
+| Pinned hardware exit run | Recorded in the [Phase-Exit Report](quickstart.md#-phase-exit-report): full lifecycle, LAN port path, reboot reconciliation and clean-host teardown | — |
 
 ### 🧭 Deviations and Rationale
 
@@ -748,8 +749,8 @@ FreeBSD 14.5 E2E job. The full phase exit is not claimed.
   parses and validates bindings, allocates host ports, loads `rdr` rules into
   the per-jail sub-anchor and releases them on `stop` and `rm`. The quickstart
   asserts reachability from the host and that the main ruleset is unchanged;
-  the second-host external-interface check remains part of the pinned hardware
-  exit run (#43).
+  the second-host external-interface check was exercised by the pinned hardware
+  exit run and is recorded in the [Phase-Exit Report](quickstart.md#-phase-exit-report).
 - **Interactive sessions use inherited standard streams.** `run -i` and
   `exec -i` attach the host's stdin, stdout and stderr, propagate the exit code
   and require a terminal for `-t`. Raw mode and window resizing are deferred by
@@ -774,9 +775,12 @@ FreeBSD 14.5 E2E job. The full phase exit is not claimed.
   fixtures are replayed, and the jail, ZFS and pf adapters classify their error
   classes. ZFS teardown retries a busy dataset with bounded exponential
   backoff, and adapter failures name the operation and dataset.
-- **The hardware exit run remains.** The `vmactions` guest proves the clean
-  amd64 path; the pinned host run for the real NIC and LAN path, and SC-009's
-  hardware check, is #43.
+- **The hardware exit run is recorded.** The `vmactions` guest proves the
+  clean amd64 path; the pinned host run for the real NIC and LAN path, SC-004's
+  external-interface check and SC-009's `14.5-RELEASE-p5` hardware check are
+  recorded in the [Phase-Exit Report](quickstart.md#-phase-exit-report). The
+  `14.4-RELEASE` refusal remains unit-tested with the synthetic fixture because
+  no 14.4 host was available.
 
 ### 🚦 Exit Criteria
 
@@ -784,9 +788,11 @@ FreeBSD 14.5 E2E job. The full phase exit is not claimed.
   SC-006, SC-007 and SC-008.
 - Met in unit tests: SC-010 (all four rename crash points with an injected
   encoder version; the binary still ships encoding version 1).
-- Partially met: SC-004 (host-local reachability is E2E-tested; the
-  external-interface path is #43) and SC-009 (14.4 refusal is unit-tested; the
-  hardware run is #43).
+- Met on the pinned hardware run: SC-004 (host-local and second-LAN-host port
+  reachability, unchanged main ruleset and refusal after `stop`) and SC-009
+  (`14.5-RELEASE-p5` accepted; `14.4-RELEASE` refusal unit-tested with the
+  synthetic fixture). The evidence and clean-host teardown are recorded in the
+  [Phase-Exit Report](quickstart.md#-phase-exit-report).
 
 ## 🔗 Traceability
 

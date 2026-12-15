@@ -679,7 +679,7 @@ Confirm the host is clean and record the output in the phase-exit ticket:
 ```sh
 freebsd-version -kru
 zpool list hp-test 2>&1 || true
-mdconfig -l -t vnode
+mdconfig -l
 jls
 ifconfig lo1 2>&1 || true
 grep -n 'harry-potter' /etc/pf.conf /etc/devfs.rules || true

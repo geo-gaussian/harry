@@ -15,9 +15,11 @@
 > and window resizing are deferred by R-8. Crash recovery and partial-create
 > reconciliation are E2E-verified; the remaining image-build, network, volume,
 > system and registry operations are deferred. Port publishing is E2E-verified
-> on the host-local path; the external path and the pinned hardware exit run are
-> tracked by #43. The examples below describe the intended interface; only the
-> implemented commands work.
+> on the host-local path and verified on the external LAN path during the pinned
+> hardware phase-exit run recorded in the
+> [Phase-Exit Report](specs/001-mvp-core/quickstart.md#-phase-exit-report). The
+> examples below describe the intended interface; only the implemented commands
+> work.
 > [BRD.md](./BRD.md) records the phased plan; the Phase 1 core covers
 > `host-setup`, `pull`, `run`, `ps`, `exec`, `stop`, `rm`, `images`, `rmi` and
 > `run -p`.
@@ -59,7 +61,7 @@ support policy for the implemented commands.
 
 | Phase | Focus | Status |
 | --- | --- | --- |
-| **1 — MVP core** | `host-setup`, base image `pull`, `run`/`ps`/`exec`/`stop`/`rm`, `images`/`rmi`, dual runtime modes, `pf` port mapping, durable state. | In progress — core lifecycle, both runtime modes, interactive stdio, image hygiene and port publishing implemented; `--rm` and the hardware exit run pending |
+| **1 — MVP core** | `host-setup`, base image `pull`, `run`/`ps`/`exec`/`stop`/`rm`, `images`/`rmi`, dual runtime modes, `pf` port mapping, durable state. | Complete — hardware phase-exit run recorded; `--rm` remains a follow-up |
 | **2 — Builds** | `init` Jailfile scaffolding, `Jailfile` parsing and content-addressable ZFS layer caching. | Planned |
 | **3 — Operational parity** | Remaining jail commands, logs, statistics, events, structured output, volumes, `rctl` limits, system inspection. | Planned |
 | **4 — Virtual networking** | `epair(4)`/`bridge(4)` networks and VNET jails. | Planned |
