@@ -156,7 +156,6 @@ capture_streams() {
     shift 2
     last_stdout=$(printf '%s\n' "$input_value" | "$@" 2>"$stderr_file")
   else
-    shift
     last_stdout=$("$@" 2>"$stderr_file")
   fi
   last_code=$?
