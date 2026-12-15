@@ -48,6 +48,10 @@ cleanup_stale() {
     esac
   done
   rm -f /tmp/harry-potter-e2e-*.img 2>/dev/null || true
+  for dir in /tmp/harry-potter-e2e-seed-*; do
+    [ -d "$dir" ] || continue
+    rm -rf "$dir"
+  done
 
   for anchor in $(pfctl -sA 2>/dev/null | awk '$1 ~ /^harry-potter\/test\/e2e-/ {print $1}' || true); do
     pfctl -a "$anchor" -F all 2>/dev/null || true
@@ -57,7 +61,7 @@ cleanup_stale() {
     [ "$interface" = "lo0" ] && continue
     config=$(ifconfig "$interface" 2>/dev/null || true)
     case "$config" in
-      *"inet 10.97."* | *"inet 10.99."*) ifconfig "$interface" destroy 2>/dev/null || true ;;
+      *"inet 10.96."* | *"inet 10.97."* | *"inet 10.99."*) ifconfig "$interface" destroy 2>/dev/null || true ;;
     esac
   done
 }
@@ -94,19 +98,27 @@ cat "$artefacts/host-version.txt"
 attempt=1
 while [ "$attempt" -le "$attempts" ]; do
   log="$artefacts/e2e-attempt-$attempt.log"
+  status_file="$artefacts/e2e-attempt-$attempt.status"
   cleanup_stale
-  printf 'e2e: attempt %s of %s\n' "$attempt" "$attempts" >"$log"
+  rm -f "$status_file"
+  printf 'e2e: attempt %s of %s\n' "$attempt" "$attempts" | tee "$log"
 
   set +e
   if [ -n "${HP_E2E_BINARY:-}" ]; then
-    HP_E2E=1 "$HP_E2E_BINARY" -test.v -test.timeout="$timeout" >>"$log" 2>&1
+    {
+      HP_E2E=1 "$HP_E2E_BINARY" -test.v -test.timeout="$timeout" 2>&1
+      printf '%s\n' "$?" >"$status_file"
+    } | tee -a "$log"
   else
-    HP_E2E=1 go test -v -timeout "$timeout" ./e2e >>"$log" 2>&1
+    {
+      HP_E2E=1 go test -v -timeout "$timeout" ./e2e 2>&1
+      printf '%s\n' "$?" >"$status_file"
+    } | tee -a "$log"
   fi
-  status=$?
+  status=$(cat "$status_file" 2>/dev/null || printf '1')
+  rm -f "$status_file"
   set -e
 
-  cat "$log"
   cleanup_stale
   if [ "$status" -eq 0 ]; then
     printf 'e2e: attempt %s passed\n' "$attempt"

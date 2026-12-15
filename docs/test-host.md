@@ -203,10 +203,12 @@ make build
 HP_E2E=1 scripts/e2e.sh
 ```
 
-A failed attempt is retried once by `scripts/e2e.sh`; each attempt is logged.
+A failed attempt is retried once by `scripts/e2e.sh`; each attempt streams live
+and is still logged. The harness pulls `base.txz` once per run and clones that
+seed image for the failure and crash-recovery subtests.
 `HP_E2E_TIMEOUT` overrides the 25-minute Go test timeout. The script also
-removes stale E2E pools, `md` devices, anchors and loopback interfaces left by
-a timed-out attempt. `scripts/test-env.sh teardown` only manages the shared
+removes stale E2E pools, `md` devices, anchors, seed directories and loopback
+interfaces left by a timed-out attempt. `scripts/test-env.sh teardown` only manages the shared
 `hp-test` pool, not the per-run E2E resources. The guest is disposable: destroy
 it and recreate it if the platform is contaminated.
 

@@ -386,8 +386,7 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 	}
 }
 
-func quickstartCLIPath(t *testing.T) string {
-	t.Helper()
+func e2eCLIPath() (string, error) {
 	path := os.Getenv("HP_E2E_CLI")
 	if path == "" {
 		path = "bin/harry-potter"
@@ -397,10 +396,19 @@ func quickstartCLIPath(t *testing.T) string {
 	}
 	info, err := os.Stat(path)
 	if err != nil {
-		t.Fatalf("CLI %s: %v; build it or set HP_E2E_CLI", path, err)
+		return "", fmt.Errorf("CLI %s: %v; build it or set HP_E2E_CLI", path, err)
 	}
 	if info.Mode()&0o111 == 0 {
-		t.Fatalf("CLI %s is not executable", path)
+		return "", fmt.Errorf("CLI %s is not executable", path)
+	}
+	return path, nil
+}
+
+func quickstartCLIPath(t *testing.T) string {
+	t.Helper()
+	path, err := e2eCLIPath()
+	if err != nil {
+		t.Fatal(err)
 	}
 	return path
 }
@@ -468,7 +476,14 @@ func writeQuickstartConfig(t *testing.T, h *harness, datasetRoot, dataDir, inter
 func writeE2EConfig(t *testing.T, h *harness, datasetRoot, dataDir, interfaceName, subnet, mirror string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "config.yaml")
-	contents := fmt.Sprintf(`data_dir: %s
+	if err := os.WriteFile(path, []byte(e2eConfigContents(h.pool, datasetRoot, dataDir, interfaceName, subnet, mirror)), 0o600); err != nil {
+		t.Fatalf("writing %s: %v", path, err)
+	}
+	return path
+}
+
+func e2eConfigContents(pool, datasetRoot, dataDir, interfaceName, subnet, mirror string) string {
+	return fmt.Sprintf(`data_dir: %s
 log_dir: %s
 zfs:
   enabled: true
@@ -484,11 +499,7 @@ stop:
 templates:
   dir: %s
   mirror: %s
-`, dataDir, filepath.Join(dataDir, "logs"), h.pool, datasetRoot, interfaceName, subnet, filepath.Join(dataDir, "templates"), mirror)
-	if err := os.WriteFile(path, []byte(contents), 0o600); err != nil {
-		t.Fatalf("writing %s: %v", path, err)
-	}
-	return path
+`, dataDir, filepath.Join(dataDir, "logs"), pool, datasetRoot, interfaceName, subnet, filepath.Join(dataDir, "templates"), mirror)
 }
 
 func quickstartAddresses(t *testing.T, subnet string) (string, string) {

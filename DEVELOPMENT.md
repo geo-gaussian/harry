@@ -194,14 +194,16 @@ HP_E2E_TIMEOUT=30m HP_E2E=1 scripts/e2e.sh
 ```
 
 The harness creates a unique file-backed pool, dataset, state file and test
-anchor per run, exercises real ZFS snapshot, clone and destroy operations plus
-jail start, exec and remove, runs the documented Phase 1 quickstart through the
-built CLI, injects pull, clone, start, exec, stop and destroy failures and
-asserts no orphaned dataset, jail, address or rule, reports the FreeBSD version
-and always tears the environment down, including after a failure. The E2E job
-runs the same script, uploads `artefacts/e2e/` with the host version and
-per-attempt logs, and is a required check for `main`. A failed attempt is
-retried once by default, and each attempt is logged rather than hidden.
+anchor per run, pulls the base image once into a seed dataset, reuses a clone
+of that seed for the failure and crash-recovery subtests, exercises real ZFS
+snapshot, clone and destroy operations plus jail start, exec and remove, runs
+the documented Phase 1 quickstart through the built CLI, injects pull, clone,
+start, exec, stop and destroy failures and asserts no orphaned dataset, jail,
+address or rule, reports the FreeBSD version and always tears the environment
+down, including after a failure. The E2E job runs the same script, uploads
+`artefacts/e2e/` with the host version and per-attempt logs, and is a required
+check for `main`. A failed attempt is retried once by default; each attempt
+streams live to the job log while still being written to its artefact log.
 
 On a host with bhyve, `scripts/bhyve-test-env.sh` provides the reproducible
 guest lifecycle:

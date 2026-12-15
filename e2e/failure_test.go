@@ -8,8 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -478,9 +480,45 @@ func newFailureEnvironment(t *testing.T, ctx context.Context, h *harness, index 
 
 func (e *failureEnvironment) pull(t *testing.T, ctx context.Context) {
 	t.Helper()
-	result := runQuickstartCLI(ctx, t, quickstartCLIPath(t), e.config, "pull", "freebsd:14.5-RELEASE")
-	requireQuickstartExit(t, result, "pull")
-	e.imageIdentity, e.imageDataset = parsePullOutput(t, result.stdout)
+	if e.h.seed == nil {
+		t.Fatal("the E2E image seed is not prepared")
+	}
+	record := e.h.seed.image
+	target := e.datasetRoot + "/potions/" + path.Base(record.Dataset)
+	datasets := zfs.New(e.h.host)
+	if err := datasets.Clone(ctx, record.Dataset+"@"+record.Snapshot, target); err != nil {
+		t.Fatalf("cloning the seed image to %s: %v", target, err)
+	}
+	if err := datasets.SetProperty(ctx, target, "harry-potter:identity", record.Identity); err != nil {
+		t.Fatalf("recording the identity on %s: %v", target, err)
+	}
+	if err := datasets.SetProperty(ctx, target, "harry-potter:encoding", strconv.Itoa(record.EncodingVersion)); err != nil {
+		t.Fatalf("recording the encoding version on %s: %v", target, err)
+	}
+	if err := datasets.SetProperty(ctx, target, "mountpoint", "/"+target); err != nil {
+		t.Fatalf("setting the mountpoint of %s: %v", target, err)
+	}
+	mounted, err := datasets.GetProperty(ctx, target, "mounted")
+	if err != nil {
+		t.Fatalf("checking whether %s is mounted: %v", target, err)
+	}
+	if mounted != "yes" {
+		if err := datasets.Mount(ctx, target); err != nil {
+			t.Fatalf("mounting %s: %v", target, err)
+		}
+	}
+	if err := datasets.Snapshot(ctx, target, record.Snapshot); err != nil {
+		t.Fatalf("snapshotting %s@%s: %v", target, record.Snapshot, err)
+	}
+	record.Dataset = target
+	if err := state.New(e.dataDir).SaveImages(ctx, state.ImagesFile{
+		SchemaVersion: state.SchemaVersion,
+		Images:        []jail.Image{record},
+	}); err != nil {
+		t.Fatalf("saving the seed image record: %v", err)
+	}
+	e.imageIdentity = record.Identity
+	e.imageDataset = target
 }
 
 func (e *failureEnvironment) cleanup(t *testing.T) {
