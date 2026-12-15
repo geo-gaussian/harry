@@ -33,6 +33,7 @@ type harness struct {
 	jailName  string
 	env       []string
 	host      runner.CommandRunner
+	seed      *imageSeed
 }
 
 var testHarness *harness
@@ -60,6 +61,12 @@ func runSuite(m *testing.M) (code int) {
 	defer func() {
 		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), harnessTimeout)
 		defer cleanupCancel()
+		if err := h.cleanupImageSeed(cleanupCtx); err != nil {
+			fmt.Fprintln(os.Stderr, "e2e: cleaning the image seed:", err)
+			if code == 0 {
+				code = 1
+			}
+		}
 		if err := h.removeJails(cleanupCtx); err != nil {
 			fmt.Fprintln(os.Stderr, "e2e: removing leftover jails:", err)
 			if code == 0 {
@@ -90,6 +97,10 @@ func runSuite(m *testing.M) (code int) {
 	}
 	if err := h.setup(ctx); err != nil {
 		fmt.Fprintln(os.Stderr, "e2e: setup:", err)
+		return 1
+	}
+	if err := h.prepareImageSeed(ctx); err != nil {
+		fmt.Fprintln(os.Stderr, "e2e: preparing the image seed:", err)
 		return 1
 	}
 	return m.Run()
