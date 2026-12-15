@@ -32,7 +32,6 @@ running its workflow, but is not required for the checks.
 | `make coverage-report` | Run the tests, print the function-level report and enforce the gate. |
 | `make audit-tickets` | Audit issue and board hygiene; needs `gh` authentication and is not a CI gate. |
 | `make build` | Build the binary for the current host. |
-| `make lint` | Run `golangci-lint`; requires it to be installed separately. |
 
 Project-owned shell programs live in standalone files, normally under
 `scripts/`, and the Makefile and CI call them by path. Do not add multi-line

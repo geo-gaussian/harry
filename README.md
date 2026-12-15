@@ -339,7 +339,6 @@ make build   # compile to bin/harry-potter
 make tidy    # go mod tidy
 make fmt     # gofmt
 make vet     # go vet
-make lint    # golangci-lint (requires golangci-lint in PATH)
 make test    # race-enabled Go tests
 make coverage  # race-enabled tests with coverage.out
 make coverage-gate  # fail when any package is below 100% statement coverage

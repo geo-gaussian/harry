@@ -13,7 +13,6 @@ epair
 Forgejo
 FreeBSD
 gofmt
-golangci
 gomod
 Graviton
 harry-potter
