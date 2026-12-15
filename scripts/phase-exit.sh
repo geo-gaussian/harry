@@ -593,16 +593,22 @@ perform_lifecycle() {
   validate_id "$last_output"
   wait_limit=30
   wait_i=0
+  last_exec=
   while [ "$wait_i" -lt "$wait_limit" ]; do
     set +e
-    "$cli" --config "$config" exec rc /bin/true >/dev/null 2>&1
+    last_exec=$("$cli" --config "$config" exec rc /bin/sh -c true 2>&1)
     exec_code=$?
     set -e
     [ "$exec_code" -eq 0 ] && break
     wait_i=$((wait_i + 1))
     sleep 1
   done
-  [ "$wait_i" -lt "$wait_limit" ] || die "run-control jail rc did not accept exec"
+  if [ "$wait_i" -ge "$wait_limit" ]; then
+    say "last rc exec error: $last_exec"
+    execute "$cli" --config "$config" ps -a
+    run_ok /usr/sbin/jls
+    die "run-control jail rc did not accept exec"
+  fi
   run_ok "$cli" --config "$config" exec rc /usr/sbin/sysrc -f /etc/rc.conf cron_enable=YES
   wait_i=0
   cron_found=0
