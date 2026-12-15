@@ -50,6 +50,7 @@ nmdm
 pwauth
 vtnet
 resolv
+resolvconf
 zvol
 vmactions
 VNET

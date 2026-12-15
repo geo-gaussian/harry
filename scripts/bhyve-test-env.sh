@@ -139,6 +139,7 @@ ensure_ssh_key() {
 
 ssh_guest() {
   ssh -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=no \
+    -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
     "root@$vm_guest" "$@"
 }
 
@@ -254,6 +255,10 @@ create() {
     printf 'ssh_pwauth: false\n'
     printf 'ssh_authorized_keys:\n'
     printf '  - %s\n' "$(cat "$vm_ssh_key.pub")"
+    printf 'runcmd:\n'
+    printf '  - resolvconf -u\n'
+    printf '  - sysrc defaultrouter=%s\n' "$vm_gateway"
+    printf '  - service routing restart\n'
   } >"$user_data"
 
   if ! vm_exists; then
@@ -322,6 +327,14 @@ run_e2e() {
 
   ssh_guest sh -s <<EOF
 set -eu
+if ! route -n get default >/dev/null 2>&1; then
+  sysrc defaultrouter=$vm_gateway
+  service routing restart >/dev/null 2>&1 || route add default $vm_gateway
+fi
+resolvconf -u >/dev/null 2>&1 || true
+if ! grep -q '^nameserver[[:space:]]' /etc/resolv.conf 2>/dev/null; then
+  printf 'nameserver %s\n' "$vm_dns" > /etc/resolv.conf
+fi
 if ! command -v git >/dev/null 2>&1 || ! command -v go >/dev/null 2>&1; then
   pkg bootstrap -y
   pkg install -y git go127 ca_root_nss
