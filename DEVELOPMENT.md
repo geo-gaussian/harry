@@ -24,6 +24,7 @@ running its workflow, but is not required for the checks.
 | `make check-fmt` | Check Go formatting without modifying files. |
 | `make check-yaml-ext` | Reject project-authored YAML files that use `.yml`. |
 | `make check-docs` | Check relative Markdown links in project-authored files. |
+| `make check-docker-compat` | Verify the README Docker compatibility badge and licence badge match their sources. |
 | `make check-windows` | Cross-build the Go code and tests for Windows without a Windows runner. |
 | `make vet` | Run `go vet ./...`. |
 | `make test` | Run Go tests with the race detector. |
@@ -38,9 +39,10 @@ Project-owned shell programs live in standalone files, normally under
 shell to Make recipes or workflow `run:` blocks. The current helpers are
 `scripts/build.sh`, `scripts/install.sh`, `scripts/uninstall.sh`,
 `scripts/check-fmt.sh`, `scripts/check-yaml-ext.sh`,
-`scripts/check-docs.sh`, `scripts/check-windows.sh` and
-`scripts/coverage-gate.sh`. The isolated FreeBSD environment is managed by
-`scripts/test-env.sh`, verified by `scripts/check-test-host.sh`, scripted on
+`scripts/check-docs.sh`, `scripts/check-docker-compat.sh`,
+`scripts/check-windows.sh` and `scripts/coverage-gate.sh`. The isolated FreeBSD
+environment is managed by `scripts/test-env.sh`, verified by
+`scripts/check-test-host.sh`, scripted on
 bhyve by `scripts/bhyve-test-env.sh` and exercised end to end on the test host
 by `scripts/phase-exit.sh`, described below.
 
@@ -378,6 +380,9 @@ Work through this fixed checklist and fix whatever the change made stale:
 - Claims: statements describe verified behaviour in both directions: nothing is
   called implemented without evidence, and nothing still says a delivered
   capability is missing or planned.
+- Compatibility: `docs/docker-compatibility.md` rows match verified behaviour,
+  `Supported` entries have evidence, and the README percentage badge matches the
+  table counts through `make check-docker-compat`.
 - Scope: `README.md`, `ARCHITECTURE.md`, `BRD.md`, `docs/`, `SECURITY.md`,
   `CONTRIBUTING.md`, `DEVELOPMENT.md` and `AGENTS.md` agree with the
   implementation; `specs/*/tasks.md` checkboxes and the issue states they cite

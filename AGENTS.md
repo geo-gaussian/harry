@@ -84,7 +84,9 @@ relevant changes.
   descriptions and release notes. Preserve headings and filenames required by
   managed tools.
 - Update documentation when verified behaviour changes. Never claim that a
-  feature or check is complete without evidence.
+  feature or check is complete without evidence. Keep
+  `docs/docker-compatibility.md` and the README compatibility badge in sync with
+  verified features and run `make check-docker-compat`.
 - Link issues, releases and tags as evidence; never link workflow runs, jobs or
   expiring artefacts.
 - Describe the development host generically; never name an operating system as
