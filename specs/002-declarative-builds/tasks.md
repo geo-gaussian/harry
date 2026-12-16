@@ -94,13 +94,13 @@ malformed or deferred syntax before any host work.
 overwrite refusal; pass malformed/unknown/Phase 6 cases and confirm line/reason
 errors without state mutation.
 
-- [ ] T010 [P] [US1] Add `hp init` tests for starter content, overwrite
+- [x] T010 [P] [US1] Add `hp init` tests for starter content, overwrite
       refusal, case-insensitive variants, `--force`, invalid arguments and 100%
       coverage in `command/init_test.go` and `command/shorthands_test.go` (#57)
 - [x] T011 [P] [US1] Add lexer/parser table and fuzz-safe tests for every
       supported instruction/form/modifier, quoting/escaping/continuation and
       line-number errors in `internal/jailfile/parser_test.go` (#45)
-- [ ] T012 [US1] Implement the embedded commented starter template and
+- [x] T012 [US1] Implement the embedded commented starter template and
       `hp init [--force]` command in `command/init.go` and register it in
       `command/root.go`, following `contracts/cli.md` (#57)
 - [x] T013 [P] [US1] Implement the UTF-8 lexer/scanner with comments, blank
@@ -117,7 +117,7 @@ errors without state mutation.
       argument counts, malformed JSON/labels, missing/duplicate `FROM`,
       modifiers and no-mutation guarantees in
       `internal/jailfile/validate_test.go` (#45)
-- [ ] T017 [US1] Verify `hp init`/parser packages meet 100% statement coverage
+- [x] T017 [US1] Verify `hp init`/parser packages meet 100% statement coverage
       with `go test -race -cover ./command ./internal/jailfile` and update
       `docs/docker-compatibility.md` init/parser evidence rows with the
       corresponding compatibility check in the same change (#57, #45)
