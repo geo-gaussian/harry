@@ -59,6 +59,14 @@ type Instruction struct {
 	SkipPhase int
 }
 
+// SafeSummary returns an instruction summary that never includes ENV values.
+func (i Instruction) SafeSummary() string {
+	if i.Kind == "ENV" {
+		return "ENV <redacted>"
+	}
+	return i.String()
+}
+
 // CommandSpec keeps the Docker form and payload.
 type CommandSpec struct {
 	Form    CommandForm

@@ -118,6 +118,58 @@ type ResourceConfig struct {
 	PidsLimit  int64  `json:"pids_limit,omitempty"`
 }
 
+// CommandForm is the Docker form of a command specification.
+type CommandForm string
+
+const (
+	// CommandExec executes argv directly without a shell.
+	CommandExec CommandForm = "exec"
+	// CommandShell executes a script through the image SHELL.
+	CommandShell CommandForm = "shell"
+)
+
+// CommandSpec keeps the Docker command form and payload.
+type CommandSpec struct {
+	Form    CommandForm `json:"form"`
+	Args    []string    `json:"args,omitempty"`
+	Command string      `json:"command,omitempty"`
+}
+
+// ImageConfig is the runtime and build metadata stored on an image.
+type ImageConfig struct {
+	Env        map[string]string `json:"env,omitempty"`
+	Expose     []string          `json:"expose,omitempty"`
+	WorkDir    string            `json:"workdir,omitempty"`
+	User       string            `json:"user,omitempty"`
+	UserID     *int              `json:"user_id,omitempty"`
+	GroupID    *int              `json:"group_id,omitempty"`
+	Shell      []string          `json:"shell,omitempty"`
+	Entrypoint *CommandSpec      `json:"entrypoint,omitempty"`
+	Cmd        *CommandSpec      `json:"cmd,omitempty"`
+	Labels     map[string]string `json:"labels,omitempty"`
+	Maintainer string            `json:"maintainer,omitempty"`
+}
+
+// ImageKind distinguishes pulled base images from built images.
+type ImageKind string
+
+const (
+	// ImagePulled is an official base image pull.
+	ImagePulled ImageKind = "pulled"
+	// ImageBuilt is an image produced by the build engine.
+	ImageBuilt ImageKind = "built"
+)
+
+// ImageExtension carries the Phase 2 image fields. It is embedded in Image so
+// its fields serialise at the top level while older records remain readable
+// with zero values.
+type ImageExtension struct {
+	Kind      ImageKind   `json:"kind,omitempty"`
+	BaseImage string      `json:"base_image,omitempty"`
+	Layers    []string    `json:"layers,omitempty"`
+	Config    ImageConfig `json:"config,omitempty"`
+}
+
 // Image is a FreeBSD base system template or a custom-built jail image.
 type Image struct {
 	ID              string            `json:"id,omitempty"`
@@ -135,7 +187,7 @@ type Image struct {
 	EncodingVersion int               `json:"encoding_version"`
 	Labels          map[string]string `json:"labels,omitempty"`
 	CreatedAt       time.Time         `json:"created_at"`
-	Layers          []string          `json:"layers,omitempty"`
+	ImageExtension
 }
 
 // Network is a virtual network backed by epair(4) and bridge(4).
