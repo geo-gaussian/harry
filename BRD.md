@@ -79,10 +79,11 @@ later phases are indicative and each requires its own reviewed specification.
 | Phase | Outcome | Exit criteria |
 | :--- | :--- | :--- |
 | **Phase 1 — MVP core** | `host-setup`, base image `pull`, `run`/`ps`/`exec`/`stop`/`rm`, `images`/`rmi`, dual runtime modes, `pf` port mapping, durable state. | A jail can be pulled, run, inspected, executed into and removed on a clean FreeBSD host; state survives restart. |
-| **Phase 2 — Builds** | `init` Jailfile scaffolding, `Jailfile` parsing and content-addressable ZFS layer caching. | An unchanged `Jailfile` rebuild reuses every layer; a changed `COPY` invalidates only the affected layers. |
-| **Phase 3 — Operational parity** | Remaining jail lifecycle commands, logs, statistics, events, structured output, volumes, `rctl` limits, system inspection and pruning. | The README command surface is implemented or explicitly deferred. |
-| **Phase 4 — Virtual networking** | `epair(4)`/`bridge(4)` virtual networks and VNET jails, replacing Phase 1 address aliasing. | Jails have their own network stack; `pf` mapping still works. |
-| **Phase 5 — Distribution** | Registry `pull`/`push`/`login`, image `tag`/`save`/`load`/`history`. | Images can be moved between hosts through a registry. |
+| **Phase 2 — Builds** | `init` Jailfile scaffolding, `Jailfile` parsing with `WORKDIR`, bounded `ADD`, `USER`, `SHELL` and `COPY`/`ADD` modifiers (`--chown`, `--chmod`, `--exclude`), content-addressable ZFS layer caching, tags/history and clean-host `host-setup` ownership. | An unchanged `Jailfile` rebuild reuses every layer; a changed `COPY` invalidates only the affected layers; a clean host on `amd64` and `arm64` passes the Phase 2 exit. |
+| **Phase 3 — Operational parity** | Remaining jail lifecycle commands, logs, statistics, events, structured output, volumes with image `VOLUME`, `rctl` limits, system inspection and pruning, and runtime/image directives `STOPSIGNAL`, `HEALTHCHECK`, `LABEL` and `MAINTAINER`. | The README command surface is implemented or explicitly deferred, including the Phase 3 runtime and image directives. |
+| **Phase 4 — Virtual networking** | `epair(4)`/`bridge(4)` virtual networks and VNET jails, replacing Phase 1 address aliasing; build-time `RUN --network` modifiers remain Phase 6. | Jails have their own network stack; `pf` mapping still works. |
+| **Phase 5 — Image distribution** | Registry `pull`/`push`/`login`/`logout`/`search`, image `save`/`load` and distribution of image metadata. | Images can be moved between hosts through a registry, including their metadata. |
+| **Phase 6 — Advanced builds** | `ARG`, `ONBUILD`, `RUN` heredocs, `RUN --mount`, `RUN --network` and similar BuildKit modifiers, `COPY --link`, remote `ADD` sources, multi-stage `FROM … AS`, `--target`, `COPY --from`, stage caching and cleanup, and remaining Dockerfile compatibility. | Advanced Dockerfile and BuildKit syntax is implemented with deterministic caching and clean failure semantics, and the compatibility matrix records the resulting coverage. |
 
 ## 📋 Functional Requirements
 
@@ -90,7 +91,7 @@ later phases are indicative and each requires its own reviewed specification.
 
 | ID | Requirement | Description |
 | :--- | :--- | :--- |
-| **FR-01** | **Host initialisation** | `host-setup` must create the dataset hierarchy beneath the configured dataset root, create and verify the loopback interface used for jail addressing, and verify that the `harry-potter` `pf` anchor is included in the active ruleset. It must be idempotent, must not edit `/etc/pf.conf` directly, and must report what it would change before changing it. |
+| **FR-01** | **Host initialisation** | `host-setup` must create the dataset hierarchy beneath the configured dataset root, create and verify the loopback interface used for jail addressing, verify that the `harry-potter` `pf` anchor is included in the active ruleset, and own the delimited managed blocks in `/etc/pf.conf` and `/etc/devfs.rules` with backups, validation, rollback and interactive confirmation as amended for #177. It must be idempotent, report what it would change before changing it, and all other commands must not edit those files. |
 | **FR-02** | **Base image acquisition** | `pull` must download an official FreeBSD release archive (`base.txz`), verify its SHA256 checksum, extract it into a dataset, and create a read-only `@base` snapshot. Images must be registered with a `repository:tag` identity, a digest and a source, not only a dataset name. |
 | **FR-03** | **Jail lifecycle** | `run` must create a writable ZFS clone of the image snapshot, start the jail, and support detached (`-d`) and interactive (`-it`) execution. `ps` must list jails, `exec` must run commands inside a running jail through `jexec(8)`, `stop` must halt a jail cleanly, and `rm` must remove it. |
 | **FR-04** | **Dual runtime modes** | Jails must support `run-control` (`rc`, `run-commands`) mode (booting `/etc/rc`) and `entry-point` (`ep`) mode (executing a single foreground process and stopping the jail when it exits). The selected mode must be recorded in jail state. |
@@ -105,18 +106,18 @@ later phases are indicative and each requires its own reviewed specification.
 
 | ID | Requirement | Description |
 | :--- | :--- | :--- |
-| **FR-11** | **Jailfile scaffolder and parser** | `init` must write a commented starter `Jailfile` in the current directory, refuse to overwrite an existing file unless forced, and explain the next step. The system must parse a `Jailfile` supporting `FROM`, `RUN`, `COPY`, `ENV`, `EXPOSE`, `ENTRYPOINT` and `CMD`, validating syntax before any execution begins. Parse errors must identify the line and the reason. |
-| **FR-12** | **Layer caching** | During `build`, the engine must compute a SHA256 hash of the parent layer identity, the instruction and the contents of copied files. If a matching cached layer exists, the step must be skipped and reused; otherwise a working clone must be created, the step applied, a layer snapshot taken and the working clone destroyed. Failed steps must not leave orphaned clones or snapshots. |
+| **FR-11** | **Jailfile scaffolder and parser** | `init` must write a commented starter `Jailfile` in the current directory, refuse to overwrite an existing file unless forced, and explain the next step. The system must parse a `Jailfile` supporting `FROM`, `RUN`, `COPY`, `ADD`, `ENV`, `EXPOSE`, `WORKDIR`, `USER`, `SHELL`, `ENTRYPOINT` and `CMD`, validating syntax before any execution begins. `COPY` and `ADD` must support the `--chown`, `--chmod` and `--exclude` modifiers. Phase 2 `ADD` supports local context files and automatic extraction of local tar archives; remote URL sources are deferred to Phase 6, and heredocs and other BuildKit modifiers remain deferred. Parse errors must identify the line and the reason. |
+| **FR-12** | **Layer caching** | During `build`, the engine must compute a SHA256 hash of the parent layer identity, the normalised instruction and modifiers, and the contents of copied or added files; excluded paths must not invalidate the cache. If a matching cached layer exists, the step must be skipped and reused; otherwise a working clone must be created, the step applied, a layer snapshot taken and the working clone destroyed. Failed steps must not leave orphaned clones or snapshots. |
 | **FR-13** | **Image tagging and history** | `build -t`, `tag` and `history` must record and display the layer chain, so that an image's provenance and cache reuse are inspectable. |
 
 ### ⚙️ Phase 3 — Operational Parity
 
 | ID | Requirement | Description |
 | :--- | :--- | :--- |
-| **FR-14** | **Full jail lifecycle** | `create`, `start`, `restart`, `rename`, `pause`, `unpause`, `kill`, `cp`, `wait`, `attach`, `top` and `prune` must behave as documented in the README. |
-| **FR-15** | **Observability** | `logs`, `stats`, `system events`, `system df` and `system info` must report jail and host behaviour without a background daemon, using an append-only event log and host queries. |
-| **FR-16** | **Structured output** | Every listing must support table, JSON and Go template output through a shared formatting layer, so that machine-readable output is consistent across commands. |
-| **FR-17** | **Volumes** | `volume create`, `inspect`, `ls`, `rm` and `prune` must manage named storage through `nullfs` mounts or ZFS datasets and mount it into jails. `run` must accept volume mounts. |
+| **FR-14** | **Full jail lifecycle** | `create`, `start`, `restart`, `rename`, `pause`, `unpause`, `kill`, `cp`, `wait`, `attach`, `top` and `prune` must behave as documented in the README, and `stop` must honour image `STOPSIGNAL` metadata. |
+| **FR-15** | **Observability** | `logs`, `stats`, `system events`, `system df` and `system info` must report jail and host behaviour without a background daemon, using an append-only event log and host queries; image `HEALTHCHECK` metadata must be executed or reported through an explicit no-daemon model defined in the Phase 3 specification. |
+| **FR-16** | **Structured output** | Every listing and inspection surface must support table, JSON and Go template output through a shared formatting layer, exposing image metadata including `LABEL` and `MAINTAINER`, so that machine-readable output is consistent across commands. |
+| **FR-17** | **Volumes** | `volume create`, `inspect`, `ls`, `rm` and `prune` must manage named storage through `nullfs` mounts or ZFS datasets and mount it into jails. `run` must accept volume mounts, and image `VOLUME` declarations must be recorded and applied. |
 | **FR-18** | **Resource limits** | CPU and memory limits must be applied through `rctl(8)` or jail parameters, and `update` must change limits on a running jail. |
 | **FR-19** | **Jail-to-image operations** | `commit`, `diff`, `export` and `import` must create or transfer images from jail state, using the same layer and identity model as builds. |
 
@@ -131,6 +132,12 @@ later phases are indicative and each requires its own reviewed specification.
 | ID | Requirement | Description |
 | :--- | :--- | :--- |
 | **FR-21** | **Registry distribution** | `pull` (extended from Phase 1 base images), `push`, `login`, `logout`, `search`, `save` and `load` must move images between hosts through a registry, using the digest-based identity established in Phase 1. |
+
+### 🧰 Phase 6 — Advanced Builds
+
+| ID | Requirement | Description |
+| :--- | :--- | :--- |
+| **FR-22** | **Advanced build language and multi-stage builds** | `ARG` and `ONBUILD`; `RUN` heredocs; `RUN --mount`, `RUN --network` and similar BuildKit modifiers; `COPY --link`; remote `ADD` sources; multiple `FROM … AS <stage>` stages; `--target` and `COPY --from`; stage caching and cleanup; and any remaining Dockerfile compatibility tracked in the compatibility matrix must be specified and implemented in Phase 6. |
 
 ### 🚫 Out of Scope
 
@@ -175,6 +182,9 @@ These are recorded so that they are not mistaken for defects or final design:
 - Prefer machine-readable output (`zfs -H -p`, `jls --libxo json`) to reduce
   fixture fragility; `pfctl` text output is the exception and needs the most
   care.
+- Keep functional Go files and project-owned scripts within the documented
+  reviewable-size limit of 400 lines and test files within 800 lines; enforce
+  the limits in CI with an explicit baseline for existing debt.
 - An automated E2E suite must run in a real FreeBSD environment — the
   `vmactions` CI VM or a bhyve guest on the test host — using memory-backed or
   file-backed pools (`mdconfig` plus `zpool create`), exercising real dataset
@@ -196,6 +206,12 @@ These are recorded so that they are not mistaken for defects or final design:
 - CLI reference and `man` pages generated from the command definitions.
 - A `Jailfile` syntax reference and an architecture overview covering the
   dataset layout, `pf` anchor and state store.
+- A Docker-compatibility reference grouped by domain with `Supported`,
+  `Partial`, `Planned` and `Out of scope` states, updated with every verified
+  feature; the README displays a percentage badge kept in sync with the
+  documented counts.
+- README badges reflect the repository licence (BSD-3-Clause) and link to their
+  source documents.
 - Quickstart and example commands validated in the acceptance pipeline, so
   that documentation cannot drift from behaviour.
 - Documentation updated when verified behaviour changes; no capability claimed
@@ -210,8 +226,11 @@ These are recorded so that they are not mistaken for defects or final design:
   kernel version. The comparison mechanism must be verified against the target
   release before it is specified; do not assume a particular `uname` flag
   provides a comparable value.
-- Never modify `/etc/pf.conf`. Manage rules only inside the dedicated
-  `harry-potter` anchor, and fail clearly when the anchor is not included.
+- Only `host-setup` may manage delimited blocks in `/etc/pf.conf` and
+  `/etc/devfs.rules`, with backups, validation, rollback and confirmation; all
+  other commands must never modify those files. Manage `pf` rules only inside
+  the dedicated `harry-potter` anchor, and fail clearly when the anchor is not
+  included.
 - Treat image content, `Jailfile` content and user arguments as untrusted: pass
   command arguments separately, never interpolate into a shell, and verify
   downloaded archives against recorded checksums.
@@ -337,6 +356,12 @@ Issue tracking groups these weeks into three milestones: Phase 1 (weeks 1–10),
 Phase 2 (weeks 11–13) and MVP release (weeks 14–15). Work is tracked in GitHub
 issues and the `harry-potter MVP` project board.
 
+Phase 2 scope was expanded on 16 December 2026 with additional
+Docker-compatible directives, modifiers and the compatibility reference. The
+Phase 2 plan will re-estimate weeks 11–13 and confirm the committed milestone
+date; Phase 6 is post-MVP and unscheduled until its own specification is
+reviewed.
+
 ## ⚠️ Risks and Mitigations
 
 | Risk | Mitigation |
@@ -351,6 +376,9 @@ issues and the `harry-potter MVP` project board.
 | Base image archives are corrupted or tampered with. | Verify SHA256 against published checksums, pin mirrors and fail closed. |
 | Development happens on a non-FreeBSD host while all behaviour is FreeBSD-only. | Mock OS boundaries locally, cross-compile in CI and verify real behaviour only in a FreeBSD environment; report unverified areas. |
 | Documentation promises commands that do not work. | Mark deferred capabilities explicitly in the README and validate documented examples in acceptance tests. |
+| Docker compatibility becomes an open-ended promise. | Record the bounded compatibility matrix and phase subset, reject unsupported syntax clearly and defer advanced syntax to Phase 6. |
+| Healthcheck execution conflicts with the no-daemon CLI. | Require the Phase 3 specification to define the no-daemon execution or reporting model before implementation. |
+| Large files slow review and hide complexity. | Enforce the documented line limits in CI with a baseline ratchet and split existing offenders through follow-up refactors. |
 
 ## 🤝 Requirements Process
 
@@ -383,8 +411,12 @@ and is amended only through a reviewed change.
   warning.
 - **FreeBSD CI:** `vmactions/freebsd-vm@v1` provides the per-PR E2E job; a
   bhyve guest on the home server provides the isolated phase-exit run.
-- **Phase 3 to 5 contents:** indicative only; each needs its own specification
-  and may be re-sequenced.
+- **Phase 3 to 6 contents:** indicative only; each needs its own specification
+  and may be re-sequenced. Phase 6 is post-MVP and unscheduled until its
+  specification is reviewed.
+- **Docker compatibility:** Dockerfile and CLI compatibility is incremental and
+  bounded by the compatibility matrix; Phase 2 covers the FR-11 subset and
+  Phase 6 covers advanced syntax, BuildKit modifiers and multi-stage builds.
 - **Dataset name encoding:** identities are encoded byte-wise with a `_XX`
   escape, versioned as `encoding_version: 1` on the record and in a ZFS user
   property. A later encoder bumps the version and reconciliation renames the
