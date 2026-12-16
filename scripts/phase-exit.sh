@@ -8,13 +8,12 @@
 #   scripts/phase-exit.sh resume
 #   scripts/phase-exit.sh clean [-y]
 #
-# `prepare` recreates the Phase 1 operator-owned prerequisites on a clean host:
-# the test configuration, the harry-potter pf anchors with a backup, and the
-# devfs ruleset. `run` preflights the test host, builds the CLI, resets any
-# partial previous run, runs the host checker and performs the pre-reboot
-# hardware flow. `resume` runs after the reboot, verifies reconciliation and
-# cleans the test resources. `clean` restores the host to a clean FreeBSD 14.5
-# state with no harry-potter artefacts.
+# `prepare` writes the test configuration on a clean host. `run` preflights the
+# test host, builds the CLI, resets any partial previous run, runs host-setup
+# (which owns the managed pf.conf and devfs.rules blocks), runs the host checker
+# and performs the pre-reboot hardware flow. `resume` runs after the reboot,
+# verifies reconciliation and cleans the test resources. `clean` restores the
+# host to a clean FreeBSD 14.5 state with no harry-potter artefacts.
 #
 # Environment:
 #   HP_EXIT_CONFIG          test configuration (default /root/.harry-potter/test-host.yaml)
@@ -341,49 +340,6 @@ check_repo_state() {
   fi
 }
 
-check_pf_anchor() {
-  if ! /sbin/pfctl -sA 2>/dev/null | grep -Eq '^[[:space:]]*harry-potter[[:space:]]*$'; then
-    die "pf anchor harry-potter is missing; add it to /etc/pf.conf once (Phase 1 manual prerequisite)"
-  fi
-  if ! /sbin/pfctl -sn 2>/dev/null | grep -Fq 'rdr-anchor "harry-potter/*"'; then
-    die 'rdr-anchor "harry-potter/*" is missing from /etc/pf.conf'
-  fi
-  if ! /sbin/pfctl -sr 2>/dev/null | grep -Fq 'anchor "harry-potter/*"'; then
-    die 'anchor "harry-potter/*" is missing from /etc/pf.conf'
-  fi
-}
-
-ensure_devfs() {
-  rules=/etc/devfs.rules
-  backup=/etc/devfs.rules.pre-harry-potter
-  marker=/etc/devfs.rules.harry-potter-created
-  if grep -Eq '^[[:space:]]*\[harry-potter=[0-9]+\][[:space:]]*$' "$rules" 2>/dev/null; then
-    say "devfs ruleset harry-potter is already defined"
-    return 0
-  fi
-  if [ -f "$rules" ]; then
-    if [ ! -f "$backup" ]; then
-      cp -p "$rules" "$backup"
-    fi
-  else
-    : >"$rules"
-    : >"$marker"
-  fi
-  used=$(sed -n 's/^[[:space:]]*\[[^]]*=\([0-9][0-9]*\)\][[:space:]]*$/\1/p' "$rules" 2>/dev/null || true)
-  number=10
-  while printf '%s\n' "$used" | grep -qx "$number" 2>/dev/null; do
-    number=$((number + 1))
-  done
-  {
-    printf '\n[harry-potter=%s]\n' "$number"
-    printf 'add include $devfsrules_hide_all\n'
-    printf 'add include $devfsrules_unhide_basic\n'
-    printf 'add include $devfsrules_unhide_login\n'
-  } >>"$rules"
-  run_ok /usr/sbin/service devfs restart
-  say "added [harry-potter=$number] to $rules and reloaded devfs"
-}
-
 strip_netif_block() {
   netif=/etc/rc.conf.d/netif
   [ -f "$netif" ] || return 0
@@ -514,28 +470,39 @@ wait_fetch_closed() {
 
 perform_host_setup() {
   say "== host-setup =="
-  run_ok "$cli" --config "$config" host-setup --dry-run
+  run_ok "$cli" --config "$config" host-setup --dry-run -y
   require_output "would change: create dataset $dataset/potions"
   require_output "would change: create dataset $dataset/jails"
+  require_output "would change: create dataset $dataset/layers"
+  require_output "would change: create dataset $dataset/build"
   require_output "would change: create data directory $data_dir"
-  require_output "check: pf anchor: harry-potter"
-  require_output "check: devfs ruleset: harry-potter"
+  require_output "would change: update /etc/pf.conf"
+  require_output "would change: update /etc/devfs.rules"
   expect_missing_dataset "$dataset/potions"
   if [ -e "$data_dir" ]; then
     die "dry run created $data_dir"
   fi
 
-  run_ok "$cli" --config "$config" host-setup
+  run_ok "$cli" --config "$config" host-setup -y
   require_output "change: create dataset $dataset/potions"
   require_output "change: create dataset $dataset/jails"
-  require_output "change: create data directory $data_dir"
+  require_output "change: create dataset $dataset/layers"
+  require_output "change: create dataset $dataset/build"
+  require_output "change: update /etc/pf.conf"
+  require_output "change: update /etc/devfs.rules"
   expect_dataset "$dataset/potions"
   expect_dataset "$dataset/jails"
+  expect_dataset "$dataset/layers"
+  expect_dataset "$dataset/build"
   [ -d "$data_dir" ] || die "host-setup did not create $data_dir"
   run_ok /sbin/ifconfig "$lo_if"
   require_output "inet "
+  run_ok /sbin/pfctl -sA
+  require_output "harry-potter"
+  run_ok /sbin/pfctl -sn
+  require_output 'rdr-anchor "harry-potter/*"'
 
-  run_ok "$cli" --config "$config" host-setup
+  run_ok "$cli" --config "$config" host-setup -y
   require_output "check: datasets: $dataset is initialised"
   require_not_output "change:"
   require_not_output "would change:"
@@ -792,11 +759,9 @@ run_cycle() {
   fi
   resolve_cli
   require_interface_matches_default_route
-  check_pf_anchor
-  ensure_devfs
   reset_test_state
-  run_host_checker
   perform_host_setup
+  run_host_checker
   perform_image
   perform_lifecycle
   perform_port_checks
@@ -894,8 +859,10 @@ strip_devfs_block() {
     cp -p "$backup" "$rules"
     rm -f "$backup"
   elif [ -f "$rules" ] &&
-    grep -Eq '^[[:space:]]*\[harry-potter=[0-9]+\][[:space:]]*$' "$rules"; then
+    grep -Eq 'harry-potter' "$rules"; then
     awk '
+      /^# BEGIN harry-potter$/ { skip=1; next }
+      /^# END harry-potter$/ { skip=0; next }
       /^[[:space:]]*\[harry-potter=[0-9]+\][[:space:]]*$/ { skip=1; next }
       skip {
         if ($0 ~ /^[[:space:]]*$/) { next }
@@ -966,64 +933,6 @@ remove_test_pf_config() {
   fi
 }
 
-prepare_pf_anchors() {
-  pf_conf=/etc/pf.conf
-  backup=/etc/pf.conf.pre-harry-potter
-  tmp="$pf_conf.harry-potter.tmp"
-  has_rdr=0
-  has_filter=0
-  if [ -f "$pf_conf" ]; then
-    grep -Fq 'rdr-anchor "harry-potter/*"' "$pf_conf" && has_rdr=1
-    grep -Fq 'anchor "harry-potter/*"' "$pf_conf" && has_filter=1
-  fi
-  if [ "$has_rdr" -eq 1 ] && [ "$has_filter" -eq 1 ]; then
-    say "$pf_conf already contains the harry-potter anchors"
-  else
-    if [ -f "$pf_conf" ]; then
-      other=$(sed -e 's/#.*$//' "$pf_conf" |
-        awk 'NF && $0 != "rdr-anchor \"harry-potter/*\"" && $0 != "anchor \"harry-potter/*\"" { print }')
-      if [ -n "$other" ]; then
-        die "$pf_conf contains other active rules; add the rdr-anchor and anchor lines manually"
-      fi
-    fi
-    if [ ! -f "$backup" ]; then
-      if [ -f "$pf_conf" ]; then
-        cp -p "$pf_conf" "$backup"
-      else
-        : >"$backup"
-      fi
-    fi
-    {
-      printf 'rdr-anchor "harry-potter/*"\n'
-      printf 'anchor "harry-potter/*"\n'
-      if [ -f "$pf_conf" ]; then
-        awk 'NF && $0 !~ /^[[:space:]]*#/ { next } { print }' "$pf_conf"
-      fi
-    } >"$tmp"
-    if ! /sbin/pfctl -nf "$tmp"; then
-      rm -f "$tmp"
-      die "candidate $tmp failed pfctl -nf"
-    fi
-    cat "$tmp" >"$pf_conf"
-    rm -f "$tmp"
-    say "added harry-potter anchors to $pf_conf (backup $backup)"
-  fi
-  if ! /sbin/pfctl -nf "$pf_conf"; then
-    die "$pf_conf failed pfctl -nf"
-  fi
-  run_ok /sbin/pfctl -f "$pf_conf"
-  run_ok /sbin/pfctl -sA
-  require_output "harry-potter"
-  run_ok /sbin/pfctl -sn
-  require_output 'rdr-anchor "harry-potter/*"'
-  run_ok /sbin/pfctl -sr
-  require_output 'anchor "harry-potter/*"'
-  run_ok /usr/sbin/service sshd status
-  execute /usr/bin/sockstat -4 -l
-  printf '%s\n' "$last_output" | grep -Eq ':22[[:space:]]' ||
-    die "sshd is not listening on port 22 after pf reload"
-}
-
 prepare_cycle() {
   require_freebsd
   require_root
@@ -1048,9 +957,7 @@ prepare_cycle() {
   fi
   load_test_config
   require_interface_matches_default_route
-  prepare_pf_anchors
-  ensure_devfs
-  say "Phase 1 exit prerequisites prepared. Next, run: $0 run"
+  say "Phase 1 test configuration prepared; host-setup owns the managed pf/devfs blocks during run."
   say "transcript: $log_file"
 }
 

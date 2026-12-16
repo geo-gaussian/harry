@@ -59,7 +59,7 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 	})
 
 	// 1. Prepare the host.
-	dry := runQuickstartCLI(ctx, t, cli, configPath, "host-setup", "--dry-run")
+	dry := runQuickstartCLI(ctx, t, cli, configPath, "host-setup", "--dry-run", "-y")
 	requireQuickstartExit(t, dry, "host-setup --dry-run")
 	requireQuickstartOutput(t, dry.stdout,
 		"would change: create dataset "+datasetRoot,
@@ -72,19 +72,51 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 		t.Fatalf("dry run created data directory %s (err=%v)", dataDir, err)
 	}
 
-	first := runQuickstartCLI(ctx, t, cli, configPath, "host-setup")
+	first := runQuickstartCLI(ctx, t, cli, configPath, "host-setup", "-y")
 	requireQuickstartExit(t, first, "host-setup")
 	requireQuickstartOutput(t, first.stdout,
 		"change: create dataset "+datasetRoot,
 		"change: create dataset "+datasetRoot+"/potions",
 		"change: create dataset "+datasetRoot+"/jails",
+		"change: create dataset "+datasetRoot+"/layers",
+		"change: create dataset "+datasetRoot+"/build",
 		"change: create data directory "+dataDir,
 		"check: pf anchor: harry-potter",
 		"check: devfs ruleset: harry-potter",
 	)
+	pfContents, err := os.ReadFile("/etc/pf.conf")
+	if err != nil {
+		t.Fatalf("reading /etc/pf.conf: %v", err)
+	}
+	requireQuickstartOutput(t, string(pfContents),
+		"# BEGIN harry-potter",
+		"rdr-anchor \"harry-potter/*\"",
+		"anchor \"harry-potter/*\"",
+		"pass all",
+	)
+	pfBackup, err := os.ReadFile("/etc/pf.conf.pre-harry-potter")
+	if err != nil {
+		t.Fatalf("reading the retained pf.conf backup: %v", err)
+	}
+	requireQuickstartOutput(t, string(pfBackup), "pass all")
+	devfsContents, err := os.ReadFile("/etc/devfs.rules")
+	if err != nil {
+		t.Fatalf("reading /etc/devfs.rules: %v", err)
+	}
+	requireQuickstartOutput(t, string(devfsContents),
+		"# BEGIN harry-potter",
+		"[harry-potter=",
+		"add include $devfsrules_unhide_basic",
+	)
 
 	datasets := zfs.New(h.host)
-	for _, name := range []string{datasetRoot, datasetRoot + "/potions", datasetRoot + "/jails"} {
+	for _, name := range []string{
+		datasetRoot,
+		datasetRoot + "/potions",
+		datasetRoot + "/jails",
+		datasetRoot + "/layers",
+		datasetRoot + "/build",
+	} {
 		exists, err := datasets.Exists(ctx, name)
 		if err != nil {
 			t.Fatalf("checking dataset %s: %v", name, err)
@@ -104,7 +136,7 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 		`ifconfig_`+interfaceName+`_alias0="inet `+gateway+`/24"`,
 	)
 
-	second := runQuickstartCLI(ctx, t, cli, configPath, "host-setup")
+	second := runQuickstartCLI(ctx, t, cli, configPath, "host-setup", "-y")
 	requireQuickstartExit(t, second, "host-setup second run")
 	if strings.Contains(second.stdout, "change:") {
 		t.Fatalf("second host-setup reported changes:\n%s", second.stdout)

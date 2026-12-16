@@ -8,7 +8,9 @@
 
 > **Status:** `hp host-setup`, `hp pull`, `hp run -d`, `hp ps`, `hp exec`,
 > `hp stop`, `hp rm`, `hp images`, `hp rmi` and `run -p` are implemented,
-> unit-tested and exercised by the FreeBSD 14.5 E2E job. The `--runtime` flag
+> unit-tested and exercised by the FreeBSD 14.5 E2E job. `hp host-setup` owns
+> its delimited `/etc/pf.conf` and `/etc/devfs.rules` blocks with backups,
+> validation, rollback and confirmation. The `--runtime` flag
 > selects the entry-point or run-control jail configuration. Entry-point jails
 > record their exit status and `ps -a` reports `exited (code)`; run-control
 > mode boots `/etc/rc` and shuts services down with `/etc/rc.shutdown`, and is
@@ -67,7 +69,7 @@ support policy for the implemented commands.
 | Phase | Focus | Status |
 | --- | --- | --- |
 | **1 — MVP core** | `host-setup`, base image `pull`, `run`/`ps`/`exec`/`stop`/`rm`, `images`/`rmi`, dual runtime modes, `pf` port mapping, durable state. | Complete — hardware phase-exit run recorded; `--rm` remains a follow-up |
-| **2 — Builds** | `init` scaffolding, Docker-compatible Jailfile directives (`LABEL` and `MAINTAINER` included) and modifiers, Docker/BSD build modes, layer caching, tags/history, clean-host `host-setup` ownership and compatibility docs. | Planned |
+| **2 — Builds** | `init` scaffolding, Docker-compatible Jailfile directives (`LABEL` and `MAINTAINER` included) and modifiers, Docker/BSD build modes, layer caching, tags/history, clean-host `host-setup` ownership and compatibility docs. | In progress — clean-host `host-setup` ownership delivered; build, profiles, caching and lifecycle work remain |
 | **3 — Operational parity** | Remaining jail commands, logs, statistics, events, structured output, volumes and `VOLUME`, `STOPSIGNAL`/`HEALTHCHECK`, `rctl` limits, system inspection. | Planned |
 | **4 — Virtual networking** | `epair(4)`/`bridge(4)` networks and VNET jails. | Planned |
 | **5 — Distribution** | Registry pull/push/login/logout/search, image save/load and metadata distribution. | Planned |
@@ -108,7 +110,7 @@ work. `--rm`, logs and the remaining commands in these examples describe the
 intended interface, not working operations. Start with a prepared FreeBSD host.
 
 ```sh
-# Prepare the host: datasets, loopback interface, pf anchor (Phase 1)
+# Prepare the host: datasets, loopback, pf and devfs managed blocks
 hp host-setup
 
 # Pull a base image

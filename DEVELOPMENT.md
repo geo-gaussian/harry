@@ -237,10 +237,10 @@ keys and troubleshooting.
 
 The operator prepares the isolated host by following
 [the test-host runbook](./docs/test-host.md): create and retain a rollback boot
-environment, upgrade to `14.5-RELEASE`, create the bhyve guest, add the
-`harry-potter` anchor to `pf.conf` once and verify SSH afterwards, confirm
-console access, and point `~/.harry-potter/test-host.yaml` at `hp-test`. The
-example configuration is
+environment, upgrade to `14.5-RELEASE`, create the bhyve guest, run
+`hp host-setup` so it owns the managed `/etc/pf.conf` and `/etc/devfs.rules`
+blocks, confirm SSH afterwards and console access, and point
+`~/.harry-potter/test-host.yaml` at `hp-test`. The example configuration is
 [docs/test-host-config.yaml](./docs/test-host-config.yaml). Run
 `scripts/check-test-host.sh` on the host as root and record its output in the
 ticket before using the environment. The script is not a substitute for the

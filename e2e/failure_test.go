@@ -469,7 +469,7 @@ func newFailureEnvironment(t *testing.T, ctx context.Context, h *harness, index 
 		}
 	}
 	if hostSetup {
-		result := runQuickstartCLI(ctx, t, quickstartCLIPath(t), env.config, "host-setup")
+		result := runQuickstartCLI(ctx, t, quickstartCLIPath(t), env.config, "host-setup", "-y")
 		requireQuickstartExit(t, result, "host-setup")
 	}
 	if pull {

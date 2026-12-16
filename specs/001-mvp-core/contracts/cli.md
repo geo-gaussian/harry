@@ -58,8 +58,11 @@ hp host-setup [--dry-run] [--force]
 
 Behaviour: validate root, ZFS, data directory, `pf` anchor and FreeBSD
 version before any mutation; create only missing datasets and interface state;
-never edit `/etc/pf.conf` or `/etc/jail.conf`; exit 0 when nothing changed on a
-second run.
+never edit `/etc/jail.conf`; exit 0 when nothing changed on a second run.
+Phase 2 FR-098 and #177 supersede the `/etc/pf.conf` prohibition only for
+`host-setup`'s delimited managed blocks in `/etc/pf.conf` and
+`/etc/devfs.rules`, with backups, `pfctl -nf` validation, rollback and
+confirmation/`-y`; every other command keeps the prohibition.
 
 Output: a short report of each check and each change, one line per item.
 

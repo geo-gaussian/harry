@@ -48,7 +48,7 @@ func (h *harness) prepareImageSeed(ctx context.Context) error {
 		_ = os.RemoveAll(dir)
 		return err
 	}
-	for _, args := range [][]string{{"host-setup"}, {"pull", "freebsd:14.5-RELEASE"}} {
+	for _, args := range [][]string{{"host-setup", "-y"}, {"pull", "freebsd:14.5-RELEASE"}} {
 		command := exec.CommandContext(ctx, cli, append([]string{"--config", config}, args...)...)
 		output, err := command.CombinedOutput()
 		if err != nil {
