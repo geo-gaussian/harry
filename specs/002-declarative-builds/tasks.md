@@ -23,7 +23,7 @@ expanded scope had no tickets.
 **Purpose**: the governance prerequisite that blocks managed host-configuration
 writes and the Phase 2 implementation baseline.
 
-- [ ] T001 Complete the reviewed `/speckit-constitution` amendment for
+- [x] T001 Complete the reviewed `/speckit-constitution` amendment for
       Principle I/R-11 and record the Phase 1 FR-006 supersession in
       `.specify/memory/constitution.md`, `specs/001-mvp-core/research.md`,
       `specs/001-mvp-core/spec.md`, `specs/001-mvp-core/plan.md` and
@@ -73,7 +73,7 @@ complete before story work.
 - [ ] T007 [P] Extend `internal/zfs` `Manager` with snapshot existence/list
       operations in `internal/zfs/zfs.go`, `internal/zfs/adapter.go`,
       `internal/zfs/zfs_test.go` and `internal/zfs/adapter_test.go`, with
-      fixture replay under `testdata/zfs/` (#101)
+      fixture replay under `testdata/zfs/` (#46, #47)
 - [ ] T008 [P] Add build/image/state event action constants and safe detail
       helpers in `internal/state/events.go` and `events_test.go`, citing
       `data-model.md` `events.jsonl` and `contracts/build.md` events (#199)
@@ -288,24 +288,24 @@ readiness.
 and `-y`, verify idempotence/backups/rollback/SSH and run full Phase 2 flow
 without manual host edits.
 
-- [ ] T048 [P] [US4] Add managed-block/confirmation/devfs/pf validation/rollback
-      tests in `internal/host/setup_test.go`, `internal/host/managedfile_test.go`,
+- [x] T048 [P] [US4] Add managed-block/confirmation/devfs/pf validation/rollback
+      tests in `internal/host/setup_test.go`, `internal/host/managed_test.go`,
       `internal/host/pf_test.go` and `command/host_test.go` (#177)
-- [ ] T049 [US4] Extend `host-setup` dataset planning/creation with idempotent
+- [x] T049 [US4] Extend `host-setup` dataset planning/creation with idempotent
       `layers` and `build` datasets in `internal/host/setup.go` (#177)
-- [ ] T050 [US4] Implement the managed-file seam with delimited blocks, single
+- [x] T050 [US4] Implement the managed-file seam with delimited blocks, single
       `<path>.pre-harry-potter` backup, atomic replacement and restore-or-remove
-      rollback in `internal/host/managedfile.go` (#177)
-- [ ] T051 [US4] Implement `/etc/pf.conf` managed-block plan, `pfctl -nf`
+      rollback in `internal/host/managed.go` (#177)
+- [x] T051 [US4] Implement `/etc/pf.conf` managed-block plan, `pfctl -nf`
       validation, atomic write, `pfctl -f` reload and restore in
       `internal/host/pf.go` and `internal/network/pf.go` (#177)
-- [ ] T052 [US4] Implement `/etc/devfs.rules` `[harry-potter=N]` reuse/unused
+- [x] T052 [US4] Implement `/etc/devfs.rules` `[harry-potter=N]` reuse/unused
       number selection, managed block, backup and devfs reload in
       `internal/host/devfs.go` (#177)
-- [ ] T053 [US4] Implement confirmation/terminal/dry-run/decline/`-y`/`--yes`
+- [x] T053 [US4] Implement confirmation/terminal/dry-run/decline/`-y`/`--yes`
       and `--force` option handling in `internal/host/setup.go` and
       `command/host.go`, preserving `checks`/`changes`/`warnings` output (#177)
-- [ ] T054 [US4] Add host-setup integration coverage and update compatibility/
+- [x] T054 [US4] Add host-setup integration coverage and update compatibility/
       operator guidance for no manual `pf`/`devfs` edits with 100% package
       coverage (#177, #202)
 
@@ -322,7 +322,8 @@ record side-by-side evidence, expected differences and zero residue; HP-081
 determines the emulated arm64 runner if viable.
 
 - [ ] T055 [US5] Execute HP-081 QEMU+Vagrant arm64 spike per its updated DoD,
-      record findings/verdict in Discussion #142, archive evidence under
+      record findings/verdict in [Discussion #142](https://github.com/geo-gaussian/harry-potter/discussions/142),
+      archive evidence under
       `docs/spikes/hp-081.md` and protected `spike/HP-081` tag, and create the
       follow-up environment implementation ticket (#143)
 - [ ] T056 [P] [US5] Add Phase 2 E2E scenarios for init/discovery/modes/flags,
@@ -418,7 +419,7 @@ examples run, and no manual host prerequisites remain.
       run `make check-docker-compat` (#202)
 - [ ] T073 [P] [US7] Update `README.md`, `ARCHITECTURE.md`, `DEVELOPMENT.md`,
       `docs/index.md` and `docs/test-host.md` for the implemented Phase 2
-      interface, modes, warnings and clean-host workflow (#202, #105)
+      interface, modes, warnings and clean-host workflow (#202)
 - [ ] T074 [P] [US7] Update Jailfile syntax reference/CLI examples and
       quickstart validation inputs in `docs/`/`specs/002-declarative-builds/quickstart.md`
       and run documented examples through acceptance tests (#202, #49, #50, #51)
