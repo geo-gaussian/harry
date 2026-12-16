@@ -1128,7 +1128,8 @@ configured `SHELL` is used when set.
   build runs at a time under the state lock.
 - **Arm64 exit environment:** a FreeBSD 14.5 arm64 environment (native arm
   hardware, Graviton, or an emulated aarch64 guest) is available by the Phase 2
-  exit; emulation is acceptable for functional smoke, not performance.
+  exit; emulation is acceptable for functional parity, not performance or
+  timing.
 - **Build profiles:** build-file discovery is ASCII case-insensitive and
   deterministic without filesystem order; strict Docker mode matches Docker
   for supported syntax and BSD mode applies its documented superior safety
