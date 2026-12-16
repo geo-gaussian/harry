@@ -18,7 +18,9 @@ executed as root on the isolated FreeBSD 14.5 environment unless noted.
 - An isolated FreeBSD `14.5-RELEASE` host/guest (`amd64` or `arm64`, any `-pN`)
   with ZFS and `pf` enabled, root access, console/rollback access and a clean
   state: no existing harry-potter datasets, state, anchors, devfs ruleset,
-  loopback alias or test jails.
+  loopback alias or test jails. The arm64 exit environment may be native or an
+  emulated aarch64 guest; HP-081 (#143) evaluates a reproducible local
+  QEMU/Vagrant arm64 guest as an enabler and records the fallback recommendation.
 - The built `bin/harry-potter` binary (with `hp` aliases when installed).
 - A local build context containing a `Jailfile` or `Dockerfile`; no registry
   access is required for pulling in Phase 2, but a `RUN` package-install scenario
@@ -176,10 +178,11 @@ hp rmi demo:v1 demo:latest
 
 Run the identical checklist on the pinned FreeBSD 14.5 amd64 host and a
 FreeBSD 14.5 arm64 environment (native or emulated, recording environment,
-hypervisor/emulator, patch level and architecture). Commands, outputs, exit
-codes, results and expected architecture-specific differences (`uname -m`, base
-archive checksum/digest, package paths) are recorded side by side in the Phase 2
-exit report.
+hypervisor/emulator, patch level and architecture; a reproducible local QEMU
+arm64 runner from HP-081 #143 may supply the emulated guest). Commands, outputs,
+exit codes, results and expected architecture-specific differences (`uname -m`,
+base archive checksum/digest, package paths) are recorded side by side in the
+Phase 2 exit report.
 
 - [ ] Clean host prepared only by `host-setup` (confirmation/`--dry-run`/`-y`,
       idempotence, backups/rollback path, unrelated pf lines preserved, SSH

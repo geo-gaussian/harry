@@ -183,7 +183,21 @@ by `/speckit-tasks` and mapped to the Phase 2 milestone/epic #179.
 | **M3 Build engine and cache** | Build planner, canonical hash, ZFS layer datasets, working clones, cache reuse/invalidation, `--no-cache`, copy/ADD archive safety/modifiers, failure cleanup, reconcile hooks | #46, #47 + new tasks | SC-014–SC-016, SC-021 and SC-023 pass in unit/fixture tests; no residue on failure/crash. |
 | **M4 Build runtime and network** | Ephemeral build jail lifecycle, `RUN` shell/JSON forms, network-dependent `RUN`, ephemeral resolver config, build address lease and cleanup, visibility rules | #46 (runtime tasks) | Network-dependent build E2E passes; build jails never appear in `ps` and leave no host data in layers. |
 | **M5 Host setup ownership (#177)** | Managed-block file seam, backups, validation, rollback, devfs ruleset selection, confirmation/`--dry-run`/`-y`, clean-host flow and docs | #177 | SC-018 and clean-host E2E pass; backups/rollback/confirmation covered. |
-| **M6 Compatibility, verification and exit** | Update compatibility matrix/badges as features verify; expand quickstart/runbook/phase-exit; full E2E failure injection; identical complete amd64/arm64 parity run; as-built docs | #178 + new tasks | SC-019, SC-020, SC-022, SC-023, SC-025 and SC-026 verified; phase-exit report includes side-by-side amd64/arm64 evidence and clean hosts. |
+| **M6 Compatibility, verification and exit** | Update compatibility matrix/badges as features verify; expand quickstart/runbook/phase-exit; full E2E failure injection; identical complete amd64/arm64 parity run; as-built docs | #178, #143 enabler result + new tasks | SC-019, SC-020, SC-022, SC-023, SC-025 and SC-026 verified; phase-exit report includes side-by-side amd64/arm64 evidence and clean hosts. |
+
+### 💻 Arm64 QEMU Enabler — HP-081 (#143)
+
+HP-081 is brought back into Phase 2 as an early enabler for #178. Its one-day
+spike evaluates direct QEMU versus Vagrant for a FreeBSD 14.5 arm64 guest,
+verifies SSH/rsync/root provisioning, `scripts/test-env.sh`, ZFS, `jail`, `pf`,
+`lo1` and `hp` inside the emulated guest, and records whether the complete
+Phase 2 acceptance checklist is practical under emulation. The verdict creates
+a follow-up implementation ticket for a reproducible arm64 QEMU script/runbook
+and phase-exit integration if viable; otherwise the exit falls back to native
+arm64/Graviton hardware. HP-081 enables the environment and does not replace
+the identical complete checklist or the #178 blocking evidence gate; emulation
+remains functional parity only, not performance or timing. Schedule it early
+enough to inform M6.
 
 Compatibility docs already merged in Phase 2 planning (#188/#191); implementation
 updates rows as each feature becomes `Supported`, keeping the README badge and
@@ -238,7 +252,7 @@ updates rows as each feature becomes `Supported`, keeping the README badge and
 | Dockerfile grammar/profile drift breaks unchanged Dockerfiles | Compatibility claims become false; users edit files | Encode supported grammar/forms and profile differences in `contracts/jailfile.md`; table-test every supported form; keep strict Docker mode exact; reject deferred syntax with phase, not silent acceptance; update compatibility matrix with evidence. |
 | Build jail network/DNS leaks host resolver data into layers | Host-specific state in image or stale config | Use ephemeral build-jail configuration excluded from snapshots; verify with layer-content checks and E2E; document shared-stack reachability and Phase 6 network controls. |
 | Managed `pf.conf`/`devfs.rules` edits lock out SSH or conflict with operator state | Host becomes unreachable | Only implement after #177 amendment; delimited blocks, one backup, pre-validation with `pfctl -nf`, atomic replacement, restore on failure, interactive confirmation, non-TTY refusal and isolated E2E/rollback tests. |
-| Emulated arm64 run is slow or hides a parity gap | False parity claim or phase delay | Use native arm64 where possible or a timeboxed emulated guest; run the identical complete checklist; record environment/expected differences; block closure on any unverified item. |
+| Emulated arm64 run is slow or hides a parity gap | False parity claim or phase delay | HP-081 (#143) evaluates a local QEMU/Vagrant arm64 runner early and records feasibility/time; use native arm64/Graviton if emulation is impractical, run the identical complete checklist, record environment/expected differences and block closure on any unverified item. |
 | Phase 2 scope grows beyond review/estimate capacity | Large PRs and schedule slip | Keep task/PR granularity within the size guide and file limits; update compatibility rows per feature; re-estimate after tasks and update the committed milestone date transparently. |
 | Untrusted context/archives or modifiers cause host/image escapes | Path traversal, privilege bits or unexpected ownership | Validate all archive entries before writing, enforce decompression bounds, reject escaping/special entries by profile, resolve users/groups against image databases, keep host operations behind seams and never interpolate content into shells. |
 
