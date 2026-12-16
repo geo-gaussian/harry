@@ -19,8 +19,9 @@ executed as root on the isolated FreeBSD 14.5 environment unless noted.
   with ZFS and `pf` enabled, root access, console/rollback access and a clean
   state: no existing harry-potter datasets, state, anchors, devfs ruleset,
   loopback alias or test jails. The arm64 exit environment may be native or an
-  emulated aarch64 guest; HP-081 (#143) evaluates a reproducible local
-  QEMU/Vagrant arm64 guest as an enabler and records the fallback recommendation.
+  emulated aarch64 guest; HP-081 (#143) evaluates QEMU virtualization managed
+  through the Vagrant CLI with a reusable box and Vagrantfile as a reproducible
+  local arm64 guest enabler and records the fallback recommendation.
 - The built `bin/harry-potter` binary (with `hp` aliases when installed).
 - A local build context containing a `Jailfile` or `Dockerfile`; no registry
   access is required for pulling in Phase 2, but a `RUN` package-install scenario

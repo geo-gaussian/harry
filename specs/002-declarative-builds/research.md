@@ -482,30 +482,39 @@ complete pass/fail parity matrix, expected-difference notes, clean-host
 verification and links to durable evidence issues/tags (not expiring
 workflow artefacts).
 
-### 💻 R-32 — Local QEMU/Vagrant arm64 exit environment enabler (HP-081, #143)
+### 💻 R-32 — Local QEMU+Vagrant arm64 exit environment enabler (HP-081, #143)
 
 **Decision**: reactivate HP-081 inside Phase 2 as an early timeboxed discovery
-spike. It evaluates direct QEMU versus Vagrant for a FreeBSD 14.5 `aarch64`
-guest on the chosen supported host(s), verifies SSH/rsync/root provisioning,
+spike. It evaluates a FreeBSD 14.5 `aarch64` guest using **QEMU virtualization
+managed through the Vagrant CLI, a reusable Vagrant box and a checked-in
+Vagrantfile** on the chosen supported host(s). It verifies SSH/rsync/root
+provisioning, box provenance/checksum/reset and provider-plugin compatibility,
 `scripts/test-env.sh`, ZFS, `jail`, `pf`, `lo1` and a manual `hp` command inside
 emulation, and records whether the full Phase 2 acceptance checklist (including
 package-install `RUN`, builds, jails and timing) is practical under emulation.
-The verdict records a recommendation (direct QEMU, Vagrant, or native/Graviton
-fallback) and creates a follow-up implementation ticket to wire a reproducible
-arm64 environment into the Phase 2 exit procedure if viable. HP-081 is an
-enabler only: #178 still requires the identical complete checklist evidence,
-and emulation is functional parity only, never performance/timing. The spike
-follows the timebox, Discussion #142, `spike/HP-081` protected-tag evidence and
-no-release rules.
+The verdict records whether the QEMU+Vagrant reusable-box workflow is viable
+for the arm64 exit; direct QEMU without Vagrant is only a fallback if the
+Vagrant integration is impractical, and native arm64/Graviton is the fallback
+if emulation is too slow or unavailable. It creates a follow-up implementation
+ticket to wire the chosen reproducible arm64 environment into the Phase 2 exit
+procedure if viable. HP-081 is an enabler only: #178 still requires the
+identical complete checklist evidence, and emulation is functional parity only,
+never performance/timing. The spike follows the timebox, Discussion #142,
+`spike/HP-081` protected-tag evidence and no-release rules.
 
 **Rationale**: it gives maintainers and developers a reproducible local arm64
 clean-host path for the Phase 2 exit when native arm64 capacity is unavailable,
-without weakening the parity requirement or blocking on unproven tooling.
+without weakening the parity requirement or blocking on unproven tooling. A
+reusable box plus Vagrantfile adds declarative lifecycle, versioned provenance
+and clean reset over ad-hoc QEMU commands.
 
-**Alternatives considered**: assume an ad hoc emulated VM works without
-recording prerequisites (rejected: not reproducible); require native hardware
-without investigating local QEMU (rejected: cost/availability risk); create a
-full arm64 CI runner before proving feasibility (rejected: spike first).
+**Alternatives considered**: direct-QEMU-only ad hoc commands as the primary
+path (rejected: loses a reusable, declarative Vagrant workflow; retained only
+as a fallback if Vagrant integration is impractical); assume an ad hoc emulated
+VM works without recording prerequisites (rejected: not reproducible); require
+native hardware without investigating local QEMU (rejected: cost/availability
+risk); create a full arm64 CI runner before proving feasibility (rejected:
+spike first).
 
 **Verification/evidence**: HP-081 spike findings and verdict in Discussion
 #142, evidence commit under `spike/HP-081/` carrying README, patch, base commit
