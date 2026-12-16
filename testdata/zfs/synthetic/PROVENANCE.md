@@ -16,6 +16,7 @@ FreeBSD base system
 | `exists.txt` | `zfs create` on an existing dataset |
 | `permission.txt` | `zfs list` without permission |
 | `unexpected.txt` | an error outside the classification table |
+| `zfs-snapshots.txt` | `zfs list -H -p -o name -t snapshot -d 1` on a dataset with one snapshot |
 
 These fixtures are synthetic. The pinned-release set under
 `testdata/zfs/14.5-RELEASE/` records the real `dataset does not exist` message

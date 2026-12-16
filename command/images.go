@@ -36,6 +36,7 @@ var imagesFactory = func() (imagesService, error) {
 		zfs.New(hostRunner),
 		store,
 	).WithRedirects(network.NewPF(hostRunner))
+	reconciler = withBuildReconcile(reconciler, hostRunner, cfg)
 	return lifecycle.NewImages(store, zfs.New(hostRunner), reconciler), nil
 }
 

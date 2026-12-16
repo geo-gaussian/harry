@@ -40,11 +40,15 @@ func (s *stubZFS) List(context.Context) ([]string, error)       { return s.datas
 func (s *stubZFS) Snapshot(context.Context, string, string) error {
 	return nil
 }
-func (s *stubZFS) Clone(context.Context, string, string) error  { return nil }
-func (s *stubZFS) Mount(context.Context, string) error          { return nil }
-func (s *stubZFS) Unmount(context.Context, string, bool) error  { return nil }
-func (s *stubZFS) Destroy(context.Context, string, bool) error  { return nil }
-func (s *stubZFS) Rename(context.Context, string, string) error { return nil }
+func (s *stubZFS) SnapshotExists(context.Context, string, string) (bool, error) {
+	return false, nil
+}
+func (s *stubZFS) ListSnapshots(context.Context, string) ([]string, error) { return nil, nil }
+func (s *stubZFS) Clone(context.Context, string, string) error             { return nil }
+func (s *stubZFS) Mount(context.Context, string) error                     { return nil }
+func (s *stubZFS) Unmount(context.Context, string, bool) error             { return nil }
+func (s *stubZFS) Destroy(context.Context, string, bool) error             { return nil }
+func (s *stubZFS) Rename(context.Context, string, string) error            { return nil }
 func (s *stubZFS) GetProperty(context.Context, string, string) (string, error) {
 	return "", nil
 }

@@ -190,6 +190,36 @@ type Image struct {
 	ImageExtension
 }
 
+// Layer is one immutable content-addressed build layer record.
+type Layer struct {
+	Identity    string    `json:"identity"`
+	Parent      string    `json:"parent"`
+	Mode        string    `json:"mode"`
+	Instruction string    `json:"instruction"`
+	Dataset     string    `json:"dataset"`
+	Snapshot    string    `json:"snapshot"`
+	SizeBytes   int64     `json:"size_bytes"`
+	CreatedAt   time.Time `json:"created_at"`
+	Skipped     bool      `json:"skipped,omitempty"`
+	SkipPhase   string    `json:"skip_phase,omitempty"`
+}
+
+// BuildRecord is an active build transaction recorded in builds.json.
+type BuildRecord struct {
+	ID              string    `json:"id"`
+	SourcePath      string    `json:"source_path"`
+	Mode            string    `json:"mode"`
+	Step            int       `json:"step"`
+	Parent          string    `json:"parent"`
+	WorkingDataset  string    `json:"working_dataset"`
+	StagingSnapshot string    `json:"staging_snapshot"`
+	JailName        string    `json:"jail_name,omitempty"`
+	JailConfigPath  string    `json:"jail_config,omitempty"`
+	Address         string    `json:"address,omitempty"`
+	StartedAt       time.Time `json:"started_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
+}
+
 // Network is a virtual network backed by epair(4) and bridge(4).
 type Network struct {
 	ID        string                     `json:"id"`

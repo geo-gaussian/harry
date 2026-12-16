@@ -417,6 +417,7 @@ func TestMigrateImagesReportsFailures(t *testing.T) {
 				oldDataset, _ := migrationDatasetsPaths(t)
 				record := oldMigrationImage(oldDataset)
 				record.Dataset = ""
+				record.Snapshot = ""
 				saveMigrationImages(t, store, record)
 				return store, migrationVersionTwoEncoder
 			},
@@ -499,5 +500,26 @@ func TestMigrateImagesReportsFailures(t *testing.T) {
 				t.Errorf("error = %v, want it to wrap boom", err)
 			}
 		})
+	}
+}
+
+func TestMigrateImagesSkipsBuiltImageDatasets(t *testing.T) {
+	store := New(t.TempDir())
+	images, built := validBuiltImages()
+	images.Images[0].EncodingVersion = migrationTargetVersion()
+	built.EncodingVersion = 0
+	images.Images[1] = built
+	if err := store.SaveImages(context.Background(), images); err != nil {
+		t.Fatalf("saving built images: %v", err)
+	}
+	datasets := newMigrationDatasets()
+	if err := MigrateImages(context.Background(), store, datasets, migrationTargetVersion(), migrationVersionTwoEncoder); err != nil {
+		t.Fatalf("MigrateImages built error: %v", err)
+	}
+	if len(datasets.renames) != 0 || len(datasets.sets) != 0 {
+		t.Errorf("built image dataset migrated: renames=%v sets=%v", datasets.renames, datasets.sets)
+	}
+	if events := readMigrationEvents(t, store.dir); len(events) != 0 {
+		t.Errorf("events = %+v", events)
 	}
 }

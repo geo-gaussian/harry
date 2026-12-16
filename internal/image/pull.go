@@ -268,6 +268,7 @@ func (p *Puller) pullDataset(ctx context.Context, options PullOptions, parsed ja
 
 	record := jail.Image{
 		Identity:        identity,
+		Kind:            jail.ImagePulled,
 		Repository:      parsed.Repository,
 		Tag:             parsed.Tag,
 		Digest:          checksum,

@@ -8,6 +8,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+
+	"github.com/geo-gaussian/harry-potter/internal/jail"
 )
 
 var _ Store = (*FileStore)(nil)
@@ -108,15 +110,15 @@ func (s *FileStore) SaveJails(ctx context.Context, file JailsFile) error {
 	return s.write(ctx, JailsName, file)
 }
 
-// LoadImages reads images.json and validates its schema and records.
+// LoadImages reads images.json, accepting v1 and v2, and returns a validated
+// v2 view. A v1 file is converted in memory and is not written.
 func (s *FileStore) LoadImages(ctx context.Context) (ImagesFile, error) {
-	file := ImagesFile{}
-	found, err := s.load(ctx, ImagesName, &file)
+	file, found, _, err := s.readImagesRaw(ctx)
 	if err != nil {
 		return ImagesFile{}, err
 	}
 	if !found {
-		return ImagesFile{SchemaVersion: SchemaVersion}, nil
+		return ImagesFile{SchemaVersion: ImagesSchemaVersion}, nil
 	}
 	if err := file.validate(s.path(ImagesName)); err != nil {
 		return ImagesFile{}, err
@@ -124,14 +126,69 @@ func (s *FileStore) LoadImages(ctx context.Context) (ImagesFile, error) {
 	return file, nil
 }
 
-// SaveImages replaces images.json atomically.
+// SaveImages replaces images.json atomically as schema v2. When the previous
+// on-disk document was v1, it appends one state.migrate event after the write.
 func (s *FileStore) SaveImages(ctx context.Context, file ImagesFile) error {
-	file.SchemaVersion = SchemaVersion
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	path := s.path(ImagesName)
+	file.SchemaVersion = ImagesSchemaVersion
+	for index := range file.Images {
+		file.Images[index].ApplyDefaults()
+	}
 	if err := file.validate(path); err != nil {
 		return err
 	}
-	return s.write(ctx, ImagesName, file)
+	legacy, legacyImages, err := s.imagesOnDiskVersion(ctx)
+	if err != nil {
+		return err
+	}
+	if err := s.write(ctx, ImagesName, file); err != nil {
+		return err
+	}
+	if legacy {
+		if err := s.AppendEvent(ctx, Event{
+			Action:  ActionStateMigrate,
+			Subject: ImagesName,
+			Outcome: OutcomeSuccess,
+			Detail: SafeDetail(map[string]any{
+				"from_version": SchemaVersion,
+				"to_version":   ImagesSchemaVersion,
+				"images":       legacyImages,
+				"layers":       len(file.Layers),
+			}),
+		}); err != nil {
+			return fmt.Errorf("recording image state migration: %w", err)
+		}
+	}
+	return nil
+}
+
+// LoadBuilds reads builds.json and validates its schema and records.
+func (s *FileStore) LoadBuilds(ctx context.Context) (BuildsFile, error) {
+	file := BuildsFile{}
+	found, err := s.load(ctx, BuildsName, &file)
+	if err != nil {
+		return BuildsFile{}, err
+	}
+	if !found {
+		return BuildsFile{SchemaVersion: BuildsSchemaVersion}, nil
+	}
+	if err := file.validate(s.path(BuildsName)); err != nil {
+		return BuildsFile{}, err
+	}
+	return file, nil
+}
+
+// SaveBuilds replaces builds.json atomically.
+func (s *FileStore) SaveBuilds(ctx context.Context, file BuildsFile) error {
+	file.SchemaVersion = BuildsSchemaVersion
+	path := s.path(BuildsName)
+	if err := file.validate(path); err != nil {
+		return err
+	}
+	return s.write(ctx, BuildsName, file)
 }
 
 // LoadPorts reads ports.json and validates its schema and records.
@@ -158,6 +215,89 @@ func (s *FileStore) SavePorts(ctx context.Context, file PortsFile) error {
 		return err
 	}
 	return s.write(ctx, PortsName, file)
+}
+
+func (s *FileStore) readImagesRaw(ctx context.Context) (ImagesFile, bool, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return ImagesFile{}, false, false, err
+	}
+	filePath := s.path(ImagesName)
+	data, err := os.ReadFile(filePath)
+	if errors.Is(err, os.ErrNotExist) {
+		return ImagesFile{}, false, false, nil
+	}
+	if err != nil {
+		return ImagesFile{}, false, false, fmt.Errorf("reading %s: %w", filePath, err)
+	}
+	var file ImagesFile
+	if err := json.Unmarshal(data, &file); err != nil {
+		return ImagesFile{}, true, false, corrupt(filePath, "%v", err)
+	}
+	legacy := false
+	switch {
+	case file.SchemaVersion == ImagesSchemaVersion:
+	case file.SchemaVersion == SchemaVersion:
+		if len(file.Layers) != 0 {
+			return ImagesFile{}, true, false, corrupt(filePath, "v1 images file cannot contain layer records")
+		}
+		file.SchemaVersion = ImagesSchemaVersion
+		file.Images = append([]jail.Image(nil), file.Images...)
+		for index := range file.Images {
+			file.Images[index].ApplyDefaults()
+		}
+		legacy = true
+	case file.SchemaVersion > ImagesSchemaVersion:
+		return ImagesFile{}, true, false,
+			fmt.Errorf("%w: %s: schema version %d", ErrSchemaTooNew, filePath, file.SchemaVersion)
+	default:
+		return ImagesFile{}, true, false,
+			corrupt(filePath, "schema version %d is not 1 or %d", file.SchemaVersion, ImagesSchemaVersion)
+	}
+	return file, true, legacy, nil
+}
+
+func (s *FileStore) imagesOnDiskVersion(ctx context.Context) (bool, int, error) {
+	if err := ctx.Err(); err != nil {
+		return false, 0, err
+	}
+	filePath := s.path(ImagesName)
+	data, err := os.ReadFile(filePath)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, 0, nil
+	}
+	if err != nil {
+		return false, 0, fmt.Errorf("reading %s: %w", filePath, err)
+	}
+	var header struct {
+		SchemaVersion int          `json:"schema_version"`
+		Images        []jail.Image `json:"images"`
+	}
+	if err := json.Unmarshal(data, &header); err != nil {
+		return false, 0, corrupt(filePath, "%v", err)
+	}
+	switch {
+	case header.SchemaVersion == ImagesSchemaVersion:
+		return false, 0, nil
+	case header.SchemaVersion == SchemaVersion:
+		return true, len(header.Images), nil
+	case header.SchemaVersion > ImagesSchemaVersion:
+		return false, 0, fmt.Errorf("%w: %s: schema version %d", ErrSchemaTooNew, filePath, header.SchemaVersion)
+	default:
+		return false, 0, corrupt(filePath, "schema version %d is not 1 or %d", header.SchemaVersion, ImagesSchemaVersion)
+	}
+}
+
+// MigrateImagesSchema rewrites a v1 images.json as v2 and appends state.migrate.
+// Read-only callers use LoadImages without writing.
+func (s *FileStore) MigrateImagesSchema(ctx context.Context) error {
+	file, found, legacy, err := s.readImagesRaw(ctx)
+	if err != nil || !found || !legacy {
+		return err
+	}
+	if err := file.validate(s.path(ImagesName)); err != nil {
+		return err
+	}
+	return s.SaveImages(ctx, file)
 }
 
 func (s *FileStore) path(name string) string {

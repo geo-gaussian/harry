@@ -50,6 +50,13 @@ denominator, and partial items do not count as complete.
   packages are implemented and unit-tested, and `hp build`/`hp image build`
   register the mutually exclusive `--strict-docker-mode`/`--strict-bsd-mode`
   flags; build execution itself remains Planned until the build engine lands.
+- The Phase 2 state store accepts `images.json` schema 1 and 2, converts v1
+  records in memory and writes v2 with a `state.migrate` event on the first
+  mutation, validates layer and built-image consistency, and persists active
+  build transactions in `builds.json` schema 1. Reconciliation cleans stale
+  build jails, configs, working clones and address leases, reports orphan layer
+  datasets without deleting completed layers, and preserves Phase 1 state.
+  Build execution itself remains Planned until the build engine lands.
 - Image metadata composition is implemented and unit-tested: `ENV`, `EXPOSE`,
   `WORKDIR`, `USER`, `SHELL`, `LABEL`, `MAINTAINER`, `ENTRYPOINT` and `CMD`
   inherit in order, `USER` resolves names and numeric IDs against image

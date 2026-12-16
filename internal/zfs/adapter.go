@@ -71,6 +71,34 @@ func (a *Adapter) Snapshot(ctx context.Context, dataset, snapshot string) error 
 	return err
 }
 
+// SnapshotExists reports whether dataset@snapshot exists.
+func (a *Adapter) SnapshotExists(ctx context.Context, dataset, snapshot string) (bool, error) {
+	if _, err := a.run(ctx, "list", "-H", "-p", "-o", "name", dataset+"@"+snapshot); err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return false, nil
+		}
+		return false, err
+	}
+	return true, nil
+}
+
+// ListSnapshots returns the snapshot names of dataset without the dataset@
+// prefix.
+func (a *Adapter) ListSnapshots(ctx context.Context, dataset string) ([]string, error) {
+	output, err := a.run(ctx, "list", "-H", "-p", "-o", "name", "-t", "snapshot", "-d", "1", dataset)
+	if err != nil {
+		return nil, err
+	}
+	prefix := dataset + "@"
+	names := make([]string, 0)
+	for _, line := range splitLines(output) {
+		if strings.HasPrefix(line, prefix) {
+			names = append(names, strings.TrimPrefix(line, prefix))
+		}
+	}
+	return names, nil
+}
+
 // Clone clones snapshot to target.
 func (a *Adapter) Clone(ctx context.Context, snapshot, target string) error {
 	_, err := a.run(ctx, "clone", snapshot, target)

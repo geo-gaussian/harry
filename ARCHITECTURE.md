@@ -146,14 +146,21 @@ is independent of the addressing mode.
 
 ### 🧠 State and Recovery
 
-State lives as `jails.json`, `images.json`, `ports.json` and an append-only
-`events.jsonl` under the configured data directory (`/var/db/harry-potter` by
-default), avoiding a database or cgo dependency. Each file carries
-`schema_version: 1`; the first three are replaced atomically through a
-temporary file, `fsync` and rename, while the event log is appended and
+State lives as `jails.json`, `images.json`, `builds.json`, `ports.json` and an
+append-only `events.jsonl` under the configured data directory
+(`/var/db/harry-potter` by default), avoiding a database or cgo dependency.
+`jails.json`, `builds.json`, `ports.json` and `events.jsonl` carry
+`schema_version: 1`; `images.json` uses `schema_version: 2` for tag image
+records and top-level layer records. Readers accept `images.json` v1 and v2,
+convert v1 in memory and rewrite it atomically as v2 with a `state.migrate`
+event on the first mutating operation; corrupt or newer versions are refused
+without being overwritten. The JSON documents are replaced atomically through
+a temporary file, `fsync` and rename, while the event log is appended and
 `fsync`ed. On startup the store reconciles with `jls` and `zfs list`,
 correcting jails that were stopped, removed or partially created while the CLI
-was not running.
+was not running, validating referenced layer datasets and snapshots, cleaning
+stale build jails, configs, working clones and ephemeral address leases, and
+reporting orphan layer datasets without deleting completed layers.
 
 Dataset destruction unmounts `devfs` and `nullfs` first and then retries with
 bounded backoff to tolerate `dataset is busy`. Teardown also releases the

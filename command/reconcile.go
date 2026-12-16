@@ -18,6 +18,17 @@ type reconcileService interface {
 	Reconcile(ctx context.Context) ([]jail.Jail, error)
 }
 
+// withBuildReconcile configures stale build cleanup for a reconciler.
+func withBuildReconcile(reconciler *lifecycle.Reconciler, hostRunner runner.CommandRunner, cfg *config.Config) *lifecycle.Reconciler {
+	return reconciler.WithBuildCleanup(lifecycle.BuildReconcileOptions{
+		DatasetRoot: cfg.ZFS.Dataset,
+		DataDir:     cfg.DataDir,
+		Interface:   cfg.Network.LoopbackInterface,
+		Subnet:      cfg.Network.LoopbackSubnet,
+		Addresses:   network.NewLoopback(hostRunner),
+	})
+}
+
 // reconcileFactory is a seam so command tests never touch the host.
 var reconcileFactory = func() (reconcileService, error) {
 	cfg, err := config.Load(viper.GetViper())
@@ -26,9 +37,10 @@ var reconcileFactory = func() (reconcileService, error) {
 	}
 
 	hostRunner := runner.New()
-	return lifecycle.NewReconciler(
+	reconciler := lifecycle.NewReconciler(
 		jail.New(hostRunner),
 		zfs.New(hostRunner),
 		state.New(cfg.DataDir),
-	).WithRedirects(network.NewPF(hostRunner)), nil
+	).WithRedirects(network.NewPF(hostRunner))
+	return withBuildReconcile(reconciler, hostRunner, cfg), nil
 }

@@ -208,8 +208,8 @@ func TestLoadReturnsEmptyDocumentsWhenMissing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadImages error: %v", err)
 	}
-	if images.SchemaVersion != SchemaVersion || len(images.Images) != 0 {
-		t.Errorf("ImagesFile = %+v, want an empty schema-1 document", images)
+	if images.SchemaVersion != ImagesSchemaVersion || len(images.Images) != 0 {
+		t.Errorf("ImagesFile = %+v, want an empty schema-2 document", images)
 	}
 
 	ports, err := store.LoadPorts(ctx)
@@ -256,7 +256,7 @@ func TestLoadRejectsCorruptJSON(t *testing.T) {
 
 func TestLoadRejectsANewerSchema(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, ImagesName), []byte(`{"schema_version":2}`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, ImagesName), []byte(`{"schema_version":3}`), 0o600); err != nil {
 		t.Fatalf("write file: %v", err)
 	}
 

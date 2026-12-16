@@ -18,6 +18,19 @@ const (
 	imageEncodingProperty = "harry-potter:encoding"
 )
 
+type imageSchemaMigrator interface {
+	MigrateImagesSchema(ctx context.Context) error
+}
+
+// MigrateImagesSchema migrates a v1 images.json to v2 when the store supports
+// it. Stores without on-disk schema metadata are left alone.
+func MigrateImagesSchema(ctx context.Context, store Store) error {
+	if migrator, ok := store.(imageSchemaMigrator); ok {
+		return migrator.MigrateImagesSchema(ctx)
+	}
+	return nil
+}
+
 // ImageDatasets is the dataset subset the encoding migration needs. The ZFS
 // adapter satisfies it.
 type ImageDatasets interface {
@@ -45,6 +58,9 @@ func MigrateImages(
 
 	for i := range images.Images {
 		record := &images.Images[i]
+		if record.Kind == jail.ImageBuilt {
+			continue
+		}
 		switch {
 		case record.EncodingVersion > targetVersion:
 			return fmt.Errorf(
