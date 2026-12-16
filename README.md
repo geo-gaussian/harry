@@ -1,6 +1,6 @@
 # 🧙 harry-potter
 
-[![codecov](https://codecov.io/gh/geo-gaussian/harry-potter/branch/main/graph/badge.svg)](https://codecov.io/gh/geo-gaussian/harry-potter)
+[![CodeCov](https://codecov.io/gh/geo-gaussian/harry-potter/branch/main/graph/badge.svg)](https://codecov.io/gh/geo-gaussian/harry-potter)
 [![Docker-compatible features](https://img.shields.io/badge/Docker--compatible_features-11%2F66_%2817%25%29-blue)](docs/docker-compatibility.md)
 [![License: BSD 3-Clause](https://img.shields.io/badge/License-BSD_3--Clause-blue.svg)](LICENSE)
 

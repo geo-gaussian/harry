@@ -36,6 +36,9 @@ jobs:
 
       - name: Check Docker compatibility
         run: make check-docker-compat
+
+      - name: Check file lengths
+        run: make check-file-length
       - name: Check Windows builds
         run: make check-windows
       - name: Vet

@@ -119,6 +119,12 @@ managed tool requires verbatim. Follow EditorConfig and `gofmt`; use `.yaml`
 for new project-authored YAML files. Run `make check-spelling` for the British
 English spelling check.
 
+Keep functional Go files and project-owned `scripts/*.sh` programs at or below
+400 lines, and `*_test.go` files at or below 800 lines. `make check-file-length`
+enforces the limits with a baseline for existing over-limit files; do not
+extend the baseline for new code, and split over-limit files through focused
+refactor changes instead of bundling them with feature work.
+
 Describe the change, impact, and exact validation performed in the pull request,
 applying the same heading style there. Describe the development host generically;
 no operating system is a supported runtime or test platform.
