@@ -346,7 +346,11 @@ running.
   change.
 - **FR-006**: `host-setup` MUST NOT edit `/etc/pf.conf`. When the anchor is
   missing it MUST print the exact lines to add, make no firewall change and
-  exit non-zero.
+  exit non-zero. **Phase 2 supersession:** FR-098 in the
+  [Phase 2 specification](../002-declarative-builds/spec.md) and #177 permit
+  only `host-setup` to manage delimited `harry-potter` blocks in
+  `/etc/pf.conf` and `/etc/devfs.rules` with backups, validation, rollback and
+  confirmation; every other command keeps this prohibition.
 - **FR-007**: `host-setup` MUST support `--dry-run`, reporting every intended
   change without applying it.
 - **FR-008**: `host-setup` MUST be idempotent: a second run on an initialised

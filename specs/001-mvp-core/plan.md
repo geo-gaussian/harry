@@ -76,8 +76,9 @@ digest are idempotent and change nothing on the second run (SC-005).
 (`CGO_ENABLED=0`), no shell interpolation of untrusted values, 100% statement
 coverage per package excluding `main.go`, generated code and `osExecRunner`,
 British English prose, and emoji headings at levels 1 to 3. State files are
-`0600` in a `0700` directory. `/etc/pf.conf` and `/etc/jail.conf` are never
-edited.
+`0600` in a `0700` directory. `/etc/jail.conf` is never edited; `/etc/pf.conf`
+and `/etc/devfs.rules` are edited only by `host-setup` managed blocks after the
+Phase 2 #177 amendment.
 
 **Scale/Scope**: one host, one operator, tens of jails, small state, and no
 concurrent orchestration beyond the state lock. Volumes, resource limits,
@@ -95,7 +96,7 @@ ratification, so the gate is applied now, with no reordering of work required.
 
 | Principle | Result |
 | :--- | :--- |
-| **I. Host Safety First** | `host-setup` is idempotent, supports `--dry-run` and never edits `/etc/pf.conf` (FR-006, FR-007, FR-008); redirects are written only inside the `harry-potter` anchor and a per-jail sub-anchor (FR-043, T026, T066); `stop` and `rm` release the address and rules with bounded retries (T057–T059); privileged E2E runs only on a file-backed pool in an isolated guest (T087). |
+| **I. Host Safety First** | `host-setup` is idempotent, supports `--dry-run` and never edits `/etc/pf.conf` (FR-006, FR-007, FR-008; Phase 2 #177 supersedes FR-006 for `host-setup` managed blocks in `/etc/pf.conf` and `/etc/devfs.rules`); redirects are written only inside the `harry-potter` anchor and a per-jail sub-anchor (FR-043, T026, T066); `stop` and `rm` release the address and rules with bounded retries (T057–T059); privileged E2E runs only on a file-backed pool in an isolated guest (T087). |
 | **II. Every Host Interaction Behind a Testable Seam** | `CommandRunner`, `ZFSManager`, `JailManager`, `NetworkManager` and `StateStore` are defined before any user-story work (T005–T010); every `zfs`, `jail`, `jexec`, `jls` and `pfctl` call sits in an adapter and passes arguments separately (FR-060). |
 | **III. Evidence Over Assertion (NON-NEGOTIABLE)** | The per-package coverage gate is in place before features (T001) and audited at the end (T092); each behaviour task carries failure-case tests; adapters replay fixtures stamped with release and command (T003, T020–T022, T091); E2E, including failure injection, is the source of truth (T087–T090). |
 | **IV. Specification Before Implementation** | [spec.md](./spec.md) resolves OD-1 to OD-10 and this plan precedes the task list; scope is Phase 1 only; the Phase 1 addressing simplification is recorded as `Jail.network_mode` in [data-model.md](./data-model.md), with the Phase 4 migration path. |

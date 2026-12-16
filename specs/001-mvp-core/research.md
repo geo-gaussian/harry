@@ -273,9 +273,18 @@ harry-potter exists, and every jail references it with `devfs_ruleset`. If the
 ruleset is missing, `host-setup` reports the exact `/etc/devfs.rules` lines and
 makes no change, mirroring the `pf` anchor behaviour.
 
+**Phase 2 supersession (#177)**: Phase 2 FR-098/OD-17 and the reviewed
+constitution amendment permit only `host-setup` to manage delimited
+`harry-potter` blocks in `/etc/pf.conf` and `/etc/devfs.rules`. `host-setup`
+reuses an existing `[harry-potter=N]` ruleset or chooses an unused number,
+creates one retained `<path>.pre-harry-potter` backup before its first change,
+validates and reloads, rolls back on failure, and requires confirmation or
+`-y`/`--yes`. Every other command keeps the Phase 1 prohibition.
+
 **Rationale**: jails need a minimal `/dev` and the ruleset must be visible to
 the kernel before a jail starts. Refusing to guess avoids silently granting
-more device access than intended.
+more device access than intended; the Phase 2 managed block remains bounded by
+the same narrow device set, backup, validation and rollback.
 
 **Alternatives considered**: the default ruleset — rejected because it exposes
 more devices than a base jail needs; an ad hoc ruleset per jail — rejected as

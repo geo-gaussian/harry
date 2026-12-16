@@ -5,16 +5,29 @@
 ### 🛡️ I. Host Safety First
 
 The host is never left broken. All `pf` rules MUST be written only inside the
-`harry-potter` anchor, and tooling MUST NOT modify `/etc/pf.conf`. Commands that
-change host state MUST be idempotent where the operation permits it and MUST
-report what they would change before changing it. Teardown MUST release every
-resource that start-up allocated — clone, address and rules — and MUST tolerate
-partially created resources through bounded retries. Privileged or destructive
-tests MUST NOT run on a developer's host, against production datasets or
-against the live ruleset; they run only in an isolated FreeBSD environment.
+`harry-potter` anchor. Only `host-setup` MAY modify `/etc/pf.conf` and
+`/etc/devfs.rules`, and then only to manage tightly scoped, delimited
+`harry-potter` blocks that preserve unrelated lines; every other command MUST
+NOT edit either file. `host-setup` MUST create one retained
+`<path>.pre-harry-potter` backup before its first change, validate a candidate
+`/etc/pf.conf` with `pfctl -nf` before atomic replacement, reload `pfctl` or
+`devfs` only after validation, restore or roll back on validation or reload
+failure, and never write files under `--dry-run`. It MUST report the exact
+planned changes and obtain interactive confirmation even under `--dry-run`, and
+MUST refuse non-TTY input without `-y`/`--yes`. Commands that change host state
+MUST be idempotent where the operation permits it and MUST report what they
+would change before changing it. Teardown MUST release every resource that
+start-up allocated — clone, address and rules — and MUST tolerate partially
+created resources through bounded retries. Privileged or destructive tests MUST
+NOT run on a developer's host, against production datasets or against the live
+ruleset; they run only in an isolated FreeBSD environment.
 
 *Rationale*: the CLI runs as root on infrastructure the operator depends on, so
-a firewall or dataset mistake can cost access to the host itself.
+a firewall or dataset mistake can cost access to the host itself. The narrow
+managed-block exception is limited to `host-setup` because clean-host readiness
+requires it, and it remains bounded by backups, syntax validation, rollback and
+explicit confirmation so unrelated firewall configuration and SSH access
+survive.
 
 ### 🧩 II. Every Host Interaction Behind a Testable Seam
 
@@ -184,4 +197,4 @@ MUST state its compliance with these principles and justify any deviation;
 unresolved violations block merge. This constitution takes effect for the version
 whose ratification date is recorded below.
 
-**Version**: 1.6.3 | **Ratified**: 2026-12-09 | **Last Amended**: 2026-12-12
+**Version**: 2.0.0 | **Ratified**: 2026-12-09 | **Last Amended**: 2026-12-16
