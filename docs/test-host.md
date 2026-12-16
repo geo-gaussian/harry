@@ -17,8 +17,10 @@ The host preparation has eight parts:
 2. upgrade to FreeBSD `14.5-RELEASE` while retaining the previous environment;
 3. create the file-backed `hp-test` pool and dataset root;
 4. provide a bhyve guest with its own kernel, ZFS and `pf`;
-5. add the `harry-potter` anchor to `/etc/pf.conf` once and verify SSH;
-6. define the `harry-potter` `devfs` ruleset in `/etc/devfs.rules` once;
+5. run `host-setup` so it owns the managed `harry-potter` block in
+   `/etc/pf.conf` and verify SSH;
+6. let the same `host-setup` run own the `harry-potter` `devfs` ruleset block
+   in `/etc/devfs.rules`;
 7. confirm serial, IPMI or physical console access;
 8. point the test configuration at `hp-test`, never production.
 
@@ -219,28 +221,35 @@ it and recreate it if the platform is contaminated.
 
 ## 🔥 pf Anchor and SSH
 
-Add the anchor to `/etc/pf.conf` once, by hand. Back up the file first:
-
-```sh
-cp -p /etc/pf.conf /etc/pf.conf.pre-harry-potter
-```
-
-Place these lines in the translation section, before any filter rules:
+`host-setup` owns the delimited managed block in `/etc/pf.conf`. It inserts
+these lines before the first filter rule and preserves every unrelated line:
 
 ```pf
+# BEGIN harry-potter
 rdr-anchor "harry-potter/*"
 anchor "harry-potter/*"
+# END harry-potter
 ```
 
-Check the syntax and reload:
+On the first change it keeps one retained `/etc/pf.conf.pre-harry-potter`
+backup, writes a candidate, validates it with `pfctl -nf`, atomically replaces
+the file, reloads with `pfctl -f` and restores the backup if validation or
+reload fails. By default it displays the exact plan and asks for confirmation,
+including with `--dry-run`; non-TTY input without `-y`/`--yes` refuses with no
+changes, and `--dry-run` never writes files. If both exact anchor lines already
+exist outside the managed block it accepts them unchanged; partial or duplicate
+anchors are refused without edits. Every other command never edits
+`/etc/pf.conf`, and all `pf` rules stay inside the `harry-potter` anchor.
+
+Keep the console session open. Review the plan and apply it:
 
 ```sh
-pfctl -nf /etc/pf.conf
-pfctl -f /etc/pf.conf
+hp --config ~/.harry-potter/test-host.yaml host-setup --dry-run
+hp --config ~/.harry-potter/test-host.yaml host-setup
 ```
 
-Keep the console session open. From a second terminal, open a new SSH session
-and verify that it still works. Then verify the anchor:
+From a second terminal, open a new SSH session and verify that it still works.
+Then verify the anchor:
 
 ```sh
 pfctl -sA
@@ -251,38 +260,44 @@ pfctl -sr
 `pfctl -sA` must list `harry-potter`, `pfctl -sn` must show
 `rdr-anchor "harry-potter/*"`, and `pfctl -sr` must show
 `anchor "harry-potter/*"`. If SSH fails, use the console to restore
-`/etc/pf.conf.pre-harry-potter` and reload `pf`.
+`/etc/pf.conf.pre-harry-potter` and reload `pf`:
 
-The CLI's `host-setup` verifies the anchor but never edits `/etc/pf.conf`.
+```sh
+cp -p /etc/pf.conf.pre-harry-potter /etc/pf.conf
+pfctl -nf /etc/pf.conf
+pfctl -f /etc/pf.conf
+```
+
+If no backup exists because `/etc/pf.conf` was created from absence, remove
+that managed file instead of restoring a backup.
 
 ## 🧱 devfs Ruleset
 
-Every jail uses the `harry-potter` `devfs` ruleset, and `host-setup` verifies
-that `/etc/devfs.rules` defines it. Back up the file and add the ruleset once,
-by hand:
+Every jail uses the `harry-potter` `devfs` ruleset, and `host-setup` owns its
+delimited block in `/etc/devfs.rules`:
 
-```sh
-if [ -f /etc/devfs.rules ]; then
-  cp -p /etc/devfs.rules /etc/devfs.rules.pre-harry-potter
-fi
-cat >> /etc/devfs.rules <<'EOF'
-
+```conf
+# BEGIN harry-potter
 [harry-potter=10]
 add include $devfsrules_hide_all
 add include $devfsrules_unhide_basic
 add include $devfsrules_unhide_login
-EOF
-service devfs restart
+# END harry-potter
 ```
 
-Choose an unused ruleset number if `10` is already taken in
-`/etc/devfs.rules`; the CLI reads the number from the file. Neither
-`host-setup` nor any other command edits `/etc/devfs.rules`.
+`host-setup` reuses an existing `[harry-potter=N]` set or chooses the lowest
+unused ruleset number starting at `10`, keeps one retained
+`/etc/devfs.rules.pre-harry-potter` backup before its first change, writes the
+managed block atomically and reloads `devfs`. A second run makes no changes;
+neither `host-setup` nor any other command rewrites unrelated lines.
 
 `service devfs restart` may print `eval: harry-potter=N: not found`. FreeBSD's
 `rc.subr` cannot use a hyphenated ruleset name as a shell variable, but it
 still loads the numbered ruleset and jails reference the numeric id. The
-message is harmless.
+message is harmless. To roll back, restore
+`/etc/devfs.rules.pre-harry-potter` if it exists, otherwise remove the managed
+block (or the file if it was created from absence), and run
+`service devfs restart`.
 
 ## 🖨️ Console Access
 
@@ -321,6 +336,10 @@ hp --config ~/.harry-potter/test-host.yaml host-setup --dry-run
 hp --config ~/.harry-potter/test-host.yaml host-setup
 hp --config ~/.harry-potter/test-host.yaml pull freebsd:14.5-RELEASE
 ```
+
+`host-setup` shows the exact plan and asks for confirmation by default (even
+with `--dry-run`); pass `-y`/`--yes` to skip prompts in non-interactive runs.
+`--dry-run` never writes files.
 
 Never copy the test configuration over the production
 `~/.harry-potter/config.yaml`.
@@ -369,14 +388,13 @@ scripts/phase-exit.sh resume
 scripts/phase-exit.sh clean
 ```
 
-`prepare` recreates the Phase 1 operator-owned prerequisites on a clean host:
-`~/.harry-potter/test-host.yaml` from `docs/test-host-config.yaml` with
-`external_interface` set to the default-route NIC, the `harry-potter` `pf`
-anchors (with a `/etc/pf.conf.pre-harry-potter` backup; it refuses if
-`/etc/pf.conf` contains other active rules), and the `devfs` ruleset. It is
-idempotent and logs to its own `prepare-*` directory. Phase 2 (#177) will move
-these prerequisites into `host-setup`; they stay a separate Phase 1 step until
-that reviewed change.
+`prepare` writes and validates `~/.harry-potter/test-host.yaml` from
+`docs/test-host-config.yaml` with `external_interface` set to the default-route
+NIC. It does not edit `/etc/pf.conf` or `/etc/devfs.rules`: during `run`,
+`host-setup -y` owns those managed blocks (with retained backups, `pfctl -nf`
+validation, rollback and confirmation rules) alongside the datasets and
+loopback setup, then a second run verifies idempotence. `prepare` logs to its
+own `prepare-*` directory.
 
 Set `HP_EXIT_ROLLBACK_BE=<dated rollback environment>` if the script cannot
 auto-detect it. `run` checks the repository, builds the CLI, resets any partial
@@ -422,13 +440,15 @@ zfs get -H -o value harry-potter:encoding <image-dataset>
 $hp --config "$cfg" pull freebsd:14.5-RELEASE
 ```
 
-Expected: the dry run lists the missing datasets, data directory or loopback
-and changes nothing; the first real run creates them and exits `0`; the second
-run prints no `change:` lines and exits `0` (SC-005); `lo1` shows the configured
-block; `pfctl -sA` lists `harry-potter`; the pull prints the identity and
-dataset, `@base` exists, the identity is canonical, the encoding is `1`, and the
-repeated pull prints the same output without changing state. This accepts
-`14.5-RELEASE-p5` on real hardware (SC-009).
+Expected: the dry run lists the missing datasets (including `layers` and
+`build`), data directory, loopback and managed `pf.conf`/`devfs.rules` changes
+and writes nothing; the first real run creates them, validates and reloads
+`pf.conf` and `devfs`, keeps the `.pre-harry-potter` backups, and exits `0`; the
+second run prints no `change:` lines and exits `0` (SC-005); `lo1` shows the
+configured block; `pfctl -sA` lists `harry-potter`; the pull prints the
+identity and dataset, `@base` exists, the identity is canonical, the encoding
+is `1`, and the repeated pull prints the same output without changing state.
+This accepts `14.5-RELEASE-p5` on real hardware (SC-009).
 
 ### 🚀 Lifecycle
 
@@ -583,8 +603,10 @@ binary remains for Phase 2.
 If the upgrade, network or `pf` change fails:
 
 1. use the console to activate `pre-14.5` and reboot;
-2. restore `/etc/pf.conf.pre-harry-potter` and reload `pf` if needed;
-3. restore `/etc/devfs.rules.pre-harry-potter` and reload `devfs` if needed;
+2. restore `/etc/pf.conf.pre-harry-potter` and reload `pf` if needed (or remove
+   the managed block if no backup exists);
+3. restore `/etc/devfs.rules.pre-harry-potter` and reload `devfs` if needed (or
+   remove the managed block if no backup exists);
 4. verify SSH from a new session;
 5. run `scripts/test-env.sh teardown`;
 6. destroy the bhyve guest if its disk is contaminated;
@@ -619,11 +641,12 @@ pfctl -f /etc/pf.conf
 ```
 
 If the backup is missing (for example, the host had no `/etc/pf.conf` before
-the anchors were added), `scripts/phase-exit.sh clean` removes only the
+the managed block was added), `scripts/phase-exit.sh clean` removes only the
 managed `harry-potter` and `10.1.10.0/24` lines and the bhyve `pass out` line;
 if nothing else remains it leaves an empty `/etc/pf.conf` and keeps
-`pf_enable` in `/etc/rc.conf` unchanged. For a manual recovery, remove those
-lines from `/etc/pf.conf` by hand. From a second terminal, verify SSH still
+`pf_enable` in `/etc/rc.conf` unchanged. For a manual recovery, remove the
+`# BEGIN harry-potter` to `# END harry-potter` block and those lines from
+`/etc/pf.conf` by hand. From a second terminal, verify SSH still
 works; if it fails, use the console to restore `/tmp/pf.conf.pre-cleanup`,
 reload `pf` and investigate before continuing.
 
@@ -636,8 +659,9 @@ fi
 service devfs restart
 ```
 
-If `/etc/devfs.rules` did not exist before the block was added, remove the
-`[harry-potter=N]` block from the file instead.
+If `/etc/devfs.rules` did not exist before the managed block was added, remove
+the `# BEGIN harry-potter` to `# END harry-potter` block from the file (or
+remove the file if nothing else remains) and reload `devfs`.
 
 Destroy the bhyve guest, its switch and test dataset. Confirm the dataset
 contains only the test guest disk before destroying it:

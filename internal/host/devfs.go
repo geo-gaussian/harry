@@ -1,10 +1,15 @@
 package host
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
 	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/geo-gaussian/harry-potter/internal/runner"
 )
 
 // DevfsRulesPath is the file that defines devfs rulesets.
@@ -12,6 +17,38 @@ const DevfsRulesPath = "/etc/devfs.rules"
 
 // DevfsRulesetName is the ruleset every jail references.
 const DevfsRulesetName = "harry-potter"
+
+// DefaultServiceBinary is the fixed path to service(8).
+const DefaultServiceBinary = "/usr/sbin/service"
+
+// ServiceDevfsReloader reloads devfs rules through the service command.
+type ServiceDevfsReloader struct {
+	runner runner.CommandRunner
+	binary string
+}
+
+var _ DevfsRulesReloader = (*ServiceDevfsReloader)(nil)
+
+// NewDevfsReloader returns a reloader that runs the fixed service binary.
+func NewDevfsReloader(r runner.CommandRunner) *ServiceDevfsReloader {
+	return &ServiceDevfsReloader{runner: r, binary: DefaultServiceBinary}
+}
+
+// Reload runs service devfs restart.
+func (r *ServiceDevfsReloader) Reload(ctx context.Context) error {
+	result, err := r.runner.Run(ctx, r.binary, "devfs", "restart")
+	if err != nil {
+		return fmt.Errorf("reloading devfs: %w", err)
+	}
+	if result.ExitCode != 0 {
+		message := strings.TrimSpace(string(result.Stderr))
+		if message == "" {
+			message = strings.TrimSpace(string(result.Stdout))
+		}
+		return fmt.Errorf("reloading devfs: %s", message)
+	}
+	return nil
+}
 
 // ErrDevfsRulesetMissing reports that the named ruleset is not defined.
 var ErrDevfsRulesetMissing = errors.New("devfs ruleset is not defined")
@@ -62,4 +99,21 @@ func DevfsRulesetNumber(path string) (string, error) {
 			ErrDevfsRulesetMissing, devfsRulesetBlock)
 	}
 	return string(match[1]), nil
+}
+
+var devfsHeaderPattern = regexp.MustCompile(`^\s*\[([^\]\s=]+)\s*=\s*([0-9]+)\]\s*$`)
+
+func parseDevfsHeader(line string) (string, int, bool) {
+	if strings.HasPrefix(strings.TrimSpace(line), "#") {
+		return "", 0, false
+	}
+	match := devfsHeaderPattern.FindStringSubmatch(line)
+	if match == nil {
+		return "", 0, false
+	}
+	number, err := strconv.Atoi(match[2])
+	if err != nil || number < 1 {
+		return "", 0, false
+	}
+	return match[1], number, true
 }

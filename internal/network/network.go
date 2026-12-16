@@ -24,6 +24,12 @@ type AnchorVerifier interface {
 	VerifyAnchor(ctx context.Context, anchor string) error
 }
 
+// PFConfigManager validates and reloads the host pf.conf through pfctl.
+type PFConfigManager interface {
+	ValidateConfig(ctx context.Context, path string) error
+	ReloadConfig(ctx context.Context, path string) error
+}
+
 // LoopbackManager manages the dedicated interface that carries jail addresses.
 type LoopbackManager interface {
 	// CheckOverlap refuses a CIDR that overlaps a route on another interface.
@@ -34,9 +40,10 @@ type LoopbackManager interface {
 
 // Manager manages the jail address block and the harry-potter pf anchor.
 //
-// Rules are loaded only into harry-potter/<jail-id> and removed with
-// pfctl -a ... -F all. The adapter never runs pfctl -f, pfctl -F or edits
-// /etc/pf.conf.
+// Lifecycle rules are loaded only into harry-potter/<jail-id> and removed with
+// pfctl -a ... -F all. The lifecycle manager never runs pfctl -F or edits
+// /etc/pf.conf; only host-setup uses PFConfigManager to validate and reload the
+// delimited managed block.
 type Manager interface {
 	AnchorVerifier
 	LoopbackManager

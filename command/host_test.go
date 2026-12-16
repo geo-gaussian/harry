@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/geo-gaussian/harry-potter/internal/host"
+	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
 
@@ -31,7 +32,9 @@ func resetHostSetup(t *testing.T) {
 		hostSetupFactory = oldFactory
 		_ = hostSetupCommand.Flags().Set("dry-run", "false")
 		_ = hostSetupCommand.Flags().Set("force", "false")
+		_ = hostSetupCommand.Flags().Set("yes", "false")
 		hostSetupCommand.SetOut(nil)
+		hostSetupCommand.SetIn(nil)
 	})
 }
 
@@ -39,10 +42,13 @@ func TestHostSetupIsRegistered(t *testing.T) {
 	if !hasSubcommand(rootCommand, "host-setup") {
 		t.Fatal("host-setup is not registered on the root command")
 	}
-	for _, flag := range []string{"dry-run", "force"} {
+	for _, flag := range []string{"dry-run", "force", "yes"} {
 		if !hasFlag(hostSetupCommand, flag) {
 			t.Errorf("--%s is not registered on host-setup", flag)
 		}
+	}
+	if shorthand := hostSetupCommand.Flags().ShorthandLookup("y"); shorthand == nil {
+		t.Error("-y shorthand is not registered on host-setup")
 	}
 }
 
@@ -53,8 +59,8 @@ func TestHostSetupPrintsTheReport(t *testing.T) {
 		Warnings: []string{"installed kernel is newer"},
 		Changes:  []string{"create dataset zroot/azkaban"},
 	}}
-	hostSetupFactory = func() (host.SetupService, host.SetupOptions, error) {
-		return service, host.SetupOptions{}, nil
+	hostSetupFactory = func(*cobra.Command) (host.SetupService, host.SetupOptions, error) {
+		return service, host.SetupOptions{Yes: true, Force: true}, nil
 	}
 
 	buffer := &bytes.Buffer{}
@@ -84,8 +90,8 @@ func TestHostSetupPrintsTheReport(t *testing.T) {
 func TestHostSetupDryRunWording(t *testing.T) {
 	resetHostSetup(t)
 	service := &stubSetupService{report: host.Report{Changes: []string{"create interface lo1"}}}
-	hostSetupFactory = func() (host.SetupService, host.SetupOptions, error) {
-		return service, host.SetupOptions{}, nil
+	hostSetupFactory = func(*cobra.Command) (host.SetupService, host.SetupOptions, error) {
+		return service, host.SetupOptions{Yes: true, DryRun: true}, nil
 	}
 
 	buffer := &bytes.Buffer{}
@@ -105,17 +111,33 @@ func TestHostSetupDryRunWording(t *testing.T) {
 	}
 }
 
+func TestHostSetupInteractiveReportIsRenderedByTheService(t *testing.T) {
+	resetHostSetup(t)
+	service := &stubSetupService{report: host.Report{Changes: []string{"create interface lo1"}}}
+	hostSetupFactory = func(*cobra.Command) (host.SetupService, host.SetupOptions, error) {
+		return service, host.SetupOptions{Yes: false}, nil
+	}
+	buffer := &bytes.Buffer{}
+	hostSetupCommand.SetOut(buffer)
+	if err := runHostSetup(hostSetupCommand, nil); err != nil {
+		t.Fatalf("runHostSetup error: %v", err)
+	}
+	if buffer.Len() != 0 {
+		t.Errorf("interactive command duplicated the confirmed report: %q", buffer.String())
+	}
+}
+
 func TestHostSetupReportsFactoryAndServiceErrors(t *testing.T) {
 	resetHostSetup(t)
 
-	hostSetupFactory = func() (host.SetupService, host.SetupOptions, error) {
+	hostSetupFactory = func(*cobra.Command) (host.SetupService, host.SetupOptions, error) {
 		return nil, host.SetupOptions{}, errors.New("factory failed")
 	}
 	if err := runHostSetup(hostSetupCommand, nil); err == nil {
 		t.Fatal("runHostSetup returned no error for a factory failure")
 	}
 
-	hostSetupFactory = func() (host.SetupService, host.SetupOptions, error) {
+	hostSetupFactory = func(*cobra.Command) (host.SetupService, host.SetupOptions, error) {
 		return &stubSetupService{err: errors.New("setup failed")}, host.SetupOptions{}, nil
 	}
 	if err := runHostSetup(hostSetupCommand, nil); err == nil {
@@ -123,11 +145,22 @@ func TestHostSetupReportsFactoryAndServiceErrors(t *testing.T) {
 	}
 }
 
-func TestHostSetupFactoryUsesTheConfiguration(t *testing.T) {
+func TestHostSetupFactoryUsesTheConfigurationAndFlags(t *testing.T) {
+	resetHostSetup(t)
 	viper.Reset()
 	t.Cleanup(viper.Reset)
 
-	service, options, err := hostSetupFactory()
+	if err := hostSetupCommand.Flags().Set("dry-run", "true"); err != nil {
+		t.Fatalf("set dry-run: %v", err)
+	}
+	if err := hostSetupCommand.Flags().Set("force", "true"); err != nil {
+		t.Fatalf("set force: %v", err)
+	}
+	if err := hostSetupCommand.Flags().Set("yes", "true"); err != nil {
+		t.Fatalf("set yes: %v", err)
+	}
+
+	service, options, err := hostSetupFactory(hostSetupCommand)
 	if err != nil {
 		t.Fatalf("hostSetupFactory error: %v", err)
 	}
@@ -143,8 +176,14 @@ func TestHostSetupFactoryUsesTheConfiguration(t *testing.T) {
 	if options.Anchor != DefaultPFAnchor {
 		t.Errorf("Anchor = %q", options.Anchor)
 	}
+	if options.PFConfPath != host.DefaultPFConfPath {
+		t.Errorf("PFConfPath = %q", options.PFConfPath)
+	}
 	if options.DevfsRulesPath != host.DevfsRulesPath {
 		t.Errorf("DevfsRulesPath = %q", options.DevfsRulesPath)
+	}
+	if !options.DryRun || !options.Force || !options.Yes {
+		t.Errorf("flags not propagated: %+v", options)
 	}
 }
 
@@ -155,11 +194,12 @@ func TestRunningAsRootMatchesTheEffectiveUser(t *testing.T) {
 }
 
 func TestHostSetupFactoryReportsAnInvalidConfiguration(t *testing.T) {
+	resetHostSetup(t)
 	viper.Reset()
 	t.Cleanup(viper.Reset)
 	viper.Set("zfs.enabled", "not-a-boolean")
 
-	if _, _, err := hostSetupFactory(); err == nil {
+	if _, _, err := hostSetupFactory(hostSetupCommand); err == nil {
 		t.Fatal("hostSetupFactory returned no error")
 	}
 }

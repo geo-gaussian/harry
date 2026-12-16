@@ -17,10 +17,13 @@ establish a hardened security boundary or guarantee jail isolation.
 
 As the runtime expands, the security and isolation requirements in
 [BRD.md](./BRD.md) apply: manage `pf` rules only inside the dedicated
-`harry-potter` anchor and never edit `/etc/pf.conf`; keep state files under the
-data directory non-world-readable; and verify the kernel-versus-userland
-version check before relying on it. Phase 1 jails share the host network stack,
-so they are not isolated at layer 3; virtual network stacks arrive in Phase 4.
+`harry-potter` anchor, permit only `host-setup` to manage its delimited
+`harry-potter` blocks in `/etc/pf.conf` and `/etc/devfs.rules` with backups,
+validation, rollback and confirmation, and never let any other command edit
+those files; keep state files under the data directory non-world-readable; and
+verify the kernel-versus-userland version check before relying on it. Phase 1
+jails share the host network stack, so they are not isolated at layer 3;
+virtual network stacks arrive in Phase 4.
 
 ## 🔑 Privilege and Error Boundary
 

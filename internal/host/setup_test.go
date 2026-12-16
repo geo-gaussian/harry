@@ -82,14 +82,64 @@ type stubAnchor struct {
 
 func (s *stubAnchor) VerifyAnchor(context.Context, string) error { return s.err }
 
+type stubPFConfig struct {
+	validateErr error
+	reloadErr   error
+	validated   []string
+	reloaded    []string
+}
+
+func (s *stubPFConfig) ValidateConfig(_ context.Context, path string) error {
+	s.validated = append(s.validated, path)
+	return s.validateErr
+}
+
+func (s *stubPFConfig) ReloadConfig(_ context.Context, path string) error {
+	s.reloaded = append(s.reloaded, path)
+	return s.reloadErr
+}
+
+type stubDevfsReloader struct {
+	err   error
+	calls int
+}
+
+func (s *stubDevfsReloader) Reload(context.Context) error {
+	s.calls++
+	return s.err
+}
+
+type stubConfirmer struct {
+	terminal bool
+	confirm  bool
+	err      error
+	calls    int
+	checks   []string
+	changes  []string
+	warnings []string
+}
+
+func (s *stubConfirmer) IsTerminal() bool { return s.terminal }
+
+func (s *stubConfirmer) Confirm(_ context.Context, checks, changes, warnings []string) (bool, error) {
+	s.calls++
+	s.checks = append([]string(nil), checks...)
+	s.changes = append([]string(nil), changes...)
+	s.warnings = append([]string(nil), warnings...)
+	return s.confirm, s.err
+}
+
 type fixture struct {
-	setup    *Setup
-	options  SetupOptions
-	prober   *stubProber
-	datasets *stubZFS
-	loopback *stubLoopback
-	anchor   *stubAnchor
-	dir      string
+	setup     *Setup
+	options   SetupOptions
+	prober    *stubProber
+	datasets  *stubZFS
+	loopback  *stubLoopback
+	anchor    *stubAnchor
+	pfConfig  *stubPFConfig
+	devfs     *stubDevfsReloader
+	confirmer *stubConfirmer
+	dir       string
 }
 
 func supportedVersion() Version {
@@ -101,12 +151,29 @@ func supportedVersion() Version {
 	}
 }
 
+const canonicalPFConf = "# operator config\npass all\n\n" +
+	ManagedBegin + "\n" +
+	"rdr-anchor \"harry-potter/*\"\n" +
+	"anchor \"harry-potter/*\"\n" +
+	ManagedEnd + "\n"
+
+const canonicalDevfs = ManagedBegin + "\n" +
+	"[harry-potter=10]\n" +
+	"add include $devfsrules_hide_all\n" +
+	"add include $devfsrules_unhide_basic\n" +
+	"add include $devfsrules_unhide_login\n" +
+	ManagedEnd + "\n"
+
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 
 	dir := t.TempDir()
+	pfPath := filepath.Join(dir, "pf.conf")
+	if err := os.WriteFile(pfPath, []byte(canonicalPFConf), 0o644); err != nil {
+		t.Fatalf("write pf.conf: %v", err)
+	}
 	devfsPath := filepath.Join(dir, "devfs.rules")
-	if err := os.WriteFile(devfsPath, []byte("[harry-potter=10]\n"), 0o644); err != nil {
+	if err := os.WriteFile(devfsPath, []byte(canonicalDevfs), 0o644); err != nil {
 		t.Fatalf("write devfs rules: %v", err)
 	}
 
@@ -118,17 +185,33 @@ func newFixture(t *testing.T) *fixture {
 			"add 10.0.0.1/24 to lo1",
 			"update /etc/rc.conf.d/netif",
 		}}},
-		anchor: &stubAnchor{},
-		dir:    dir,
+		anchor:    &stubAnchor{},
+		pfConfig:  &stubPFConfig{},
+		devfs:     &stubDevfsReloader{},
+		confirmer: &stubConfirmer{terminal: true, confirm: true},
+		dir:       dir,
 	}
-	f.setup = NewSetup(f.prober, f.datasets, f.loopback, f.anchor, func() bool { return true })
+	files := OSFileWriter{}
+	f.setup = NewSetup(
+		f.prober,
+		f.datasets,
+		f.loopback,
+		f.anchor,
+		NewPFConf(files, f.pfConfig),
+		NewDevfsRules(files, f.devfs),
+		files,
+		f.confirmer,
+		func() bool { return true },
+	)
 	f.options = SetupOptions{
 		DatasetRoot:    "zroot/azkaban",
 		Loopback:       "lo1",
 		Subnet:         "10.0.0.0/24",
 		DataDir:        filepath.Join(dir, "state"),
 		Anchor:         "harry-potter",
+		PFConfPath:     pfPath,
 		DevfsRulesPath: devfsPath,
+		Yes:            true,
 	}
 	return f
 }
@@ -145,6 +228,8 @@ func TestSetupPreparesAFreshHost(t *testing.T) {
 		"zroot/azkaban",
 		"zroot/azkaban/potions",
 		"zroot/azkaban/jails",
+		"zroot/azkaban/layers",
+		"zroot/azkaban/build",
 	}
 	if strings.Join(f.datasets.ensured, ",") != strings.Join(wantEnsured, ",") {
 		t.Errorf("ensured datasets = %v, want %v", f.datasets.ensured, wantEnsured)
@@ -181,7 +266,13 @@ func TestSetupPreparesAFreshHost(t *testing.T) {
 
 func TestSetupIsIdempotent(t *testing.T) {
 	f := newFixture(t)
-	f.datasets.datasets = []string{"zroot/azkaban", "zroot/azkaban/potions", "zroot/azkaban/jails"}
+	f.datasets.datasets = []string{
+		"zroot/azkaban",
+		"zroot/azkaban/potions",
+		"zroot/azkaban/jails",
+		"zroot/azkaban/layers",
+		"zroot/azkaban/build",
+	}
 	f.loopback.plan = network.Report{}
 	if err := os.Mkdir(f.options.DataDir, 0o700); err != nil {
 		t.Fatalf("create data dir: %v", err)
@@ -197,6 +288,9 @@ func TestSetupIsIdempotent(t *testing.T) {
 	if len(f.datasets.ensured) != 0 {
 		t.Errorf("ensured datasets = %v, want none", f.datasets.ensured)
 	}
+	if f.pfConfig.reloaded != nil || f.devfs.calls != 0 {
+		t.Errorf("idempotent run reloaded pf/devfs")
+	}
 	checks := strings.Join(report.Checks, "\n")
 	for _, want := range []string{"datasets:", "data directory:", "loopback:"} {
 		if !strings.Contains(checks, want) {
@@ -205,8 +299,71 @@ func TestSetupIsIdempotent(t *testing.T) {
 	}
 }
 
+func TestSetupCreatesManagedBlocksAndBackups(t *testing.T) {
+	f := newFixture(t)
+	if err := os.Remove(f.options.PFConfPath); err != nil {
+		t.Fatalf("remove pf.conf: %v", err)
+	}
+	if err := os.WriteFile(f.options.DevfsRulesPath, []byte("# operator rules\n[other=10]\n"), 0o640); err != nil {
+		t.Fatalf("write devfs: %v", err)
+	}
+	if err := os.Chmod(f.options.DevfsRulesPath, 0o640); err != nil {
+		t.Fatalf("chmod devfs: %v", err)
+	}
+	f.datasets.datasets = []string{
+		"zroot/azkaban",
+		"zroot/azkaban/potions",
+		"zroot/azkaban/jails",
+		"zroot/azkaban/layers",
+		"zroot/azkaban/build",
+	}
+	f.loopback.plan = network.Report{}
+	if err := os.Mkdir(f.options.DataDir, 0o700); err != nil {
+		t.Fatalf("create data dir: %v", err)
+	}
+
+	report, err := f.setup.Setup(context.Background(), f.options)
+	if err != nil {
+		t.Fatalf("Setup error: %v", err)
+	}
+	changes := strings.Join(report.Changes, "\n")
+	if !strings.Contains(changes, "update "+f.options.PFConfPath) ||
+		!strings.Contains(changes, "harry-potter ruleset 11") {
+		t.Errorf("changes = %q, want managed pf and devfs changes", changes)
+	}
+	if f.pfConfig.validated == nil || len(f.pfConfig.reloaded) != 1 {
+		t.Errorf("pf validation/reload = %v/%v, want candidate validation and reload",
+			f.pfConfig.validated, f.pfConfig.reloaded)
+	}
+	if f.devfs.calls != 1 {
+		t.Errorf("devfs reload calls = %d, want 1", f.devfs.calls)
+	}
+	data, err := os.ReadFile(f.options.PFConfPath)
+	if err != nil {
+		t.Fatalf("read pf.conf: %v", err)
+	}
+	if !strings.Contains(string(data), "rdr-anchor \"harry-potter/*\"") {
+		t.Errorf("pf.conf missing managed anchors:\n%s", data)
+	}
+	data, err = os.ReadFile(f.options.DevfsRulesPath)
+	if err != nil {
+		t.Fatalf("read devfs: %v", err)
+	}
+	if !strings.Contains(string(data), "[harry-potter=11]") {
+		t.Errorf("devfs.rules missing managed ruleset:\n%s", data)
+	}
+	if info, err := os.Stat(f.options.DevfsRulesPath + BackupSuffix); err != nil {
+		t.Errorf("devfs backup missing: %v", err)
+	} else if info.Mode().Perm() != 0o640 {
+		t.Errorf("devfs backup mode = %04o, want 0640", info.Mode().Perm())
+	}
+}
+
 func TestSetupDryRunAppliesNothing(t *testing.T) {
 	f := newFixture(t)
+	if err := os.Remove(f.options.PFConfPath); err != nil {
+		t.Fatalf("remove pf.conf: %v", err)
+	}
 	f.options.DryRun = true
 
 	report, err := f.setup.Setup(context.Background(), f.options)
@@ -222,14 +379,26 @@ func TestSetupDryRunAppliesNothing(t *testing.T) {
 	if f.loopback.applies != 0 {
 		t.Error("dry run applied the loopback")
 	}
+	if f.pfConfig.validated != nil || len(f.pfConfig.reloaded) != 0 || f.devfs.calls != 0 {
+		t.Error("dry run validated or reloaded pf/devfs")
+	}
 	if _, err := os.Stat(f.options.DataDir); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("dry run created the data directory: %v", err)
+	}
+	if _, err := os.Stat(f.options.PFConfPath); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("dry run created pf.conf: %v", err)
 	}
 }
 
 func TestSetupDryRunSkipsTheWritabilityProbe(t *testing.T) {
 	f := newFixture(t)
-	f.datasets.datasets = []string{"zroot/azkaban", "zroot/azkaban/potions", "zroot/azkaban/jails"}
+	f.datasets.datasets = []string{
+		"zroot/azkaban",
+		"zroot/azkaban/potions",
+		"zroot/azkaban/jails",
+		"zroot/azkaban/layers",
+		"zroot/azkaban/build",
+	}
 	f.loopback.plan = network.Report{}
 	if err := os.Mkdir(f.options.DataDir, 0o700); err != nil {
 		t.Fatalf("create data dir: %v", err)
@@ -313,6 +482,26 @@ func TestSetupReportsFailures(t *testing.T) {
 			wantErr: ErrDataDirInsecure,
 		},
 		{
+			name: "pf read failure",
+			mutate: func(f *fixture) {
+				if err := os.Remove(f.options.PFConfPath); err != nil {
+					t.Fatalf("remove pf.conf: %v", err)
+				}
+				if err := os.Mkdir(f.options.PFConfPath, 0o755); err != nil {
+					t.Fatalf("make pf.conf directory: %v", err)
+				}
+			},
+		},
+		{
+			name: "pf conflict",
+			mutate: func(f *fixture) {
+				if err := os.WriteFile(f.options.PFConfPath, []byte("rdr-anchor \"harry-potter/*\"\n"), 0o644); err != nil {
+					t.Fatalf("write pf.conf: %v", err)
+				}
+			},
+			wantErr: ErrManagedConflict,
+		},
+		{
 			name:   "anchor failure",
 			mutate: func(f *fixture) { f.anchor.err = errors.New("anchor missing") },
 		},
@@ -325,11 +514,13 @@ func TestSetupReportsFailures(t *testing.T) {
 			mutate: func(f *fixture) { f.loopback.planErr = errors.New("plan failed") },
 		},
 		{
-			name: "devfs missing",
+			name: "devfs conflict",
 			mutate: func(f *fixture) {
-				f.options.DevfsRulesPath = filepath.Join(f.dir, "absent.rules")
+				if err := os.WriteFile(f.options.DevfsRulesPath, []byte(ManagedBegin+"\n"), 0o644); err != nil {
+					t.Fatalf("write devfs: %v", err)
+				}
 			},
-			wantErr: ErrDevfsRulesetMissing,
+			wantErr: ErrManagedConflict,
 		},
 		{
 			name:   "dataset creation failure",
@@ -351,12 +542,36 @@ func TestSetupReportsFailures(t *testing.T) {
 			name:   "loopback apply failure",
 			mutate: func(f *fixture) { f.loopback.applyErr = errors.New("apply failed") },
 		},
+		{
+			name:   "pf validation failure",
+			mutate: func(f *fixture) { f.pfConfig.validateErr = errors.New("invalid pf.conf") },
+		},
+		{
+			name:   "pf reload failure",
+			mutate: func(f *fixture) { f.pfConfig.reloadErr = errors.New("reload failed") },
+		},
+		{
+			name:   "devfs reload failure",
+			mutate: func(f *fixture) { f.devfs.err = errors.New("devfs failed") },
+		},
 	}
 
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			f := newFixture(t)
 			testCase.mutate(f)
+			if testCase.name == "pf validation failure" ||
+				testCase.name == "pf reload failure" ||
+				testCase.name == "devfs reload failure" {
+				if err := os.Remove(f.options.PFConfPath); err != nil {
+					t.Fatalf("remove pf.conf: %v", err)
+				}
+			}
+			if testCase.name == "devfs reload failure" {
+				if err := os.WriteFile(f.options.DevfsRulesPath, []byte("[other=10]\n"), 0o644); err != nil {
+					t.Fatalf("write devfs: %v", err)
+				}
+			}
 
 			_, err := f.setup.Setup(context.Background(), f.options)
 			if err == nil {
@@ -382,7 +597,8 @@ func TestSetupForceWarnsAndContinues(t *testing.T) {
 	if !strings.Contains(warnings, "forcing") || !strings.Contains(warnings, "other") {
 		t.Errorf("warnings = %q, want the forced datasets", warnings)
 	}
-	if strings.Join(f.datasets.ensured, ",") != "zroot/azkaban/potions,zroot/azkaban/jails" {
+	if strings.Join(f.datasets.ensured, ",") !=
+		"zroot/azkaban/potions,zroot/azkaban/jails,zroot/azkaban/layers,zroot/azkaban/build" {
 		t.Errorf("ensured datasets = %v", f.datasets.ensured)
 	}
 }
@@ -400,18 +616,18 @@ func TestPlanDatasets(t *testing.T) {
 		{
 			name:     "empty host",
 			root:     "zroot/azkaban",
-			wantMiss: []string{"zroot/azkaban", "zroot/azkaban/potions", "zroot/azkaban/jails"},
+			wantMiss: []string{"zroot/azkaban", "zroot/azkaban/potions", "zroot/azkaban/jails", "zroot/azkaban/layers", "zroot/azkaban/build"},
 		},
 		{
 			name:     "root exists",
 			root:     "zroot/azkaban",
 			datasets: []string{"zroot/azkaban", "zroot/azkaban/potions"},
-			wantMiss: []string{"zroot/azkaban/jails"},
+			wantMiss: []string{"zroot/azkaban/jails", "zroot/azkaban/layers", "zroot/azkaban/build"},
 		},
 		{
 			name:     "initialised",
 			root:     "zroot/azkaban",
-			datasets: []string{"zroot/azkaban", "zroot/azkaban/potions", "zroot/azkaban/jails"},
+			datasets: []string{"zroot/azkaban", "zroot/azkaban/potions", "zroot/azkaban/jails", "zroot/azkaban/layers", "zroot/azkaban/build"},
 		},
 		{
 			name:     "pool root",
@@ -424,7 +640,7 @@ func TestPlanDatasets(t *testing.T) {
 			root:     "zroot",
 			datasets: []string{"zroot"},
 			force:    true,
-			wantMiss: []string{"zroot/potions", "zroot/jails"},
+			wantMiss: []string{"zroot/potions", "zroot/jails", "zroot/layers", "zroot/build"},
 			warnings: 1,
 		},
 		{
@@ -438,14 +654,14 @@ func TestPlanDatasets(t *testing.T) {
 			root:     "zroot/azkaban",
 			datasets: []string{"zroot/azkaban/other"},
 			force:    true,
-			wantMiss: []string{"zroot/azkaban", "zroot/azkaban/potions", "zroot/azkaban/jails"},
+			wantMiss: []string{"zroot/azkaban", "zroot/azkaban/potions", "zroot/azkaban/jails", "zroot/azkaban/layers", "zroot/azkaban/build"},
 			warnings: 1,
 		},
 		{
 			name:     "nested child ignored",
 			root:     "zroot/azkaban",
 			datasets: []string{"zroot/azkaban/deep/child", "zroot/other"},
-			wantMiss: []string{"zroot/azkaban", "zroot/azkaban/potions", "zroot/azkaban/jails"},
+			wantMiss: []string{"zroot/azkaban", "zroot/azkaban/potions", "zroot/azkaban/jails", "zroot/azkaban/layers", "zroot/azkaban/build"},
 		},
 		{
 			name:    "invalid root",

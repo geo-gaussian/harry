@@ -1,6 +1,7 @@
 package host
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -33,9 +34,11 @@ type SetupOptions struct {
 	Subnet         string
 	DataDir        string
 	Anchor         string
+	PFConfPath     string
 	DevfsRulesPath string
 	DryRun         bool
 	Force          bool
+	Yes            bool
 }
 
 // Report lists what host-setup checked and what it changed.
@@ -52,15 +55,19 @@ type SetupService interface {
 
 // Setup validates the host before changing anything.
 type Setup struct {
-	prober   Prober
-	zfs      zfs.Manager
-	loopback network.LoopbackManager
-	anchor   network.AnchorVerifier
-	isRoot   func() bool
-	stat     func(string) (os.FileInfo, error)
-	mkdirAll func(string, os.FileMode) error
-	chmod    func(string, os.FileMode) error
-	probeDir func(string) error
+	prober     Prober
+	zfs        zfs.Manager
+	loopback   network.LoopbackManager
+	anchor     network.AnchorVerifier
+	pfConf     PFConfManager
+	devfsRules DevfsRulesManager
+	files      FileWriter
+	confirmer  Confirmer
+	isRoot     func() bool
+	stat       func(string) (os.FileInfo, error)
+	mkdirAll   func(string, os.FileMode) error
+	chmod      func(string, os.FileMode) error
+	probeDir   func(string) error
 }
 
 var _ SetupService = (*Setup)(nil)
@@ -71,26 +78,41 @@ func NewSetup(
 	datasets zfs.Manager,
 	loopback network.LoopbackManager,
 	anchor network.AnchorVerifier,
+	pfConf PFConfManager,
+	devfsRules DevfsRulesManager,
+	files FileWriter,
+	confirmer Confirmer,
 	isRoot func() bool,
 ) *Setup {
 	return &Setup{
-		prober:   prober,
-		zfs:      datasets,
-		loopback: loopback,
-		anchor:   anchor,
-		isRoot:   isRoot,
-		stat:     os.Stat,
-		mkdirAll: os.MkdirAll,
-		chmod:    os.Chmod,
-		probeDir: writable,
+		prober:     prober,
+		zfs:        datasets,
+		loopback:   loopback,
+		anchor:     anchor,
+		pfConf:     pfConf,
+		devfsRules: devfsRules,
+		files:      files,
+		confirmer:  confirmer,
+		isRoot:     isRoot,
+		stat:       os.Stat,
+		mkdirAll:   os.MkdirAll,
+		chmod:      os.Chmod,
+		probeDir:   writable,
 	}
 }
 
-// Setup validates every prerequisite, then creates only what is missing.
+// Setup validates every prerequisite, plans every change, asks for
+// confirmation and then applies only what is missing.
 func (s *Setup) Setup(ctx context.Context, options SetupOptions) (Report, error) {
 	report := Report{}
 	if !s.isRoot() {
 		return report, ErrNotRoot
+	}
+	if options.PFConfPath == "" {
+		options.PFConfPath = DefaultPFConfPath
+	}
+	if options.DevfsRulesPath == "" {
+		options.DevfsRulesPath = DevfsRulesPath
 	}
 
 	version, err := s.prober.Probe(ctx)
@@ -132,10 +154,21 @@ func (s *Setup) Setup(ctx context.Context, options SetupOptions) (Report, error)
 		report.Checks = append(report.Checks, "data directory: "+options.DataDir)
 	}
 
-	if err := s.anchor.VerifyAnchor(ctx, options.Anchor); err != nil {
+	pfBlock, pfAction, err := s.pfConf.Plan(options.PFConfPath)
+	if err != nil {
 		return report, err
 	}
-	report.Checks = append(report.Checks, "pf anchor: "+options.Anchor)
+	pfChanged := pfAction != ActionUnchanged
+	if pfChanged {
+		report.Changes = append(report.Changes, fmt.Sprintf(
+			"update %s (managed harry-potter anchors; backup %s)",
+			pfBlock.Path, pfBlock.BackupPath))
+	} else {
+		if err := s.anchor.VerifyAnchor(ctx, options.Anchor); err != nil {
+			return report, err
+		}
+		report.Checks = append(report.Checks, "pf anchor: "+options.Anchor)
+	}
 
 	if err := s.loopback.CheckOverlap(ctx, options.Loopback, options.Subnet); err != nil {
 		return report, err
@@ -150,10 +183,35 @@ func (s *Setup) Setup(ctx context.Context, options SetupOptions) (Report, error)
 			fmt.Sprintf("loopback: %s on %s", options.Subnet, options.Loopback))
 	}
 
-	if err := CheckDevfsRuleset(options.DevfsRulesPath); err != nil {
+	devfsBlock, devfsNumber, err := s.devfsRules.Plan(options.DevfsRulesPath)
+	if err != nil {
 		return report, err
 	}
-	report.Checks = append(report.Checks, "devfs ruleset: "+DevfsRulesetName)
+	devfsCurrent, _, err := s.files.Read(options.DevfsRulesPath)
+	if err != nil {
+		return report, err
+	}
+	devfsChanged := !bytes.Equal(devfsCurrent, devfsBlock.Content)
+	if devfsChanged {
+		report.Changes = append(report.Changes, fmt.Sprintf(
+			"update %s (harry-potter ruleset %d; backup %s)",
+			devfsBlock.Path, devfsNumber, devfsBlock.BackupPath))
+	} else {
+		report.Checks = append(report.Checks, "devfs ruleset: "+DevfsRulesetName)
+	}
+
+	if !options.Yes {
+		if !s.confirmer.IsTerminal() {
+			return report, fmt.Errorf("%w: pass -y/--yes to run non-interactively", ErrConfirmationRequired)
+		}
+		ok, err := s.confirmer.Confirm(ctx, report.Checks, report.Changes, report.Warnings)
+		if err != nil {
+			return report, err
+		}
+		if !ok {
+			return report, ErrDeclined
+		}
+	}
 
 	if options.DryRun {
 		return report, nil
@@ -171,6 +229,19 @@ func (s *Setup) Setup(ctx context.Context, options SetupOptions) (Report, error)
 	}
 	if _, err := s.loopback.EnsureLoopback(ctx, options.Loopback, options.Subnet, false); err != nil {
 		return report, err
+	}
+	if pfChanged {
+		if err := s.applyPF(ctx, pfBlock); err != nil {
+			return report, err
+		}
+		if err := s.anchor.VerifyAnchor(ctx, options.Anchor); err != nil {
+			return report, err
+		}
+	}
+	if devfsChanged {
+		if err := s.applyDevfs(ctx, devfsBlock); err != nil {
+			return report, err
+		}
 	}
 	return report, nil
 }
@@ -194,7 +265,7 @@ func planDatasets(root string, datasets []string, force bool) ([]string, []strin
 			continue
 		}
 		remainder := strings.TrimPrefix(name, prefix)
-		if strings.Contains(remainder, "/") || remainder == "potions" || remainder == "jails" {
+		if strings.Contains(remainder, "/") || isExpectedChild(remainder) {
 			continue
 		}
 		unrelated = append(unrelated, name)
@@ -216,13 +287,26 @@ func planDatasets(root string, datasets []string, force bool) ([]string, []strin
 			root, strings.Join(affected, ", ")))
 	}
 
-	missing := make([]string, 0, 3)
-	for _, name := range []string{root, prefix + "potions", prefix + "jails"} {
+	names := []string{root}
+	for _, child := range []string{"potions", "jails", "layers", "build"} {
+		names = append(names, prefix+child)
+	}
+	missing := make([]string, 0, len(names))
+	for _, name := range names {
 		if !existing[name] {
 			missing = append(missing, name)
 		}
 	}
 	return missing, warnings, nil
+}
+
+func isExpectedChild(name string) bool {
+	switch name {
+	case "potions", "jails", "layers", "build":
+		return true
+	default:
+		return false
+	}
 }
 
 func (s *Setup) checkDataDir(path string, dryRun bool) (bool, error) {

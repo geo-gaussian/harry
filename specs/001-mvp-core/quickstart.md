@@ -16,9 +16,10 @@ that must pass before the phase exits. It is not an implementation guide.
 - A FreeBSD `14.5-RELEASE` host on `amd64` or `arm64`, with any `-pN` patch
   level, ZFS and `pf` enabled. The reference host runs `14.5-RELEASE-p5`.
 - Root access. The CLI is not installed setuid or setgid.
-- `rdr-anchor "harry-potter/*"` and `anchor "harry-potter/*"` included once
-  in the active `pf` configuration, with the translation anchor before any
-  filter rules.
+- No manual `/etc/pf.conf` or `/etc/devfs.rules` edit is required: the
+  reviewed Phase 2 `host-setup` amendment lets only `host-setup` own delimited
+  managed blocks in those files with backups, validation, rollback and
+  confirmation.
 - A dedicated test pool or a file-backed pool for E2E, never production
   datasets.
 - Outbound HTTPS access to the configured FreeBSD mirror.
@@ -56,14 +57,21 @@ hp host-setup
 hp host-setup
 ```
 
+Confirm the displayed plan interactively, or add `-y`/`--yes` for automated
+runs (including `--dry-run`, which never writes files).
+
 Expected:
 
 - the dry run lists every intended change and modifies nothing;
-- the first real run creates the datasets, the loopback and the address block;
+- the first real run creates the datasets (including `layers` and `build`),
+  the loopback, the address block and the managed `harry-potter` blocks in
+  `/etc/pf.conf` and `/etc/devfs.rules`, retaining `.pre-harry-potter`
+  backups and validating `pf.conf` with `pfctl -nf` before replacement;
 - the second run reports no changes and exits `0` (SC-005);
 - a reboot leaves `ifconfig lo1` showing the configured block, without
   re-running `host-setup`;
-- `zfs list` shows `<dataset>/potions` and `<dataset>/jails`;
+- `zfs list` shows `<dataset>/potions`, `<dataset>/jails`, `<dataset>/layers`
+  and `<dataset>/build`;
 - `ifconfig lo1` shows the configured block;
 - `pfctl -sA` lists the `harry-potter` anchor.
 
