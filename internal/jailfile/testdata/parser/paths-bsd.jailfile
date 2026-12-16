@@ -1,0 +1,4 @@
+FROM freebsd:14.5-RELEASE
+WORKDIR /app
+COPY dir/file .
+WORKDIR ../sub

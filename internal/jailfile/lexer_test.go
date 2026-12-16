@@ -1,37 +1,38 @@
 package jailfile
 
 import (
+	"bytes"
 	"errors"
 	"strings"
 	"testing"
 )
 
 func TestLexHandlesDirectivesCommentsAndContinuations(t *testing.T) {
-	source := []byte("\xEF\xBB\xBF# syntax=docker/dockerfile:1\r\n" +
-		"# check=skip=all\r\n" +
-		"\r\n" +
-		"FROM freebsd:14.5-RELEASE\r\n" +
-		"RUN echo one \\\r\n" +
-		"# an ignored comment inside the continuation\r\n" +
-		"\r\n" +
-		"  two \\\r\n" +
-		"three\r\n" +
-		"RUN echo ends with escaped backslash \\\\\r\n")
-	lines, err := lex(source)
-	if err != nil {
-		t.Fatalf("lex error: %v", err)
-	}
-	if len(lines) != 3 {
-		t.Fatalf("lines = %+v, want 3", lines)
-	}
-	if lines[0].line != 4 || lines[0].text != "FROM freebsd:14.5-RELEASE" {
-		t.Errorf("line 0 = %+v", lines[0])
-	}
-	if lines[1].line != 5 || lines[1].text != "RUN echo one   two three" {
-		t.Errorf("line 1 = %+v", lines[1])
-	}
-	if lines[2].line != 10 || lines[2].text != "RUN echo ends with escaped backslash \\\\" {
-		t.Errorf("line 2 = %+v", lines[2])
+	lf := readFixture(t, "lexer/continuations.dockerfile")
+	crlf := bytes.ReplaceAll(lf, []byte("\n"), []byte("\r\n"))
+	bomCRLF := append([]byte("\xEF\xBB\xBF"), crlf...)
+	for name, source := range map[string][]byte{
+		"LF":       lf,
+		"BOM CRLF": bomCRLF,
+	} {
+		t.Run(name, func(t *testing.T) {
+			lines, err := lex(source)
+			if err != nil {
+				t.Fatalf("lex error: %v", err)
+			}
+			if len(lines) != 3 {
+				t.Fatalf("lines = %+v, want 3", lines)
+			}
+			if lines[0].line != 4 || lines[0].text != "FROM freebsd:14.5-RELEASE" {
+				t.Errorf("line 0 = %+v", lines[0])
+			}
+			if lines[1].line != 5 || lines[1].text != "RUN echo one   two three" {
+				t.Errorf("line 1 = %+v", lines[1])
+			}
+			if lines[2].line != 10 || lines[2].text != "RUN echo ends with escaped backslash \\\\" {
+				t.Errorf("line 2 = %+v", lines[2])
+			}
+		})
 	}
 }
 

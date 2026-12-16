@@ -36,26 +36,7 @@ func requireParseError(t *testing.T, source string, mode Mode, line int, parts .
 }
 
 func TestParseAllSupportedInstructions(t *testing.T) {
-	source := "# comment\n" +
-		"FROM freebsd:14.5-RELEASE\n" +
-		"ENV A=1 B=\"two words\"\n" +
-		"ENV LEGACY legacy value\n" +
-		"RUN echo hi $HOME\n" +
-		"RUN [\"echo\", \"hi\"]\n" +
-		"COPY --chown=root:wheel --chmod=644 --exclude=*.tmp --exclude=build/ src/a \"dest dir\" /app/\n" +
-		"ADD --chmod=u+x archive.tar.gz /data/\n" +
-		"EXPOSE 80 53/UDP\n" +
-		"WORKDIR /app\n" +
-		"WORKDIR sub\n" +
-		"USER 1000:1000\n" +
-		"SHELL [\"/bin/sh\", \"-c\"]\n" +
-		"LABEL \"com.example.name\"=\"demo\" org.opencontainers.image.title=Demo\n" +
-		"MAINTAINER Jane Doe <jane@example.com>\n" +
-		"ENTRYPOINT [\"/init\"]\n" +
-		"CMD echo hi\n" +
-		"VOLUME /data\n" +
-		"STOPSIGNAL SIGTERM\n" +
-		"HEALTHCHECK NONE\n"
+	source := string(readFixture(t, "parser/all-instructions.dockerfile"))
 
 	instructions := mustParse(t, source, ModeDocker)
 	if len(instructions) != 19 {
@@ -148,7 +129,7 @@ func TestParseFromErrors(t *testing.T) {
 }
 
 func TestParsePathsAndProfiles(t *testing.T) {
-	docker := mustParse(t, "FROM freebsd:14.5-RELEASE\nWORKDIR /app\nCOPY ../up /abs\nCOPY /root a/../b .\nWORKDIR /app/../../../x\n", ModeDocker)
+	docker := mustParse(t, string(readFixture(t, "parser/paths-docker.dockerfile")), ModeDocker)
 	if docker[1].Args[0] != "/app" {
 		t.Errorf("Docker WORKDIR = %q", docker[1].Args[0])
 	}
@@ -162,7 +143,7 @@ func TestParsePathsAndProfiles(t *testing.T) {
 		t.Errorf("Docker clamping WORKDIR = %q", docker[4].Args[0])
 	}
 
-	bsd := mustParse(t, "FROM freebsd:14.5-RELEASE\nWORKDIR /app\nCOPY dir/file .\nWORKDIR ../sub\n", ModeBSD)
+	bsd := mustParse(t, string(readFixture(t, "parser/paths-bsd.jailfile")), ModeBSD)
 	if bsd[3].Args[0] != "/sub" {
 		t.Errorf("BSD relative WORKDIR = %q", bsd[3].Args[0])
 	}
@@ -179,7 +160,7 @@ func TestParsePathsAndProfiles(t *testing.T) {
 }
 
 func TestParseRunFormsAndErrors(t *testing.T) {
-	instructions := mustParse(t, "FROM x:1\nRUN -- echo --flag\nRUN echo one \\\n  two\n", ModeDocker)
+	instructions := mustParse(t, string(readFixture(t, "parser/run-continuation.dockerfile")), ModeDocker)
 	if instructions[1].Command != "echo --flag" || instructions[2].Command != "echo one   two" {
 		t.Errorf("RUN commands = %q / %q", instructions[1].Command, instructions[2].Command)
 	}
@@ -192,11 +173,11 @@ func TestParseRunFormsAndErrors(t *testing.T) {
 	requireParseError(t, "FROM x:1\nRUN [\"echo\" \"hi\"]\n", ModeDocker, 2, "malformed JSON")
 	requireParseError(t, "FROM x:1\nRUN []\n", ModeDocker, 2, "empty")
 	requireParseError(t, "FROM x:1\nRUN [\"\"]\n", ModeDocker, 2, "empty")
-	requireParseError(t, "FROM x:1\nRUN cat <<EOF\nhello\nEOF\n", ModeDocker, 2, "heredoc", "Phase 6")
+	requireParseError(t, string(readFixture(t, "invalid/run-heredoc.dockerfile")), ModeDocker, 2, "heredoc", "Phase 6")
 }
 
 func TestParseCopyAddErrorsAndModifiers(t *testing.T) {
-	instructions := mustParse(t, "FROM x:1\nCOPY a b\n", ModeDocker)
+	instructions := mustParse(t, string(readFixture(t, "parser/copy-basic.dockerfile")), ModeDocker)
 	if strings.Join(instructions[1].Args, "|") != "a|/b" {
 		t.Errorf("COPY args = %q", instructions[1].Args)
 	}
@@ -230,7 +211,7 @@ func TestParseCopyAddErrorsAndModifiers(t *testing.T) {
 }
 
 func TestParseMetadataAndDeferredErrors(t *testing.T) {
-	instructions := mustParse(t, "FROM x:1\nENV A=\\$B\nENV C=\\${D}\nLABEL legacy value here\n", ModeDocker)
+	instructions := mustParse(t, string(readFixture(t, "parser/metadata-escapes.dockerfile")), ModeDocker)
 	if instructions[1].Args[0] != "A=$B" || instructions[2].Args[0] != "C=${D}" {
 		t.Errorf("escaped substitutions = %q / %q", instructions[1].Args, instructions[2].Args)
 	}
