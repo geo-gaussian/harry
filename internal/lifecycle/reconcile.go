@@ -18,12 +18,23 @@ import (
 
 // Reconciler corrects durable jail records against jls and zfs list.
 type Reconciler struct {
-	jails     jail.Manager
-	datasets  zfs.Manager
-	store     state.Store
-	redirects redirectPruner
-	readFile  func(string) ([]byte, error)
-	now       func() time.Time
+	jails            jail.Manager
+	datasets         zfs.Manager
+	store            state.Store
+	redirects        redirectPruner
+	readFile         func(string) ([]byte, error)
+	readDir          func(string) ([]os.DirEntry, error)
+	removeFile       func(string) error
+	now              func() time.Time
+	sleep            func(time.Duration)
+	attempts         int
+	delay            time.Duration
+	maxDelay         time.Duration
+	buildDatasetRoot string
+	buildDataDir     string
+	buildInterface   string
+	buildSubnet      string
+	buildAddresses   buildAddressRemover
 }
 
 // redirectPruner flushes pf sub-anchors for jails that no longer run.
@@ -34,11 +45,17 @@ type redirectPruner interface {
 // NewReconciler returns a reconciler over the jail and dataset adapters.
 func NewReconciler(jails jail.Manager, datasets zfs.Manager, store state.Store) *Reconciler {
 	return &Reconciler{
-		jails:    jails,
-		datasets: datasets,
-		store:    store,
-		readFile: os.ReadFile,
-		now:      time.Now,
+		jails:      jails,
+		datasets:   datasets,
+		store:      store,
+		readFile:   os.ReadFile,
+		readDir:    os.ReadDir,
+		removeFile: os.Remove,
+		now:        time.Now,
+		sleep:      time.Sleep,
+		attempts:   5,
+		delay:      100 * time.Millisecond,
+		maxDelay:   2 * time.Second,
 	}
 }
 
@@ -59,6 +76,9 @@ func (r *Reconciler) Reconcile(ctx context.Context) ([]jail.Jail, error) {
 		_ = unlock()
 	}()
 
+	if err := state.MigrateImagesSchema(ctx, r.store); err != nil {
+		return nil, fmt.Errorf("migrating image state schema: %w", err)
+	}
 	if err := state.MigrateImages(ctx, r.store, r.datasets, encode.Version, encode.Encode); err != nil {
 		return nil, fmt.Errorf("migrating image encodings: %w", err)
 	}
@@ -89,6 +109,11 @@ func (r *Reconciler) Reconcile(ctx context.Context) ([]jail.Jail, error) {
 
 	jailsChanged := false
 	events := make([]state.Event, 0)
+	buildEvents, err := r.reconcileBuilds(ctx, runtimes, datasets)
+	if err != nil {
+		return nil, err
+	}
+	events = append(events, buildEvents...)
 	for i := range records.Jails {
 		record := &records.Jails[i]
 		runtime, jailPresent := matchRuntime(*record, runtimes)

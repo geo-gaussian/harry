@@ -37,7 +37,7 @@ that block every user story.
 **⚠️ Critical**: T001 must merge before any managed-block write; T002–T009 must
 complete before story work.
 
-- [ ] T002 Extend `internal/jail/types.go` and add validation helpers with
+- [x] T002 Extend `internal/jail/types.go` and add validation helpers with
       tests in `internal/jail/types_test.go`, citing `data-model.md`
       `CommandSpec.form`, `CommandSpec.args`, `CommandSpec.command`,
       `ImageConfig.env`, `ImageConfig.expose`, `ImageConfig.workdir`,
@@ -61,20 +61,20 @@ complete before story work.
       `Service`, `ContextReader`, `ArchiveHandler`, `BuildJail`,
       `LayerPublisher` interfaces in `internal/build/build.go` and
       `interfaces.go`, following `contracts/internals.md` (#46, #203)
-- [ ] T005 Extend `internal/state` `Store`, document constants and file store
+- [x] T005 Extend `internal/state` `Store`, document constants and file store
       with `images.json` v2 and `builds.json` v1 load/save/validation in
       `internal/state/store.go`, `internal/state/files.go` and
       `internal/state/filestore.go`, citing `data-model.md`
       `images.json`/`layers` rules and `contracts/state.md` (#199)
-- [ ] T006 Implement read-v1/write-v2 image schema migration with atomic
+- [x] T006 Implement read-v1/write-v2 image schema migration with atomic
       replacement and `state.migrate` event in `internal/state/migrate.go` and
       tests in `internal/state/migrate_test.go`, citing `contracts/state.md`
       Migration table (#199)
-- [ ] T007 [P] Extend `internal/zfs` `Manager` with snapshot existence/list
+- [x] T007 [P] Extend `internal/zfs` `Manager` with snapshot existence/list
       operations in `internal/zfs/zfs.go`, `internal/zfs/adapter.go`,
       `internal/zfs/zfs_test.go` and `internal/zfs/adapter_test.go`, with
       fixture replay under `testdata/zfs/` (#46, #47)
-- [ ] T008 [P] Add build/image/state event action constants and safe detail
+- [x] T008 [P] Add build/image/state event action constants and safe detail
       helpers in `internal/state/events.go` and `events_test.go`, citing
       `data-model.md` `events.jsonl` and `contracts/build.md` events (#199)
 - [ ] T009 [P] Add reusable fakes for build, jailfile, state and ZFS seams in

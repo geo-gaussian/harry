@@ -34,6 +34,7 @@ var removeFactory = func() (removeService, error) {
 		zfs.New(hostRunner),
 		store,
 	).WithRedirects(network.NewPF(hostRunner))
+	reconciler = withBuildReconcile(reconciler, hostRunner, cfg)
 	release := lifecycle.NewNetworkRelease(
 		network.NewLoopback(hostRunner),
 		network.NewPF(hostRunner),
