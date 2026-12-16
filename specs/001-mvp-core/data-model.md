@@ -52,8 +52,8 @@ The additions are:
 type RuntimeMode string
 
 const (
-    RuntimeEntryPoint RuntimeMode = "entry-point"
-    RuntimeRunControl RuntimeMode = "run-control"
+  RuntimeEntryPoint RuntimeMode = "entry-point"
+  RuntimeRunControl RuntimeMode = "run-control"
 )
 
 type NetworkMode string
@@ -70,10 +70,10 @@ Address     string      `json:"address"`
 // Dataset, CreatedAt, StartedAt, FinishedAt, JID, Ports.
 
 type ImageRef struct {
-    Identity   string `json:"identity"`    // repository:tag@sha256:<hex>
-    Repository string `json:"repository"`
-    Tag        string `json:"tag"`
-    Digest     string `json:"digest"`
+  Identity   string `json:"identity"`    // repository:tag@sha256:<hex>
+  Repository string `json:"repository"`
+  Tag        string `json:"tag"`
+  Digest     string `json:"digest"`
 }
 
 // Added to jail.Image
