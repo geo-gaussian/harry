@@ -82,7 +82,7 @@ func RenderConfig(params Params) ([]byte, error) {
 	var start string
 	switch mode {
 	case RuntimeEntryPoint:
-		if _, err := RenderStartScript(params.Command); err != nil {
+		if _, err := RenderStartScriptWith(params.Command, params.Launch()); err != nil {
 			return nil, err
 		}
 		// jail(8) waits for the start script, which daemonizes the command and

@@ -120,6 +120,7 @@ type runPlan struct {
 	devfsRuleset  string
 	allow         []string
 	startScript   []byte
+	launch        jail.LaunchOptions
 	mountpoint    string
 	attach        bool
 	redirects     []network.Redirect
@@ -155,31 +156,6 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 	if mode == "" {
 		mode = jail.RuntimeEntryPoint
 	}
-	command := append([]string(nil), options.Command...)
-	switch mode {
-	case jail.RuntimeEntryPoint:
-		if len(command) == 0 {
-			command = []string{"/bin/sh"}
-		}
-	case jail.RuntimeRunControl:
-		if len(command) != 0 {
-			return runPlan{}, fmt.Errorf("%w: run-control does not accept a command", ErrInvalidOptions)
-		}
-	default:
-		return runPlan{}, fmt.Errorf("%w: unknown runtime mode %q", ErrInvalidOptions, mode)
-	}
-	var startScript []byte
-	if mode == jail.RuntimeEntryPoint {
-		if _, err := jail.RenderStartScript(command); err != nil {
-			return runPlan{}, fmt.Errorf("%w: %w", ErrInvalidOptions, err)
-		}
-		if options.Attach {
-			startScript = jail.RenderAttachedScript()
-		} else {
-			startScript, _ = jail.RenderStartScript(command)
-		}
-	}
-
 	id, err := r.newID()
 	if err != nil {
 		return runPlan{}, fmt.Errorf("generating a jail id: %w", err)
@@ -237,6 +213,10 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 	if recordImage.Dataset == "" || recordImage.Snapshot == "" {
 		return runPlan{}, fmt.Errorf("%w: image %s has no dataset or snapshot", ErrInvalidOptions, ref)
 	}
+	resolved, err := resolveRunRuntime(mode, options, recordImage)
+	if err != nil {
+		return runPlan{}, err
+	}
 
 	jails, err := r.store.LoadJails(ctx)
 	if err != nil {
@@ -285,13 +265,14 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 		RuntimeMode:   mode,
 		NetworkMode:   jail.NetworkLoopbackAlias,
 		Address:       address,
-		Command:       command,
+		Command:       resolved.command,
 		Ports:         portBindings(allocations),
 		RestartPolicy: jail.RestartNo,
 		Dataset:       dataset,
 		ConfigPath:    configPath,
 		CreatedAt:     r.now().UTC(),
 	}
+	applyImageMetadata(&record, recordImage)
 
 	ports.Addresses = append(ports.Addresses, state.AddressAllocation{
 		Address:     address,
@@ -324,7 +305,8 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 		addressCIDR:   addressCIDR,
 		devfsRuleset:  options.DevfsRuleset,
 		allow:         jailAllowances(allocations),
-		startScript:   startScript,
+		startScript:   resolved.startScript,
+		launch:        resolved.launch,
 		attach:        options.Attach,
 		redirects:     redirectsFor(allocations, address),
 	}, nil
@@ -363,18 +345,7 @@ func (r *Runner) start(ctx context.Context, plan runPlan) (jail.Jail, error) {
 		}
 	}
 
-	params := jail.Params{
-		ID:           record.ID,
-		Name:         record.Name,
-		Path:         mountpoint,
-		Hostname:     record.Hostname,
-		IP4Addr:      record.Address,
-		DevfsRuleset: plan.devfsRuleset,
-		RuntimeMode:  record.RuntimeMode,
-		Command:      record.Command,
-		Allow:        plan.allow,
-		ConfigPath:   record.ConfigPath,
-	}
+	params := plan.jailParams(mountpoint)
 	jid, err := r.jails.Start(ctx, params)
 	if err != nil {
 		return jail.Jail{}, r.rollback(ctx, plan, true, true, false,
@@ -400,7 +371,11 @@ func (r *Runner) start(ctx context.Context, plan runPlan) (jail.Jail, error) {
 func (r *Runner) attach(ctx context.Context, plan runPlan, running jail.Jail) (jail.Jail, error) {
 	stop := holdInterrupts()
 	defer stop()
-	result, err := r.jails.Exec(ctx, running.Name, running.Command, true)
+	execCommand, err := plan.attachCommand(running.Command)
+	if err != nil {
+		return jail.Jail{}, r.rollback(ctx, plan, true, true, true, err)
+	}
+	result, err := r.jails.Exec(ctx, running.Name, execCommand, true)
 	if err != nil {
 		return jail.Jail{}, r.rollback(ctx, plan, true, true, true,
 			fmt.Errorf("running the command: %w", err))
