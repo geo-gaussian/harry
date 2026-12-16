@@ -3,7 +3,7 @@ ALIASES    := hp harry potter
 MODULE     := github.com/geo-gaussian/harry-potter
 DESTDIR    ?= /usr/local/bin
 
-.PHONY: build clean install uninstall vet fmt check-fmt check-yaml-ext check-docs check-docker-compat check-file-length check-windows check-spelling check-spike-assets test coverage coverage-gate coverage-report e2e audit-tickets tidy
+.PHONY: build clean install uninstall vet fmt check-fmt check-yaml-ext check-docs check-docker-compat check-file-length check-inline-programs check-windows check-spelling check-spike-assets test coverage coverage-gate coverage-report e2e audit-tickets tidy
 
 SPIKE_ASSETS ?= bin/spikes
 
@@ -42,6 +42,9 @@ check-docker-compat:
 
 check-file-length:
 	@scripts/check-file-length.sh
+
+check-inline-programs:
+	@scripts/check-inline-programs.sh
 
 check-windows:
 	@scripts/check-windows.sh

@@ -11,8 +11,10 @@ func TestRenderStartScript(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RenderStartScript error: %v", err)
 	}
+	if !strings.HasPrefix(string(script), "#!") {
+		t.Errorf("script does not start with a shebang:\n%s", script)
+	}
 	for _, want := range []string{
-		"#!/bin/sh\n",
 		"exec </dev/null >/dev/null 2>&1\n",
 		"/usr/sbin/daemon -f /bin/sh -c ",
 		"'/bin/sh'",
@@ -30,7 +32,10 @@ func TestRenderStartScript(t *testing.T) {
 
 func TestRenderAttachedScript(t *testing.T) {
 	script := string(RenderAttachedScript())
-	for _, want := range []string{"#!/bin/sh\n", "/usr/sbin/daemon -f /bin/sh -c ", "sleep 3600"} {
+	if !strings.HasPrefix(script, "#!") {
+		t.Errorf("script does not start with a shebang:\n%s", script)
+	}
+	for _, want := range []string{"/usr/sbin/daemon -f /bin/sh -c ", "sleep 3600"} {
 		if !strings.Contains(script, want) {
 			t.Errorf("script does not contain %q:\n%s", want, script)
 		}

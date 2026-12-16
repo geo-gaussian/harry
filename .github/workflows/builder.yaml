@@ -39,6 +39,8 @@ jobs:
 
       - name: Check file lengths
         run: make check-file-length
+      - name: Check inline programs
+        run: make check-inline-programs
       - name: Check Windows builds
         run: make check-windows
       - name: Vet
