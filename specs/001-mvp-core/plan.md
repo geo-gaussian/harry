@@ -51,9 +51,10 @@ images and jail clones, plus JSON state under `data_dir` (default
 `testdata/`, a per-package 100% coverage gate, and E2E in a FreeBSD 14.5
 environment. `vmactions/freebsd-vm@v1` runs amd64 E2E per pull request; CI
 cross-compiles for `freebsd/arm64` and runs unit tests on the host architecture,
-with the emulated or native arm64 runtime smoke deferred to the Phase 2 exit
-(#178); a bhyve guest provides isolated amd64 E2E; one direct hardware run
-happens at the phase exit.
+with the emulated or native arm64 runtime parity validation deferred to the
+Phase 2 exit (#178), where the same complete Phase 2 acceptance checklist runs
+on both architectures; a bhyve guest provides isolated amd64 E2E; one direct
+hardware run happens at the phase exit.
 
 **Target Platform**: FreeBSD `14.5-RELEASE` with any `-pN` patch level on
 `amd64` and `arm64`, with ZFS and `pf` enabled. The reference host runs
