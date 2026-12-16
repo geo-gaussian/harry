@@ -50,6 +50,15 @@ denominator, and partial items do not count as complete.
   packages are implemented and unit-tested, and `hp build`/`hp image build`
   register the mutually exclusive `--strict-docker-mode`/`--strict-bsd-mode`
   flags; build execution itself remains Planned until the build engine lands.
+- Image metadata composition is implemented and unit-tested: `ENV`, `EXPOSE`,
+  `WORKDIR`, `USER`, `SHELL`, `LABEL`, `MAINTAINER`, `ENTRYPOINT` and `CMD`
+  inherit in order, `USER` resolves names and numeric IDs against image
+  databases, and the full Docker `ENTRYPOINT`/`CMD` matrix (including child
+  `ENTRYPOINT` resetting inherited `CMD`) produces the effective command. The
+  jail start helper and attached exec wrapper apply resolved environment,
+  working directory and numeric user/group without host shell interpolation.
+  The build engine still has to wire these steps into `hp build`, so the
+  directive rows remain Partial until build and E2E evidence lands.
 
 ## 🚀 CLI and Jail Lifecycle
 
@@ -89,18 +98,18 @@ denominator, and partial items do not count as complete.
 | `RUN` | Planned | 2 | Shell and JSON exec forms inside an ephemeral build jail. |
 | `COPY` | Planned | 2 | Local context files; supports Phase 2 modifiers. |
 | `ADD` | Planned | 2 | Local context files and uncompressed/gzip/bzip2 tar archives; remote/Git URLs, xz/zstd and `--unpack` are Phase 6. |
-| `ENV` | Planned | 2 | Applies to later `RUN` steps and image metadata. |
-| `EXPOSE` | Planned | 2 | Metadata only; never publishes ports automatically. |
-| `WORKDIR` | Planned | 2 | Sets build and runtime working directory. |
-| `USER` | Planned | 2 | Applies to later `RUN` steps and runtime defaults. |
-| `SHELL` | Planned | 2 | JSON array form for shell-form instructions. |
-| `ENTRYPOINT` | Planned | 2 | JSON array and shell-string forms with full Docker composition rules. |
-| `CMD` | Planned | 2 | Follows the Docker `ENTRYPOINT`/`CMD` matrix; shell-form `ENTRYPOINT` ignores `CMD` and runtime arguments. |
+| `ENV` | Partial | 2 | Parser, cumulative metadata composition, safe launch rendering and redacted history summaries are unit-tested; build-engine wiring and E2E remain pending. |
+| `EXPOSE` | Partial | 2 | Parser and cumulative metadata composition are unit-tested; it remains informational and never publishes ports. Build/listing integration remains pending. |
+| `WORKDIR` | Partial | 2 | Parser resolution, metadata composition and runtime start helper are unit-tested; build-step directory creation remains with the build engine. |
+| `USER` | Partial | 2 | Parser, image database resolution, metadata composition and numeric identity launch rendering are unit-tested; build-step and E2E wiring remain pending. |
+| `SHELL` | Partial | 2 | Parser, metadata composition and shell-form effective command resolution are unit-tested; build `RUN` integration remains pending. |
+| `ENTRYPOINT` | Partial | 2 | Exec/shell forms, inheritance, child reset and the full composition matrix are unit-tested and applied by `hp run` for built images; E2E and build engine wiring remain pending. |
+| `CMD` | Partial | 2 | Exec/shell forms and the full matrix including shell-form `ENTRYPOINT` ignoring `CMD` and runtime arguments are unit-tested and applied by `hp run` for built images; E2E remains pending. |
 | `COPY`/`ADD` `--chown` | Planned | 2 | Resolves user and group ownership. |
 | `COPY`/`ADD` `--chmod` | Planned | 2 | Supports octal and symbolic permissions; BSD mode strips implicit setuid/setgid and allows explicit special bits with a warning. |
 | `COPY`/`ADD` `--exclude` | Planned | 2 | Excluded paths do not affect the layer cache key. |
-| `LABEL` | Planned | 2 | Docker-compatible image metadata exposed by inspection and structured output. |
-| `MAINTAINER` | Planned | 2 | Deprecated Docker metadata accepted for compatibility. |
+| `LABEL` | Partial | 2 | Key/value composition, inheritance and validation are unit-tested without runtime side effects; inspection and structured output remain Phase 3. |
+| `MAINTAINER` | Partial | 2 | Deprecated author metadata composition, inheritance and validation are unit-tested; inspection output remains pending. |
 | `VOLUME` | Planned | 3 | Image-declared mount point with runtime volume support. |
 | `STOPSIGNAL` | Planned | 3 | Used by lifecycle stop behaviour. |
 | `HEALTHCHECK` | Planned | 3 | Requires the Phase 3 no-daemon execution model. |

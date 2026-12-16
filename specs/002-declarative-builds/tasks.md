@@ -180,7 +180,7 @@ the Phase 1 lifecycle and inject failures with zero residue.
 - [ ] T025 [P] [US2] Add cache/invalidation/`--no-cache` collision and failure
       cleanup tests in `internal/build/cache_test.go` and
       `internal/build/engine_test.go` (#46, #47)
-- [ ] T026 [P] [US2] Add metadata/composition/effective-command tests for every
+- [x] T026 [P] [US2] Add metadata/composition/effective-command tests for every
       Docker `ENTRYPOINT`/`CMD` matrix row, inheritance/reset, shell and
       no-command failure in `internal/jailfile/compose_test.go` and
       `internal/jail/composition_test.go` (#198)
@@ -209,7 +209,7 @@ the Phase 1 lifecycle and inject failures with zero residue.
 - [ ] T032 [US2] Implement basic context `COPY` (files/directories/symlinks)
       into the working clone with profile path checks in
       `internal/build/context.go` and `internal/build/copy.go` (#46, #200)
-- [ ] T033 [US2] Implement image metadata composition and effective command
+- [x] T033 [US2] Implement image metadata composition and effective command
       resolution in `internal/jailfile/compose.go` and
       `internal/jail/metadata.go`, citing `data-model.md`
       `ImageConfig.entrypoint`, `ImageConfig.cmd`, `ImageConfig.shell`,

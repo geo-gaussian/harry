@@ -1,10 +1,6 @@
 package jail
 
-import (
-	_ "embed"
-	"fmt"
-	"strings"
-)
+import _ "embed"
 
 const (
 	// DefaultStartScript is the entry-point launcher inside the jail root.
@@ -31,17 +27,5 @@ func RenderAttachedScript() []byte {
 // daemon(8) with its file descriptors closed, so jail(8) can return while the
 // command keeps running.
 func RenderStartScript(command []string) ([]byte, error) {
-	if len(command) == 0 {
-		command = []string{"/bin/sh"}
-	}
-	for _, argument := range command {
-		if hasControl(argument) {
-			return nil, fmt.Errorf("%w: command arguments cannot contain control characters", ErrInvalidParams)
-		}
-	}
-
-	inner := strings.Join(shellQuoteAll(command), " ") +
-		"; status=$?; echo \"$status\" > " + DefaultExitFile + "; exit \"$status\""
-	script := strings.Replace(startScriptTemplate, "{{COMMAND}}", shellQuote(inner), 1)
-	return []byte(script), nil
+	return RenderStartScriptWith(command, LaunchOptions{})
 }

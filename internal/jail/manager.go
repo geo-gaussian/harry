@@ -17,6 +17,10 @@ type Params struct {
 	DevfsRuleset string
 	RuntimeMode  RuntimeMode
 	Command      []string
+	Env          map[string]string
+	WorkDir      string
+	UserID       *int
+	GroupID      *int
 	ConfigPath   string
 	// Allow lists jail allow.* parameters without the "allow." prefix.
 	Allow []string
