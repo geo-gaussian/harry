@@ -13,9 +13,31 @@ func Warnings(instructions []Instruction) []Warning {
 			Line:      instruction.Line,
 			Directive: instruction.Kind,
 			Phase:     instruction.SkipPhase,
-			Message: fmt.Sprintf("%s is deferred to Phase %d and was skipped; the image may differ",
-				instruction.Kind, instruction.SkipPhase),
+			Message:   fmt.Sprintf("%s is deferred to Phase %d and was skipped", instruction.Kind, instruction.SkipPhase),
 		})
 	}
 	return warnings
+}
+
+// SummaryWarning returns the final warning when deferred directives were
+// skipped, or nil when nothing was skipped.
+func SummaryWarning(warnings []Warning) *Warning {
+	if len(warnings) == 0 {
+		return nil
+	}
+	return &Warning{
+		Message: "deferred directives were skipped; the image may differ from the intended Dockerfile",
+	}
+}
+
+// BuildPlan combines a discovery selection with parsed instructions and their
+// selection and deferred warnings.
+func BuildPlan(selection Selection, instructions []Instruction) Plan {
+	warnings := append([]Warning(nil), selection.Warnings...)
+	warnings = append(warnings, Warnings(instructions)...)
+	return Plan{
+		Selection:    selection,
+		Instructions: instructions,
+		Warnings:     warnings,
+	}
 }

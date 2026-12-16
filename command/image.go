@@ -14,7 +14,7 @@ var imageBuildCommand = &cobra.Command{
 	Use:   "build [OPTIONS] PATH | URL | -",
 	Short: "Build an image from a Jailfile",
 	Args:  cobra.MaximumNArgs(1),
-	RunE:  notImplemented,
+	RunE:  runBuild,
 }
 
 var imageHistoryCommand = &cobra.Command{
@@ -108,6 +108,8 @@ func addImageBuildFlags(target *cobra.Command) {
 	target.Flags().BoolP("quiet", "q", false, "Suppress the build output and print image ID on success")
 	target.Flags().StringP("tag", "t", "", "Name and optionally a tag (format: name:tag)")
 	target.Flags().String("target", "", "Set the target build stage to build")
+	target.Flags().Bool("strict-docker-mode", false, "Force the strict Docker build profile")
+	target.Flags().Bool("strict-bsd-mode", false, "Force the BSD build profile")
 }
 
 func addImageListFlags(target *cobra.Command) {
