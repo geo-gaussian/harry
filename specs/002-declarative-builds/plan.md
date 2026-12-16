@@ -104,7 +104,7 @@ prerequisite and is not bypassed by this plan.
 | **IV. Specification Before Implementation** | [spec.md](./spec.md) resolves OD-11 to OD-25 and this reviewed plan precedes `tasks.md`. Scope stays in Phase 2; the #177 constitution amendment and Phase 1 spec/plan/tasks supersession note precede managed-block implementation; Phase 3/4/5/6 work is not pulled forward. |
 | **V. Deterministic and Reversible Design** | Layer hashes include parent identity, resolved mode/profile, instruction, modifiers and selected content; image digest derives deterministically from the top layer chain; state is versioned JSON with atomic replacement and migration from Phase 1; dataset names remain derived, escaped and versioned; no cgo/database/daemon. |
 | **VI. Scripts Live in Files** | New shell checks or phase-exit updates are standalone POSIX `sh` programs under `scripts/`, invoked by path; workflows and Make recipes stay single-command invocations. |
-| **VII. No Ticket, No Work** | HP-097 (#194) tracks this plan and task breakdown; implementation tasks map to Phase 2 milestone/epic #179; #177 and #178 remain tracked Phase 2 children. |
+| **VII. No Ticket, No Work** | HP-097 (#194) reviewed this plan in #195; HP-098 (#196) tracks the task breakdown in `tasks.md`; implementation tasks map to Phase 2 milestone/epic #179; #177 and #178 remain tracked Phase 2 children. |
 
 No principle is violated, so no complexity exception is recorded.
 
