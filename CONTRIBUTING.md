@@ -15,9 +15,16 @@ design. Coding agents should also follow [AGENTS.md](./AGENTS.md).
   specification and plan before implementation.
 - Keep changes focused and preserve unrelated work. Update documentation when
   verified behaviour changes.
-- Keep shell programs in standalone files, normally under `scripts/`, and
-  invoke them by path. Do not embed multi-line scripts in workflows, Makefile
-  recipes, CI configuration or Go source.
+- Keep shell programs and scripts in standalone files, normally under
+  `scripts/`, and invoke them by path. Do not embed multi-line shell commands,
+  programs or scripts in workflows, Makefile recipes, CI configuration or Go
+  source. One-line commands, including one-line `awk` or `sed` filters, may
+  remain inline; multi-line `awk`, `sed` or other interpreter programs must live
+  in standalone files invoked with `-f` or equivalent. Multi-line build-file,
+  script or program test fixtures belong in the owning package's `testdata/`
+  directory, not inline Go strings; only single-line inputs may remain inline.
+  Generated runtime scripts must load embedded template files. Run
+  `make check-inline-programs`.
 - Add focused tests for changed executable behaviour and relevant failure
   cases. Adapter changes require golden-fixture refresh with an updated
   FreeBSD version stamp. Run the applicable checks and `go test ./...` on your

@@ -92,17 +92,11 @@ require_vm_bhyve() {
 }
 
 vm_running() {
-  vm list 2>/dev/null | awk -v name="$vm_name" '
-    NR > 1 && $1 == name && /Running|Stopping|Locked/ { found = 1 }
-    END { exit !found }
-  '
+  vm list 2>/dev/null | awk -v name="$vm_name" -f "$host_repo/scripts/awk/bhyve-vm-running.awk"
 }
 
 vm_exists() {
-  vm list 2>/dev/null | awk -v name="$vm_name" '
-    NR > 1 && $1 == name { found = 1 }
-    END { exit !found }
-  '
+  vm list 2>/dev/null | awk -v name="$vm_name" -f "$host_repo/scripts/awk/bhyve-vm-exists.awk"
 }
 
 ensure_vm_dir() {
@@ -224,13 +218,8 @@ ensure_pf_nat() {
   if [ "$need_nat" -eq 1 ]; then
     grep -Fq 'rdr-anchor "harry-potter/*"' /etc/pf.conf ||
       die "add rdr-anchor \"harry-potter/*\" to /etc/pf.conf first"
-    awk -v ext="$ext_if" -v net="$vm_network" '
-      { print }
-      /rdr-anchor "harry-potter\/\*"/ && !done {
-        print "nat on " ext " from " net " to any -> (" ext ")"
-        done = 1
-      }
-    ' /etc/pf.conf >/tmp/pf.conf.bhyve
+    awk -v ext="$ext_if" -v net="$vm_network" -f "$host_repo/scripts/awk/bhyve-nat-pf.awk" \
+      /etc/pf.conf >/tmp/pf.conf.bhyve
   else
     cp /etc/pf.conf /tmp/pf.conf.bhyve
   fi

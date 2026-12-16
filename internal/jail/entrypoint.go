@@ -1,6 +1,7 @@
 package jail
 
 import (
+	_ "embed"
 	"fmt"
 	"strings"
 )
@@ -12,14 +13,17 @@ const (
 	DefaultExitFile = "/.harry-potter-exit"
 )
 
+//go:embed templates/attached.sh
+var attachedScriptTemplate []byte
+
+//go:embed templates/start.sh.in
+var startScriptTemplate string
+
 // RenderAttachedScript returns the placeholder launcher used while an attached
 // command runs through jexec. It keeps the jail alive without writing the
 // workload's exit-status file.
 func RenderAttachedScript() []byte {
-	inner := "while :; do sleep 3600; done"
-	return []byte("#!/bin/sh\n" +
-		"exec </dev/null >/dev/null 2>&1\n" +
-		"/usr/sbin/daemon -f /bin/sh -c " + shellQuote(inner) + "\n")
+	return append([]byte(nil), attachedScriptTemplate...)
 }
 
 // RenderStartScript returns the shell script that runs an entry-point command
@@ -38,9 +42,6 @@ func RenderStartScript(command []string) ([]byte, error) {
 
 	inner := strings.Join(shellQuoteAll(command), " ") +
 		"; status=$?; echo \"$status\" > " + DefaultExitFile + "; exit \"$status\""
-	var script strings.Builder
-	script.WriteString("#!/bin/sh\n")
-	script.WriteString("exec </dev/null >/dev/null 2>&1\n")
-	script.WriteString("/usr/sbin/daemon -f /bin/sh -c " + shellQuote(inner) + "\n")
-	return []byte(script.String()), nil
+	script := strings.Replace(startScriptTemplate, "{{COMMAND}}", shellQuote(inner), 1)
+	return []byte(script), nil
 }
