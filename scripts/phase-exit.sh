@@ -254,13 +254,7 @@ confirm_yes() {
 }
 
 config_value() {
-  awk -v key="$1" '
-    $1 == key ":" {
-      value = $2
-      gsub(/["\047]/, "", value)
-      print value
-      exit
-    }' "$config"
+  awk -v key="$1" -f "$repo_root/scripts/awk/phase-exit-config-value.awk" "$config"
 }
 
 load_test_config() {
@@ -343,9 +337,7 @@ check_repo_state() {
 strip_netif_block() {
   netif=/etc/rc.conf.d/netif
   [ -f "$netif" ] || return 0
-  awk '/^# BEGIN harry-potter$/ { skip=1; next }
-       /^# END harry-potter$/ { skip=0; next }
-       !skip { print }' "$netif" >"$netif.harry-potter.tmp"
+  awk -f "$repo_root/scripts/awk/phase-exit-strip-netif.awk" "$netif" >"$netif.harry-potter.tmp"
   if [ -s "$netif.harry-potter.tmp" ]; then
     cp "$netif.harry-potter.tmp" "$netif"
   else
@@ -860,18 +852,7 @@ strip_devfs_block() {
     rm -f "$backup"
   elif [ -f "$rules" ] &&
     grep -Eq 'harry-potter' "$rules"; then
-    awk '
-      /^# BEGIN harry-potter$/ { skip=1; next }
-      /^# END harry-potter$/ { skip=0; next }
-      /^[[:space:]]*\[harry-potter=[0-9]+\][[:space:]]*$/ { skip=1; next }
-      skip {
-        if ($0 ~ /^[[:space:]]*$/) { next }
-        if ($0 ~ /^[[:space:]]*add include \$devfsrules_hide_all[[:space:]]*$/ ||
-            $0 ~ /^[[:space:]]*add include \$devfsrules_unhide_basic[[:space:]]*$/ ||
-            $0 ~ /^[[:space:]]*add include \$devfsrules_unhide_login[[:space:]]*$/) { next }
-        skip=0
-      }
-      { print }' "$rules" >"$rules.harry-potter.tmp"
+    awk -f "$repo_root/scripts/awk/phase-exit-strip-devfs.awk" "$rules" >"$rules.harry-potter.tmp"
     if [ -s "$rules.harry-potter.tmp" ]; then
       cp "$rules.harry-potter.tmp" "$rules"
     else
@@ -882,12 +863,7 @@ strip_devfs_block() {
 }
 
 strip_test_pf_rules() {
-  awk '
-    /harry-potter/ { next }
-    /10\.1\.10\.0\/24/ { next }
-    /^[[:space:]]*pass[[:space:]]+out[[:space:]]+on[[:space:]]+[^[:space:]]+[[:space:]]+inet[[:space:]]+from[[:space:]]+any[[:space:]]+to[[:space:]]+any[[:space:]]+keep[[:space:]]+state[[:space:]]*$/ { next }
-    { print }
-  ' "$1"
+  awk -f "$repo_root/scripts/awk/phase-exit-strip-pf-rules.awk" "$1"
 }
 
 remove_test_pf_config() {

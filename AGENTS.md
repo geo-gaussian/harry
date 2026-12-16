@@ -73,10 +73,13 @@ relevant changes.
 - Put project-owned shell programs and scripts in standalone files, normally
   under `scripts/`, and invoke them by path. Do not embed multi-line shell
   commands, programs or scripts in workflows, Makefile recipes, CI
-  configuration or Go source. Put multi-line build-file, script or program
-  test fixtures in the owning package's `testdata/` directory, not inline Go
-  strings; only single-line inputs may stay inline. Generated runtime scripts
-  MUST load embedded template files, not Go string literals. Run
+  configuration or Go source. Single-line command invocations, including
+  one-line `awk` or `sed` filters, may stay inline; multi-line `awk`, `sed` or
+  other interpreter programs MUST live in standalone files and use `-f` or an
+  equivalent file invocation. Put multi-line build-file, script or program test
+  fixtures in the owning package's `testdata/` directory, not inline Go strings;
+  only single-line inputs may stay inline. Generated runtime scripts MUST load
+  embedded template files, not Go string literals. Run
   `make check-inline-programs`. Keep scripts POSIX-compatible; Spec Kit-managed
   scripts use Bash and are exempt.
 - Name project-authored YAML files with `.yaml`, never `.yml`. Managed Spec Kit

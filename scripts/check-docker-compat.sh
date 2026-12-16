@@ -43,31 +43,7 @@ for file in "$doc" "$readme"; do
 	}
 done
 
-counts=$(awk -F'|' '
-	/^\|/ {
-		status = $3
-		gsub(/^[ \t]+|[ \t]+$/, "", status)
-		if (status == "Status" || status ~ /^:---/) {
-			next
-		}
-		if (status == "Supported") {
-			supported++
-		} else if (status == "Partial") {
-			partial++
-		} else if (status == "Planned") {
-			planned++
-		} else {
-			printf "unknown compatibility status %s\n", status > "/dev/stderr"
-			bad = 1
-		}
-	}
-	END {
-		if (bad) {
-			exit 2
-		}
-		print supported + 0, partial + 0, planned + 0
-	}
-' "$doc") || exit 2
+counts=$(awk -F'|' -f "$root/scripts/awk/check-docker-compat-counts.awk" "$doc") || exit 2
 set -- $counts
 supported=$1
 partial=$2

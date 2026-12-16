@@ -33,34 +33,7 @@ trap 'rm -rf "$tmp"' EXIT INT TERM
 checked=0
 
 for file in $files; do
-	awk -v file="$file" '
-		function emit(line, text,    rest, start, end, target) {
-			while ((start = index(text, "](")) > 0) {
-				rest = substr(text, start + 2)
-				end = index(rest, ")")
-				if (end == 0) {
-					return
-				}
-				target = substr(rest, 1, end - 1)
-				sub(/[ \t]+"[^"]*"[ \t]*$/, "", target)
-				if (target != "") {
-					printf "%s\t%s\t%s\n", file, line, target
-				}
-				text = substr(rest, end + 1)
-			}
-		}
-		{
-			line++
-			if ($0 ~ /^[ \t]*```/) {
-				fence = !fence
-				next
-			}
-			if (fence) {
-				next
-			}
-			emit(line, $0)
-		}
-	' "$file" >>"$tmp/links"
+	awk -v file="$file" -f "$root/scripts/awk/check-docs-links.awk" "$file" >>"$tmp/links"
 done
 
 while IFS="$(printf '\t')" read -r file line target; do
