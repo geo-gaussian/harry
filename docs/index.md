@@ -12,12 +12,12 @@ official FreeBSD image and run a detached jail.
 
 ## 🚦 Current Phase
 
-Phase 1 — MVP core is in progress. `host-setup`, `pull`, `run -d`, `ps`, `exec`,
-`stop`, `rm`, `images` and `rmi` are implemented; interactive `exec -it`,
-ports and the E2E harness are planned. See the
+Phase 1 — MVP core is complete and its hardware phase-exit run is recorded.
+Phase 2 — Builds is in specification review. See the
+[Docker compatibility reference](https://github.com/geo-gaussian/harry-potter/blob/main/docs/docker-compatibility.md),
 [BRD](https://github.com/geo-gaussian/harry-potter/blob/main/BRD.md),
-[specification](https://github.com/geo-gaussian/harry-potter/tree/main/specs/001-mvp-core)
-and [Phase 1 milestone](https://github.com/geo-gaussian/harry-potter/milestone/1).
+[Phase 1 specification](https://github.com/geo-gaussian/harry-potter/tree/main/specs/001-mvp-core)
+and [Phase 2 milestone](https://github.com/geo-gaussian/harry-potter/milestone/2).
 
 ## 🧪 Spike Evidence
 
@@ -36,6 +36,7 @@ attachments.
 
 - [README](https://github.com/geo-gaussian/harry-potter)
 - [Quickstart](https://github.com/geo-gaussian/harry-potter/blob/main/specs/001-mvp-core/quickstart.md)
+- [Docker compatibility](https://github.com/geo-gaussian/harry-potter/blob/main/docs/docker-compatibility.md)
 - [Development guide](https://github.com/geo-gaussian/harry-potter/blob/main/DEVELOPMENT.md)
 - [Discussions](https://github.com/geo-gaussian/harry-potter/discussions)
 - [Releases](https://github.com/geo-gaussian/harry-potter/releases)

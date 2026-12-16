@@ -1,6 +1,8 @@
 # 🧙 harry-potter
 
 [![codecov](https://codecov.io/gh/geo-gaussian/harry-potter/branch/main/graph/badge.svg)](https://codecov.io/gh/geo-gaussian/harry-potter)
+[![Docker-compatible features](https://img.shields.io/badge/Docker--compatible_features-11%2F66_%2817%25%29-blue)](docs/docker-compatibility.md)
+[![License: BSD 3-Clause](https://img.shields.io/badge/License-BSD_3--Clause-blue.svg)](LICENSE)
 
 **harry-potter** (`hp`, `harry`, `potter`) is a Go command-line tool for a FreeBSD jail manager. It aims to provide a unified interface for jail lifecycle, images, networks, volumes, and system monitoring.
 
@@ -25,6 +27,9 @@
 > `run -p`.
 
 📚 Documentation and spike evidence: <https://geo-gaussian.github.io/harry-potter/>
+
+Tracked Docker-compatible features and their verification status are listed in
+[docs/docker-compatibility.md](docs/docker-compatibility.md).
 
 ## ✨ Intended Features
 
@@ -62,10 +67,11 @@ support policy for the implemented commands.
 | Phase | Focus | Status |
 | --- | --- | --- |
 | **1 — MVP core** | `host-setup`, base image `pull`, `run`/`ps`/`exec`/`stop`/`rm`, `images`/`rmi`, dual runtime modes, `pf` port mapping, durable state. | Complete — hardware phase-exit run recorded; `--rm` remains a follow-up |
-| **2 — Builds** | `init` Jailfile scaffolding, `Jailfile` parsing and content-addressable ZFS layer caching. | Planned |
-| **3 — Operational parity** | Remaining jail commands, logs, statistics, events, structured output, volumes, `rctl` limits, system inspection. | Planned |
+| **2 — Builds** | `init` scaffolding, Docker-compatible Jailfile directives and modifiers, content-addressable ZFS layer caching, tags/history, clean-host `host-setup` ownership and compatibility docs. | Planned |
+| **3 — Operational parity** | Remaining jail commands, logs, statistics, events, structured output, volumes and runtime directives, `rctl` limits, system inspection. | Planned |
 | **4 — Virtual networking** | `epair(4)`/`bridge(4)` networks and VNET jails. | Planned |
-| **5 — Distribution** | Registry pull/push, image tagging, save and load. | Planned |
+| **5 — Distribution** | Registry pull/push/login/logout/search, image save/load and metadata distribution. | Planned |
+| **6 — Advanced builds** | `ARG`, `ONBUILD`, heredocs, BuildKit modifiers, remote `ADD`, multi-stage builds and remaining Dockerfile compatibility. | Planned — post-MVP, unscheduled |
 
 See [BRD.md](./BRD.md) for requirements, acceptance criteria, and the rationale
 for this order. Work is tracked in GitHub issues and the `harry-potter MVP`
@@ -264,10 +270,18 @@ implemented yet.
 ## 📄 Jailfile
 
 The planned `Jailfile` would define the steps to build a jail image, analogous
-to a `Dockerfile`. Supported instructions are `FROM`, `RUN`, `COPY`, `ENV`,
-`EXPOSE`, `ENTRYPOINT` and `CMD`. Image building is Phase 2 and is not
-implemented. `hp init` scaffolds a `Jailfile` in the current directory,
-analogous to `docker init`, and arrives with the same phase:
+to a `Dockerfile`. Phase 2 instructions are `FROM`, `RUN`, `COPY`, `ADD`,
+`ENV`, `EXPOSE`, `WORKDIR`, `USER`, `SHELL`, `ENTRYPOINT` and `CMD`; `COPY` and
+`ADD` accept `--chown`, `--chmod` and `--exclude`. Phase 2 `ADD` is limited to
+local files and supported local tar archives; remote URL sources are deferred
+to Phase 6. The [compatibility reference](docs/docker-compatibility.md) tracks
+status by domain.
+
+`LABEL`, `MAINTAINER`, `VOLUME`, `STOPSIGNAL` and `HEALTHCHECK` arrive in
+Phase 3, while `ARG`, `ONBUILD`, heredocs, BuildKit modifiers and multi-stage
+builds arrive in Phase 6. Image building is not implemented yet. `hp init`
+scaffolds a `Jailfile` in the current directory, analogous to `docker init`,
+and arrives with the same phase:
 
 ```dockerfile
 FROM freebsd:14.5-RELEASE
