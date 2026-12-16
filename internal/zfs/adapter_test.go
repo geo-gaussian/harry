@@ -3,6 +3,8 @@ package zfs
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -354,5 +356,58 @@ func TestRunErrorsIncludeTheOperationAndDataset(t *testing.T) {
 		if !strings.Contains(err.Error(), text) {
 			t.Errorf("run error %q does not contain %q", err, text)
 		}
+	}
+}
+
+func TestSnapshotExistsAndListSnapshots(t *testing.T) {
+	fake := runner.NewFake(
+		runner.Response{Stdout: []byte("tank/img@base\n")},
+		fakeResponse("cannot open 'tank/img@missing': dataset does not exist\n"),
+		fakeResponse("cannot open 'tank/img@boom': I/O error\n"),
+	)
+	adapter := New(fake)
+	exists, err := adapter.SnapshotExists(context.Background(), "tank/img", "base")
+	if err != nil || !exists {
+		t.Fatalf("SnapshotExists present = %v, %v", exists, err)
+	}
+	exists, err = adapter.SnapshotExists(context.Background(), "tank/img", "missing")
+	if err != nil || exists {
+		t.Fatalf("SnapshotExists missing = %v, %v", exists, err)
+	}
+	if _, err := adapter.SnapshotExists(context.Background(), "tank/img", "boom"); err == nil {
+		t.Fatal("SnapshotExists returned no error for an unexpected failure")
+	}
+	calls := fake.Calls()
+	if len(calls) != 3 || strings.Join(calls[0].Args, " ") != "list -H -p -o name tank/img@base" {
+		t.Errorf("snapshot exists calls = %+v", calls)
+	}
+}
+
+func TestListSnapshotsFromFixtureAndErrors(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "testdata", "zfs", "synthetic", "zfs-snapshots.txt"))
+	if err != nil {
+		t.Fatalf("read fixture: %v", err)
+	}
+	fake := runner.NewFake(
+		runner.Response{Stdout: data},
+		runner.Response{Stdout: []byte("hp-test/azkaban/potions/image@base\nother/dataset@skip\n\n")},
+		fakeResponse("cannot list snapshots: I/O error\n"),
+	)
+	adapter := New(fake)
+	names, err := adapter.ListSnapshots(context.Background(), "hp-test/azkaban/potions/image")
+	if err != nil || len(names) != 1 || names[0] != "base" {
+		t.Fatalf("ListSnapshots fixture = %v, %v", names, err)
+	}
+	calls := fake.Calls()
+	if len(calls) != 1 || strings.Join(calls[0].Args, " ") !=
+		"list -H -p -o name -t snapshot -d 1 hp-test/azkaban/potions/image" {
+		t.Errorf("ListSnapshots args = %+v", calls)
+	}
+	names, err = adapter.ListSnapshots(context.Background(), "hp-test/azkaban/potions/image")
+	if err != nil || len(names) != 1 || names[0] != "base" {
+		t.Fatalf("ListSnapshots filter = %v, %v", names, err)
+	}
+	if _, err := adapter.ListSnapshots(context.Background(), "hp-test/azkaban/potions/image"); err == nil {
+		t.Fatal("ListSnapshots returned no error for a failure")
 	}
 }

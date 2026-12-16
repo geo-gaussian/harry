@@ -40,6 +40,13 @@ type JailsFile struct {
 type ImagesFile struct {
 	SchemaVersion int          `json:"schema_version"`
 	Images        []jail.Image `json:"images"`
+	Layers        []jail.Layer `json:"layers,omitempty"`
+}
+
+// BuildsFile is builds.json.
+type BuildsFile struct {
+	SchemaVersion int                `json:"schema_version"`
+	Builds        []jail.BuildRecord `json:"builds"`
 }
 
 // AddressAllocation records which jail owns a host address.
@@ -114,25 +121,6 @@ func (f JailsFile) validate(path string) error {
 		}
 		ids[record.ID] = true
 		names[record.Name] = true
-	}
-	return nil
-}
-
-// validate checks the schema version and image identity uniqueness.
-func (f ImagesFile) validate(path string) error {
-	if err := checkSchema(f.SchemaVersion, path); err != nil {
-		return err
-	}
-
-	identities := make(map[string]bool, len(f.Images))
-	for _, record := range f.Images {
-		if record.Identity == "" {
-			return corrupt(path, "image %q has no identity", record.Dataset)
-		}
-		if identities[record.Identity] {
-			return corrupt(path, "image identity %q appears more than once", record.Identity)
-		}
-		identities[record.Identity] = true
 	}
 	return nil
 }

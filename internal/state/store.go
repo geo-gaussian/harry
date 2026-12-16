@@ -13,14 +13,19 @@ import (
 )
 
 const (
-	// SchemaVersion is the record shape this binary reads and writes.
+	// SchemaVersion is the schema of jails, ports, builds and events.
 	SchemaVersion = 1
+	// ImagesSchemaVersion is the Phase 2 images and layers schema.
+	ImagesSchemaVersion = 2
+	// BuildsSchemaVersion is the builds.json schema.
+	BuildsSchemaVersion = 1
 )
 
 // File names below the data directory.
 const (
 	JailsName  = "jails.json"
 	ImagesName = "images.json"
+	BuildsName = "builds.json"
 	PortsName  = "ports.json"
 	EventsName = "events.jsonl"
 	LockName   = "state.lock"
@@ -39,6 +44,8 @@ var (
 	// ErrEncodingVersion reports an image dataset whose encoding version is
 	// newer than this binary understands.
 	ErrEncodingVersion = errors.New("unknown encoding version")
+	// ErrBuildCleanup reports a build cleanup that could not release a resource.
+	ErrBuildCleanup = errors.New("build cleanup failed")
 )
 
 // Unlock releases the state lock.
@@ -62,13 +69,15 @@ type Event struct {
 	Detail        map[string]any `json:"detail,omitempty"`
 }
 
-// Store persists the Phase 1 domain records.
+// Store persists the versioned domain records.
 type Store interface {
 	Lock(ctx context.Context) (Unlock, error)
 	LoadJails(ctx context.Context) (JailsFile, error)
 	SaveJails(ctx context.Context, file JailsFile) error
 	LoadImages(ctx context.Context) (ImagesFile, error)
 	SaveImages(ctx context.Context, file ImagesFile) error
+	LoadBuilds(ctx context.Context) (BuildsFile, error)
+	SaveBuilds(ctx context.Context, file BuildsFile) error
 	LoadPorts(ctx context.Context) (PortsFile, error)
 	SavePorts(ctx context.Context, file PortsFile) error
 	AppendEvent(ctx context.Context, event Event) error

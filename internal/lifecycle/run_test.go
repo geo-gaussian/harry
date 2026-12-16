@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/geo-gaussian/harry-potter/internal/jail"
-	"github.com/geo-gaussian/harry-potter/internal/network"
 	"github.com/geo-gaussian/harry-potter/internal/runner"
 	"github.com/geo-gaussian/harry-potter/internal/state"
 	"github.com/geo-gaussian/harry-potter/internal/zfs"
@@ -20,6 +19,7 @@ import (
 type fakeRunStore struct {
 	images        state.ImagesFile
 	jails         state.JailsFile
+	builds        state.BuildsFile
 	ports         state.PortsFile
 	lockCalls     int
 	lockErrAt     int
@@ -44,6 +44,10 @@ type fakeRunStore struct {
 	savedJails    state.JailsFile
 	savedPorts    state.PortsFile
 	savedImages   state.ImagesFile
+	savedBuilds   state.BuildsFile
+	buildsSaves   int
+	loadBuildsErr error
+	saveBuildsErr error
 }
 
 var _ state.Store = (*fakeRunStore)(nil)
@@ -85,8 +89,9 @@ func (f *fakeRunStore) LoadImages(context.Context) (state.ImagesFile, error) {
 		return state.ImagesFile{}, f.loadImagesErr
 	}
 	return state.ImagesFile{
-		SchemaVersion: state.SchemaVersion,
+		SchemaVersion: state.ImagesSchemaVersion,
 		Images:        append([]jail.Image(nil), f.images.Images...),
+		Layers:        append([]jail.Layer(nil), f.images.Layers...),
 	}, nil
 }
 
@@ -95,7 +100,7 @@ func (f *fakeRunStore) SaveImages(_ context.Context, file state.ImagesFile) erro
 	if f.saveImagesErr != nil && (f.saveImagesAt == 0 || f.saveImagesAt == f.imagesSaves) {
 		return f.saveImagesErr
 	}
-	file.SchemaVersion = state.SchemaVersion
+	file.SchemaVersion = state.ImagesSchemaVersion
 	f.savedImages = file
 	f.images = file
 	return nil
@@ -136,17 +141,19 @@ func (f *fakeRunStore) AppendEvent(_ context.Context, event state.Event) error {
 }
 
 type fakeRunZFS struct {
-	cloneErr    error
-	destroyErr  error
-	getErrAt    string
-	getErr      error
-	mounted     string
-	mountpoint  string
-	clones      []string
-	destroyed   []string
-	destroyFunc func(context.Context, string, bool) error
-	datasets    []string
-	listErr     error
+	cloneErr       error
+	destroyErr     error
+	getErrAt       string
+	getErr         error
+	mounted        string
+	mountpoint     string
+	clones         []string
+	destroyed      []string
+	destroyFunc    func(context.Context, string, bool) error
+	datasets       []string
+	listErr        error
+	snapshotExists func(context.Context, string, string) (bool, error)
+	listSnapshots  func(context.Context, string) ([]string, error)
 }
 
 var _ zfs.Manager = (*fakeRunZFS)(nil)
@@ -289,28 +296,6 @@ func (f *fakeRunAddresses) AddAddress(_ context.Context, ifName, cidr string) er
 
 func (f *fakeRunAddresses) RemoveAddress(_ context.Context, ifName, cidr string) error {
 	f.removes = append(f.removes, ifName+" "+cidr)
-	return f.removeErr
-}
-
-type fakeRunRedirects struct {
-	applyErr  error
-	removeErr error
-	applied   []network.Redirect
-	jailIDs   []string
-	applies   int
-	removes   int
-}
-
-func (f *fakeRunRedirects) ApplyRedirects(_ context.Context, jailID string, redirects []network.Redirect) (network.Report, error) {
-	f.applies++
-	f.jailIDs = append(f.jailIDs, jailID)
-	f.applied = append([]network.Redirect(nil), redirects...)
-	return network.Report{Interface: "em0"}, f.applyErr
-}
-
-func (f *fakeRunRedirects) RemoveRedirects(_ context.Context, jailID string) error {
-	f.removes++
-	f.jailIDs = append(f.jailIDs, jailID)
 	return f.removeErr
 }
 
