@@ -137,23 +137,23 @@ warning/error behaviour.
 **Dependency note**: US8 runs before US2 because every build selects a file and
 profile; priority labels remain as in the specification.
 
-- [ ] T018 [P] [US8] Add discovery/profile/warning contract tests for
+- [x] T018 [P] [US8] Add discovery/profile/warning contract tests for
       precedence, case variants, canonical/byte-wise ordering independent of
       directory order, missing `-f`, mode suffixes, flag conflicts and deferred
       syntax in `internal/jailfile/discovery_test.go`, `profile_test.go` and
       `warnings_test.go` (#197)
-- [ ] T019 [P] [US8] Implement ASCII case-folding, deterministic candidate
+- [x] T019 [P] [US8] Implement ASCII case-folding, deterministic candidate
       scanning/sorting, multiple-variant warning and selected path/mode
       reporting in `internal/jailfile/discovery.go` (#197)
-- [ ] T020 [US8] Implement Docker/BSD mode classification, source/destination
+- [x] T020 [US8] Implement Docker/BSD mode classification, source/destination
       profile validation helpers, ownership/permission/archive profile policy
       and extension boundary in `internal/jailfile/profile.go`, following
       `contracts/jailfile.md` (#197, #200)
-- [ ] T021 [US8] Integrate `--strict-docker-mode`/`--strict-bsd-mode` mutual
+- [x] T021 [US8] Integrate `--strict-docker-mode`/`--strict-bsd-mode` mutual
       exclusion, build-file selection and mode reporting into the build
       command surface in `command/image.go` and `command/shorthands.go`, with
       tests in `command/image_test.go` and `command/shorthands_test.go` (#197)
-- [ ] T022 [US8] Implement deferred standalone warning/skip summary versus
+- [x] T022 [US8] Implement deferred standalone warning/skip summary versus
       structural/modifier Phase 6 failure policy integration and tests in
       `internal/jailfile/warnings.go`, `warnings_test.go`,
       `internal/build/result_test.go` and `command/build_test.go` (#197, #45)

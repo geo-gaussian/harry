@@ -46,6 +46,10 @@ denominator, and partial items do not count as complete.
   directives (`VOLUME`, `STOPSIGNAL`, `HEALTHCHECK`) warn, skip and continue
   with a final warning that the image may differ; structural or modifier
   Phase 6 syntax fails naming its owning phase.
+- The discovery, mode-classification, profile-policy and deferred-classifier
+  packages are implemented and unit-tested, and `hp build`/`hp image build`
+  register the mutually exclusive `--strict-docker-mode`/`--strict-bsd-mode`
+  flags; build execution itself remains Planned until the build engine lands.
 
 ## 🚀 CLI and Jail Lifecycle
 

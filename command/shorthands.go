@@ -180,7 +180,7 @@ var buildCommand = &cobra.Command{
 	Use:   "build [OPTIONS] PATH | URL | -",
 	Short: imageBuildCommand.Short,
 	Args:  cobra.MaximumNArgs(1),
-	RunE:  notImplemented,
+	RunE:  runBuild,
 }
 
 var historyCommand = &cobra.Command{
