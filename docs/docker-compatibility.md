@@ -105,7 +105,7 @@ denominator, and partial items do not count as complete.
 
 | Feature | Status | Phase | Notes |
 | :--- | :--- | :--- | :--- |
-| Scaffold a starter `Jailfile` (`init`) | Planned | 2 | Refuses overwrite without `--force`. |
+| Scaffold a starter `Jailfile` (`init`) | Supported | 2 | Unit-tested CLI scaffolder with all Phase 2 directive and modifier examples; refuses case-insensitive variants without `--force`. |
 | Layer caching and `--no-cache` | Planned | 2 | Content-addressed ZFS layer cache with positional invalidation. |
 | `ARG` and `--build-arg` | Planned | 6 | Build-time variables and cache-key semantics. |
 | `ONBUILD` | Planned | 6 | Triggers instructions when used as a base image. |

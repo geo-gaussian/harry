@@ -14,8 +14,9 @@ official FreeBSD image and run a detached jail.
 
 Phase 1 — MVP core is complete and its hardware phase-exit run is recorded.
 Phase 2 — Builds is in implementation; `host-setup` now owns the managed
-`/etc/pf.conf` and `/etc/devfs.rules` blocks, with build, profiles, caching and
-lifecycle work continuing. See the
+`/etc/pf.conf` and `/etc/devfs.rules` blocks and `hp init` scaffolds a commented
+starter `Jailfile`, with build, profiles, caching and lifecycle work
+continuing. See the
 [Docker compatibility reference](https://github.com/geo-gaussian/harry-potter/blob/main/docs/docker-compatibility.md),
 [BRD](https://github.com/geo-gaussian/harry-potter/blob/main/BRD.md),
 [Phase 1 specification](https://github.com/geo-gaussian/harry-potter/tree/main/specs/001-mvp-core)

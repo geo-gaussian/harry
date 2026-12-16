@@ -1,14 +1,16 @@
 # 🧙 harry-potter
 
 [![CodeCov](https://codecov.io/gh/geo-gaussian/harry-potter/branch/main/graph/badge.svg)](https://codecov.io/gh/geo-gaussian/harry-potter)
-[![Docker-compatible features](https://img.shields.io/badge/Docker--compatible_features-11%2F70_%2816%25%29-blue)](docs/docker-compatibility.md)
+[![Docker-compatible features](https://img.shields.io/badge/Docker--compatible_features-12%2F70_%2817%25%29-blue)](docs/docker-compatibility.md)
 [![License: BSD 3-Clause](https://img.shields.io/badge/License-BSD_3--Clause-blue.svg)](LICENSE)
 
 **harry-potter** (`hp`, `harry`, `potter`) is a Go command-line tool for a FreeBSD jail manager. It aims to provide a unified interface for jail lifecycle, images, networks, volumes, and system monitoring.
 
 > **Status:** `hp host-setup`, `hp pull`, `hp run -d`, `hp ps`, `hp exec`,
-> `hp stop`, `hp rm`, `hp images`, `hp rmi` and `run -p` are implemented,
-> unit-tested and exercised by the FreeBSD 14.5 E2E job. `hp host-setup` owns
+> `hp stop`, `hp rm`, `hp images`, `hp rmi`, `run -p` and `hp init` are
+> implemented; all except the local `hp init` scaffolder are exercised by the
+> FreeBSD 14.5 E2E job. `hp init` writes the commented starter `Jailfile` and
+> refuses case-insensitive overwrite without `--force`. `hp host-setup` owns
 > its delimited `/etc/pf.conf` and `/etc/devfs.rules` blocks with backups,
 > validation, rollback and confirmation. The `--runtime` flag
 > selects the entry-point or run-control jail configuration. Entry-point jails
@@ -69,7 +71,7 @@ support policy for the implemented commands.
 | Phase | Focus | Status |
 | --- | --- | --- |
 | **1 — MVP core** | `host-setup`, base image `pull`, `run`/`ps`/`exec`/`stop`/`rm`, `images`/`rmi`, dual runtime modes, `pf` port mapping, durable state. | Complete — hardware phase-exit run recorded; `--rm` remains a follow-up |
-| **2 — Builds** | `init` scaffolding, Docker-compatible Jailfile directives (`LABEL` and `MAINTAINER` included) and modifiers, Docker/BSD build modes, layer caching, tags/history, clean-host `host-setup` ownership and compatibility docs. | In progress — clean-host `host-setup` ownership delivered; build, profiles, caching and lifecycle work remain |
+| **2 — Builds** | `init` scaffolding, Docker-compatible Jailfile directives (`LABEL` and `MAINTAINER` included) and modifiers, Docker/BSD build modes, layer caching, tags/history, clean-host `host-setup` ownership and compatibility docs. | In progress — `hp init` and clean-host `host-setup` ownership delivered; build, profiles, caching and lifecycle work remain |
 | **3 — Operational parity** | Remaining jail commands, logs, statistics, events, structured output, volumes and `VOLUME`, `STOPSIGNAL`/`HEALTHCHECK`, `rctl` limits, system inspection. | Planned |
 | **4 — Virtual networking** | `epair(4)`/`bridge(4)` networks and VNET jails. | Planned |
 | **5 — Distribution** | Registry pull/push/login/logout/search, image save/load and metadata distribution. | Planned |
@@ -162,8 +164,8 @@ phases; see [BRD.md](./BRD.md).
 This section describes the full target interface. `hp host-setup` prepares the
 host and must run first. Phase 1 targets `host-setup`, `pull`, `run`, `ls`/`ps`,
 `exec`, `stop`, `rm`, `images` and `rmi`; the other commands follow in later
-phases as described in [BRD.md](./BRD.md). `hp init` scaffolds a Jailfile and
-arrives with the Phase 2 build work.
+phases as described in [BRD.md](./BRD.md). `hp init` scaffolds a commented
+starter `Jailfile`; image building arrives with the remaining Phase 2 work.
 
 ### 🔒 `jail` — manage jails
 
@@ -293,8 +295,9 @@ in the documented areas and reserving room for FreeBSD-specific extensions.
 Known Phase 3 standalone directives (`VOLUME`, `STOPSIGNAL`, `HEALTHCHECK`)
 warn and skip with a final summary; structural Phase 6 syntax fails naming its
 phase. Unknown or malformed syntax always fails. Image building is not
-implemented yet. `hp init` scaffolds a `Jailfile` in the current directory,
-analogous to `docker init`, and arrives with the same phase:
+implemented yet. `hp init` scaffolds a commented starter `Jailfile` in the
+current directory, analogous to `docker init`, and refuses case-insensitive
+overwrite without `--force`:
 
 ```dockerfile
 FROM freebsd:14.5-RELEASE
