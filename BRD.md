@@ -79,11 +79,11 @@ later phases are indicative and each requires its own reviewed specification.
 | Phase | Outcome | Exit criteria |
 | :--- | :--- | :--- |
 | **Phase 1 — MVP core** | `host-setup`, base image `pull`, `run`/`ps`/`exec`/`stop`/`rm`, `images`/`rmi`, dual runtime modes, `pf` port mapping, durable state. | A jail can be pulled, run, inspected, executed into and removed on a clean FreeBSD host; state survives restart. |
-| **Phase 2 — Builds** | `init` Jailfile scaffolding, `Jailfile` parsing with `WORKDIR`, bounded `ADD`, `USER`, `SHELL` and `COPY`/`ADD` modifiers (`--chown`, `--chmod`, `--exclude`), content-addressable ZFS layer caching, tags/history and clean-host `host-setup` ownership. | An unchanged `Jailfile` rebuild reuses every layer; a changed `COPY` invalidates only the affected layers; a clean host on `amd64` and `arm64` passes the Phase 2 exit. |
-| **Phase 3 — Operational parity** | Remaining jail lifecycle commands, logs, statistics, events, structured output, volumes with image `VOLUME`, `rctl` limits, system inspection and pruning, and runtime/image directives `STOPSIGNAL`, `HEALTHCHECK`, `LABEL` and `MAINTAINER`. | The README command surface is implemented or explicitly deferred, including the Phase 3 runtime and image directives. |
+| **Phase 2 — Builds** | `init` Jailfile scaffolding, case-insensitive deterministic build-file discovery (`Jailfile`/`Potfile`/`Potionfile`/`Dockerfile`, `-f` override), strict Docker and BSD modes with explicit mode flags, `Jailfile` parsing with `WORKDIR`, bounded `ADD`, `USER`, `SHELL`, `LABEL`, deprecated `MAINTAINER` and `COPY`/`ADD` modifiers (`--chown`, octal/symbolic `--chmod`, `--exclude`), deferred-directive warnings, content-addressable ZFS layer caching, tags/history and clean-host `host-setup` ownership. | An unchanged `Jailfile` rebuild reuses every layer; a changed `COPY` invalidates only the affected layers; a clean host on `amd64` and `arm64` passes the Phase 2 exit. |
+| **Phase 3 — Operational parity** | Remaining jail lifecycle commands, logs, statistics, events, structured output, volumes with image `VOLUME`, `rctl` limits, system inspection and pruning, and runtime directives `STOPSIGNAL` and `HEALTHCHECK`. | The README command surface is implemented or explicitly deferred, including the Phase 3 volume and runtime directives. |
 | **Phase 4 — Virtual networking** | `epair(4)`/`bridge(4)` virtual networks and VNET jails, replacing Phase 1 address aliasing; build-time `RUN --network` modifiers remain Phase 6. | Jails have their own network stack; `pf` mapping still works. |
 | **Phase 5 — Image distribution** | Registry `pull`/`push`/`login`/`logout`/`search`, image `save`/`load` and distribution of image metadata. | Images can be moved between hosts through a registry, including their metadata. |
-| **Phase 6 — Advanced builds** | `ARG`, `ONBUILD`, `RUN` heredocs, `RUN --mount`, `RUN --network` and similar BuildKit modifiers, `COPY --link`, remote `ADD` sources, multi-stage `FROM … AS`, `--target`, `COPY --from`, stage caching and cleanup, and remaining Dockerfile compatibility. | Advanced Dockerfile and BuildKit syntax is implemented with deterministic caching and clean failure semantics, and the compatibility matrix records the resulting coverage. |
+| **Phase 6 — Advanced builds** | `ARG`, `ONBUILD`, `RUN` heredocs, `RUN --mount`, `RUN --network` and similar BuildKit modifiers, `COPY --link`, remote/Git `ADD` sources, `xz`/`zstd` local tar formats, `ADD --unpack`, wildcard/JSON source forms, instruction environment substitution, multi-stage `FROM … AS`, `--target`, `COPY --from`, stage caching and cleanup, and remaining Dockerfile compatibility. | Advanced Dockerfile and BuildKit syntax is implemented with deterministic caching and clean failure semantics, and the compatibility matrix records the resulting coverage. |
 
 ## 📋 Functional Requirements
 
@@ -106,8 +106,8 @@ later phases are indicative and each requires its own reviewed specification.
 
 | ID | Requirement | Description |
 | :--- | :--- | :--- |
-| **FR-11** | **Jailfile scaffolder and parser** | `init` must write a commented starter `Jailfile` in the current directory, refuse to overwrite an existing file unless forced, and explain the next step. The system must parse a `Jailfile` supporting `FROM`, `RUN`, `COPY`, `ADD`, `ENV`, `EXPOSE`, `WORKDIR`, `USER`, `SHELL`, `ENTRYPOINT` and `CMD`, validating syntax before any execution begins. `COPY` and `ADD` must support the `--chown`, `--chmod` and `--exclude` modifiers. Phase 2 `ADD` supports local context files and automatic extraction of local tar archives; remote URL sources are deferred to Phase 6, and heredocs and other BuildKit modifiers remain deferred. Parse errors must identify the line and the reason. |
-| **FR-12** | **Layer caching** | During `build`, the engine must compute a SHA256 hash of the parent layer identity, the normalised instruction and modifiers, and the contents of copied or added files; excluded paths must not invalidate the cache. If a matching cached layer exists, the step must be skipped and reused; otherwise a working clone must be created, the step applied, a layer snapshot taken and the working clone destroyed. Failed steps must not leave orphaned clones or snapshots. |
+| **FR-11** | **Jailfile scaffolder, discovery and parser** | `init` must write a commented starter `Jailfile` in the current directory, refuse to overwrite an existing file (including case-insensitive `Jailfile` variants) unless forced, and explain the next step. Build-file selection follows `-f`/`--file`, then case-insensitive deterministic discovery of `Jailfile`, `Potfile`, `Potionfile` and `Dockerfile` without relying on filesystem order; `Dockerfile`, `*.docker`, `*.dockerfiles` and `*.dockerfile` select strict Docker mode, while `Jailfile`, `Potfile`, `Potionfile`, BSD suffixes and unknown names/extensions select BSD mode; `--strict-docker-mode` and `--strict-bsd-mode` override filename classification and fail when combined. The parser must support `FROM`, `RUN`, `COPY`, `ADD`, `ENV`, `EXPOSE`, `WORKDIR`, `USER`, `SHELL`, `LABEL`, `MAINTAINER`, `ENTRYPOINT` and `CMD`, validating syntax before any execution begins. `COPY` and `ADD` support Docker-style `--chown`, octal and symbolic `--chmod`, and repeatable `filepath.Match` `--exclude`; Phase 2 `ADD` supports local context files and content-detected uncompressed, gzip and bzip2 tar extraction. Remote/Git `ADD`, `xz`/`zstd`, `--unpack`, wildcard/JSON source forms, instruction environment substitution, heredocs and BuildKit modifiers are deferred to Phase 6. Strict Docker mode matches Docker syntax and semantics for supported features; BSD mode applies the documented stricter safety profile and is the only extension surface. Unknown or malformed syntax must fail; known deferred standalone directives (`VOLUME`, `STOPSIGNAL`, `HEALTHCHECK`) must warn and skip with a final summary, while structural Phase 6 syntax must fail naming its owning phase. Parse errors must identify the line and the reason. |
+| **FR-12** | **Layer caching** | During `build`, the engine must compute a SHA256 hash of the parent layer identity, the resolved build mode/profile, the normalised instruction and modifiers, skipped-directive classification, and the contents of copied or added files; excluded paths must not invalidate the cache. If a matching cached layer exists, the step must be skipped and reused; otherwise a working clone must be created, the step applied, a layer snapshot taken and the working clone destroyed. Failed steps must not leave orphaned clones or snapshots. |
 | **FR-13** | **Image tagging and history** | `build -t`, `tag` and `history` must record and display the layer chain, so that an image's provenance and cache reuse are inspectable. |
 
 ### ⚙️ Phase 3 — Operational Parity
@@ -116,7 +116,7 @@ later phases are indicative and each requires its own reviewed specification.
 | :--- | :--- | :--- |
 | **FR-14** | **Full jail lifecycle** | `create`, `start`, `restart`, `rename`, `pause`, `unpause`, `kill`, `cp`, `wait`, `attach`, `top` and `prune` must behave as documented in the README, and `stop` must honour image `STOPSIGNAL` metadata. |
 | **FR-15** | **Observability** | `logs`, `stats`, `system events`, `system df` and `system info` must report jail and host behaviour without a background daemon, using an append-only event log and host queries; image `HEALTHCHECK` metadata must be executed or reported through an explicit no-daemon model defined in the Phase 3 specification. |
-| **FR-16** | **Structured output** | Every listing and inspection surface must support table, JSON and Go template output through a shared formatting layer, exposing image metadata including `LABEL` and `MAINTAINER`, so that machine-readable output is consistent across commands. |
+| **FR-16** | **Structured output** | Every listing and inspection surface must support table, JSON and Go template output through a shared formatting layer, exposing Phase 2 image metadata including `LABEL` and `MAINTAINER`, so that machine-readable output is consistent across commands. |
 | **FR-17** | **Volumes** | `volume create`, `inspect`, `ls`, `rm` and `prune` must manage named storage through `nullfs` mounts or ZFS datasets and mount it into jails. `run` must accept volume mounts, and image `VOLUME` declarations must be recorded and applied. |
 | **FR-18** | **Resource limits** | CPU and memory limits must be applied through `rctl(8)` or jail parameters, and `update` must change limits on a running jail. |
 | **FR-19** | **Jail-to-image operations** | `commit`, `diff`, `export` and `import` must create or transfer images from jail state, using the same layer and identity model as builds. |
@@ -137,7 +137,7 @@ later phases are indicative and each requires its own reviewed specification.
 
 | ID | Requirement | Description |
 | :--- | :--- | :--- |
-| **FR-22** | **Advanced build language and multi-stage builds** | `ARG` and `ONBUILD`; `RUN` heredocs; `RUN --mount`, `RUN --network` and similar BuildKit modifiers; `COPY --link`; remote `ADD` sources; multiple `FROM … AS <stage>` stages; `--target` and `COPY --from`; stage caching and cleanup; and any remaining Dockerfile compatibility tracked in the compatibility matrix must be specified and implemented in Phase 6. |
+| **FR-22** | **Advanced build language and multi-stage builds** | `ARG` and `ONBUILD`; `RUN` heredocs; `RUN --mount`, `RUN --network` and similar BuildKit modifiers; `COPY --link`; remote/Git `ADD` sources; `xz`/`zstd` local tar extraction; `ADD --unpack`; wildcard and JSON source forms; instruction environment substitution; multiple `FROM … AS <stage>` stages; `--target` and `COPY --from`; stage caching and cleanup; and any remaining Dockerfile compatibility tracked in the compatibility matrix must be specified and implemented in Phase 6. |
 
 ### 🚫 Out of Scope
 
@@ -208,8 +208,9 @@ These are recorded so that they are not mistaken for defects or final design:
   dataset layout, `pf` anchor and state store.
 - A Docker-compatibility reference grouped by domain with `Supported`,
   `Partial`, `Planned` and `Out of scope` states, updated with every verified
-  feature; the README displays a percentage badge kept in sync with the
-  documented counts.
+  feature, and documenting build-file discovery, Docker/BSD profiles, mode
+  flags and deferred-directive policy; the README displays a percentage badge
+  kept in sync with the documented counts.
 - README badges reflect the repository licence (BSD-3-Clause) and link to their
   source documents.
 - Quickstart and example commands validated in the acceptance pipeline, so
@@ -415,8 +416,10 @@ and is amended only through a reviewed change.
   and may be re-sequenced. Phase 6 is post-MVP and unscheduled until its
   specification is reviewed.
 - **Docker compatibility:** Dockerfile and CLI compatibility is incremental and
-  bounded by the compatibility matrix; Phase 2 covers the FR-11 subset and
-  Phase 6 covers advanced syntax, BuildKit modifiers and multi-stage builds.
+  bounded by the compatibility matrix; Phase 2 covers the FR-11 subset in
+  strict Docker mode and the documented BSD profile, and Phase 6 covers
+  advanced syntax, remaining Dockerfile forms, BuildKit modifiers and
+  multi-stage builds.
 - **Dataset name encoding:** identities are encoded byte-wise with a `_XX`
   escape, versioned as `encoding_version: 1` on the record and in a ZFS user
   property. A later encoder bumps the version and reconciliation renames the

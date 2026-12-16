@@ -21,6 +21,32 @@ to the nearest whole percent. Out-of-scope items are excluded from the
 denominator, and partial items do not count as complete.
 `make check-docker-compat` verifies that the README badge matches these counts.
 
+## 🛠️ Build Files, Profiles and Warnings
+
+- Build-file precedence is `-f/--file`, then `Jailfile`, `Potfile`,
+  `Potionfile` and `Dockerfile`. Discovery is case-insensitive ASCII and
+  deterministic: logical-name order first, then exact canonical spelling,
+  then byte-wise lexicographic order; it never relies on filesystem directory
+  order, warns on multiple case variants and reports the selected path and
+  mode.
+- Strict Docker mode applies to `Dockerfile`, `*.docker`, `*.dockerfiles` and
+  `*.dockerfile` (case-insensitive). BSD mode applies to `Jailfile`, `Potfile`,
+  `Potionfile`, `*.jail`, `*.pot`, `*.potion`, `*.jailfile`, `*.potfile`,
+  `*.potionfile` and every unknown name or extension. `--strict-docker-mode`
+  and `--strict-bsd-mode` override filename classification and cannot be used
+  together.
+- BSD mode shares the Dockerfile grammar and runtime composition rules for
+  supported syntax while applying stricter safety where it differs: rejecting
+  absolute and `..` source paths, rejecting escapes above the image root,
+  defaulting ownership to `root:root`, ignoring implicit tar UID/GID, stripping
+  implicit setuid/setgid bits with a warning, allowing explicit special bits
+  through `--chmod`, and applying stricter archive validation. BSD mode is the
+  only surface for future FreeBSD-specific extensions.
+- Unknown or malformed syntax always fails. Known deferred standalone
+  directives (`VOLUME`, `STOPSIGNAL`, `HEALTHCHECK`) warn, skip and continue
+  with a final warning that the image may differ; structural or modifier
+  Phase 6 syntax fails naming its owning phase.
+
 ## 🚀 CLI and Jail Lifecycle
 
 | Feature | Status | Phase | Notes |
@@ -58,19 +84,19 @@ denominator, and partial items do not count as complete.
 | `FROM` | Planned | 2 | Single local image; multi-stage builds are Phase 6. |
 | `RUN` | Planned | 2 | Shell and JSON exec forms inside an ephemeral build jail. |
 | `COPY` | Planned | 2 | Local context files; supports Phase 2 modifiers. |
-| `ADD` | Planned | 2 | Local context files and supported local tar archives; remote URLs are Phase 6. |
+| `ADD` | Planned | 2 | Local context files and uncompressed/gzip/bzip2 tar archives; remote/Git URLs, xz/zstd and `--unpack` are Phase 6. |
 | `ENV` | Planned | 2 | Applies to later `RUN` steps and image metadata. |
 | `EXPOSE` | Planned | 2 | Metadata only; never publishes ports automatically. |
 | `WORKDIR` | Planned | 2 | Sets build and runtime working directory. |
 | `USER` | Planned | 2 | Applies to later `RUN` steps and runtime defaults. |
 | `SHELL` | Planned | 2 | JSON array form for shell-form instructions. |
-| `ENTRYPOINT` | Planned | 2 | JSON array and shell-string forms. |
-| `CMD` | Planned | 2 | Explicit `hp run` arguments replace `CMD`. |
+| `ENTRYPOINT` | Planned | 2 | JSON array and shell-string forms with full Docker composition rules. |
+| `CMD` | Planned | 2 | Follows the Docker `ENTRYPOINT`/`CMD` matrix; shell-form `ENTRYPOINT` ignores `CMD` and runtime arguments. |
 | `COPY`/`ADD` `--chown` | Planned | 2 | Resolves user and group ownership. |
-| `COPY`/`ADD` `--chmod` | Planned | 2 | Applies octal permissions to copied paths. |
+| `COPY`/`ADD` `--chmod` | Planned | 2 | Supports octal and symbolic permissions; BSD mode strips implicit setuid/setgid and allows explicit special bits with a warning. |
 | `COPY`/`ADD` `--exclude` | Planned | 2 | Excluded paths do not affect the layer cache key. |
-| `LABEL` | Planned | 3 | Image metadata exposed by inspection and structured output. |
-| `MAINTAINER` | Planned | 3 | Deprecated Docker metadata accepted for compatibility. |
+| `LABEL` | Planned | 2 | Docker-compatible image metadata exposed by inspection and structured output. |
+| `MAINTAINER` | Planned | 2 | Deprecated Docker metadata accepted for compatibility. |
 | `VOLUME` | Planned | 3 | Image-declared mount point with runtime volume support. |
 | `STOPSIGNAL` | Planned | 3 | Used by lifecycle stop behaviour. |
 | `HEALTHCHECK` | Planned | 3 | Requires the Phase 3 no-daemon execution model. |
@@ -87,7 +113,11 @@ denominator, and partial items do not count as complete.
 | `RUN --mount` | Planned | 6 | BuildKit mount types and cache semantics. |
 | `RUN --network` and similar BuildKit build modifiers | Planned | 6 | Build-time network and build modifier controls. |
 | `COPY --link` | Planned | 6 | Requires defined ZFS layer semantics. |
-| Remote `ADD` sources | Planned | 6 | Remote URL sources, checksums and cache semantics. |
+| `ADD` `xz`/`zstd` tar extraction | Planned | 6 | Additional Docker local archive compression formats. |
+| `ADD --unpack` | Planned | 6 | Controls automatic extraction of local and remote archives. |
+| `COPY`/`ADD` wildcard and JSON source forms | Planned | 6 | Docker pattern matching and JSON argument form. |
+| Instruction environment substitution (`$VAR`, `${VAR}`) | Planned | 6 | Docker variable expansion in supported instructions. |
+| Remote/Git `ADD` sources | Planned | 6 | Remote URL/Git sources, checksums and cache semantics. |
 | Multi-stage builds (`FROM … AS`, `--target`, `COPY --from`, stage cache and cleanup) | Planned | 6 | Advanced build graph and stage lifecycle. |
 
 ## 🌐 Networking
