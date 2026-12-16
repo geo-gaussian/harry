@@ -256,7 +256,8 @@ boot-environment names are omitted here.
   listening, and the test
   configuration pointing only at `hp-test` and `/var/db/harry-potter-test`.
 - CI cross-compiles the binary for `freebsd/arm64`; the emulated or native
-  arm64 runtime smoke is deferred to the Phase 2 exit (#178).
+  arm64 runtime parity validation is deferred to the Phase 2 exit (#178), where
+  the same complete Phase 2 acceptance checklist runs on `amd64` and `arm64`.
 
 ### 🛠️ Host setup, image and lifecycle
 
