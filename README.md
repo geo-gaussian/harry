@@ -1,7 +1,7 @@
 # 🧙 harry-potter
 
 [![CodeCov](https://codecov.io/gh/geo-gaussian/harry-potter/branch/main/graph/badge.svg)](https://codecov.io/gh/geo-gaussian/harry-potter)
-[![Docker-compatible features](https://img.shields.io/badge/Docker--compatible_features-11%2F66_%2817%25%29-blue)](docs/docker-compatibility.md)
+[![Docker-compatible features](https://img.shields.io/badge/Docker--compatible_features-11%2F70_%2816%25%29-blue)](docs/docker-compatibility.md)
 [![License: BSD 3-Clause](https://img.shields.io/badge/License-BSD_3--Clause-blue.svg)](LICENSE)
 
 **harry-potter** (`hp`, `harry`, `potter`) is a Go command-line tool for a FreeBSD jail manager. It aims to provide a unified interface for jail lifecycle, images, networks, volumes, and system monitoring.
@@ -67,11 +67,11 @@ support policy for the implemented commands.
 | Phase | Focus | Status |
 | --- | --- | --- |
 | **1 — MVP core** | `host-setup`, base image `pull`, `run`/`ps`/`exec`/`stop`/`rm`, `images`/`rmi`, dual runtime modes, `pf` port mapping, durable state. | Complete — hardware phase-exit run recorded; `--rm` remains a follow-up |
-| **2 — Builds** | `init` scaffolding, Docker-compatible Jailfile directives and modifiers, content-addressable ZFS layer caching, tags/history, clean-host `host-setup` ownership and compatibility docs. | Planned |
-| **3 — Operational parity** | Remaining jail commands, logs, statistics, events, structured output, volumes and runtime directives, `rctl` limits, system inspection. | Planned |
+| **2 — Builds** | `init` scaffolding, Docker-compatible Jailfile directives (`LABEL` and `MAINTAINER` included) and modifiers, Docker/BSD build modes, layer caching, tags/history, clean-host `host-setup` ownership and compatibility docs. | Planned |
+| **3 — Operational parity** | Remaining jail commands, logs, statistics, events, structured output, volumes and `VOLUME`, `STOPSIGNAL`/`HEALTHCHECK`, `rctl` limits, system inspection. | Planned |
 | **4 — Virtual networking** | `epair(4)`/`bridge(4)` networks and VNET jails. | Planned |
 | **5 — Distribution** | Registry pull/push/login/logout/search, image save/load and metadata distribution. | Planned |
-| **6 — Advanced builds** | `ARG`, `ONBUILD`, heredocs, BuildKit modifiers, remote `ADD`, multi-stage builds and remaining Dockerfile compatibility. | Planned — post-MVP, unscheduled |
+| **6 — Advanced builds** | `ARG`, `ONBUILD`, heredocs, BuildKit modifiers, remote/Git `ADD`, `xz`/`zstd`, `--unpack`, wildcard/JSON forms, instruction substitution, multi-stage builds and remaining Dockerfile compatibility. | Planned — post-MVP, unscheduled |
 
 See [BRD.md](./BRD.md) for requirements, acceptance criteria, and the rationale
 for this order. Work is tracked in GitHub issues and the `harry-potter MVP`
@@ -271,17 +271,28 @@ implemented yet.
 
 The planned `Jailfile` would define the steps to build a jail image, analogous
 to a `Dockerfile`. Phase 2 instructions are `FROM`, `RUN`, `COPY`, `ADD`,
-`ENV`, `EXPOSE`, `WORKDIR`, `USER`, `SHELL`, `ENTRYPOINT` and `CMD`; `COPY` and
-`ADD` accept `--chown`, `--chmod` and `--exclude`. Phase 2 `ADD` is limited to
-local files and supported local tar archives; remote URL sources are deferred
-to Phase 6. The [compatibility reference](docs/docker-compatibility.md) tracks
-status by domain.
+`ENV`, `EXPOSE`, `WORKDIR`, `USER`, `SHELL`, `LABEL`, `MAINTAINER`,
+`ENTRYPOINT` and `CMD`; `COPY` and `ADD` accept `--chown`, `--chmod` (octal and
+symbolic) and `--exclude`. Phase 2 `ADD` is limited to local files and
+content-detected uncompressed, gzip and bzip2 tar archives; remote/Git sources,
+`xz`/`zstd`, `--unpack`, wildcard/JSON source forms and instruction environment
+substitution are deferred to Phase 6. The
+[compatibility reference](docs/docker-compatibility.md) tracks status by
+domain.
 
-`LABEL`, `MAINTAINER`, `VOLUME`, `STOPSIGNAL` and `HEALTHCHECK` arrive in
-Phase 3, while `ARG`, `ONBUILD`, heredocs, BuildKit modifiers and multi-stage
-builds arrive in Phase 6. Image building is not implemented yet. `hp init`
-scaffolds a `Jailfile` in the current directory, analogous to `docker init`,
-and arrives with the same phase:
+`hp build` uses `-f/--file` when given, then searches case-insensitively and
+deterministically for `Jailfile`, `Potfile`, `Potionfile` and `Dockerfile`
+without relying on filesystem order. `Dockerfile`, `*.docker`, `*.dockerfiles`
+and `*.dockerfile` select strict Docker mode; the Jailfile family, BSD suffixes
+and unknown names select BSD mode. `--strict-docker-mode` and
+`--strict-bsd-mode` override the filename and cannot be combined. BSD mode
+shares the Dockerfile grammar and runtime rules while applying stricter safety
+in the documented areas and reserving room for FreeBSD-specific extensions.
+Known Phase 3 standalone directives (`VOLUME`, `STOPSIGNAL`, `HEALTHCHECK`)
+warn and skip with a final summary; structural Phase 6 syntax fails naming its
+phase. Unknown or malformed syntax always fails. Image building is not
+implemented yet. `hp init` scaffolds a `Jailfile` in the current directory,
+analogous to `docker init`, and arrives with the same phase:
 
 ```dockerfile
 FROM freebsd:14.5-RELEASE
