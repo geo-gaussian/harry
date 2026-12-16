@@ -127,7 +127,9 @@ nothing.
       `internal/host/setup.go`, citing `data-model.md` `schema_version` for the
       data directory (#10)
 - [x] T028 [US1] Implement the `devfs` ruleset check and operator instructions
-      in `internal/host/setup.go`, following research R-11 (#10)
+      in `internal/host/setup.go`, following research R-11 (#10). *Phase 2
+      supersession:* #177 replaces the manual-only check with `host-setup`
+      managed-block ownership.
 - [x] T029 [US1] Implement loopback live apply and the managed
       `/etc/rc.conf.d/netif` block, preserving other lines and refusing a
       conflicting `cloned_interfaces`, in `internal/network/loopback.go`,
