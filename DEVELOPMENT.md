@@ -25,6 +25,7 @@ running its workflow, but is not required for the checks.
 | `make check-yaml-ext` | Reject project-authored YAML files that use `.yml`. |
 | `make check-docs` | Check relative Markdown links in project-authored files. |
 | `make check-docker-compat` | Verify the README Docker compatibility badge and licence badge match their sources. |
+| `make check-file-length` | Enforce source, script and test file line limits with an existing-file baseline. |
 | `make check-windows` | Cross-build the Go code and tests for Windows without a Windows runner. |
 | `make vet` | Run `go vet ./...`. |
 | `make test` | Run Go tests with the race detector. |
@@ -40,16 +41,25 @@ shell to Make recipes or workflow `run:` blocks. The current helpers are
 `scripts/build.sh`, `scripts/install.sh`, `scripts/uninstall.sh`,
 `scripts/check-fmt.sh`, `scripts/check-yaml-ext.sh`,
 `scripts/check-docs.sh`, `scripts/check-docker-compat.sh`,
-`scripts/check-windows.sh` and `scripts/coverage-gate.sh`. The isolated FreeBSD
-environment is managed by `scripts/test-env.sh`, verified by
-`scripts/check-test-host.sh`, scripted on
+`scripts/check-file-length.sh`, `scripts/check-windows.sh` and
+`scripts/coverage-gate.sh`. The isolated FreeBSD environment is managed by
+`scripts/test-env.sh`, verified by `scripts/check-test-host.sh`, scripted on
 bhyve by `scripts/bhyve-test-env.sh` and exercised end to end on the test host
 by `scripts/phase-exit.sh`, described below.
+
+`make check-file-length` keeps reviewable file sizes: functional Go files
+and project-owned `scripts/*.sh` programs are limited to 400 lines, and
+`*_test.go` files, including E2E tests, to 800 lines. Managed Spec Kit
+assets, `node_modules`, generated files and fixtures are excluded. Existing
+over-limit files are recorded in `scripts/file-length-baseline.txt`; they
+may not grow, new over-limit files fail and stale entries must be removed.
+Do not extend the baseline for new code; split by responsibility instead.
 
 Use the smallest relevant checks during development and run the applicable
 checks before submitting changes. Race-enabled checks require a supported Go
 platform and C toolchain. GitHub CI runs spelling, formatting, YAML extension,
-documentation link, Windows cross-build, vet and coverage checks, FreeBSD
+documentation link, Docker compatibility, file-length, Windows cross-build, vet
+and coverage checks, FreeBSD
 cross-builds on Ubuntu, and a FreeBSD 14.5 E2E job on every pull request; the
 Forgejo workflow runs analogous jobs on its configured runner. The E2E job runs
 the FreeBSD-only harness in `e2e/` through `scripts/e2e.sh`; the harness creates
@@ -245,9 +255,10 @@ git config --local core.hooksPath .githooks
 ```
 
 This replaces any existing local `core.hooksPath`. The hook checks spelling,
-formatting, YAML extensions, Markdown links, Windows cross-builds, vet, and
-race-enabled tests against the working tree, not just staged files. It can be
-bypassed with Git's `--no-verify`; CI remains a separate check.
+formatting, YAML extensions, Markdown links, file lengths, Windows
+cross-builds, vet, and race-enabled tests against the working tree, not just
+staged files. It can be bypassed with Git's `--no-verify`; CI remains a
+separate check.
 
 The spelling configuration checks Go, Markdown, JSON, text, YAML, and other
 recognised text files. Managed Spec Kit scripts, templates, workflows, and

@@ -57,6 +57,9 @@ relevant changes.
   development guide. Add focused tests for new or changed behaviour and
   relevant failure cases. Maintain the 100% per-package coverage gate,
   including adapters, and refresh golden fixtures only as a reviewed change.
+- Keep functional Go files and project-owned `scripts/*.sh` programs at or
+  below 400 lines, and `*_test.go` files at or below 800 lines. Run
+  `make check-file-length`; do not extend the baseline for new code.
 - Use the templates in `.github/` for pull requests and issues, keeping their
   sections and checklist items rather than inventing a structure.
 - Start commit subjects and pull request titles with the ticket number and a
