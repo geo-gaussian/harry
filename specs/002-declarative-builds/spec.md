@@ -6,14 +6,20 @@
 
 **Status:** Draft for review
 
-**Input:** HP-089 (#180); Phase 2 of [BRD.md](../../BRD.md); #177 and #178
+**Input:** HP-089 (#180); amended Phase 2 scope (#182); Phase 2 of
+[BRD.md](../../BRD.md); #177 and #178
 
 ## 🎯 Overview
 
 Phase 2 turns pulled base images into custom, reproducible jail images built
 from a `Jailfile`. An operator scaffolds a starter file with `hp init`, parses
 and validates it before any host work begins, builds layer by layer with ZFS
-snapshots and a content-addressed cache, and inspects or adds another tag to the result.
+snapshots and a content-addressed cache, and inspects or adds another tag to
+the result. The Phase 2 Jailfile includes Docker-compatible `WORKDIR`, bounded
+`ADD`, `USER`, `SHELL` and `COPY`/`ADD` modifiers (`--chown`, `--chmod`,
+`--exclude`) alongside the core instructions, and a progressive
+Docker-compatibility reference with a README percentage badge records
+verified features by domain.
 Phase 2 also completes the clean-host workflow: `host-setup` becomes the single
 command that owns the managed `harry-potter` blocks in `/etc/pf.conf` and
 `/etc/devfs.rules`, so a clean FreeBSD host is usable immediately after the
@@ -31,13 +37,17 @@ to fix are listed under **❓ Decisions** rather than assumed.
 
 - `hp init` Jailfile scaffolding with a commented starter and overwrite
   protection;
-- `Jailfile` parsing and validation for `FROM`, `ENV`, `RUN`, `COPY`, `EXPOSE`,
-  `ENTRYPOINT` and `CMD`;
+- `Jailfile` parsing and validation for `FROM`, `ENV`, `RUN`, `COPY`, `ADD`,
+  `EXPOSE`, `WORKDIR`, `USER`, `SHELL`, `ENTRYPOINT` and `CMD`, including the
+  `COPY`/`ADD` `--chown`, `--chmod` and `--exclude` modifiers;
 - declarative `hp build` with ZFS layer snapshots, deterministic layer hashes,
-  cache reuse and `COPY`-driven invalidation;
-- running built images through the Phase 1 jail lifecycle;
+  cache reuse and `COPY`/`ADD`-driven invalidation;
+- running built images through the Phase 1 jail lifecycle with `WORKDIR`,
+  `USER` and `SHELL` runtime defaults;
 - `hp tag`, `hp history`, and the `images`/`rmi` interactions for built images
   and shared layers;
+- the Docker-compatibility reference, its percentage calculation and the
+  README compatibility and BSD-3-Clause licence badges;
 - #177: the reviewed constitution amendment and `host-setup` ownership of
   managed `/etc/pf.conf` and `/etc/devfs.rules` blocks, with interactive
   confirmation and `-y`/`--yes`;
@@ -47,8 +57,12 @@ to fix are listed under **❓ Decisions** rather than assumed.
 
 **Out of scope for Phase 2** — deferred by [BRD.md](../../BRD.md):
 
-- multi-stage builds, build arguments (`--build-arg`), remote URL or stdin
-  build contexts, build secrets and cache import/export;
+- `LABEL`, `MAINTAINER`, `VOLUME`, `STOPSIGNAL` and `HEALTHCHECK` — Phase 3;
+- BuildKit heredocs, `RUN --mount`, `RUN --network` and similar BuildKit
+  modifiers, `COPY --link`, `COPY --from`, remote `ADD` URL sources,
+  `ARG`/`--build-arg`, `ONBUILD`, multi-stage builds, named stages, `--target`
+  and stage caching and cleanup — Phase 6;
+- remote URL or stdin build contexts, build secrets and cache import/export;
 - registry operations (`push`, `login`, `logout`, `search`, `save`, `load`,
   remote `pull`) — Phase 5;
 - `commit`, `diff`, `export` and `import` — Phase 3;
@@ -64,13 +78,21 @@ to fix are listed under **❓ Decisions** rather than assumed.
 - **Jailfile** — the declarative build file in the build context, analogous to
   a Dockerfile, containing the supported instructions.
 - **Instruction** — one parsed Jailfile directive (`FROM`, `ENV`, `RUN`,
-  `COPY`, `EXPOSE`, `ENTRYPOINT`, `CMD`) with a source line number.
+  `COPY`, `ADD`, `EXPOSE`, `WORKDIR`, `USER`, `SHELL`, `ENTRYPOINT`, `CMD`)
+  with a source line number.
 - **Build context** — the local directory whose files are available to
-  `COPY`; it is not a remote or stdin stream.
+  `COPY` and local `ADD`; it is not a remote or stdin stream.
+- **Bounded `ADD`** — Phase 2 `ADD` supports local context files and automatic
+  extraction of supported local tar archives; remote URL sources are rejected
+  until Phase 6.
+- **Modifier** — a validated `COPY`/`ADD` flag (`--chown`, `--chmod` or
+  `--exclude`) that changes ownership, mode or selected context paths and
+  participates in the layer hash.
 - **Layer** — one immutable ZFS snapshot produced by applying an instruction
   to a working clone of the parent layer.
 - **Layer hash** — the deterministic SHA256 cache key derived from the parent
-  layer hash, the instruction and the copied file contents where applicable.
+  layer hash, the instruction, its modifiers and the selected copied or added
+  content where applicable.
 - **Working clone** — the temporary writable clone created for one build step
   and destroyed after the layer snapshot is taken or the step fails.
 - **Built image** — an image registered by a successful build with a layer
@@ -81,6 +103,9 @@ to fix are listed under **❓ Decisions** rather than assumed.
   dataset, configuration, `pf` anchor or `devfs` ruleset for the operator yet.
 - **Managed block** — the delimited section of `/etc/pf.conf` or
   `/etc/devfs.rules` that `host-setup` owns; unrelated lines are preserved.
+- **Docker compatibility reference** — the domain tables in
+  `docs/docker-compatibility.md` with `Supported`, `Partial`, `Planned` and
+  `Out of scope` states, counts and evidence notes.
 
 ## 🎭 User Scenarios and Testing
 
@@ -103,7 +128,8 @@ reason without changing host state.
 
 1. **Given** an empty directory, **When** the operator runs `hp init`,
    **Then** a commented starter `Jailfile` is written in the current directory
-   with a valid example of the supported instructions and the next-step command.
+   with valid examples or commented snippets for the supported instructions,
+   its modifiers and the next-step command.
 2. **Given** an existing `Jailfile`, **When** the operator runs `hp init`
    without `--force`, **Then** the file is unchanged, the command exits non-zero
    and names `--force`.
@@ -113,9 +139,9 @@ reason without changing host state.
 4. **Given** a Jailfile with a syntax or instruction error at line N, **When**
    the operator runs `hp build`, **Then** the build fails before execution,
    exits non-zero and reports line N and the reason.
-5. **Given** a valid Jailfile with every supported instruction, **When** the
-   operator runs `hp build -t <repository>:<tag> <context>`, **Then** parsing
-   and validation complete before the first layer is executed.
+5. **Given** a valid Jailfile with every supported instruction and modifier,
+   **When** the operator runs `hp build -t <repository>:<tag> <context>`,
+   **Then** parsing and validation complete before the first layer is executed.
 
 ---
 
@@ -270,6 +296,75 @@ and `rm`, verify no residue and record the output in the Phase 2 exit report.
 
 ---
 
+### 👤 User Story 6 — Use familiar Docker build directives and modifiers (Priority: P2)
+
+An operator brings a familiar Dockerfile-style build file that uses `WORKDIR`,
+a local `ADD` archive, `USER`, `SHELL` and `COPY`/`ADD` modifiers, and expects
+the build and runtime to honour those declarations while unsupported
+later-phase syntax fails clearly before changing the host.
+
+**Why this priority**: these directives remove common adoption friction while
+remaining bounded enough for deterministic Phase 2 layers.
+
+**Independent Test**: build a tagged image from a Jailfile using the new
+directives and modifiers, verify the resulting filesystem, ownership, modes,
+working directory, user, shell and metadata in a running jail, rebuild after
+changing an excluded file and confirm a cache hit, then pass unsupported Phase
+6 syntax and confirm a clean pre-execution rejection.
+
+**Acceptance Scenarios**:
+
+1. **Given** a valid Jailfile using `WORKDIR`, `ADD` with a local archive,
+   `USER`, `SHELL`, `COPY --chown`, `COPY --chmod` and `COPY --exclude`, **When**
+   the operator builds and runs the image, **Then** the working directory,
+   extracted files, ownership, modes, excluded paths, default user and shell
+   metadata apply to later instructions and the jail, and excluded-file changes
+   do not invalidate the cache.
+2. **Given** a Jailfile using a remote `ADD` URL, `COPY --link`, a heredoc,
+   `RUN --mount`, `RUN --network`, `ARG`, `ONBUILD`, `COPY --from` or multiple
+   `FROM` lines, **When** the operator runs `hp build`, **Then** the build fails
+   before any host mutation with the line, reason and owning later phase, and
+   the compatibility reference lists it as `Planned`.
+3. **Given** an `ADD` archive containing an absolute path, `..`, an escaping
+   symlink or hard link, a device node or a corrupted or unsupported
+   compression format, **When** the operator builds, **Then** the build fails
+   without writing those entries, removes the working clone and registers no
+   image.
+4. **Given** an unknown user or group, invalid `WORKDIR`, malformed `SHELL`,
+   non-octal `--chmod`, invalid `--exclude` pattern or unavailable shell
+   executable, **When** the operator builds, **Then** the error names the
+   instruction, line and reason and no partial snapshot, image or tag remains.
+
+---
+
+### 👤 User Story 7 — Track Docker compatibility honestly (Priority: P3)
+
+An operator wants a compact, current view of which Docker-compatible features
+work and how much of the tracked surface is implemented, without unverified
+claims.
+
+**Why this priority**: adoption depends on predictable expectations; the
+reference is progressively updated as features become verified.
+
+**Independent Test**: update a compatibility row and confirm the README badge
+counts, the percentage formula and `make check-docker-compat` agree; inspect the
+README licence badge and `LICENSE`.
+
+**Acceptance Scenarios**:
+
+1. **Given** a verified feature change, **When** the documentation is updated,
+   **Then** its domain row records the status, phase and evidence, the README
+   badge shows the matching `Supported / Total (Percent)` count, and no
+   unverified feature is marked `Supported`.
+2. **Given** the README, **When** the operator inspects the badges, **Then** the
+   Docker-compatible features badge links the reference and the BSD-3-Clause
+   licence badge links `LICENSE`.
+3. **Given** a badge that disagrees with the documented table counts, **When**
+   the documentation check runs, **Then** it fails and names the expected
+   counts and percentage.
+
+---
+
 ### ⚠️ Edge Cases
 
 - `Jailfile` is missing, unreadable, empty or contains only comments.
@@ -278,9 +373,22 @@ and `rm`, verify no residue and record the output in the Phase 2 exit report.
 - An unknown instruction, wrong argument count, malformed JSON array, invalid
   `ENV` key, empty `RUN`, invalid `EXPOSE` port or protocol, or malformed
   `ENTRYPOINT`/`CMD` is present.
-- `COPY` uses an absolute source, `..`, a symlink escaping the build context,
-  a missing source, overlapping sources or a destination outside the image
-  root; a copied directory is large or contains special files.
+- `WORKDIR` is relative, escapes the image root, is unwritable or cannot be
+  created; `USER` names a missing user or group or has malformed `user:group`
+  syntax; `SHELL` is not a non-empty JSON array or names a missing executable.
+- `COPY` or `ADD` uses an absolute source, `..`, a symlink escaping the build
+  context, a missing source, overlapping sources or a destination outside the
+  image root; a copied directory is large or contains special files.
+- An `ADD` archive is corrupt, uses unsupported compression, or contains an
+  absolute path, `..`, an escaping symlink or hard link, or a device node.
+- A `COPY`/`ADD` modifier is malformed or unknown: non-octal `--chmod`, an
+  unresolved `--chown` user or group, an empty or invalid `--exclude` pattern,
+  or a Phase 6 modifier such as `--link`.
+- A file matched by `--exclude` changes or disappears while selected files are
+  unchanged; an excluded path is requested explicitly as a source.
+- Unsupported Phase 6 syntax is present: `ARG`, `ONBUILD`, heredocs,
+  `RUN --mount`/`--network`, `COPY --link`/`--from`, remote `ADD` URLs,
+  `--target` or multiple `FROM` instructions.
 - The build context changes or a copied file is unreadable during the build;
   the build context contains a socket or device node.
 - A base image is removed after validation but before cloning; disk space is
@@ -305,28 +413,35 @@ and `rm`, verify no residue and record the output in the Phase 2 exit report.
 #### 🧾 Jailfile Scaffolder and Parser
 
 - **FR-067**: `hp init` MUST write a commented starter `Jailfile` in the current
-  directory containing a valid example of `FROM`, `ENV`, `RUN`, `COPY`,
-  `EXPOSE`, `ENTRYPOINT` and `CMD`, and explain the next step (`hp build`).
+  directory containing valid examples or commented snippets for `FROM`, `ENV`,
+  `RUN`, `COPY`, `ADD`, `EXPOSE`, `WORKDIR`, `USER`, `SHELL`, `ENTRYPOINT`,
+  `CMD` and the `COPY`/`ADD` modifiers, and explain the next step (`hp build`).
 - **FR-068**: `hp init` MUST refuse to overwrite an existing `Jailfile` unless
   `--force` is given; with `--force` it MUST replace the file and exit 0.
 - **FR-069**: `hp init` MUST take no positional arguments and MUST fail without
   writing a file when given one; Phase 2 ships only the built-in starter
   template.
 - **FR-070**: The parser MUST read the Jailfile as UTF-8, ignore blank lines
-  and comments, and accept only `FROM`, `ENV`, `RUN`, `COPY`, `EXPOSE`,
-  `ENTRYPOINT` and `CMD` with their documented argument forms; an unknown
-  instruction or malformed argument MUST fail.
+  and comments, and accept only `FROM`, `ENV`, `RUN`, `COPY`, `ADD`, `EXPOSE`,
+  `WORKDIR`, `USER`, `SHELL`, `ENTRYPOINT` and `CMD` with their documented
+  argument forms and modifiers; an unknown instruction, unknown modifier or
+  malformed argument MUST fail.
 - **FR-071**: `FROM` MUST appear exactly once as the first executable
   instruction and MUST name an existing local image by `repository:tag`;
-  multiple `FROM` lines and multi-stage builds are unsupported in Phase 2.
-- **FR-072**: `RUN` MUST accept shell form (executed as `/bin/sh -c` inside the
-  build jail) and JSON array exec form (arguments passed separately inside the
-  jail); an empty command MUST fail validation.
-- **FR-073**: `COPY` MUST accept one or more relative sources and one absolute
-  destination, resolve sources relative to the build context, reject absolute
-  sources, `..` traversal and symlinks escaping the context, preserve file
-  contents, directory structure, executable bits and symlinks inside the
-  context, and fail validation for missing sources before execution.
+  multiple `FROM` lines, named stages and multi-stage builds MUST fail
+  validation before execution and be identified as Phase 6 scope.
+- **FR-072**: `RUN` MUST accept shell form (executed through the image `SHELL`
+  or `/bin/sh -c` by default inside the build jail) and JSON array exec form
+  (arguments passed separately inside the jail); an empty command, heredoc
+  form or BuildKit `--mount`/`--network` modifier MUST fail validation as
+  unsupported in Phase 2.
+- **FR-073**: `COPY` MUST accept one or more relative sources and one
+  destination (absolute or relative to the current `WORKDIR`), resolve sources
+  relative to the build context, reject absolute sources, `..` traversal and
+  symlinks escaping the context, preserve file contents, directory structure,
+  executable bits and symlinks inside the context, apply validated `--chown`,
+  `--chmod` and `--exclude` modifiers, and fail validation for missing sources
+  before execution.
 - **FR-074**: `ENV` MUST accept `KEY=value` and `KEY value` forms with a valid
   environment variable name; later assignments override earlier ones, the
   cumulative environment MUST apply to subsequent `RUN` instructions and the
@@ -338,17 +453,23 @@ and `rm`, verify no residue and record the output in the Phase 2 exit report.
   forms; the recorded defaults MUST be used when a jail is run without an
   explicit command. Explicit `hp run` arguments replace `CMD` and are appended
   to a declared `ENTRYPOINT`; JSON array forms execute directly without shell
-  reinterpretation and shell-string forms execute through `/bin/sh -c` inside
-  the jail.
-- **FR-077**: Parsing and validation MUST complete before any dataset, jail,
-  snapshot, image or state mutation; every parse or validation error MUST name
-  the Jailfile line number and the reason and MUST leave the host unchanged.
+  reinterpretation and shell-string forms execute through the image `SHELL`
+  (default `/bin/sh -c`) inside the jail.
+- **FR-077**: Parsing and validation of syntax, directives, modifiers,
+  supported `ADD` sources and archive entry safety MUST complete before any
+  dataset, jail, snapshot, image or state mutation where the input is
+  available; every parse or validation error MUST name the Jailfile line
+  number and the reason and MUST leave the host unchanged. Image-dependent
+  resolution failures such as an unknown `USER` MUST fail the step with full
+  cleanup and no registered image.
 - **FR-078**: `hp build` MUST accept a local directory build context (default
   `.`), `-f`/`--file` for an alternate Jailfile, exactly one `-t`/`--tag` and
   `--no-cache`; it MUST reject URL/stdin contexts, multiple tags and unsupported
-  Docker-compatible flags before making changes. An untagged build is rejected
-  in Phase 2 because built images require a `repository:tag` identity; `hp tag`
-  adds further tags after the build.
+  Docker-compatible flags (including `--build-arg`, `--target`, `--platform`,
+  `--secret` and `--ssh`) before making changes, naming their owning later
+  phase where applicable. An untagged build is rejected in Phase 2 because
+  built images require a `repository:tag` identity; `hp tag` adds further tags
+  after the build.
 
 #### 🏗️ Build Engine, Layers and Caching
 
@@ -356,9 +477,10 @@ and `rm`, verify no residue and record the output in the Phase 2 exit report.
   for the build and MUST fail cleanly without changes when the lock is held by
   another invocation.
 - **FR-080**: Every step MUST derive a deterministic layer hash as SHA256 over
-  the parent layer hash, the instruction type and normalised arguments, and for
-  `COPY` the canonical digest of copied paths, types, permissions, symlink
-  targets and file contents; timestamps, host paths and build environment
+  the parent layer hash, the instruction type, normalised arguments and
+  modifiers, and for `COPY`/`ADD` the canonical digest of selected paths,
+  types, permissions, ownership modifiers, symlink targets and file or archive
+  contents; timestamps, host paths, excluded paths and build environment
   values outside `ENV` MUST NOT affect the hash.
 - **FR-081**: On a cache hit, the engine MUST reuse the existing immutable
   layer snapshot without executing the instruction and without creating a
@@ -369,43 +491,48 @@ and `rm`, verify no residue and record the output in the Phase 2 exit report.
   destroy its working clone, any partial snapshot and its ephemeral build jail
   without leaving residue.
 - **FR-083**: `RUN` MUST execute inside a jail cloned from the parent layer,
-  using the Phase 1 isolation and network model and passing arguments separately
-  with no host shell interpolation; a non-zero exit MUST fail the build at that
-  instruction and report the instruction and stderr; ephemeral build jails MUST
-  NOT appear as user jails in `ps` or outlive their step.
-- **FR-084**: `COPY` MUST copy the validated build-context files into the
-  working clone without following links outside the context or writing outside
-  the image root; a copy failure MUST fail the build and clean the working
-  clone.
-- **FR-085**: `ENV`, `EXPOSE`, `ENTRYPOINT` and `CMD` MUST be recorded in the
-  built image metadata; `hp run` MUST apply the image's `ENV` and default
+  using the Phase 1 isolation and network model, the image `SHELL` for shell
+  form, and arguments passed separately with no host shell interpolation; a
+  non-zero exit MUST fail the build at that instruction and report the
+  instruction and stderr; ephemeral build jails MUST NOT appear as user jails
+  in `ps` or outlive their step.
+- **FR-084**: `COPY` MUST copy the validated selected build-context files into
+  the working clone without following links outside the context or writing
+  outside the image root, applying validated ownership, mode and exclusion
+  modifiers; a copy failure MUST fail the build and clean the working clone.
+- **FR-085**: `ENV`, `EXPOSE`, `ENTRYPOINT`, `CMD`, `WORKDIR`, `USER` and
+  `SHELL` MUST be recorded in the built image metadata; `hp run` MUST apply the
+  image's `ENV`, runtime defaults (`WORKDIR`, `USER`, `SHELL`),
   `ENTRYPOINT`/`CMD` to the jail, `ENV` values MUST NOT appear in history, logs,
   event details or errors, and `EXPOSE` MUST remain informational.
 - **FR-086**: `--no-cache` MUST execute every step even when a matching cached
   layer exists; layer hashes MUST remain deterministic and failure cleanup MUST
   be unchanged.
 - **FR-087**: Cache invalidation MUST be positional: a changed instruction,
-  changed `COPY` contents or inserted or removed step at position N MUST
+  changed modifier or `WORKDIR`/`USER`/`SHELL` value, changed selected
+  `COPY`/`ADD` contents or inserted or removed step at position N MUST
   invalidate layer N and every descendant, while layers before N remain cache
-  hits.
+  hits and changes to excluded paths MUST NOT invalidate the cache.
 - **FR-088**: A successful build MUST register a tagged image with
   `repository:tag`, a deterministic digest derived from its layer chain, the
   ordered base-to-top layer list, image metadata and size; identical inputs
   MUST produce identical layer hashes and digest across repeated builds.
 - **FR-089**: `hp run` MUST accept a built image reference and clone its top
-  layer snapshot as the jail dataset; the existing `ps`, `exec`, `stop`, `rm`,
-  `run -p` and `rmi` behaviour MUST continue to work with built images and
-  pulled images MUST remain runnable.
+  layer snapshot as the jail dataset, applying image `WORKDIR`, `USER`,
+  `SHELL`, `ENV` and `ENTRYPOINT`/`CMD` defaults; the existing `ps`, `exec`,
+  `stop`, `rm`, `run -p` and `rmi` behaviour MUST continue to work with built
+  images and pulled images MUST remain runnable.
 - **FR-090**: A failed build MUST register no image or tag, MUST record the
-  failure in the event log and MUST leave no orphaned working clone, snapshot,
-  ephemeral jail, address, `pf` rule or state record; completed cached layers
-  MUST remain reusable by later builds.
+  failure in the event log and MUST leave no orphaned working clone, partial
+  extracted file, snapshot, ephemeral jail, address, `pf` rule or state record;
+  completed cached layers MUST remain reusable by later builds.
 - **FR-091**: An interrupted build and the next reconciling command MUST clean
   or report orphaned build working clones, snapshots and ephemeral jails;
   completed cached layers MUST remain intact.
-- **FR-092**: The engine MUST treat Jailfile content and build-context files as
-  untrusted input: no host shell interpolation, no access outside the context,
-  bounded error output and no secret values in logs or state.
+- **FR-092**: The engine MUST treat Jailfile content, build-context files and
+  `ADD` archives as untrusted input: no host shell interpolation, no access
+  outside the context or image root, validated archive entries, bounded error
+  output and no secret values in logs or state.
 
 #### 🏷️ Image Tags, History and Lifecycle
 
@@ -473,9 +600,11 @@ and `rm`, verify no residue and record the output in the Phase 2 exit report.
 #### 🔁 Verification, Safety and Phase Exit
 
 - **FR-105**: Phase 2 E2E MUST exercise `init`, parser validation, `build`,
-  cache hits, `COPY` invalidation, failed-step cleanup, `tag`, `history`,
-  running a built image through the Phase 1 lifecycle, shared-layer removal
-  and clean-host `host-setup` on a real FreeBSD 14.5 environment.
+  cache hits, `COPY`/`ADD` invalidation, `WORKDIR`, bounded `ADD` local files
+  and supported archives, `USER`, `SHELL`, all three `COPY`/`ADD` modifiers,
+  failed-step cleanup, rejection of Phase 6 syntax, `tag`, `history`, running
+  a built image through the Phase 1 lifecycle, shared-layer removal and
+  clean-host `host-setup` on a real FreeBSD 14.5 environment.
 - **FR-106**: At the Phase 2 exit, the clean-host flow MUST run on the pinned
   FreeBSD 14.5 amd64 host with no manual `pf`/`devfs` preparation, and a
   FreeBSD 14.5 arm64 environment (native or emulated) MUST exercise
@@ -486,21 +615,70 @@ and `rm`, verify no residue and record the output in the Phase 2 exit report.
 - **FR-107**: Existing Phase 1 behaviour and criteria MUST remain met, and every
   new or changed package MUST reach 100% statement coverage under the per-package
   gate; adapter changes MUST replay stamped fixtures and E2E remains the source
-  of truth.
+  of truth. New or changed source, script and test files MUST stay within the
+  documented file-length limits enforced by CI.
 - **FR-108**: The binary MUST remain a single static release without a daemon,
   cgo, Python or Perl, MUST cross-compile for `freebsd/amd64` and
   `freebsd/arm64`, MUST keep secrets and host-specific data out of outputs,
   state, fixtures and docs, and MUST preserve the Phase 1 redaction boundary.
 - **FR-109**: Host-side commands MUST continue through the `CommandRunner` and
-  adapter seams and MUST keep `host-setup`'s managed-block file logic behind a
-  testable seam; Jailfile instructions, build context and image content MUST
-  never be interpolated into a host shell; all privileged or destructive tests
-  MUST run in an isolated FreeBSD environment.
+  adapter seams and MUST keep `host-setup`'s managed-block file logic and
+  build-context/archive file handling behind testable seams; Jailfile
+  instructions, modifiers, build context and image content MUST never be
+  interpolated into a host shell; all privileged or destructive tests MUST run
+  in an isolated FreeBSD environment.
 - **FR-110**: Documentation for the Jailfile syntax, `init`, `build`, `tag`,
-  `history`, host-setup ownership/confirmation/rollback and the Phase 2
-  ticket/exit workflow MUST be updated with the implementation, including
-  removing manual `pf.conf` and `devfs.rules` instructions from the quickstart
-  and test-host runbook; no capability may be claimed without evidence.
+  `history`, Docker compatibility, host-setup ownership/confirmation/rollback
+  and the Phase 2 ticket/exit workflow MUST be updated with the implementation,
+  including removing manual `pf.conf` and `devfs.rules` instructions from the
+  quickstart and test-host runbook; no capability may be claimed without
+  evidence.
+
+#### 🧰 Extended Build Directives, Modifiers and Compatibility
+
+- **FR-111**: `WORKDIR` MUST accept an absolute path or a path relative to the
+  current working directory (default `/`), resolve it inside the image root and
+  reject attempts to escape it; it MUST create the directory in the working
+  clone when missing, set the working directory for subsequent `RUN`
+  instructions and relative `COPY`/`ADD` destinations, record the runtime
+  working directory in image metadata, and fail the step cleanly when creation
+  fails.
+- **FR-112**: `USER` MUST accept `user` or `user:group` syntax with numeric IDs
+  or names resolved against the image's `/etc/passwd` and `/etc/group`; it MUST
+  apply to subsequent `RUN` instructions and the jail runtime, leave earlier
+  files unchanged, store the default user and group in image metadata, and fail
+  with the instruction, line and reason when the user or group is malformed or
+  absent.
+- **FR-113**: `SHELL` MUST accept a non-empty JSON array of executable and
+  arguments, override the default `/bin/sh -c` for subsequent shell-form `RUN`,
+  `ENTRYPOINT` and `CMD` instructions, leave JSON exec forms and the host shell
+  unaffected, store the shell in image metadata, and fail validation or the step
+  when the form is invalid or the executable is unavailable.
+- **FR-114**: Bounded Phase 2 `ADD` MUST accept local context sources with the
+  same source validation and preservation rules as `COPY`, and MUST extract
+  supported local tar archives (uncompressed tar, gzip and bzip2) into the
+  destination; it MUST reject remote URL and stdin sources with a clear message
+  naming Phase 6, reject absolute paths, `..`, escaping links, special files and
+  corrupt or unsupported archives before writing them, apply validated
+  modifiers, and clean up on failure without registering an image or tag.
+- **FR-115**: `COPY` and `ADD` MUST support `--chown=user[:group]`,
+  `--chmod=octal` and `--exclude=pattern` modifiers; `--chown` MUST resolve
+  users and groups like `USER`, `--chmod` MUST apply only a valid octal mode to
+  selected output paths, and `--exclude` MUST use documented glob semantics so
+  excluded context paths are absent from the layer and do not affect its hash.
+  Unknown modifiers, including Phase 6 `--link`, and invalid modifier values
+  MUST fail validation before any host mutation.
+- **FR-116**: The project MUST maintain `docs/docker-compatibility.md` grouped
+  by domain with `Supported`, `Partial`, `Planned` and `Out of scope` states,
+  evidence notes and phase references; the percentage MUST be
+  `Supported / (Supported + Partial + Planned)` rounded to the nearest whole
+  percent; the README MUST show the matching `N/M (P%)` badge linking the
+  reference; and the documentation and badge MUST be updated with every
+  verified feature so no unverified capability is marked `Supported`.
+- **FR-117**: The README MUST display a BSD-3-Clause licence badge linked to
+  `LICENSE`, and the documentation check MUST fail when the Docker-compatibility
+  badge disagrees with the documented table counts or the licence badge is
+  missing.
 
 ### 🗂️ Key Entities
 
@@ -509,12 +687,13 @@ and `rm`, verify no residue and record the output in the Phase 2 exit report.
 | **Jailfile** | Declarative build description | source path, context directory, ordered instructions, line numbers | Path plus content digest |
 | **Instruction** | One parsed Jailfile directive | kind, arguments, source line, normalised form | Position in the Jailfile |
 | **Layer** | One immutable ZFS snapshot in the build chain | layer hash, parent hash, instruction summary, snapshot, size, created time | Layer hash |
-| **Built image** | Image produced by a successful build | `repository:tag`, digest, layer list, metadata (`ENV`, `EXPOSE`, `ENTRYPOINT`, `CMD`), size, age | `repository:tag` plus digest |
+| **Built image** | Image produced by a successful build | `repository:tag`, digest, layer list, metadata (`ENV`, `EXPOSE`, `WORKDIR`, `USER`, `SHELL`, `ENTRYPOINT`, `CMD`), size, age | `repository:tag` plus digest |
 | **Tag** | Named reference to an image digest | repository, tag, target digest | `repository:tag` |
-| **Build context** | Local files available to `COPY` | directory path, validated file set | Resolved path plus content |
+| **Build context** | Local files available to `COPY` and local `ADD` | directory path, validated manifest, exclusion patterns | Resolved path plus content |
 | **Build working clone** | Temporary writable clone for one step | parent layer, working dataset, ephemeral jail, state | Build attempt plus step |
 | **Managed host block** | Delimited configuration owned by `host-setup` | target file, content, backup path, validation result | Target file plus section |
 | **Event** | Append-only record of a state change | timestamp, action, subject, outcome, detail | Monotonic position in `events.jsonl` |
+| **Compatibility entry** | One tracked Docker-compatible feature in the reference | domain, feature, status, phase, evidence or note | Domain plus feature |
 
 ### 🧱 Design Constraints
 
@@ -530,16 +709,23 @@ and `rm`, verify no residue and record the output in the Phase 2 exit report.
   `repository:tag@sha256:<digest>` identity model as Phase 1; tags resolve to a
   digest and layer chain; dataset names remain derived, encoded and versioned
   according to the Phase 1 encoding contract.
-- **Metadata model** — `ENV`, `EXPOSE`, `ENTRYPOINT` and `CMD` become image
-  configuration metadata consumed by `hp run`; `EXPOSE` is informational and
-  never edits `pf` rules automatically. Existing `jail.Image` records without
-  the new fields remain valid with empty defaults.
+- **Metadata model** — `ENV`, `EXPOSE`, `WORKDIR`, `USER`, `SHELL`,
+  `ENTRYPOINT` and `CMD` become image configuration metadata consumed by build
+  steps and `hp run`; `EXPOSE` is informational and never edits `pf` rules
+  automatically. Existing `jail.Image` records without the new fields remain
+  valid with empty defaults.
 - **Build environment** — Phase 2 builds run directly on the host as root with
   the Phase 1 shared-network-stack limitation; build jails are ephemeral and
   not user-visible jails. VNET and remote builders are out of scope.
 - **Caching** — local content-addressed cache only; no remote cache import or
   export. `RUN` cache keys depend on instruction text and parent layer, not on
-  external package mirror contents; `--no-cache` is the explicit escape hatch.
+  external package mirror contents; `COPY`/`ADD` keys include modifiers and
+  selected content but exclude `--exclude` matches; `--no-cache` is the explicit
+  escape hatch.
+- **Docker compatibility** — Phase 2 implements the bounded directive and
+  modifier subset defined here; later-phase syntax is rejected with a clear
+  owning phase rather than ignored. The compatibility reference and README
+  badge are updated in the same change as each verified feature.
 - **Host configuration ownership** — `host-setup` becomes the only owner of the
   managed `pf.conf` and `devfs.rules` blocks; it edits only validated managed
   content, leaves backups and atomic rollback, and never writes arbitrary
@@ -562,15 +748,16 @@ and `rm`, verify no residue and record the output in the Phase 2 exit report.
   `--force` is given, which overwrites it and exits 0.
 - **SC-012**: Every malformed or unsupported Jailfile is rejected before any
   dataset, jail, snapshot, image or state change, with the line number and
-  reason reported; a valid Jailfile with all seven instructions parses and
-  validates successfully.
+  reason reported; a valid Jailfile with every Phase 2 instruction and modifier
+  parses and validates successfully.
 - **SC-013**: A tagged image built from a valid Jailfile has an ordered layer
   chain, deterministic digest and recorded metadata; it can be started, inspected,
   entered, stopped and removed through the Phase 1 lifecycle.
 - **SC-014**: Rebuilding an unchanged Jailfile executes zero build instructions,
   reuses every layer and produces identical layer hashes and image digest.
-- **SC-015**: Changing the contents or paths of one `COPY` step reuses every
-  earlier layer and rebuilds only that step and its descendants.
+- **SC-015**: Changing the contents, paths or modifiers of one `COPY`/`ADD`
+  step reuses every earlier layer and rebuilds only that step and its
+  descendants; changing only an excluded path preserves the cache hit.
 - **SC-016**: A failed build step leaves no working clone, partial snapshot,
   ephemeral jail, allocation, image or tag, and a later build can reuse the
   completed cached layers.
@@ -588,18 +775,41 @@ and `rm`, verify no residue and record the output in the Phase 2 exit report.
 - **SC-020**: The Phase 2 exit is recorded on the pinned amd64 host and a
   FreeBSD 14.5 arm64 environment, including build/cache checks, clean-host
   `host-setup`, lifecycle and zero-residue teardown.
+- **SC-021**: A Jailfile using `WORKDIR`, bounded `ADD` (local file and
+  supported archive), `USER`, `SHELL` and `COPY`/`ADD` modifiers builds
+  deterministically; metadata, working directory, user, shell, ownership,
+  modes and exclusions apply in later instructions and `hp run`; invalid input
+  and unsafe archives fail cleanly with no residue.
+- **SC-022**: `docs/docker-compatibility.md` lists supported, partial and
+  planned features by domain; `make check-docker-compat` confirms the README
+  percentage badge matches the documented counts and the BSD-3-Clause licence
+  badge links `LICENSE`; verified changes update the reference and badge in the
+  same change.
+- **SC-023**: Unsupported Phase 6 syntax (remote `ADD`, `COPY --link`/`--from`,
+  heredocs, `RUN --mount`/`--network`, `ARG`, `ONBUILD`, `--target` and
+  multi-stage `FROM`) is rejected before host mutation with line, reason and
+  owning phase, and is listed as `Planned` for Phase 6 in the compatibility
+  reference.
 
 ## 🧯 Failure Modes and Required Handling
 
 | Scenario | Required behaviour |
 | :--- | :--- |
 | Existing `Jailfile` with no `--force` | `init` exits non-zero, names `--force`, leaves the file untouched. |
-| Unknown template name | `init` fails listing available templates and writes nothing. |
+| `hp init` positional argument | `init` fails without writing a file. |
 | Missing, empty or comment-only Jailfile | Build fails before validation completes, names the path/reason, changes nothing. |
 | Unknown instruction, bad arguments or malformed JSON | Build fails before any execution, naming the file line and reason. |
 | `FROM` missing, repeated, not first or referencing a missing image | Build fails before creating working resources and names the image/instruction. |
 | `COPY` path escapes context, is absolute or missing | Validation fails before execution and names the source and reason. |
 | `COPY` contains a special file or becomes unreadable | Build fails at the step, cleans the working clone and leaves no snapshot. |
+| `WORKDIR` escapes the image root or cannot be created | Validation or the step fails, names the instruction, line and reason, cleans the working clone and leaves no snapshot. |
+| `USER` is malformed or names a missing user or group | The step fails with instruction, line and reason, cleans the working clone and leaves no snapshot or image. |
+| `SHELL` is malformed or its executable is missing | Validation or the step fails with line and reason, cleans the working clone and leaves no snapshot. |
+| `ADD` source is a remote URL | Validation fails before host mutation and names Phase 6 as the owning phase. |
+| `ADD` archive is unsafe, corrupt or uses unsupported compression | Build fails without writing unsafe entries, cleans the working clone and registers no image or tag. |
+| `COPY`/`ADD` modifier is invalid, unknown or `--link` | Validation fails before host mutation with line and reason; no working clone, snapshot or image remains. |
+| An excluded context path changes | The existing layer remains a cache hit because excluded paths do not affect the hash. |
+| Unsupported Phase 6 syntax is used in a Phase 2 build | Validation fails before host mutation with line, reason and Phase 6 owner; the compatibility reference keeps it `Planned`. |
 | `RUN` exits non-zero or is interrupted | Build fails at the instruction, reports the instruction/stderr, cleans working clone, jail, snapshot and resources. |
 | `RUN` needs changing external package content with unchanged text | Cache reuse follows the instruction key; `--no-cache` forces execution. |
 | Disk full, ZFS busy or clone/snapshot failure | Build fails cleanly, removes partial working resources, leaves completed layers reusable. |
@@ -613,6 +823,8 @@ and `rm`, verify no residue and record the output in the Phase 2 exit report.
 | `pfctl -nf` or `pfctl -f` fails after editing | `host-setup` restores the backup, reports the failure and leaves the previous ruleset active. |
 | `host-setup` prompt declined or non-TTY without `-y` | No file changes; clear refusal naming `-y`/`--yes`. |
 | Arm64 environment unavailable or emulation too slow | Do not claim arm64 verified; record blocker in the Phase 2 exit report and resolve before phase closure. |
+| Compatibility badge disagrees with documented counts | `make check-docker-compat` fails and names the expected counts and percentage; CI blocks merge. |
+| A feature is marked `Supported` without verification | Documentation review and the evidence rule reject the claim; tests or phase-exit evidence must accompany the update. |
 
 ## 📌 Assumptions
 
@@ -627,11 +839,15 @@ and `rm`, verify no residue and record the output in the Phase 2 exit report.
   root. The existing `host-setup --force` override for reusing a populated
   dataset root is preserved alongside the new confirmation flags.
 - **Local build context:** `hp build` reads a local directory and Jailfile only;
-  registry access remains a separate `hp pull` step and `FROM` requires an
-  existing local image.
-- **Supported Jailfile subset:** the seven BRD instructions are supported with
-  Docker-inspired but not fully Docker-compatible syntax; multi-stage builds,
-  build arguments, URL/stdin contexts, remote caches and secrets are deferred.
+  registry access remains a separate `hp pull` step, `FROM` requires an
+  existing local image and Phase 2 `ADD` accepts only local context sources.
+- **Supported Jailfile subset:** Phase 2 supports `FROM`, `RUN`, `COPY`, `ADD`,
+  `ENV`, `EXPOSE`, `WORKDIR`, `USER`, `SHELL`, `ENTRYPOINT` and `CMD`, with
+  `--chown`, `--chmod` and `--exclude` on `COPY`/`ADD`. `ADD` is bounded to
+  local files and uncompressed, gzip or bzip2 local tar archives. Phase 3 adds
+  `LABEL`, `MAINTAINER`, `VOLUME`, `STOPSIGNAL` and `HEALTHCHECK`; Phase 6 adds
+  remaining directives, BuildKit modifiers and multi-stage builds. URL/stdin
+  build contexts, remote caches and secrets remain deferred.
 - **Tag defaults and references:** built images use `repository:tag` identity;
   missing tags normalise to `latest` for built-image commands (the plan fixes
   the exact parser rules); pulled base image references retain Phase 1 rules.
@@ -645,13 +861,16 @@ and `rm`, verify no residue and record the output in the Phase 2 exit report.
   hardware, Graviton, or an emulated aarch64 guest) is available by the Phase 2
   exit; emulation is acceptable for functional smoke, not performance.
 - **Documentation and fixtures:** Phase 2 updates the existing CLI/quickstart
-  docs and captures golden fixtures only as separate reviewed changes.
+  docs, maintains `docs/docker-compatibility.md` and the README compatibility
+  and licence badges, and captures golden fixtures only as separate reviewed
+  changes.
 
 ### 🧪 Verification Environments
 
 - **amd64 CI** — `vmactions/freebsd-vm@v1` boots a FreeBSD 14.5 guest with QEMU
   on an `ubuntu-latest` runner and runs the E2E suite on every pull request,
-  extended for Phase 2 build, cache, tag/history and host-setup coverage.
+  extended for Phase 2 build, cache, extended directives/modifiers, tag/history
+  and host-setup coverage; lint jobs also run the Docker compatibility check.
 - **arm64 build** — CI cross-compiles for `freebsd/arm64` and runs unit tests
   on the host architecture; Phase 2 adds arm64 runtime smoke at the phase exit.
 - **arm64 runtime** — a FreeBSD 14.5 arm64 environment (native arm hardware or
@@ -670,25 +889,30 @@ and `rm`, verify no residue and record the output in the Phase 2 exit report.
 
 | ID | Decision | Status | Value or proposal | Why it matters |
 | :--- | :--- | :--- | :--- | :--- |
-| **OD-11** | Jailfile instruction subset and syntax | **Proposed** | Support `FROM`, `ENV`, `RUN`, `COPY`, `EXPOSE`, `ENTRYPOINT` and `CMD`; single local existing `FROM` only; JSON and shell forms for `RUN`/`ENTRYPOINT`/`CMD`; unknown syntax fails before execution | Matches BRD FR-11 without pulling multi-stage or remote-build features forward |
+| **OD-11** | Jailfile instruction subset and syntax | **Proposed** | Support `FROM`, `ENV`, `RUN`, `COPY`, `ADD`, `EXPOSE`, `WORKDIR`, `USER`, `SHELL`, `ENTRYPOINT` and `CMD`, plus `--chown`, `--chmod`, `--exclude` on `COPY`/`ADD`; single local existing `FROM` only; JSON and shell forms for `RUN`/`ENTRYPOINT`/`CMD`; bounded local `ADD` with tar extraction; unknown or later-phase syntax fails before execution | Matches amended BRD FR-11 while keeping advanced BuildKit features in Phase 6 |
 | **OD-12** | Build CLI surface | **Proposed** | Local directory context (default `.`), `-f/--file`, required `-t/--tag`, `--no-cache`; reject URL/stdin and the other Docker-compatible flags in Phase 2 | Keeps identity and deterministic-tag guarantee unambiguous |
 | **OD-13** | Tag and digest model | **Proposed** | Built image digest derived deterministically from its top layer chain; tags are aliases to a digest; missing tags normalise to `latest` for built-image commands; moving a tag changes only the target tag | Makes `tag`, `history`, `images` and shared layer removal consistent |
-| **OD-14** | Layer hash canonicalisation | **Proposed** | SHA256 over parent layer hash, instruction type/normalised arguments, and canonical `COPY` tree digest of paths, types, modes, symlink targets and contents; exclude timestamps, host paths and secrets | Guarantees identical inputs produce identical hashes and cache keys |
-| **OD-15** | Cache and failure semantics | **Proposed** | Cache hits require an existing layer snapshot and never execute; `--no-cache` executes all steps; a failed step removes its working clone/partial snapshot/ephemeral jail; completed earlier layers remain reusable | Prevents orphan residue while keeping cache progress |
-| **OD-16** | Image metadata and run defaults | **Proposed** | Store `ENV`, `EXPOSE`, `ENTRYPOINT` and `CMD`; `EXPOSE` is informational only; `hp run` applies image defaults with explicit command overriding `CMD`; `history` masks `ENV` values | Satisfies FR-11/FR-13 without implicit firewall changes or secret leaks |
+| **OD-14** | Layer hash canonicalisation | **Proposed** | SHA256 over parent layer hash, instruction type, normalised arguments and modifiers, and canonical `COPY`/`ADD` tree digest of selected paths, types, modes, ownership modifiers, symlink targets and contents or archive contents; exclude timestamps, host paths, excluded paths and secrets | Guarantees identical inputs produce identical hashes and cache keys |
+| **OD-15** | Cache and failure semantics | **Proposed** | Cache hits require an existing layer snapshot and never execute; `--no-cache` executes all steps; changes to excluded paths do not invalidate; a failed step removes its working clone/partial snapshot/extracted files/ephemeral jail; completed earlier layers remain reusable | Prevents orphan residue while keeping cache progress |
+| **OD-16** | Image metadata and run defaults | **Proposed** | Store `ENV`, `EXPOSE`, `WORKDIR`, `USER`, `SHELL`, `ENTRYPOINT` and `CMD`; `EXPOSE` is informational only; `hp run` applies working directory, user, shell and image defaults with explicit command overriding `CMD`; `history` masks `ENV` values | Satisfies FR-11/FR-13 without implicit firewall changes or secret leaks |
 | **OD-17** | Host setup ownership and confirmation | **Proposed** | Amend Principle I/R-11 to let only `host-setup` own delimited managed `pf.conf`/`devfs.rules` blocks; interactive confirmation by default (including `--dry-run`), `-y`/`--yes` skips prompts, non-TTY without `-y` refuses, backups/validation/rollback required | Implements #177 clean-host usability and maintainer’s interactive/automatic requirement |
 | **OD-18** | Arm64 runtime verification | **Proposed** | Phase 2 exit smoke on a FreeBSD 14.5 arm64 environment covers `host-setup`, `pull`, `init`, minimal `build -t`, `run -d`, `ps`, `exec`, `stop` and `rm` with clean teardown; record in exit report and update OD-4 | Delivers the #178 deferral and verifies Phase 2 build features on the second supported architecture |
 | **OD-19** | Build jail network and visibility | **Proposed** | Build jails share the Phase 1 host network stack, are ephemeral, are not listed in `ps` and are removed after each step or failure; VNET remains Phase 4 | Keeps Phase 2 within the Phase 1 isolation model while allowing package installation in `RUN` |
+| **OD-20** | Extended directives, bounded `ADD` and modifiers | **Proposed** | Phase 2 supports `WORKDIR`, `USER`, `SHELL`, local `ADD` including uncompressed, gzip and bzip2 tar extraction, and `COPY`/`ADD` `--chown`, `--chmod` and `--exclude`; remote `ADD`, `--link`, heredocs, `RUN --mount`/`--network`, `ARG`, `ONBUILD` and multi-stage builds are rejected before mutation and owned by Phase 6 | Adds Docker adoption value while keeping archive security, cache determinism and phase boundaries explicit |
+| **OD-21** | Docker compatibility reference and badge | **Proposed** | Maintain `docs/docker-compatibility.md` with domain tables, four statuses and `Supported / (Supported + Partial + Planned)` counts rounded to the nearest whole percent; README shows matching compatibility and BSD-3-Clause licence badges; `make check-docker-compat` runs in CI and updates happen with verified features | Keeps compatibility claims honest and the percentage reproducible |
+| **OD-22** | Deferred Docker directives and modifiers roadmap | **Proposed** | Phase 3 adds `LABEL`, `MAINTAINER`, `VOLUME`, `STOPSIGNAL` and `HEALTHCHECK`; Phase 4 remains VNET runtime networking; Phase 5 remains distribution; Phase 6 adds `ARG`, `ONBUILD`, heredocs, `RUN --mount`/`--network`, `COPY --link`/`--from`, remote `ADD`, multi-stage stages, `--target` and stage cache/cleanup | Keeps runtime, distribution and advanced-build work in coherent phases without pulling scope forward |
 
 ## 🔗 Traceability
 
 | BRD requirement | Specification coverage |
 | :--- | :--- |
-| FR-11 Jailfile scaffolder and parser | US-1; FR-067 to FR-078; SC-011, SC-012 |
-| FR-12 Layer caching | US-2; FR-079 to FR-092; SC-013 to SC-016 |
+| FR-11 Jailfile scaffolder and parser | US-1, US-6; FR-067 to FR-078, FR-111 to FR-115; SC-011, SC-012, SC-021, SC-023 |
+| FR-12 Layer caching | US-2, US-6; FR-079 to FR-092, FR-111 to FR-115; SC-013 to SC-016, SC-021 |
 | FR-13 Image tagging and history | US-2, US-3; FR-088, FR-089, FR-093 to FR-097; SC-013, SC-017 |
+| BRD Documentation NFR (Docker compatibility and badges) | US-7; FR-116, FR-117; SC-022 |
 | Phase 1 host setup extension | US-4; FR-098 to FR-104; SC-018 |
-| Phase 2 verification and arm64 | US-5; FR-105 to FR-110; SC-019, SC-020 |
+| Phase 2 verification and arm64 | US-5; FR-105 to FR-110; SC-019, SC-020, SC-023 |
+| BRD FR-22 Phase 6 advanced builds (deferred) | Out of scope; OD-20, OD-22; SC-023 |
 | BRD BO-2 immutable cached builds, BO-6 host safety | FR-080 to FR-092, FR-098 to FR-104 |
 
 ## 📚 References
@@ -705,3 +929,5 @@ and `rm`, verify no residue and record the output in the Phase 2 exit report.
 - #178 — arm64 runtime verification at the Phase 2 exit.
 - #179 — Phase 2 delivery epic.
 - #180 — HP-089 Phase 2 specification ticket.
+- #182 — BRD scope amendment for the expanded Phase 2 directives and roadmap.
+- #184 — Docker compatibility reference and README badges implementation.

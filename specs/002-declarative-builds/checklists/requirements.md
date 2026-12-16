@@ -40,11 +40,14 @@ planning.
 
 ## 🗒️ Notes
 
-- Reviewed against `BRD.md` FR-11 to FR-13, #177, #178 and the Phase 1
-  specification on 15 December 2026.
+- Reviewed against `BRD.md` FR-11 to FR-13, the amended scope in #182, #177,
+  #178 and the Phase 1 specification on 16 December 2026.
 - Clarified `ENV` application to build steps and runtime, `ENTRYPOINT`/`CMD`
   precedence, single-tag `build`, tag-only removal for shared digests, the
   supersession of Phase 1 FR-006 by the #177 amendment, and removal of manual
   `pf`/`devfs` instructions from phase-exit tooling and docs.
+- Added the bounded Phase 2 Dockerfile scope (`WORKDIR`, `ADD`, `USER`,
+  `SHELL`, `COPY`/`ADD` modifiers), the progressive compatibility reference and
+  README percentage/licence badges, and the CI file-length gate.
 - Items marked incomplete require spec updates before `/speckit.clarify` or
   `/speckit.plan`.
