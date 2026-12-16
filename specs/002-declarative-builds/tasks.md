@@ -54,7 +54,7 @@ complete before story work.
       `BuildRecord.staging_snapshot`, `BuildRecord.jail_name`,
       `BuildRecord.jail_config_path`, `BuildRecord.address`,
       `BuildRecord.started_at` and `BuildRecord.updated_at` (#198, #199)
-- [ ] T003 [P] Create pure `internal/jailfile` package types, error classes,
+- [x] T003 [P] Create pure `internal/jailfile` package types, error classes,
       `Directory` seam and test stubs in `internal/jailfile/types.go`,
       `errors.go` and `types_test.go` (#45, #197)
 - [ ] T004 [P] Create `internal/build` package options/result types and
@@ -97,23 +97,23 @@ errors without state mutation.
 - [ ] T010 [P] [US1] Add `hp init` tests for starter content, overwrite
       refusal, case-insensitive variants, `--force`, invalid arguments and 100%
       coverage in `command/init_test.go` and `command/shorthands_test.go` (#57)
-- [ ] T011 [P] [US1] Add lexer/parser table and fuzz-safe tests for every
+- [x] T011 [P] [US1] Add lexer/parser table and fuzz-safe tests for every
       supported instruction/form/modifier, quoting/escaping/continuation and
       line-number errors in `internal/jailfile/parser_test.go` (#45)
 - [ ] T012 [US1] Implement the embedded commented starter template and
       `hp init [--force]` command in `command/init.go` and register it in
       `command/root.go`, following `contracts/cli.md` (#57)
-- [ ] T013 [P] [US1] Implement the UTF-8 lexer/scanner with comments, blank
+- [x] T013 [P] [US1] Implement the UTF-8 lexer/scanner with comments, blank
       lines, continuation, case-insensitive instruction names and original
       source lines in `internal/jailfile/lexer.go` (#45)
-- [ ] T014 [US1] Implement parser AST/grammar for `FROM`, `RUN`, `COPY`, `ADD`,
+- [x] T014 [US1] Implement parser AST/grammar for `FROM`, `RUN`, `COPY`, `ADD`,
       `ENV`, `EXPOSE`, `WORKDIR`, `USER`, `SHELL`, `LABEL`, `MAINTAINER`,
       `ENTRYPOINT`, `CMD`, modifiers and shell/JSON forms in
       `internal/jailfile/parser.go` (#45)
-- [ ] T015 [US1] Implement validation, line/reason errors, known deferred
+- [x] T015 [US1] Implement validation, line/reason errors, known deferred
       standalone warning/skip classification and structural Phase 6 rejection
       in `internal/jailfile/validate.go` and `warnings.go` (#45, #197)
-- [ ] T016 [US1] Add validation/failure tests for unknown instructions, bad
+- [x] T016 [US1] Add validation/failure tests for unknown instructions, bad
       argument counts, malformed JSON/labels, missing/duplicate `FROM`,
       modifiers and no-mutation guarantees in
       `internal/jailfile/validate_test.go` (#45)
