@@ -607,10 +607,13 @@ compare Docker and BSD handling of path, ownership and permission edge cases.
   without leaving residue.
 - **FR-083**: `RUN` MUST execute inside a jail cloned from the parent layer,
   using the Phase 1 isolation and network model, the image `SHELL` for shell
-  form, and arguments passed separately with no host shell interpolation; a
-  non-zero exit MUST fail the build at that instruction and report the
-  instruction and stderr; ephemeral build jails MUST NOT appear as user jails
-  in `ps` or outlive their step.
+  form, and arguments passed separately with no host shell interpolation.
+  Network-dependent commands such as package installation MUST work through
+  the Phase 1 shared network stack; build-time DNS/resolver configuration MUST
+  be ephemeral and MUST NOT be baked into an image layer or state. A non-zero
+  exit, interrupted step or network failure MUST fail the build at that
+  instruction and report the instruction and stderr; ephemeral build jails
+  MUST NOT appear as user jails in `ps` or outlive their step.
 - **FR-084**: `COPY` MUST copy the validated selected build-context files into
   the working clone without following links outside the context or writing
   outside the image root, applying validated ownership, mode and exclusion
@@ -722,11 +725,12 @@ compare Docker and BSD handling of path, ownership and permission edge cases.
   discovery precedence and mode selection, `--strict-docker-mode` and
   `--strict-bsd-mode`, `LABEL`/`MAINTAINER`, `build`, cache hits, `COPY`/`ADD`
   invalidation, `WORKDIR`, bounded `ADD` local files and supported archives,
-  `USER`, `SHELL`, all three `COPY`/`ADD` modifiers, deferred-directive
-  warnings/skips, structural Phase 6 rejection, the full `ENTRYPOINT`/`CMD`
-  composition matrix, failed-step cleanup, `tag`, `history`, running a built
-  image through the Phase 1 lifecycle, shared-layer removal and clean-host
-  `host-setup` on a real FreeBSD 14.5 environment.
+  `USER`, `SHELL`, all three `COPY`/`ADD` modifiers, a network-dependent `RUN`
+  such as package installation with ephemeral resolver configuration,
+  deferred-directive warnings/skips, structural Phase 6 rejection, the full
+  `ENTRYPOINT`/`CMD` matrix, failed-step cleanup, `tag`, `history`, running a
+  built image through the Phase 1 lifecycle, shared-layer removal and
+  clean-host `host-setup` on a real FreeBSD 14.5 environment.
 - **FR-106**: At the Phase 2 exit, the same complete Phase 2 acceptance
   checklist and E2E suite MUST run from a completely clean host on the pinned
   FreeBSD 14.5 amd64 host and on a FreeBSD 14.5 arm64 environment (native or
@@ -1068,6 +1072,7 @@ configured `SHELL` is used when set.
 | `ENTRYPOINT`/`CMD` combination is invalid or shell-form `ENTRYPOINT` receives arguments | Behaviour follows the full Docker composition matrix; missing command, ignored `CMD`/arguments, child `CMD` reset and the exec/shell combinations match Docker exactly. |
 | `RUN` exits non-zero or is interrupted | Build fails at the instruction, reports the instruction/stderr, cleans working clone, jail, snapshot and resources. |
 | `RUN` needs changing external package content with unchanged text | Cache reuse follows the instruction key; `--no-cache` forces execution. |
+| Build network or DNS is unavailable during a network-dependent `RUN` | The step fails at the instruction with the network/command error, cleans the working clone, build jail and ephemeral resolver configuration, and registers no image or tag. |
 | Disk full, ZFS busy or clone/snapshot failure | Build fails cleanly, removes partial working resources, leaves completed layers reusable. |
 | Concurrent build or state mutation | Second invocation fails on the state lock with a clear message and changes nothing. |
 | Crash during a build | Next reconciling command reports or cleans orphaned working clone/jail/snapshot; completed layers remain reusable. |
@@ -1113,7 +1118,10 @@ configured `SHELL` is used when set.
   missing tags normalise to `latest` for built-image commands (the plan fixes
   the exact parser rules); pulled base image references retain Phase 1 rules.
 - **Build network:** build jails use the Phase 1 shared network stack and
-  configured external network access; VNET isolation arrives in Phase 4.
+  configured external network access so network-dependent `RUN` steps such as
+  package installation work; build-time resolver configuration is ephemeral
+  and never enters a layer or state; VNET isolation arrives in Phase 4 and
+  build network modifiers remain Phase 6.
 - **Cache locality:** build layers are local ZFS snapshots; cache hits depend on
   local state and immutable layer hashes; no remote cache is assumed.
 - **No daemon:** builds and history are synchronous CLI operations; one mutating
@@ -1168,7 +1176,7 @@ configured `SHELL` is used when set.
 | **OD-16** | Image metadata and run defaults | **Resolved** | Store `ENV`, `EXPOSE`, `WORKDIR`, `USER`, `SHELL`, `LABEL`, `MAINTAINER`, `ENTRYPOINT` and `CMD`; `EXPOSE` is informational only; `hp run` applies working directory, user, shell and the full Docker `ENTRYPOINT`/`CMD` composition matrix; shell-form `ENTRYPOINT` ignores `CMD`/runtime args; child `ENTRYPOINT` resets inherited `CMD`; missing command errors; `history` masks `ENV` values | Satisfies FR-11/FR-13 and guarantees predictable Docker-compatible runtime commands without secret leaks |
 | **OD-17** | Host setup ownership and confirmation | **Resolved** | Amend Principle I/R-11 to let only `host-setup` own delimited managed `pf.conf`/`devfs.rules` blocks; interactive confirmation by default (including `--dry-run`), `-y`/`--yes` skips prompts, non-TTY without `-y` refuses, backups/validation/rollback required | Implements #177 clean-host usability and maintainer’s interactive/automatic requirement |
 | **OD-18** | Arm64 runtime verification | **Resolved** | The Phase 2 exit gate requires the identical complete Phase 2 acceptance checklist on amd64 and FreeBSD 14.5 arm64 from clean hosts, covering host-setup, pull/aarch64 archive, init, discovery/modes/flags, all directives/modifiers, full ENTRYPOINT/CMD matrix, cache/invalidation/failure cleanup, deferred policy, tag/history/shared-layer removal, run/ps/exec/stop/rm/ports and zero-residue teardown; record environments (native/emulated, patch level), commands, outputs, exit codes and expected arch-specific differences side by side; architecture-independent behaviour must match; emulation is functional parity only; any unverified item blocks phase closure and the parity claim; update OD-4 and verification environments | Proves the MVP works on both supported architectures with the same behaviour rather than claiming parity from a minimal smoke |
-| **OD-19** | Build jail network and visibility | **Proposed** | Build jails share the Phase 1 host network stack, are ephemeral, are not listed in `ps` and are removed after each step or failure; VNET remains Phase 4 | Keeps Phase 2 within the Phase 1 isolation model while allowing package installation in `RUN` |
+| **OD-19** | Build jail network and visibility | **Resolved** | Build jails share the Phase 1 host network stack, are ephemeral, are not listed in `ps`, never publish ports and are removed after each step or failure; network-dependent `RUN` commands such as package installation MUST work and be E2E-verified, with ephemeral DNS/resolver configuration that never enters a layer or state; VNET remains Phase 4 and build network modifiers such as `RUN --network` remain Phase 6 | Keeps Phase 2 within the Phase 1 isolation model while allowing real Dockerfile package-install steps and preventing host resolver data from leaking into images |
 | **OD-20** | Extended directives, bounded `ADD` and modifiers | **Resolved** | Phase 2 supports `WORKDIR`, `USER`, `SHELL`, `LABEL`, deprecated `MAINTAINER`, local `ADD` with content-detected uncompressed/gzip/bzip2 tar extraction, and `COPY`/`ADD` `--chown`, octal/symbolic `--chmod` and repeatable `--exclude`; remote/Git `ADD`, `xz`/`zstd`, `--unpack`, wildcard/JSON forms, instruction substitution, `--link`, heredocs, `RUN --mount`/`--network`, `ARG`, `ONBUILD` and multi-stage builds are owned by Phase 6; known standalone `VOLUME`/`STOPSIGNAL`/`HEALTHCHECK` warn and skip, structural Phase 6 syntax fails before mutation | Adds Docker adoption value while keeping archive security, cache determinism and phase boundaries explicit |
 | **OD-21** | Docker compatibility reference and badge | **Resolved** | Maintain `docs/docker-compatibility.md` with domain tables, four statuses, build-profile/discovery/warning guidance and `Supported / (Supported + Partial + Planned)` counts rounded to the nearest whole percent; README shows matching compatibility and BSD-3-Clause licence badges; `make check-docker-compat` runs in CI and updates happen with verified features | Keeps compatibility claims honest and the percentage reproducible |
 | **OD-22** | Deferred Docker directives and modifiers roadmap | **Resolved** | Phase 2 includes `LABEL`/`MAINTAINER`; Phase 3 adds `VOLUME`, `STOPSIGNAL` and `HEALTHCHECK`; Phase 4 remains VNET runtime networking; Phase 5 remains distribution; Phase 6 adds `ARG`, `ONBUILD`, heredocs, `RUN --mount`/`--network`, `COPY --link`/`--from`, remote/Git `ADD`, `xz`/`zstd`, `ADD --unpack`, wildcard/JSON forms, instruction substitution, multi-stage stages, `--target` and stage cache/cleanup | Keeps runtime, distribution and advanced-build work in coherent phases without pulling scope forward |

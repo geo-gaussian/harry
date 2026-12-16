@@ -54,7 +54,6 @@ planning.
 - Added symbolic and octal `--chmod`, the lean local `ADD` boundary, the BSD
   superiority principle and profile differences, and updated compatibility
   rows for Phase 6 deferred forms.
-- OD-11 to OD-18 and OD-20 to OD-25 are resolved; OD-19 intentionally remains
-  `Proposed` pending maintainer discussion.
+- OD-11 to OD-25 are all resolved.
 - Items marked incomplete require spec updates before `/speckit.clarify` or
   `/speckit.plan`.
