@@ -305,32 +305,42 @@ are created with backups, run the pull/build/run flow and repeat
 
 ### 👤 User Story 5 — Verify the Phase 2 exit on amd64 and arm64 (Priority: P2)
 
-Before Phase 2 is declared complete, the operator runs the clean-host build
-flow on the pinned amd64 test host and a FreeBSD 14.5 arm64 environment
-(emulated or native), records the evidence and cleans both environments.
+Before Phase 2 is declared complete, the operator runs the same complete
+Phase 2 acceptance checklist on the pinned amd64 test host and a FreeBSD 14.5
+arm64 environment (native or emulated), proves equivalent behaviour, records
+the evidence and cleans both environments.
 
 **Why this priority**: Phase 1 deferred arm64 runtime verification to this
-exit (#178); Phase 2 must prove the new build features and clean-host
-`host-setup` on every supported architecture before Phase 3 starts.
+exit (#178); the MVP claims identical Phase 2 behaviour on both supported
+architectures, so a minimal smoke is not sufficient evidence.
 
-**Independent Test**: on each architecture, start from a clean host, run
-`host-setup -y`, `pull`, `init`, a small `build -t`, `run`, `ps`, `exec`, `stop`
-and `rm`, verify no residue and record the output in the Phase 2 exit report.
+**Independent Test**: on each architecture, start from a clean host and run
+the same complete Phase 2 acceptance checklist: `host-setup` prompt/`-y`,
+`--dry-run` and idempotence, `pull` with architecture-specific base archive
+verification, `init`, discovery/modes/flags, build/cache/invalidation/failure
+cleanup, all directives/modifiers, deferred warning/failure policy,
+`ENTRYPOINT`/`CMD` matrix, `tag`/`history`/shared-layer removal,
+`run`/`ps`/`exec`/`stop`/`rm`/port publishing and zero-residue teardown;
+compare the results and record them in the Phase 2 exit report.
 
 **Acceptance Scenarios**:
 
 1. **Given** a clean pinned FreeBSD 14.5 amd64 host, **When** the Phase 2 exit
-   flow runs, **Then** clean-host `host-setup`, `pull`, `build`, cache reuse,
-   `tag`/`history`, `run`, lifecycle and teardown succeed with no manual
-   `pf`/`devfs`/dataset/interface edits, and no residue remains.
-2. **Given** a FreeBSD 14.5 arm64 environment (native or emulated), **When** the
-   arm64 exit smoke runs, **Then** `host-setup`, `pull`, `init`, a minimal
-   `build -t`, `run -d`, `ps`, `exec`, `stop` and `rm` succeed and leave no
-   residue.
-3. **Given** both exit runs, **When** the phase is reviewed, **Then** the
-   environments, commands, results and clean-state verification are recorded in
-   the Phase 2 exit report and the specification's verification environments
-   and OD-4 reflect the verified arm64 coverage.
+   checklist runs, **Then** every Phase 2 capability, command, output contract,
+   exit status, failure path and zero-residue teardown succeeds with no manual
+   `pf`/`devfs`/dataset/interface edits.
+2. **Given** a clean FreeBSD 14.5 arm64 environment (native or emulated),
+   **When** the identical Phase 2 exit checklist runs, **Then** every Phase 2
+   capability, command, output contract, exit status, failure path and
+   zero-residue teardown succeeds on arm64, with any expected
+   architecture-specific values (`uname -m`, base archive checksum/digest,
+   package paths) recorded as expected differences rather than failures.
+3. **Given** both exit runs, **When** the phase is reviewed, **Then** their
+   environments (including emulator/native status and patch level), commands,
+   outputs, exit codes, expected differences and clean-state verification are
+   recorded side by side in the Phase 2 exit report; an unverified required
+   item blocks phase closure and the arm64 parity claim until resolved; OD-4
+   and verification environments are updated.
 
 ---
 
@@ -717,13 +727,27 @@ compare Docker and BSD handling of path, ownership and permission edge cases.
   composition matrix, failed-step cleanup, `tag`, `history`, running a built
   image through the Phase 1 lifecycle, shared-layer removal and clean-host
   `host-setup` on a real FreeBSD 14.5 environment.
-- **FR-106**: At the Phase 2 exit, the clean-host flow MUST run on the pinned
-  FreeBSD 14.5 amd64 host with no manual `pf`/`devfs` preparation, and a
-  FreeBSD 14.5 arm64 environment (native or emulated) MUST exercise
-  `host-setup`, `pull`, `init`, a minimal `build -t`, `run -d`, `ps`, `exec`,
-  `stop` and `rm` with no residue; the evidence MUST be recorded in the Phase 2
-  exit report and the Phase 1 OD-4 and the Phase 2 verification environments
-  updated.
+- **FR-106**: At the Phase 2 exit, the same complete Phase 2 acceptance
+  checklist and E2E suite MUST run from a completely clean host on the pinned
+  FreeBSD 14.5 amd64 host and on a FreeBSD 14.5 arm64 environment (native or
+  emulated), with no manual `pf`/`devfs`/dataset/interface preparation. The
+  arm64 run MUST exercise every Phase 2 capability: `host-setup`
+  confirmation/`-y`/`--dry-run`/idempotence/teardown; `pull` of the aarch64
+  base archive with checksum and architecture verification; `init`; discovery
+  precedence/modes/flags; build/cache/invalidation/failure cleanup; all
+  directives/modifiers, `LABEL`/`MAINTAINER` and the full `ENTRYPOINT`/`CMD`
+  matrix; deferred warning/failure policy; `tag`/`history`/shared-layer
+  removal; `run -d`/`ps`/`exec`/`stop`/`rm`/port publishing and zero-residue
+  teardown. Architecture-independent command semantics, metadata, permissions,
+  cache hashes for identical inputs, output schemas, exit statuses and error
+  handling MUST match amd64; expected architecture-specific values (`uname
+  -m`, base archive checksum/digest, package paths) MUST be recorded as
+  expected differences. Emulation is acceptable for functional parity but not
+  performance or timing claims. Both runs, commands, outputs, exit codes and
+  results MUST be recorded side by side in the Phase 2 exit report; any
+  unverified required item blocks phase closure and the arm64 parity claim;
+  a minimal smoke MUST NOT substitute for this run; Phase 1 OD-4 and the
+  Phase 2 verification environments MUST be updated.
 - **FR-107**: Existing Phase 1 behaviour and criteria MUST remain met, and every
   new or changed package MUST reach 100% statement coverage under the per-package
   gate; adapter changes MUST replay stamped fixtures and E2E remains the source
@@ -974,9 +998,15 @@ configured `SHELL` is used when set.
 - **SC-019**: The Phase 2 E2E suite and the 100% per-package coverage gate are
   green, both `freebsd/amd64` and `freebsd/arm64` cross-builds pass, and existing
   Phase 1 criteria remain met.
-- **SC-020**: The Phase 2 exit is recorded on the pinned amd64 host and a
-  FreeBSD 14.5 arm64 environment, including build/cache checks, clean-host
-  `host-setup`, lifecycle and zero-residue teardown.
+- **SC-020**: The Phase 2 exit record contains side-by-side results from the
+  identical complete Phase 2 acceptance checklist on the pinned amd64 host and
+  a FreeBSD 14.5 arm64 environment (native or emulated, recorded), including
+  discovery/modes/flags, all directives/modifiers and `ENTRYPOINT`/`CMD`
+  matrix, build/cache/invalidation/failure cleanup, deferred warning/failure
+  policy, `tag`/`history`/shared-layer removal, port publishing, clean-host
+  `host-setup`, lifecycle, expected architecture-specific differences and
+  zero-residue teardown; parity is not claimed if any required item is
+  unverified.
 - **SC-021**: A Jailfile using `WORKDIR`, bounded `ADD` (local file and
   supported archive), `USER`, `SHELL`, `LABEL`, `MAINTAINER`, and `COPY`/`ADD`
   `--chown`, octal/symbolic `--chmod` and `--exclude` builds deterministically;
@@ -1048,7 +1078,7 @@ configured `SHELL` is used when set.
 | Existing conflicting or malformed `pf.conf` / `devfs.rules` | `host-setup` refuses or reports the conflict without partial edits and preserves the original file. |
 | `pfctl -nf` or `pfctl -f` fails after editing | `host-setup` restores the backup, reports the failure and leaves the previous ruleset active. |
 | `host-setup` prompt declined or non-TTY without `-y` | No file changes; clear refusal naming `-y`/`--yes`. |
-| Arm64 environment unavailable or emulation too slow | Do not claim arm64 verified; record blocker in the Phase 2 exit report and resolve before phase closure. |
+| Arm64 environment unavailable or emulation too slow | Do not claim arm64 parity or close Phase 2; record the blocker and resolve it (native arm64 or extended/timeboxed emulated run); do not substitute a minimal smoke. |
 | Compatibility badge disagrees with documented counts | `make check-docker-compat` fails and names the expected counts and percentage; CI blocks merge. |
 | A feature is marked `Supported` without verification | Documentation review and the evidence rule reject the claim; tests or phase-exit evidence must accompany the update. |
 | Build profile changes between builds | Resolved mode/profile participates in the layer hash, so cached layers from one profile are never reused for another. |
@@ -1109,10 +1139,14 @@ configured `SHELL` is used when set.
   `ENTRYPOINT`/`CMD` composition, tag/history and host-setup coverage; lint
   jobs also run the Docker compatibility check.
 - **arm64 build** — CI cross-compiles for `freebsd/arm64` and runs unit tests
-  on the host architecture; Phase 2 adds arm64 runtime smoke at the phase exit.
-- **arm64 runtime** — a FreeBSD 14.5 arm64 environment (native arm hardware or
-  an emulated aarch64 guest) runs the smoke flow at the Phase 2 exit and records
-  evidence; performance is not measured under emulation.
+  on the host architecture; Phase 2 adds the full Phase 2 parity acceptance
+  checklist at the phase exit.
+- **arm64 runtime** — a FreeBSD 14.5 arm64 environment (native arm hardware,
+  Graviton, or an emulated aarch64 guest) runs the same complete Phase 2
+  acceptance checklist as amd64 from a clean host at the Phase 2 exit and
+  records evidence side by side; emulation is acceptable for functional parity
+  only, not performance or timing, and any unverified required item blocks
+  phase closure.
 - **amd64 hardware** — the pinned 14.5 home server provides the clean-host
   Phase 2 exit run with real ZFS, jails and the real NIC/LAN path after
   `host-setup` owns the managed `pf.conf` and `devfs.rules` blocks.
@@ -1133,7 +1167,7 @@ configured `SHELL` is used when set.
 | **OD-15** | Cache and failure semantics | **Resolved** | Cache hits require an existing layer snapshot and never execute; `--no-cache` executes all steps; changes to excluded paths do not invalidate; failed steps remove working clone, partial snapshot, extracted files and ephemeral jail; completed earlier layers remain reusable; profile and skipped-directive handling are part of cache identity | Prevents orphan residue and stale reuse while keeping cache progress |
 | **OD-16** | Image metadata and run defaults | **Resolved** | Store `ENV`, `EXPOSE`, `WORKDIR`, `USER`, `SHELL`, `LABEL`, `MAINTAINER`, `ENTRYPOINT` and `CMD`; `EXPOSE` is informational only; `hp run` applies working directory, user, shell and the full Docker `ENTRYPOINT`/`CMD` composition matrix; shell-form `ENTRYPOINT` ignores `CMD`/runtime args; child `ENTRYPOINT` resets inherited `CMD`; missing command errors; `history` masks `ENV` values | Satisfies FR-11/FR-13 and guarantees predictable Docker-compatible runtime commands without secret leaks |
 | **OD-17** | Host setup ownership and confirmation | **Resolved** | Amend Principle I/R-11 to let only `host-setup` own delimited managed `pf.conf`/`devfs.rules` blocks; interactive confirmation by default (including `--dry-run`), `-y`/`--yes` skips prompts, non-TTY without `-y` refuses, backups/validation/rollback required | Implements #177 clean-host usability and maintainer’s interactive/automatic requirement |
-| **OD-18** | Arm64 runtime verification | **Proposed** | Phase 2 exit smoke on a FreeBSD 14.5 arm64 environment covers `host-setup`, `pull`, `init`, minimal `build -t`, `run -d`, `ps`, `exec`, `stop` and `rm` with clean teardown; record in exit report and update OD-4 | Delivers the #178 deferral and verifies Phase 2 build features on the second supported architecture |
+| **OD-18** | Arm64 runtime verification | **Resolved** | The Phase 2 exit gate requires the identical complete Phase 2 acceptance checklist on amd64 and FreeBSD 14.5 arm64 from clean hosts, covering host-setup, pull/aarch64 archive, init, discovery/modes/flags, all directives/modifiers, full ENTRYPOINT/CMD matrix, cache/invalidation/failure cleanup, deferred policy, tag/history/shared-layer removal, run/ps/exec/stop/rm/ports and zero-residue teardown; record environments (native/emulated, patch level), commands, outputs, exit codes and expected arch-specific differences side by side; architecture-independent behaviour must match; emulation is functional parity only; any unverified item blocks phase closure and the parity claim; update OD-4 and verification environments | Proves the MVP works on both supported architectures with the same behaviour rather than claiming parity from a minimal smoke |
 | **OD-19** | Build jail network and visibility | **Proposed** | Build jails share the Phase 1 host network stack, are ephemeral, are not listed in `ps` and are removed after each step or failure; VNET remains Phase 4 | Keeps Phase 2 within the Phase 1 isolation model while allowing package installation in `RUN` |
 | **OD-20** | Extended directives, bounded `ADD` and modifiers | **Resolved** | Phase 2 supports `WORKDIR`, `USER`, `SHELL`, `LABEL`, deprecated `MAINTAINER`, local `ADD` with content-detected uncompressed/gzip/bzip2 tar extraction, and `COPY`/`ADD` `--chown`, octal/symbolic `--chmod` and repeatable `--exclude`; remote/Git `ADD`, `xz`/`zstd`, `--unpack`, wildcard/JSON forms, instruction substitution, `--link`, heredocs, `RUN --mount`/`--network`, `ARG`, `ONBUILD` and multi-stage builds are owned by Phase 6; known standalone `VOLUME`/`STOPSIGNAL`/`HEALTHCHECK` warn and skip, structural Phase 6 syntax fails before mutation | Adds Docker adoption value while keeping archive security, cache determinism and phase boundaries explicit |
 | **OD-21** | Docker compatibility reference and badge | **Resolved** | Maintain `docs/docker-compatibility.md` with domain tables, four statuses, build-profile/discovery/warning guidance and `Supported / (Supported + Partial + Planned)` counts rounded to the nearest whole percent; README shows matching compatibility and BSD-3-Clause licence badges; `make check-docker-compat` runs in CI and updates happen with verified features | Keeps compatibility claims honest and the percentage reproducible |
