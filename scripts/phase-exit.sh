@@ -1,6 +1,6 @@
 #!/bin/sh
 
-# Run and clean up a Phase 1 exit hardware cycle on the dedicated test host.
+# Run and clean up a hardware phase-exit cycle (Phase 1 and Phase 2 checks) on the dedicated test host.
 #
 # Usage:
 #   scripts/phase-exit.sh prepare
@@ -11,15 +11,16 @@
 # `prepare` writes the test configuration on a clean host. `run` preflights the
 # test host, builds the CLI, resets any partial previous run, runs host-setup
 # (which owns the managed pf.conf and devfs.rules blocks), runs the host checker
-# and performs the pre-reboot hardware flow. `resume` runs after the reboot,
-# verifies reconciliation and cleans the test resources. `clean` restores the
-# host to a clean FreeBSD 14.5 state with no harry-potter artefacts.
+# and performs the pre-reboot hardware flow including the Phase 2 build cases.
+# `resume` runs after the reboot, verifies reconciliation and cleans the test
+# resources. `clean` restores the host to a clean FreeBSD 14.5 state with no
+# harry-potter artefacts.
 #
 # Environment:
 #   HP_EXIT_CONFIG          test configuration (default /root/.harry-potter/test-host.yaml)
 #   HP_EXIT_CLI             CLI binary (default bin/harry-potter)
 #   HP_EXIT_ROLLBACK_BE     retained rollback boot environment (auto-detected when unset)
-#   HP_EXIT_PORT            published host port (default 8080)
+#   HP_EXIT_PORT            published host port (default 8080; built-image smoke uses port+1)
 #   HP_EXIT_ARTEFACTS       transcript directory (default artefacts/phase-exit)
 #   HP_EXIT_SKIP_BUILD      set to 1 to reuse bin/harry-potter
 #   HP_EXIT_LAN_CONFIRMED   set to 1 after the second LAN host fetch succeeds
@@ -30,6 +31,7 @@ set -eu
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 . "$script_dir/phase-exit/common.sh"
 . "$script_dir/phase-exit/checks.sh"
+. "$script_dir/phase-exit/build.sh"
 
 usage() {
   cat >&2 <<'EOF'

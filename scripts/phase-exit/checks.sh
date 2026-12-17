@@ -21,7 +21,7 @@ flush_jail_anchors() {
 }
 
 stop_named_jails() {
-  for jail_name in demo oneshot interactive rc web oob reboot-demo; do
+  for jail_name in demo oneshot interactive rc web oob reboot-demo phase2-exit-app phase2-exit-web; do
     if /usr/sbin/jail -r "$jail_name" >/dev/null 2>&1; then
       say "removed leftover jail $jail_name"
     fi

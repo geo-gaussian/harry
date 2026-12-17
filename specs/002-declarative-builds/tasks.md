@@ -337,7 +337,7 @@ determines the emulated arm64 runner if viable.
 - [ ] T058 [US5] Implement the chosen HP-081 arm64 runner integration (standalone
       script under `scripts/`, reusable box/Vagrantfile or recorded fallback)
       and document it in `docs/test-host.md` and `DEVELOPMENT.md` (#143, #178, #201)
-- [ ] T059 [US5] Update `scripts/phase-exit.sh`, `docs/test-host.md` and
+- [x] T059 [US5] Update `scripts/phase-exit.sh`, `docs/test-host.md` and
       `specs/001-mvp-core/quickstart.md` for the clean-host Phase 2 flow without
       manual `prepare` edits and for the identical amd64/arm64 checklist (#177,
       #178, #201)

@@ -111,7 +111,7 @@ jobs:
 
       - name: Run the E2E suite
         shell: freebsd {0}
-        run: HP_E2E_BINARY=bin/e2e.test sh ./scripts/e2e.sh
+        run: HP_E2E_MIRROR=https://mirror.math.princeton.edu/pub/FreeBSD/releases HP_E2E_BINARY=bin/e2e.test sh ./scripts/e2e.sh
 
       - name: Upload E2E logs
         if: always()

@@ -396,6 +396,19 @@ validation, rollback and confirmation rules) alongside the datasets and
 loopback setup, then a second run verifies idempotence. `prepare` logs to its
 own `prepare-*` directory.
 
+`run` performs the Phase 1 host, image, lifecycle and port checks and the
+Phase 2 build flow below before preparing the reboot; `resume` verifies the
+base image and empty `potions`, `jails`, `layers` and `build` datasets after
+reboot. The same script and commands run unchanged on the pinned FreeBSD 14.5
+`amd64` host and on a FreeBSD 14.5 `arm64` environment (native or emulated):
+record the environment, hypervisor or emulator, patch level, commands,
+outputs, exit codes and expected architecture-specific differences
+(`uname -m`, base archive checksum/digest and package paths) side by side in
+the [Phase 2 exit report](../specs/002-declarative-builds/quickstart.md), and
+do not claim parity for any unverified item. `host-setup` owns every managed
+host prerequisite in both runs; `prepare` never edits `/etc/pf.conf` or
+`/etc/devfs.rules`.
+
 Set `HP_EXIT_ROLLBACK_BE=<dated rollback environment>` if the script cannot
 auto-detect it. `run` checks the repository, builds the CLI, resets any partial
 previous run, runs the checker, runs the pre-reboot flow and prompts for the
@@ -449,6 +462,103 @@ configured block; `pfctl -sA` lists `harry-potter`; the pull prints the
 identity and dataset, `@base` exists, the identity is canonical, the encoding
 is `1`, and the repeated pull prints the same output without changing state.
 This accepts `14.5-RELEASE-p5` on real hardware (SC-009).
+
+### 🏗️ Phase 2 build flow
+
+The script exercises the Phase 2 build surface before the lifecycle checks,
+using the fixtures under `e2e/testdata/phase2/`. The commands below document
+that flow for recovery or a manual run:
+
+```sh
+init_dir=/tmp/hp-phase2-init
+rm -rf "$init_dir"
+mkdir -p "$init_dir"
+(cd "$init_dir" && "$hp" --config "$cfg" init)
+(cd "$init_dir" && "$hp" --config "$cfg" init) || echo "refused existing Jailfile"
+(cd "$init_dir" && "$hp" --config "$cfg" init --force)
+
+$hp --config "$cfg" build -t phase2-exit:selection e2e/testdata/phase2/selection/precedence
+$hp --config "$cfg" rmi phase2-exit:selection
+$hp --config "$cfg" build -t phase2-exit:explicit \
+  -f e2e/testdata/phase2/selection/explicit/custom.docker e2e/testdata/phase2/selection/explicit
+$hp --config "$cfg" rmi phase2-exit:explicit
+$hp --config "$cfg" build -t phase2-exit:strict --strict-docker-mode \
+  e2e/testdata/phase2/selection/precedence
+$hp --config "$cfg" rmi phase2-exit:strict
+$hp --config "$cfg" build -t phase2-exit:conflict --strict-docker-mode --strict-bsd-mode \
+  e2e/testdata/phase2/selection/precedence || echo "conflicting mode flags rejected"
+
+ctx=/tmp/hp-phase2-context
+rm -rf "$ctx"
+cp -R e2e/testdata/phase2/context "$ctx"
+$hp --config "$cfg" build -t phase2-exit:app "$ctx"
+$hp --config "$cfg" build -t phase2-exit:app "$ctx"
+printf 'ignored change\n' >> "$ctx/payload/app.tmp"
+$hp --config "$cfg" build -t phase2-exit:app "$ctx"
+printf 'changed\n' > "$ctx/files/a.txt"
+$hp --config "$cfg" build -t phase2-exit:app-v2 "$ctx"
+$hp --config "$cfg" build --no-cache -t phase2-exit:app-v2 "$ctx"
+$hp --config "$cfg" tag phase2-exit:app-v2 phase2-exit:alias
+$hp --config "$cfg" history phase2-exit:app-v2
+$hp --config "$cfg" run -i --name phase2-exit-app phase2-exit:app-v2
+$hp --config "$cfg" rm phase2-exit-app
+$hp --config "$cfg" rmi phase2-exit:alias
+$hp --config "$cfg" rmi phase2-exit:app-v2
+$hp --config "$cfg" rmi phase2-exit:app
+
+$hp --config "$cfg" build -t phase2-exit:deferred e2e/testdata/phase2/deferred
+$hp --config "$cfg" rmi phase2-exit:deferred
+$hp --config "$cfg" build -t phase2-exit:phase6 e2e/testdata/phase2/invalid/phase6 || echo "Phase 6 rejected"
+$hp --config "$cfg" build -t phase2-exit:fail e2e/testdata/phase2/failure/run-only || echo "failed RUN rejected"
+
+printf 'HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok' > /tmp/hp-phase2-probe.txt
+nc -4 -l 18999 < /tmp/hp-phase2-probe.txt &
+probe_pid=$!
+$hp --config "$cfg" build -t phase2-exit:network e2e/testdata/phase2/network
+kill "$probe_pid" 2>/dev/null || true
+$hp --config "$cfg" build -t phase2-exit:network e2e/testdata/phase2/network
+$hp --config "$cfg" rmi phase2-exit:network
+rm -f /tmp/hp-phase2-probe.txt
+
+$hp --config "$cfg" build -t phase2-exit:web e2e/testdata/phase2/web
+$hp --config "$cfg" run -d --name phase2-exit-web -p 8081:80 phase2-exit:web
+fetch -q -o - http://127.0.0.1:8081/
+$hp --config "$cfg" ps
+$hp --config "$cfg" exec phase2-exit-web /bin/sh -c 'test -x /usr/local/bin/server.sh && echo ok'
+$hp --config "$cfg" stop phase2-exit-web
+fetch -q -o - http://127.0.0.1:8081/ || echo "closed on host"
+$hp --config "$cfg" rm phase2-exit-web
+$hp --config "$cfg" rmi phase2-exit:web
+zfs list -H -o name -r hp-test/azkaban/layers
+zfs list -H -o name -r hp-test/azkaban/build
+rm -rf "$ctx" "$init_dir"
+```
+
+Expected:
+
+- `init` writes the starter `Jailfile`, refuses a second run and replaces it
+  with `--force`; discovery selects `Jailfile` in BSD mode, explicit
+  `custom.docker` and `--strict-docker-mode` select strict Docker mode, and the
+  conflicting mode flags fail before mutation.
+- The context build applies the `COPY`/`ADD` modifiers, `WORKDIR`, `USER`,
+  `SHELL`, `ENV`, `LABEL` and `MAINTAINER`; repeat and excluded-file changes
+  keep the identity, changing `files/a.txt` changes the digest while earlier
+  layers stay reusable, and `--no-cache` reuses an identical immutable layer.
+- `tag` aliases share layers, `history` shows the ordered chain with
+  `ENV <redacted>` and no secret value, and the built image prints
+  `1:1:/opt/app:/opt/app:yes` under its custom shell, working directory, user
+  and environment. Removing the alias leaves the image usable; removing both
+  tags leaves no layer datasets below `hp-test/azkaban/layers`.
+- Deferred `VOLUME`/`STOPSIGNAL`/`HEALTHCHECK` warnings skip and exit `0`;
+  Phase 6 syntax and the failing network `RUN` exit non-zero without an image,
+  layer, build jail, config or lease residue.
+- The local probe build succeeds on a cache miss and its repeat succeeds as a
+  cache hit with the probe stopped; `/etc/resolv.conf` is unchanged afterwards.
+- The built web image publishes `8081->80/tcp`, returns `ok` from the host,
+  runs `exec`, closes the port on `stop`, and leaves no jail, tag, layer or
+  working dataset after `rm`/`rmi`. `builds.json` has no active transaction and
+  `ps -a` lists no `hp-build-` jail. Replace `8081` with `HP_EXIT_PORT+1` if
+  the default port is overridden.
 
 ### 🚀 Lifecycle
 
@@ -582,10 +692,12 @@ pfctl -a harry-potter -sr
 cat /var/db/harry-potter-test/jails.json
 cat /var/db/harry-potter-test/ports.json
 cat /var/db/harry-potter-test/images.json
+cat /var/db/harry-potter-test/builds.json
 ```
 
 Expected: no jails, images or port allocations remain; `jls` lists no harry
-potter jails; no image or jail datasets remain below `hp-test/azkaban`; `lo1`
+potter jails; no image, jail, layer or working datasets remain below
+`hp-test/azkaban`; `lo1`
 shows no jail addresses; no per-jail sub-anchors or rules remain; the state
 files contain empty lists.
 
@@ -594,9 +706,9 @@ into the phase's phase-exit report. The `14.4-RELEASE` refusal is covered by the
 unit tests with the synthetic fixture; repeat it on a real 14.4 host or guest
 only if one is available.
 
-Then run the **Full Clean-Host Teardown** below so no Phase 1 state, pool,
+Then run the **Full Clean-Host Teardown** below so no test state, pool,
 configuration, anchor, `devfs` ruleset, loopback block, guest or installed
-binary remains for Phase 2.
+binary remains for the next phase.
 
 ## ↩️ Rollback
 

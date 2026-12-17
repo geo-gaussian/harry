@@ -231,6 +231,17 @@ results, run the runbook's **Full Clean-Host Teardown** so the host has no
 harry-potter pool, configuration, anchors, `devfs` ruleset, loopback block or
 guest before the next phase exit.
 
+The script now also performs the Phase 2 build cases documented in the
+[Phase 2 quickstart](../002-declarative-builds/quickstart.md) before preparing
+the reboot, and `host-setup` owns the managed host prerequisites so `prepare`
+makes no manual `pf.conf` or `devfs.rules` edits. The Phase 1 report below
+remains the historical 15 December 2026 `amd64` run. The Phase 2 exit must run
+the identical complete checklist from a clean host on the pinned `amd64` host
+and on a FreeBSD 14.5 `arm64` environment (native or emulated), recording the
+environment, commands, outputs, exit codes and expected architecture-specific
+differences side by side in the Phase 2 exit report; any unverified item blocks
+the parity claim.
+
 ## ✅ Exit Checklist
 
 - [x] `host-setup` is idempotent and refuses `14.4-RELEASE`.

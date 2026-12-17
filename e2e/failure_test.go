@@ -22,10 +22,14 @@ import (
 	"github.com/geo-gaussian/harry-potter/internal/zfs"
 )
 
-const (
-	failureTimeout   = 5 * time.Minute
-	defaultE2EMirror = "https://download.freebsd.org/releases"
-)
+const failureTimeout = 5 * time.Minute
+
+var defaultE2EMirror = func() string {
+	if mirror := strings.TrimSpace(os.Getenv("HP_E2E_MIRROR")); mirror != "" {
+		return mirror
+	}
+	return "https://download.freebsd.org/releases"
+}()
 
 type failureEnvironment struct {
 	h             *harness

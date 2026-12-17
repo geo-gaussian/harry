@@ -229,6 +229,10 @@ Set `HP_E2E_TIMEOUT` to override the default:
 HP_E2E_TIMEOUT=30m HP_E2E=1 scripts/e2e.sh
 ```
 
+Set `HP_E2E_MIRROR` to select another official FreeBSD release mirror for an
+E2E run; the CI E2E job sets it so its base-image downloads do not depend on
+the default mirror's throughput.
+
 The harness creates a unique file-backed pool, dataset, state file and test
 anchor per run, pulls the base image once into a seed dataset, reuses a clone
 of that seed for the failure and crash-recovery subtests, exercises real ZFS

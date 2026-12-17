@@ -25,6 +25,6 @@ prepare_cycle() {
   fi
   load_test_config
   require_interface_matches_default_route
-  say "Phase 1 test configuration prepared; host-setup owns the managed pf/devfs blocks during run."
+  say "test configuration prepared; host-setup owns the managed pf/devfs blocks during run."
   say "transcript: $log_file"
 }

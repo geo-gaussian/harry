@@ -39,19 +39,22 @@ resume_cycle() {
   run_ok "$cli" --config "$config" rmi freebsd:14.5-RELEASE
   expect_missing_dataset "$image_dataset"
 
-  for name in demo oneshot interactive rc web oob reboot-demo; do
+  for name in demo oneshot interactive rc web oob reboot-demo phase2-exit-app phase2-exit-web; do
     run_ok "$cli" --config "$config" ps -a
     require_not_output "$name"
   done
   run_ok "$cli" --config "$config" images
   require_not_output "freebsd:14.5-RELEASE"
+  require_not_output "phase2-exit:"
   run_ok /usr/sbin/jls
   require_not_output "azkaban/jails"
   run_ok /sbin/zfs list -r -H -o name "$dataset"
   require_output "$dataset"
   require_output "$dataset/potions"
   require_output "$dataset/jails"
-  if printf '%s\n' "$last_output" | grep -Eq "^$dataset/(potions|jails)/"; then
+  require_output "$dataset/layers"
+  require_output "$dataset/build"
+  if printf '%s\n' "$last_output" | grep -Eq "^$dataset/(potions|jails|layers|build)/"; then
     die "datasets remain below $dataset"
   fi
   run_ok /sbin/ifconfig "$lo_if"
@@ -63,11 +66,11 @@ resume_cycle() {
   if printf '%s\n' "$last_output" | grep -Eq 'harry-potter/[0-9a-f]{10}'; then
     die "per-jail pf anchors remain"
   fi
-  for state_file in jails.json ports.json images.json; do
+  for state_file in jails.json ports.json images.json builds.json; do
     [ -f "$data_dir/$state_file" ] || continue
     say "--- $data_dir/$state_file"
     cat "$data_dir/$state_file" | tee -a "$log_file"
   done
-  say "Phase 1 hardware exit run complete. Transcript: $log_file"
+  say "Phase exit hardware run complete. Transcript: $log_file"
   say "Next, run: $0 clean"
 }
