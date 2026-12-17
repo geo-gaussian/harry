@@ -1,7 +1,7 @@
 # 🧙 harry-potter
 
 [![CodeCov](https://codecov.io/gh/geo-gaussian/harry-potter/branch/main/graph/badge.svg)](https://codecov.io/gh/geo-gaussian/harry-potter)
-[![Docker-compatible features](https://img.shields.io/badge/Docker--compatible_features-14%2F70_%2820%25%29-blue)](docs/docker-compatibility.md)
+[![Docker-compatible features](https://img.shields.io/badge/Docker--compatible_features-15%2F70_%2821%25%29-blue)](docs/docker-compatibility.md)
 [![License: BSD 3-Clause](https://img.shields.io/badge/License-BSD_3--Clause-blue.svg)](LICENSE)
 
 **harry-potter** (`hp`, `harry`, `potter`) is a Go command-line tool for a FreeBSD jail manager. It aims to provide a unified interface for jail lifecycle, images, networks, volumes, and system monitoring.

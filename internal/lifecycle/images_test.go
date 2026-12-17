@@ -523,3 +523,169 @@ func TestTagReportsStateAndEventFailures(t *testing.T) {
 		})
 	}
 }
+
+func builtImage(ref string, base string, layers []string, dataset string) jail.Image {
+	parsed, err := image.Parse(ref)
+	if err != nil {
+		panic(err)
+	}
+	return jail.Image{
+		Identity: parsed.Identity, Repository: parsed.Repository, Tag: parsed.Tag,
+		Digest: parsed.Digest, Kind: jail.ImageBuilt, BaseImage: base,
+		Layers: append([]string(nil), layers...), Dataset: dataset, Snapshot: "layer",
+	}
+}
+
+func TestImagesListKeepsBuiltTagAliasesAndRendersSharedRows(t *testing.T) {
+	digest := "sha256:" + testDigestA
+	v1 := builtImage("demo:v1@"+digest, "sha256:base", []string{digest}, "zroot/azkaban/layers/a")
+	v2 := builtImage("demo:v2@"+digest, "sha256:base", []string{digest}, "zroot/azkaban/layers/a")
+	store := &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{v2, v1}}}
+	records, err := NewImages(store, &fakeRunZFS{}, nil).List(context.Background())
+	if err != nil || len(records) != 2 || records[0].Identity != v1.Identity || records[1].Identity != v2.Identity {
+		t.Fatalf("List aliases = %+v, %v", records, err)
+	}
+	var output bytes.Buffer
+	if err := RenderImages(&output, records, time.Now()); err != nil {
+		t.Fatalf("RenderImages error: %v", err)
+	}
+	for _, want := range []string{v1.Identity, v2.Identity, "sha256:aaaaaaaaaaaa"} {
+		if !strings.Contains(output.String(), want) {
+			t.Errorf("rendered output missing %q:\n%s", want, output.String())
+		}
+	}
+}
+
+func TestRemoveImageTagAliasKeepsSharedLayers(t *testing.T) {
+	digest := "sha256:" + testDigestA
+	layer := jail.Layer{Identity: digest, Dataset: "zroot/azkaban/layers/a", Snapshot: "layer"}
+	v1 := builtImage("demo:v1@"+digest, "sha256:base", []string{digest}, layer.Dataset)
+	v2 := builtImage("demo:v2@"+digest, "sha256:base", []string{digest}, layer.Dataset)
+	store := &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{v1, v2}, Layers: []jail.Layer{layer}}}
+	datasets := &fakeRunZFS{}
+	service := NewImages(store, datasets, &stubReconciler{})
+
+	removed, err := service.Remove(context.Background(), "demo:v1")
+	if err != nil {
+		t.Fatalf("Remove alias error: %v", err)
+	}
+	if removed.Identity != v1.Identity {
+		t.Errorf("removed = %+v", removed)
+	}
+	if len(store.savedImages.Images) != 1 || store.savedImages.Images[0].Identity != v2.Identity ||
+		len(store.savedImages.Layers) != 1 {
+		t.Errorf("saved images = %+v", store.savedImages)
+	}
+	if len(datasets.destroyed) != 0 {
+		t.Errorf("alias removal destroyed datasets: %v", datasets.destroyed)
+	}
+	if store.appends != 1 || store.events[0].Action != "image.rmi" || store.events[0].Subject != v1.Identity {
+		t.Errorf("events = %+v", store.events)
+	}
+}
+
+func TestRemoveImageBuiltImageDestroysLayersTopToBottom(t *testing.T) {
+	base := testImage("freebsd:14.5-RELEASE@sha256:"+testDigestA, "zroot/azkaban/potions/base")
+	layerOne := jail.Layer{Identity: "sha256:" + strings.Repeat("b", 64), Dataset: "zroot/azkaban/layers/b", Snapshot: "layer"}
+	layerTwo := jail.Layer{Identity: "sha256:" + strings.Repeat("c", 64), Dataset: "zroot/azkaban/layers/c", Snapshot: "layer"}
+	target := builtImage("demo:latest@sha256:"+strings.Repeat("c", 64), base.Digest,
+		[]string{layerOne.Identity, layerTwo.Identity}, layerTwo.Dataset)
+	store := &fakeRunStore{images: state.ImagesFile{
+		Images: []jail.Image{base, target}, Layers: []jail.Layer{layerOne, layerTwo},
+	}}
+	recursive := true
+	datasets := &fakeRunZFS{destroyFunc: func(_ context.Context, dataset string, value bool) error {
+		if !value {
+			recursive = false
+		}
+		return nil
+	}}
+	service := NewImages(store, datasets, &stubReconciler{})
+
+	removed, err := service.Remove(context.Background(), "demo")
+	if err != nil {
+		t.Fatalf("Remove built image error: %v", err)
+	}
+	if removed.Identity != target.Identity {
+		t.Errorf("removed = %+v", removed)
+	}
+	want := []string{layerTwo.Dataset, layerOne.Dataset}
+	if strings.Join(datasets.destroyed, ",") != strings.Join(want, ",") {
+		t.Errorf("destroyed = %v, want %v", datasets.destroyed, want)
+	}
+	if !recursive {
+		t.Error("layer destruction was not recursive")
+	}
+	if len(store.savedImages.Images) != 1 || store.savedImages.Images[0].Identity != base.Identity ||
+		len(store.savedImages.Layers) != 0 {
+		t.Errorf("saved images = %+v", store.savedImages)
+	}
+}
+
+func TestRemoveImageBuiltImageKeepsLayerSharedWithAnotherImage(t *testing.T) {
+	layerOne := jail.Layer{Identity: "sha256:" + strings.Repeat("b", 64), Dataset: "zroot/azkaban/layers/b", Snapshot: "layer"}
+	layerTwo := jail.Layer{Identity: "sha256:" + strings.Repeat("c", 64), Dataset: "zroot/azkaban/layers/c", Snapshot: "layer"}
+	target := builtImage("demo:latest@sha256:"+strings.Repeat("c", 64), "sha256:base",
+		[]string{layerOne.Identity, layerTwo.Identity}, layerTwo.Dataset)
+	other := builtImage("other:latest@sha256:"+strings.Repeat("b", 64), "sha256:base",
+		[]string{layerOne.Identity}, layerOne.Dataset)
+	store := &fakeRunStore{images: state.ImagesFile{
+		Images: []jail.Image{target, other}, Layers: []jail.Layer{layerOne, layerTwo},
+	}}
+	datasets := &fakeRunZFS{}
+	service := NewImages(store, datasets, &stubReconciler{})
+
+	if _, err := service.Remove(context.Background(), "demo:latest"); err != nil {
+		t.Fatalf("Remove error: %v", err)
+	}
+	if len(datasets.destroyed) != 1 || datasets.destroyed[0] != layerTwo.Dataset {
+		t.Errorf("destroyed = %v, want only %s", datasets.destroyed, layerTwo.Dataset)
+	}
+	if len(store.savedImages.Layers) != 1 || store.savedImages.Layers[0].Identity != layerOne.Identity {
+		t.Errorf("saved layers = %+v", store.savedImages.Layers)
+	}
+}
+
+func TestRemoveImageRefusesDependentBuiltImage(t *testing.T) {
+	base := testImage("freebsd:14.5-RELEASE@sha256:"+testDigestA, "zroot/azkaban/potions/base")
+	layer := jail.Layer{Identity: "sha256:" + strings.Repeat("b", 64), Dataset: "zroot/azkaban/layers/b", Snapshot: "layer"}
+	dependent := builtImage("demo:latest@sha256:"+strings.Repeat("b", 64), base.Digest,
+		[]string{layer.Identity}, layer.Dataset)
+	store := &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{base, dependent}, Layers: []jail.Layer{layer}}}
+	datasets := &fakeRunZFS{}
+	service := NewImages(store, datasets, &stubReconciler{})
+
+	_, err := service.Remove(context.Background(), "freebsd:14.5-RELEASE")
+	if !errors.Is(err, ErrImageReferenced) || !strings.Contains(err.Error(), dependent.Identity) {
+		t.Fatalf("Remove error = %v, want ErrImageReferenced naming %s", err, dependent.Identity)
+	}
+	if len(datasets.destroyed) != 0 || store.imagesSaves != 0 || store.appends != 0 {
+		t.Error("dependent image refusal changed state or datasets")
+	}
+}
+
+func TestRemoveImageReportsMissingLayerAndDestroyFailure(t *testing.T) {
+	missing := "sha256:" + strings.Repeat("d", 64)
+	target := builtImage("demo:latest@"+missing, "sha256:base", []string{missing}, "zroot/azkaban/layers/d")
+	store := &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{target}}}
+	service := NewImages(store, &fakeRunZFS{}, &stubReconciler{})
+	if _, err := service.Remove(context.Background(), "demo"); !errors.Is(err, state.ErrStateCorrupt) ||
+		!strings.Contains(err.Error(), "missing layer") {
+		t.Fatalf("missing layer error = %v, want ErrStateCorrupt", err)
+	}
+	if store.imagesSaves != 0 || store.appends != 0 {
+		t.Error("missing layer error changed state")
+	}
+
+	layer := jail.Layer{Identity: missing, Dataset: "zroot/azkaban/layers/d", Snapshot: "layer"}
+	store = &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{target}, Layers: []jail.Layer{layer}}}
+	boom := errors.New("destroy")
+	datasets := &fakeRunZFS{destroyErr: boom}
+	service = NewImages(store, datasets, &stubReconciler{})
+	if _, err := service.Remove(context.Background(), "demo"); !errors.Is(err, boom) {
+		t.Fatalf("destroy failure = %v, want boom", err)
+	}
+	if store.imagesSaves != 0 || store.appends != 0 {
+		t.Error("destroy failure changed state")
+	}
+}

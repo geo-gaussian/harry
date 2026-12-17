@@ -71,24 +71,40 @@ func (s *ImagesService) Remove(ctx context.Context, ref string) (jail.Image, err
 	if err != nil {
 		return jail.Image{}, err
 	}
+	if hasOtherTag(images.Images, target) {
+		return s.finishImageRemoval(ctx, target, withoutImage(images.Images, target.Identity), images.Layers)
+	}
 	if used := referencingJails(records, target); len(used) > 0 {
 		return jail.Image{}, fmt.Errorf("%w: %s is used by %s; stop and remove those jails first",
 			ErrImageReferenced, target.Identity, strings.Join(used, ", "))
 	}
+	if dependents := dependentImages(images.Images, target); len(dependents) > 0 {
+		return jail.Image{}, fmt.Errorf("%w: %s is used by %s; remove the dependent images first",
+			ErrImageReferenced, target.Identity, strings.Join(dependents, ", "))
+	}
 
-	if target.Dataset != "" {
+	remaining := withoutImage(images.Images, target.Identity)
+	layers, err := unreachableLayers(images.Layers, remaining, target)
+	if err != nil {
+		return jail.Image{}, err
+	}
+	if target.Kind == jail.ImageBuilt {
+		for _, layer := range layers {
+			if err := s.datasets.Destroy(ctx, layer.Dataset, true); err != nil && !errors.Is(err, zfs.ErrNotFound) {
+				return jail.Image{}, fmt.Errorf("destroying %s: %w", layer.Dataset, err)
+			}
+		}
+	} else if target.Dataset != "" {
 		if err := s.datasets.Destroy(ctx, target.Dataset, true); err != nil && !errors.Is(err, zfs.ErrNotFound) {
 			return jail.Image{}, fmt.Errorf("destroying %s: %w", target.Dataset, err)
 		}
 	}
+	return s.finishImageRemoval(ctx, target, remaining, withoutLayers(images.Layers, layers))
+}
 
-	remaining := images.Images[:0]
-	for _, record := range images.Images {
-		if record.Identity != target.Identity {
-			remaining = append(remaining, record)
-		}
-	}
-	images.Images = remaining
+func (s *ImagesService) finishImageRemoval(ctx context.Context, target jail.Image,
+	records []jail.Image, layers []jail.Layer) (jail.Image, error) {
+	images := state.ImagesFile{SchemaVersion: state.ImagesSchemaVersion, Images: records, Layers: layers}
 	if err := s.store.SaveImages(ctx, images); err != nil {
 		return jail.Image{}, fmt.Errorf("removing image %s: %w", target.Identity, err)
 	}
