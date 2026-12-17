@@ -1,6 +1,5 @@
 # Existing files above the limits. Remove an entry when the file is split below its limit.
 # Format: path<TAB>maximum allowed lines
-command/shorthands.go	424
 internal/image/extract.go	403
 internal/lifecycle/run.go	780
 scripts/bhyve-test-env.sh	417
