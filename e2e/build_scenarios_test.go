@@ -87,8 +87,21 @@ func TestPhase2BuildSelectionAndPolicy(t *testing.T) {
 			{tag: "phase2-select:forced-docker", fixture: "pot-precedence", extra: []string{"--strict-docker-mode"}, selected: "Potfile", mode: "docker", label: "potfile"},
 			{tag: "phase2-select:forced-bsd", fixture: "only-docker", extra: []string{"--strict-bsd-mode"}, selected: "Dockerfile", mode: "bsd", label: "dockerfile"},
 		}
+		variantsDir := t.TempDir()
+		variantSource, err := os.ReadFile(phase2Fixture(h, "selection", "variants", "Jailfile"))
+		if err != nil {
+			t.Fatalf("reading case-variant fixture: %v", err)
+		}
+		for _, name := range []string{"Jailfile", "jailfile"} {
+			if err := os.WriteFile(filepath.Join(variantsDir, name), variantSource, 0o600); err != nil {
+				t.Fatalf("writing case variant %s: %v", name, err)
+			}
+		}
 		for _, testCase := range cases {
 			dir := phase2Fixture(h, "selection", testCase.fixture)
+			if testCase.fixture == "variants" {
+				dir = variantsDir
+			}
 			result := phase2Build(ctx, t, cli, env.config, testCase.tag, dir, testCase.extra...)
 			requireQuickstartExit(t, result, "build "+testCase.tag)
 			requireQuickstartOutput(t, result.stdout,

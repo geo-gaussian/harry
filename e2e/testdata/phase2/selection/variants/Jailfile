@@ -1,2 +1,2 @@
 FROM freebsd:14.5-RELEASE
-LABEL origin=lowercase
+LABEL origin=canonical
