@@ -51,6 +51,11 @@ func newEngineHarness(t *testing.T) *engineHarness {
 	}
 	h.publisher.onPublish = h.publishLayer
 	h.engine = NewEngine(store, datasets, nil, h.jails)
+	resolverPath := filepath.Join(workRoot, "resolv.conf")
+	if err := os.WriteFile(resolverPath, []byte("nameserver 127.0.0.1\n"), 0o600); err != nil {
+		t.Fatalf("write test resolver: %v", err)
+	}
+	h.engine.resolverPath = resolverPath
 	h.engine.publisher = h.publisher
 	h.engine.leases = h.leases
 	h.engine.fileOps = ownerTrackingOps(new([]ownershipRecord))

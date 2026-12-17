@@ -224,7 +224,7 @@ the Phase 1 lifecycle and inject failures with zero residue.
       `jail.Params`, jail config/start helper and `hp run` in
       `internal/jail/config.go`, `internal/jail/manager.go`,
       `internal/lifecycle/run.go` and `command/run.go` (#198, #48)
-- [ ] T036 [US2] Extend `internal/jail`/`jail.Adapter` build-jail seam and
+- [x] T036 [US2] Extend `internal/jail`/`jail.Adapter` build-jail seam and
       config rendering for shell/JSON `RUN`, env/workdir/user and bounded
       output/exit handling in `internal/jail/build.go` and `internal/jail/adapter.go`
       (#203)

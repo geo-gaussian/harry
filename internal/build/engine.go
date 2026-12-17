@@ -39,6 +39,7 @@ type Engine struct {
 	now              func() time.Time
 	newID            func() (string, error)
 	compareTrees     func(context.Context, string, string) (bool, error)
+	resolverPath     string
 }
 
 // NewEngine returns a build engine over state, ZFS and jail seams.
@@ -60,6 +61,7 @@ func NewEngine(store state.Store, datasets zfs.Manager, reconciler ReconcileServ
 		now:          time.Now,
 		newID:        newBuildID,
 		compareTrees: compareTreeContents,
+		resolverPath: "/etc/resolv.conf",
 	}
 }
 

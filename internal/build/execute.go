@@ -103,10 +103,19 @@ func (s *buildSession) applyInstruction(instruction jailfile.Instruction,
 		if err != nil {
 			return err
 		}
+		resolverConfig, err := s.e.readFile(s.e.resolverPath)
+		if errors.Is(err, os.ErrNotExist) {
+			resolverConfig = nil
+			err = nil
+		}
+		if err != nil {
+			return fmt.Errorf("reading host resolver configuration: %w", err)
+		}
 		spec := BuildJailSpec{
 			ID: s.id, Name: s.jailName, Path: mountpoint, DevfsRuleset: s.options.DevfsRuleset,
 			ConfigPath: s.configPath, Address: s.address, Command: command, Env: config.Env,
 			WorkDir: config.WorkDir, UserID: config.UserID, GroupID: config.GroupID,
+			ResolverConfig: resolverConfig,
 		}
 		s.jailActive = true
 		result, runErr := s.e.buildJail.Run(s.ctx, spec)

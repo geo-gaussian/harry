@@ -505,3 +505,26 @@ func TestCompareRebuildAndPublishNewErrorBranches(t *testing.T) {
 		}
 	})
 }
+
+func TestRUNResolverConfigurationBranches(t *testing.T) {
+	t.Run("missing host resolver", func(t *testing.T) {
+		h := newEngineHarness(t)
+		h.useFixture(t, "run-echo.jailfile")
+		h.engine.resolverPath = filepath.Join(t.TempDir(), "missing")
+		if _, err := h.engine.Build(context.Background(), h.options("demo:latest")); err != nil {
+			t.Fatalf("Build error: %v", err)
+		}
+		if len(h.jails.specs) != 1 || h.jails.specs[0].ResolverConfig != nil {
+			t.Errorf("jail specs = %+v, want nil resolver config", h.jails.specs)
+		}
+	})
+	t.Run("host resolver read error", func(t *testing.T) {
+		h := newEngineHarness(t)
+		h.useFixture(t, "run-echo.jailfile")
+		h.engine.resolverPath = t.TempDir()
+		if _, err := h.engine.Build(context.Background(), h.options("demo:latest")); err == nil ||
+			!strings.Contains(err.Error(), "reading host resolver configuration") {
+			t.Fatalf("Build error = %v, want resolver read error", err)
+		}
+	})
+}
