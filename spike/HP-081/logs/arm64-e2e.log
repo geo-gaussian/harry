@@ -1,0 +1,85 @@
+freebsd-version -kru:
+14.5-RELEASE-p5
+14.5-RELEASE-p5
+14.5-RELEASE-p5
+uname -K -U -m:
+arm64 1405000 1405000
+e2e: attempt 1 of 2
+e2e: freebsd-version -kru:
+14.5-RELEASE-p5
+14.5-RELEASE-p5
+14.5-RELEASE-p5
+e2e: uname -K -U -m: arm64 1405000 1405000
+anchor harry-potter/test/e2e-1593-1797510027460207791 rules:
+pass in quick on lo0 all flags S/SA keep state
+test environment verified: pool=hp-test-e2e-1593-1797510027460207791 dataset=hp-test-e2e-1593-1797510027460207791/azkaban md=md0
+FreeBSD version: 14.5-RELEASE-p5 14.5-RELEASE-p5 14.5-RELEASE-p5 
+architecture: arm64
+=== RUN   TestPhase2BuildFailureInjection
+=== RUN   TestPhase2BuildFailureInjection/apply_failure_retains_completed_layer
+=== RUN   TestPhase2BuildFailureInjection/build_jail_network_failure_cleans_resources
+=== RUN   TestPhase2BuildFailureInjection/working_clone_failure_cleans_transaction
+=== RUN   TestPhase2BuildFailureInjection/interrupted_build_and_orphan_recovery
+--- PASS: TestPhase2BuildFailureInjection (14.58s)
+    --- PASS: TestPhase2BuildFailureInjection/apply_failure_retains_completed_layer (7.27s)
+    --- PASS: TestPhase2BuildFailureInjection/build_jail_network_failure_cleans_resources (3.02s)
+    --- PASS: TestPhase2BuildFailureInjection/working_clone_failure_cleans_transaction (1.48s)
+    --- PASS: TestPhase2BuildFailureInjection/interrupted_build_and_orphan_recovery (2.81s)
+=== RUN   TestPhase2BuiltImageCommandMatrix
+--- PASS: TestPhase2BuiltImageCommandMatrix (18.55s)
+=== RUN   TestBuildNetworkRunAndCache
+--- PASS: TestBuildNetworkRunAndCache (1.40s)
+=== RUN   TestPhase2BuildSelectionAndPolicy
+=== RUN   TestPhase2BuildSelectionAndPolicy/init_scaffold
+=== RUN   TestPhase2BuildSelectionAndPolicy/discovery_precedence_modes_and_flags
+=== RUN   TestPhase2BuildSelectionAndPolicy/deferred_warnings_and_phase_6_failures
+--- PASS: TestPhase2BuildSelectionAndPolicy (17.29s)
+    --- PASS: TestPhase2BuildSelectionAndPolicy/init_scaffold (0.01s)
+    --- PASS: TestPhase2BuildSelectionAndPolicy/discovery_precedence_modes_and_flags (10.06s)
+    --- PASS: TestPhase2BuildSelectionAndPolicy/deferred_warnings_and_phase_6_failures (4.04s)
+=== RUN   TestPhase2BuildDirectivesModifiersAndLifecycle
+--- PASS: TestPhase2BuildDirectivesModifiersAndLifecycle (32.61s)
+=== RUN   TestPhase2BuildCacheInvalidationAndNoCache
+--- PASS: TestPhase2BuildCacheInvalidationAndNoCache (21.18s)
+=== RUN   TestFailureInjection
+=== RUN   TestFailureInjection/pull
+=== RUN   TestFailureInjection/clone
+=== RUN   TestFailureInjection/start
+=== RUN   TestFailureInjection/stop
+=== RUN   TestFailureInjection/destroy
+=== RUN   TestFailureInjection/host-setup_rollback
+--- PASS: TestFailureInjection (34.02s)
+    --- PASS: TestFailureInjection/pull (0.01s)
+    --- PASS: TestFailureInjection/clone (5.56s)
+    --- PASS: TestFailureInjection/start (1.57s)
+    --- PASS: TestFailureInjection/stop (13.11s)
+    --- PASS: TestFailureInjection/destroy (12.62s)
+    --- PASS: TestFailureInjection/host-setup_rollback (1.15s)
+=== RUN   TestCrashRecovery
+=== RUN   TestCrashRecovery/after_clone_before_start
+=== RUN   TestCrashRecovery/after_start_before_state
+=== RUN   TestCrashRecovery/orphaned_allocations
+--- PASS: TestCrashRecovery (7.45s)
+    --- PASS: TestCrashRecovery/after_clone_before_start (1.33s)
+    --- PASS: TestCrashRecovery/after_start_before_state (4.98s)
+    --- PASS: TestCrashRecovery/orphaned_allocations (1.14s)
+=== RUN   TestHarnessCreatesFileBackedPoolAndAnchor
+--- PASS: TestHarnessCreatesFileBackedPoolAndAnchor (0.01s)
+=== RUN   TestHarnessRunsZFSOperations
+--- PASS: TestHarnessRunsZFSOperations (0.17s)
+=== RUN   TestHarnessRunsJailOperations
+--- PASS: TestHarnessRunsJailOperations (2.16s)
+=== RUN   TestHarnessReportsFreeBSDVersion
+    harness_test.go:555: freebsd-version -kru: 14.5-RELEASE-p5 14.5-RELEASE-p5 14.5-RELEASE-p5
+    harness_test.go:556: uname -K -U -m: arm64 1405000 1405000
+--- PASS: TestHarnessReportsFreeBSDVersion (0.02s)
+=== RUN   TestLoopbackNameStaysBelowTheInterfaceLimit
+--- PASS: TestLoopbackNameStaysBelowTheInterfaceLimit (0.00s)
+=== RUN   TestQuickstartDocumentedFlow
+    quickstart_test.go:289: web record ports: [{HostIP:0.0.0.0 HostPort:21593 JailPort:80 Protocol:tcp}]
+    quickstart_test.go:296: port allocations: [{HostIP:0.0.0.0 HostPort:21593 JailPort:80 Protocol:tcp JailID:591ce2510b AllocatedAt:2026-12-17 12:24:15.588245708 +0000 UTC}]
+--- PASS: TestQuickstartDocumentedFlow (63.22s)
+PASS
+test environment removed: pool=hp-test-e2e-1593-1797510027460207791 image=/tmp/harry-potter-e2e-1593-1797510027460207791.img
+e2e: attempt 1 passed
+vagrant ssh -c   0.43s user 0.16s system 0% cpu 4:15.60 total

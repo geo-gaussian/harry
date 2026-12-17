@@ -1,0 +1,16 @@
+diff --git a/spike/HP-081/Vagrantfile b/spike/HP-081/Vagrantfile
+new file mode 100644
+index 0000000..10fbc17
+--- /dev/null
++++ b/spike/HP-081/Vagrantfile
+@@ -0,0 +1,10 @@
++Vagrant.configure("2") do |config|
++  config.vm.box = "freebsd-14.5-arm64"
++  config.vm.box_check_update = false
++  config.vm.disk :disk, primary: true, size: "20GB"
++  config.vm.provider "qemu" do |qe|
++    qe.ssh_port = "50023"
++    qe.memory = "4G"
++    qe.smp = "2"
++  end
++end

@@ -1,0 +1,16 @@
+== lo1
+lo1: flags=1008049<UP,LOOPBACK,RUNNING,MULTICAST,LOWER_UP> metric 0 mtu 16384
+	options=680003<RXCSUM,TXCSUM,LINKSTATE,RXCSUM_IPV6,TXCSUM_IPV6>
+	inet 10.0.0.1 netmask 0xffffff00
+	inet6 fe80::1%lo1 prefixlen 64 scopeid 0x3
+	groups: lo
+	nd6 options=21<PERFORMNUD,AUTO_LINKLOCAL>
+lo1 destroyed
+== jails
+   JID  Hostname                      Path
+        Name                          State
+        CPUSetID
+        IP Address(es)
+== jail version
+usage: jail [-dhilqv] [-J jid_file] [-u username] [-U username]
+            -[cmr] param=value ... [command=command ...]

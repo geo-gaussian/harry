@@ -1,0 +1,33 @@
+== destroy
+==> default: Stopping the instance...
+==> default: Destroying the instance...
+vagrant destroy -f  0.45s user 0.26s system 7% cpu 9.859 total
+== up after reset
+Bringing machine 'default' up with 'qemu' provider...
+==> default: Importing a QEMU instance
+    default: Creating and registering the VM...
+    default: Successfully imported VM
+    default: Growing primary disk 'vagrant_primary' from 6.03 GiB to 20 GiB.
+    default: Grow the guest partition and filesystem separately if needed.
+==> default: Starting the instance...
+==> default: Waiting for machine to boot. This may take a few minutes...
+    default: SSH address: 127.0.0.1:50023
+    default: SSH username: vagrant
+    default: SSH auth method: private key
+    default: 
+    default: Vagrant insecure key detected. Vagrant will automatically replace
+    default: this with a newly generated keypair for better security.
+    default: 
+    default: Inserting generated public key within guest...
+    default: Removing insecure key from the guest if it's present...
+    default: Key inserted! Disconnecting and reconnecting using new SSH key...
+==> default: Machine booted and ready!
+vagrant up --provider qemu  1.26s user 0.48s system 10% cpu 16.936 total
+== verify fresh
+arm64
+14.5-RELEASE-p5
+14.5-RELEASE-p5
+14.5-RELEASE-p5
+uid=0(root) gid=0(wheel) groups=0(wheel),5(operator)
+Filesystem         Size    Used   Avail Capacity  Mounted on
+/dev/gpt/rootfs    4.8G    2.7G    1.7G    61%    /

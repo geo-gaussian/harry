@@ -1,0 +1,28 @@
+harry-potter:
+ Version:      dev
+ Go version:   go1.27.4
+ Git commit:   none
+ Built:        unknown
+ OS/Arch:      freebsd/arm64
+anchor harry-potter/test rules:
+pass in quick on lo0 all flags S/SA keep state
+test environment verified: pool=hp-test dataset=hp-test/azkaban md=md0
+FreeBSD version: 14.5-RELEASE-p5 14.5-RELEASE-p5 14.5-RELEASE-p5 
+architecture: arm64
+test environment verified: pool=hp-test dataset=hp-test/azkaban md=md0
+FreeBSD version: 14.5-RELEASE-p5 14.5-RELEASE-p5 14.5-RELEASE-p5 
+architecture: arm64
+pool:    hp-test
+dataset: hp-test/azkaban
+image:   /tmp/harry-potter-test.img
+anchor:  harry-potter/test (managed)
+NAME      SIZE  ALLOC   FREE  CKPOINT  EXPANDSZ   FRAG    CAP  DEDUP    HEALTH  ALTROOT
+hp-test  1.88G   171K  1.87G        -         -     0%     0%  1.00x    ONLINE  -
+NAME              USED  AVAIL  REFER  MOUNTPOINT
+hp-test/azkaban    24K  1.75G    24K  /hp-test/azkaban
+-rw-r--r--  1 root wheel 2147483648 Dec 17 12:19 /tmp/harry-potter-test.img
+md0	vnode	 2048M	/tmp/harry-potter-test.img	
+pass in quick on lo0 all flags S/SA keep state
+FreeBSD version: 14.5-RELEASE-p5 14.5-RELEASE-p5 14.5-RELEASE-p5 
+architecture: arm64
+test environment removed: pool=hp-test image=/tmp/harry-potter-test.img

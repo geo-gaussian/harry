@@ -1,0 +1,33 @@
+	rsync: 3.5.1_2 [FreeBSD]
+	xxhash: 0.8.4 [FreeBSD] (required by rsync)
+	zstd: 1.5.7_3 [FreeBSD] (required by rsync)
+
+Number of packages to be installed: 5
+
+The process will require 7 MiB more space.
+2 MiB to be downloaded.
+[1/5] Fetching libiconv-1.18_1: .......... done
+[2/5] Fetching zstd-1.5.7_3: .......... done
+[3/5] Fetching xxhash-0.8.4: .......... done
+[4/5] Fetching rsync-3.5.1_2: .......... done
+[5/5] Fetching liblz4-1.10.0_3,1: .......... done
+Checking integrity... done (0 conflicting)
+[1/5] Installing libiconv-1.18_1...
+[1/5] Extracting libiconv-1.18_1: .......... done
+[2/5] Installing liblz4-1.10.0_3,1...
+[2/5] Extracting liblz4-1.10.0_3,1: .......... done
+[3/5] Installing xxhash-0.8.4...
+[3/5] Extracting xxhash-0.8.4: .......... done
+[4/5] Installing zstd-1.5.7_3...
+[4/5] Extracting zstd-1.5.7_3: .......... done
+[5/5] Installing rsync-3.5.1_2...
+[5/5] Extracting rsync-3.5.1_2: .......... done
+=====
+Message from rsync-3.5.1_2:
+
+--
+Some scripts provided by rsync, such as rrsync,
+require Python, which is not installed by default.
+/usr/local/bin/rsync
+rsync  version 3.5.1  protocol version 33
+Copyright (C) 1996-2026 by Andrew Tridgell, Wayne Davison, and others.

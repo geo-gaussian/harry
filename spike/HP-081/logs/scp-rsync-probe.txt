@@ -1,0 +1,4 @@
+Host -> guest scp probe: SCP_OK
+Guest read-back: spike-scp-probe
+Host -> guest rsync probe: RSYNC_OK
+Guest read-back: spike-rsync-probe

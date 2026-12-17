@@ -1,0 +1,40 @@
+== boot
+FreeBSD freebsd145 14.5-RELEASE-p5 FreeBSD 14.5-RELEASE-p5 releng/14.5-n274946-6883ae722e14 GENERIC arm64
+14.5-RELEASE-p5
+14.5-RELEASE-p5
+14.5-RELEASE-p5
+2
+4266041344
+== disk before
+=>      34  12651581  vtbd0  GPT  (20G) [CORRUPT]
+        34     66584      1  efi  (33M)
+     66618   2097152      2  freebsd-swap  (1.0G)
+   2163770      2048      3  freebsd  (1.0M)
+   2165818  10485797      4  freebsd-ufs  (5.0G)
+
+Filesystem         Size    Used   Avail Capacity  Mounted on
+/dev/gpt/rootfs    4.8G    2.7G    1.7G    61%    /
+== grow
+vtbd0 recovered
+vtbd0p4 resized
+growfs: no room to allocate last cylinder group; leaving 6.8MB unused
+super-block backups (for fsck_ffs -b #) at:
+ 11544384, 12827072, 14109760, 15392448, 16675136, 17957824, 19240512,
+ 20523200, 21805888, 23088576, 24371264, 25653952, 26936640, 28219328,
+ 29502016, 30784704, 32067392, 33350080, 34632768, 35915456, 37198144, 38480832
+== disk after
+=>      34  41942966  vtbd0  GPT  (20G)
+        34     66584      1  efi  (33M)
+     66618   2097152      2  freebsd-swap  (1.0G)
+   2163770      2048      3  freebsd  (1.0M)
+   2165818  39777182      4  freebsd-ufs  (19G)
+
+Filesystem         Size    Used   Avail Capacity  Mounted on
+/dev/gpt/rootfs     18G    2.7G     14G    16%    /
+== tools
+rsync: git: doas: sudo: /usr/local/bin/sudo
+scp: /usr/bin/scp
+ssh: /usr/bin/ssh
+== root
+uid=0(root) gid=0(wheel) groups=0(wheel),5(operator)
+root-probe

@@ -1,0 +1,12 @@
+check: host: FreeBSD 14.5-RELEASE-p5 on arm64
+would change: create dataset hp-test/azkaban
+would change: create dataset hp-test/azkaban/potions
+would change: create dataset hp-test/azkaban/jails
+would change: create dataset hp-test/azkaban/layers
+would change: create dataset hp-test/azkaban/build
+would change: create data directory /var/db/harry-potter-test
+would change: update /etc/pf.conf (managed harry-potter anchors; backup /etc/pf.conf.pre-harry-potter)
+would change: create interface lo1
+would change: add 10.0.0.1/24 to lo1
+would change: update /etc/rc.conf.d/netif
+would change: update /etc/devfs.rules (harry-potter ruleset 10; backup /etc/devfs.rules.pre-harry-potter)

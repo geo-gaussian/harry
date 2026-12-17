@@ -1,0 +1,15 @@
+# cspell:ignore virt accel qcow qcow2 releng
+Host: Apple Silicon arm64 development host, 36 GiB RAM
+QEMU: QEMU emulator version 11.1.4
+Vagrant: Vagrant 2.4.9
+Provider: vagrant-qemu 0.8.0 (global)
+QEMU machine: virt,accel=hvf; CPU: host; SMP: 2; memory: 4G
+EDK2 firmware: edk2-aarch64-code.fd (67108864 bytes)
+Reusable box: freebsd-14.5-arm64 (libvirt, version 0, arm64)
+Box file size: 1717541962 bytes
+Box file SHA256: 7e0cb91bdf8b59422a4dd5c72e4cfef67b62e7efda6a74252aa750721a729c1c
+Box qcow2 virtual size: 6.03 GiB; installed box size: 3.49 GiB
+Official base image: FreeBSD-14.5-RELEASE-arm64-aarch64-BASIC-CLOUDINIT-ufs.qcow2.xz
+Official CHECKSUM SHA256: 8c0309f7aaa69674c3e657eb4d4642d5eef816094aea3c7c0b0b505a7049f0ca
+Unpacked base qcow2 SHA256: a632f2d9c3648a12cbc9ab93292a387b1ad11e3078cec75b003bc92884f3c7b3
+Guest: FreeBSD freebsd145 14.5-RELEASE-p5 arm64 GENERIC releng/14.5-n274946-6883ae722e14

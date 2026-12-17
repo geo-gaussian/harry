@@ -1,0 +1,5 @@
+rc=0
+rdr pass on em0 inet proto tcp from any to any port = 12345 -> 10.0.0.2 port 80
+vtnet0 lo0
+---
+  hp-test
