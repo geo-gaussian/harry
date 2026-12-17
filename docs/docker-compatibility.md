@@ -128,11 +128,11 @@ denominator, and partial items do not count as complete.
 | :--- | :--- | :--- | :--- |
 | Base image pull (`pull freebsd:<release>`) | Supported | 1 | Official FreeBSD `base.txz` archives only; registry pull is Phase 5. |
 | List images (`images`) | Supported | 1 | Unit-tested and E2E-verified. |
-| Remove an image (`rmi`) | Supported | 1 | Unit-tested and E2E-verified; Phase 1 single-image removal only. |
+| Remove an image (`rmi`) | Supported | 1 | Unit-tested and E2E-verified for Phase 1; extended with Phase 2 shared tag/layer rules. |
 | Build an image (`build`) | Partial | 2 | Discovery, parsing, metadata composition, copy/ADD, layer hashing, cache/working-clone lifecycle, failure cleanup and `hp build` output are unit-tested with state/ZFS/jail seams; the concrete build-jail adapter and E2E remain pending. |
 | Tag an image (`tag`) | Supported | 2 | Unit-tested alias creation/move/idempotence, tag/digest source resolution and omitted-tag normalisation; tags share layers without copying. |
 | Show layer history (`history`) | Supported | 2 | Unit-tested ordered base-to-top chain with safe instruction summaries, redacted `ENV` values, read-only operation and omitted-tag normalisation. |
-| Shared tag and layer removal | Planned | 2 | `rmi` removes a tag or unreachable shared layers safely. |
+| Shared tag and layer removal | Supported | 2 | Unit-tested tag alias removal without destroying shared layers/datasets; last-reference removal refuses referencing jails and dependent built images and destroys unreachable layers top-to-bottom when safe. |
 | Jail-to-image operations (`commit`, `diff`, `export`, `import`) | Planned | 3 | Uses the same layer and identity model as builds. |
 | Registry operations (`pull`, `push`, `login`, `logout`, `search`) | Planned | 5 | Registry distribution through the Phase 5 model. |
 | Image archive transfer (`save`, `load`) | Planned | 5 | Moves images between hosts through archives. |
