@@ -26,6 +26,7 @@ var mutatingCommands = map[string]bool{
 	"stop":       true,
 	"rm":         true,
 	"rmi":        true,
+	"tag":        true,
 }
 
 var (

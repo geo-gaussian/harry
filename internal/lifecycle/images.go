@@ -117,6 +117,72 @@ func (s *ImagesService) RemoveAll(ctx context.Context, refs []string) ([]jail.Im
 	return removed, errors.Join(failures...)
 }
 
+// Tag creates or moves an image tag alias without copying layers or datasets.
+func (s *ImagesService) Tag(ctx context.Context, source, target string) (jail.Image, error) {
+	targetRef, err := image.ParseReference(target)
+	if err != nil {
+		return jail.Image{}, fmt.Errorf("invalid target image %q: %w", target, err)
+	}
+	if targetRef.Digest != "" {
+		return jail.Image{}, fmt.Errorf("%w: target image %q must not include a digest", image.ErrInvalidIdentity, target)
+	}
+
+	unlock, err := s.store.Lock(ctx)
+	if err != nil {
+		return jail.Image{}, fmt.Errorf("locking state: %w", err)
+	}
+	defer func() {
+		_ = unlock()
+	}()
+
+	images, err := s.store.LoadImages(ctx)
+	if err != nil {
+		return jail.Image{}, fmt.Errorf("loading images: %w", err)
+	}
+	sourceRecord, err := image.Lookup(images.Images, source)
+	if err != nil {
+		return jail.Image{}, fmt.Errorf("resolving source image %q: %w", source, err)
+	}
+
+	record := sourceRecord
+	record.Repository = targetRef.Repository
+	record.Tag = targetRef.Tag
+	record.Identity = targetRef.Repository + ":" + targetRef.Tag
+	if sourceRecord.Digest != "" {
+		record.Identity += "@" + sourceRecord.Digest
+	}
+
+	existing := -1
+	for index, candidate := range images.Images {
+		if candidate.Repository != targetRef.Repository || candidate.Tag != targetRef.Tag {
+			continue
+		}
+		if candidate.Digest == sourceRecord.Digest && candidate.Identity == record.Identity {
+			return candidate, nil
+		}
+		existing = index
+	}
+	if existing >= 0 {
+		images.Images[existing] = record
+	} else {
+		images.Images = append(images.Images, record)
+	}
+	if err := s.store.SaveImages(ctx, images); err != nil {
+		return jail.Image{}, fmt.Errorf("tagging image %s as %s: %w", sourceRecord.Identity, record.Identity, err)
+	}
+	action := state.ActionImageTag
+	if existing >= 0 {
+		action = state.ActionImageMove
+	}
+	if err := s.store.AppendEvent(ctx, state.Event{
+		Action: action, Subject: record.Identity, Outcome: state.OutcomeSuccess,
+		Detail: state.SafeDetail(map[string]any{"source": sourceRecord.Identity}),
+	}); err != nil {
+		return jail.Image{}, fmt.Errorf("recording tag %s: %w", record.Identity, err)
+	}
+	return record, nil
+}
+
 func (s *ImagesService) jails(ctx context.Context) ([]jail.Jail, error) {
 	if s.reconciler != nil {
 		return s.reconciler.Reconcile(ctx)

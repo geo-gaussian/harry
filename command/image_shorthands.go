@@ -70,7 +70,7 @@ var tagCommand = &cobra.Command{
 	Use:   "tag SOURCE_IMAGE[:TAG] TARGET_IMAGE[:TAG]",
 	Short: imageTagCommand.Short,
 	Args:  cobra.ExactArgs(2),
-	RunE:  notImplemented,
+	RunE:  runTag,
 }
 
 func configureImageShorthands() {

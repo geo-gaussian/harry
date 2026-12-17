@@ -1,6 +1,10 @@
 package command
 
-import "github.com/spf13/cobra"
+import (
+	"fmt"
+
+	"github.com/spf13/cobra"
+)
 
 var imageCommand = &cobra.Command{
 	Use:     "image",
@@ -91,7 +95,23 @@ var imageTagCommand = &cobra.Command{
 	Use:   "tag SOURCE_IMAGE[:TAG] TARGET_IMAGE[:TAG]",
 	Short: "Create a tag TARGET_IMAGE that refers to SOURCE_IMAGE",
 	Args:  cobra.ExactArgs(2),
-	RunE:  notImplemented,
+	RunE:  runTag,
+}
+
+func runTag(invoked *cobra.Command, args []string) error {
+	if len(args) != 2 {
+		return fmt.Errorf("tag requires a source and target image")
+	}
+	service, err := imagesFactory()
+	if err != nil {
+		return err
+	}
+	record, err := service.Tag(invoked.Context(), args[0], args[1])
+	if err != nil {
+		return err
+	}
+	fmt.Fprintln(invoked.OutOrStdout(), record.Identity)
+	return nil
 }
 
 // ── flag helpers (shared with top-level shorthands) ──────────────────────────

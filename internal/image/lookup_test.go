@@ -97,7 +97,23 @@ func TestLookupIgnoresDatasetAsIdentity(t *testing.T) {
 }
 
 func TestLookupRejectsAnInvalidReference(t *testing.T) {
-	if _, err := Lookup(nil, "freebsd"); !errors.Is(err, ErrInvalidIdentity) {
+	if _, err := Lookup(nil, "freebsd:bad tag"); !errors.Is(err, ErrInvalidIdentity) {
 		t.Fatalf("Lookup error = %v, want ErrInvalidIdentity", err)
+	}
+}
+
+func TestLookupNormalisesOmittedTags(t *testing.T) {
+	digest := testDigest()
+	images := []jail.Image{
+		imageRecord("demo", "latest", digest, "zroot/azkaban/potions/demo"),
+	}
+
+	byTag, err := Lookup(images, "demo")
+	if err != nil || byTag.Digest != digest || byTag.Tag != "latest" {
+		t.Fatalf("Lookup(demo) = %+v, %v", byTag, err)
+	}
+	byDigest, err := Lookup(images, "demo@"+digest)
+	if err != nil || byDigest.Identity != byTag.Identity {
+		t.Fatalf("Lookup(demo@digest) = %+v, %v", byDigest, err)
 	}
 }

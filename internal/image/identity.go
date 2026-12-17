@@ -37,6 +37,16 @@ var (
 // 14.5-RELEASE; the patch level belongs to the image record's release field,
 // not the tag.
 func Parse(ref string) (jail.ImageRef, error) {
+	return parseReference(ref, false)
+}
+
+// ParseReference parses a command image reference, normalising an omitted tag
+// to latest. It is used by image lookup and tag operations for built images.
+func ParseReference(ref string) (jail.ImageRef, error) {
+	return parseReference(ref, true)
+}
+
+func parseReference(ref string, defaultTag bool) (jail.ImageRef, error) {
 	if ref == "" {
 		return jail.ImageRef{}, fmt.Errorf("%w: reference is empty", ErrInvalidIdentity)
 	}
@@ -55,10 +65,14 @@ func Parse(ref string) (jail.ImageRef, error) {
 	}
 
 	colon := strings.LastIndex(base, ":")
-	if colon < 0 {
-		return jail.ImageRef{}, fmt.Errorf("%w: %q has no tag", ErrInvalidIdentity, ref)
+	slash := strings.LastIndex(base, "/")
+	if colon <= slash {
+		if !defaultTag {
+			return jail.ImageRef{}, fmt.Errorf("%w: %q has no tag", ErrInvalidIdentity, ref)
+		}
+		base += ":latest"
+		colon = strings.LastIndex(base, ":")
 	}
-
 	repository := strings.ToLower(base[:colon])
 	tag := base[colon+1:]
 	if !repositoryPattern.MatchString(repository) {

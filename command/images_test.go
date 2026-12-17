@@ -21,6 +21,11 @@ type stubImagesService struct {
 	refs      []string
 	listCalls int
 	rmiCalls  int
+	tagCalls  int
+	tagSource string
+	tagTarget string
+	tagged    jail.Image
+	tagErr    error
 }
 
 func (s *stubImagesService) List(context.Context) ([]jail.Image, error) {
@@ -32,6 +37,13 @@ func (s *stubImagesService) RemoveAll(_ context.Context, refs []string) ([]jail.
 	s.rmiCalls++
 	s.refs = append([]string(nil), refs...)
 	return append([]jail.Image(nil), s.removed...), s.removeErr
+}
+
+func (s *stubImagesService) Tag(_ context.Context, source, target string) (jail.Image, error) {
+	s.tagCalls++
+	s.tagSource = source
+	s.tagTarget = target
+	return s.tagged, s.tagErr
 }
 
 func resetImages(t *testing.T) {
