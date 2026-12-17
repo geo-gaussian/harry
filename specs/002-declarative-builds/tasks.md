@@ -326,7 +326,7 @@ determines the emulated arm64 runner if viable.
       archive evidence under
       `docs/spikes/hp-081.md` and protected `spike/HP-081` tag, and create the
       follow-up environment implementation ticket (#143)
-- [ ] T056 [P] [US5] Add Phase 2 E2E scenarios for init/discovery/modes/flags,
+- [x] T056 [P] [US5] Add Phase 2 E2E scenarios for init/discovery/modes/flags,
       build/cache/invalidation, directives/modifiers, labels, command matrix,
       deferred warnings/failures, tags/history/rmi and built-image lifecycle in
       `e2e/quickstart_test.go` and new `e2e/build_test.go` (#201)
