@@ -130,7 +130,7 @@ denominator, and partial items do not count as complete.
 | List images (`images`) | Supported | 1 | Unit-tested and E2E-verified. |
 | Remove an image (`rmi`) | Supported | 1 | Unit-tested and E2E-verified; Phase 1 single-image removal only. |
 | Build an image (`build`) | Partial | 2 | Discovery, parsing, metadata composition, copy/ADD, layer hashing, cache/working-clone lifecycle, failure cleanup and `hp build` output are unit-tested with state/ZFS/jail seams; the concrete build-jail adapter and E2E remain pending. |
-| Tag an image (`tag`) | Planned | 2 | Tags resolve to a digest without copying layers. |
+| Tag an image (`tag`) | Supported | 2 | Unit-tested alias creation/move/idempotence, tag/digest source resolution and omitted-tag normalisation; tags share layers without copying. |
 | Show layer history (`history`) | Planned | 2 | Displays the layer chain without exposing `ENV` values. |
 | Shared tag and layer removal | Planned | 2 | `rmi` removes a tag or unreachable shared layers safely. |
 | Jail-to-image operations (`commit`, `diff`, `export`, `import`) | Planned | 3 | Uses the same layer and identity model as builds. |

@@ -380,3 +380,146 @@ func TestHumanAge(t *testing.T) {
 		}
 	}
 }
+
+func TestTagCreatesAliasWithoutCopyingLayers(t *testing.T) {
+	created := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
+	source := jail.Image{
+		Identity: "demo:latest@sha256:" + testDigestA, Repository: "demo", Tag: "latest",
+		Digest: "sha256:" + testDigestA, Kind: jail.ImageBuilt, BaseImage: "base",
+		Layers: []string{"layer-a"}, Dataset: "zroot/azkaban/layers/a", Snapshot: "layer",
+		SizeBytes: 42, CreatedAt: created,
+	}
+	store := &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{source}}}
+	datasets := &fakeRunZFS{}
+	service := NewImages(store, datasets, &stubReconciler{})
+
+	got, err := service.Tag(context.Background(), "demo", "release")
+	if err != nil {
+		t.Fatalf("Tag error: %v", err)
+	}
+	if got.Identity != "release:latest@sha256:"+testDigestA || got.Repository != "release" ||
+		got.Tag != "latest" || got.Digest != source.Digest || got.Kind != source.Kind ||
+		got.BaseImage != source.BaseImage || len(got.Layers) != 1 || got.Layers[0] != "layer-a" ||
+		got.Dataset != source.Dataset || got.Snapshot != source.Snapshot ||
+		got.SizeBytes != source.SizeBytes || !got.CreatedAt.Equal(created) {
+		t.Errorf("tagged record = %+v", got)
+	}
+	if len(store.images.Images) != 2 || store.images.Images[0].Identity != source.Identity {
+		t.Errorf("images = %+v", store.images.Images)
+	}
+	if len(datasets.destroyed) != 0 {
+		t.Errorf("tag called Destroy: %v", datasets.destroyed)
+	}
+	if store.lockCalls != 1 || store.appends != 1 || store.events[0].Action != state.ActionImageTag ||
+		store.events[0].Subject != got.Identity {
+		t.Errorf("lock=%d events=%+v", store.lockCalls, store.events)
+	}
+}
+
+func TestTagMovesAliasAndIsIdempotent(t *testing.T) {
+	source := testImage("demo:v2@sha256:"+testDigestA, "zroot/azkaban/layers/a")
+	old := testImage("demo:v1@sha256:"+testDigestB, "zroot/azkaban/layers/b")
+	store := &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{source, old}}}
+	service := NewImages(store, &fakeRunZFS{}, &stubReconciler{})
+
+	moved, err := service.Tag(context.Background(), "demo:v2", "demo:v1")
+	if err != nil {
+		t.Fatalf("Tag move error: %v", err)
+	}
+	if moved.Identity != "demo:v1@sha256:"+testDigestA || moved.Tag != "v1" ||
+		moved.Digest != source.Digest {
+		t.Errorf("moved record = %+v", moved)
+	}
+	if len(store.images.Images) != 2 {
+		t.Fatalf("images after move = %+v", store.images.Images)
+	}
+	for _, record := range store.images.Images {
+		if record.Tag == "v1" && record.Digest != source.Digest {
+			t.Errorf("old target still present: %+v", record)
+		}
+	}
+	if store.appends != 1 || store.events[0].Action != state.ActionImageMove {
+		t.Errorf("move events = %+v", store.events)
+	}
+
+	idempotentStore := &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{
+		testImage("demo:latest@sha256:"+testDigestA, "zroot/azkaban/layers/a"),
+		testImage("demo:v1@sha256:"+testDigestA, "zroot/azkaban/layers/a"),
+	}}}
+	service = NewImages(idempotentStore, &fakeRunZFS{}, &stubReconciler{})
+	got, err := service.Tag(context.Background(), "demo", "demo:v1")
+	if err != nil {
+		t.Fatalf("idempotent Tag error: %v", err)
+	}
+	if got.Identity != "demo:v1@sha256:"+testDigestA {
+		t.Errorf("idempotent record = %+v", got)
+	}
+	if idempotentStore.imagesSaves != 0 || idempotentStore.appends != 0 {
+		t.Errorf("idempotent tag wrote state: saves=%d appends=%d",
+			idempotentStore.imagesSaves, idempotentStore.appends)
+	}
+}
+
+func TestTagWithoutDigestUsesTagIdentity(t *testing.T) {
+	source := jail.Image{Identity: "demo:latest", Repository: "demo", Tag: "latest"}
+	store := &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{source}}}
+	service := NewImages(store, &fakeRunZFS{}, &stubReconciler{})
+
+	got, err := service.Tag(context.Background(), "demo", "other")
+	if err != nil {
+		t.Fatalf("Tag error: %v", err)
+	}
+	if got.Identity != "other:latest" || got.Digest != "" || got.Repository != "other" {
+		t.Errorf("tagged record = %+v", got)
+	}
+}
+
+func TestTagRejectsInvalidRequests(t *testing.T) {
+	source := testImage("demo:latest@sha256:"+testDigestA, "zroot/azkaban/layers/a")
+	for _, target := range []string{"", "bad tag", "other:latest@sha256:" + testDigestA} {
+		store := &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{source}}}
+		service := NewImages(store, &fakeRunZFS{}, &stubReconciler{})
+		if _, err := service.Tag(context.Background(), "demo", target); !errors.Is(err, image.ErrInvalidIdentity) {
+			t.Errorf("Tag target %q error = %v, want ErrInvalidIdentity", target, err)
+		}
+		if store.lockCalls != 0 || store.imagesSaves != 0 || store.appends != 0 {
+			t.Errorf("invalid target %q changed state", target)
+		}
+	}
+
+	store := &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{source}}}
+	service := NewImages(store, &fakeRunZFS{}, &stubReconciler{})
+	if _, err := service.Tag(context.Background(), "missing", "release"); !errors.Is(err, image.ErrImageNotFound) {
+		t.Errorf("missing source error = %v, want ErrImageNotFound", err)
+	}
+	store = &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{source}}}
+	service = NewImages(store, &fakeRunZFS{}, &stubReconciler{})
+	if _, err := service.Tag(context.Background(), "bad tag", "target"); !errors.Is(err, image.ErrInvalidIdentity) {
+		t.Errorf("invalid source error = %v, want ErrInvalidIdentity", err)
+	}
+	if store.imagesSaves != 0 || store.appends != 0 {
+		t.Error("invalid source changed state")
+	}
+}
+
+func TestTagReportsStateAndEventFailures(t *testing.T) {
+	source := testImage("demo:latest@sha256:"+testDigestA, "zroot/azkaban/layers/a")
+	boom := errors.New("boom")
+	cases := []struct {
+		name  string
+		store *fakeRunStore
+	}{
+		{name: "lock", store: &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{source}}, lockErr: boom}},
+		{name: "load", store: &fakeRunStore{loadImagesErr: boom}},
+		{name: "save", store: &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{source}}, saveImagesErr: boom}},
+		{name: "event", store: &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{source}}, appendErr: boom}},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			service := NewImages(testCase.store, &fakeRunZFS{}, &stubReconciler{})
+			if _, err := service.Tag(context.Background(), "demo", "release"); !errors.Is(err, boom) {
+				t.Fatalf("Tag error = %v, want boom", err)
+			}
+		})
+	}
+}

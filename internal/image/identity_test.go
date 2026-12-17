@@ -160,3 +160,35 @@ func TestReleaseName(t *testing.T) {
 		}
 	}
 }
+
+func TestParseReferenceDefaultsOmittedTags(t *testing.T) {
+	digest := testDigest()
+	cases := []struct {
+		ref      string
+		repo     string
+		tag      string
+		digest   string
+		identity string
+	}{
+		{ref: "demo", repo: "demo", tag: "latest", identity: "demo:latest"},
+		{ref: "team/app", repo: "team/app", tag: "latest", identity: "team/app:latest"},
+		{ref: "demo@" + digest, repo: "demo", tag: "latest", digest: digest,
+			identity: "demo:latest@" + digest},
+		{ref: "demo:v1", repo: "demo", tag: "v1", identity: "demo:v1"},
+	}
+	for _, testCase := range cases {
+		got, err := ParseReference(testCase.ref)
+		if err != nil {
+			t.Fatalf("ParseReference(%q) error: %v", testCase.ref, err)
+		}
+		if got.Repository != testCase.repo || got.Tag != testCase.tag ||
+			got.Digest != testCase.digest || got.Identity != testCase.identity {
+			t.Errorf("ParseReference(%q) = %+v", testCase.ref, got)
+		}
+	}
+	for _, ref := range []string{"", "demo:", "demo:bad tag", "Bad!:latest", "demo@sha256:bad"} {
+		if _, err := ParseReference(ref); !errors.Is(err, ErrInvalidIdentity) {
+			t.Errorf("ParseReference(%q) error = %v, want ErrInvalidIdentity", ref, err)
+		}
+	}
+}

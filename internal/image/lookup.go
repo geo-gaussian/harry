@@ -21,7 +21,7 @@ var (
 // reference without one matches repository and tag; more than one match is
 // ambiguous. The dataset path is never consulted.
 func Lookup(images []jail.Image, ref string) (jail.Image, error) {
-	parsed, err := Parse(ref)
+	parsed, err := ParseReference(ref)
 	if err != nil {
 		return jail.Image{}, err
 	}
