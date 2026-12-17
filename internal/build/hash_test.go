@@ -1,0 +1,186 @@
+package build
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/geo-gaussian/harry-potter/internal/jailfile"
+)
+
+func TestLayerIdentityFixedVectors(t *testing.T) {
+	parent := "sha256:" + strings.Repeat("a", 64)
+	content := "sha256:" + strings.Repeat("b", 64)
+	cases := []struct {
+		name   string
+		input  LayerInput
+		wanted string
+	}{
+		{
+			name: "copy modifiers",
+			input: LayerInput{
+				Parent: parent, Mode: jailfile.ModeDocker,
+				Instruction: jailfile.Instruction{
+					Kind: "COPY", Args: []string{"src", "/app"},
+					Modifiers: jailfile.Modifiers{Chown: "1000:1000", Chmod: "755", Exclude: []string{"*.tmp", "build/"}},
+				},
+				ContentDigest: content,
+			},
+			wanted: "sha256:c30da33099843738fe43e7385bfad73f31211937a410bf4a508afa381c2bacd9",
+		},
+		{
+			name: "env sorted last wins",
+			input: LayerInput{
+				Parent: parent, Mode: jailfile.ModeBSD,
+				Instruction: jailfile.Instruction{Kind: "ENV", Args: []string{"B=two words", "A=1", "A=3"}},
+			},
+			wanted: "sha256:6db62f2d281e48c6d12d338114341380d97898f855bb4c109bfde8ba54ca24d3",
+		},
+		{
+			name: "run shell",
+			input: LayerInput{
+				Parent: parent, Mode: jailfile.ModeDocker,
+				Instruction: jailfile.Instruction{Kind: "RUN", Form: jailfile.CommandShell, Command: "echo hi"},
+			},
+			wanted: "sha256:59b0c366c03ddb00f254df12936fa14ec6391c7f0944568df9979183a5a1e12e",
+		},
+		{
+			name: "skipped volume",
+			input: LayerInput{
+				Parent: parent, Mode: jailfile.ModeBSD,
+				Instruction: jailfile.Instruction{Kind: "VOLUME", Args: []string{"/data"}, Skipped: true, SkipPhase: 3},
+			},
+			wanted: "sha256:9a3a7af6ec7e1ed26095c74004f4a4b1f3c8bb21c40a0c36935f5bf1259ee198",
+		},
+		{
+			name: "cmd exec",
+			input: LayerInput{
+				Parent: parent, Mode: jailfile.ModeDocker,
+				Instruction: jailfile.Instruction{Kind: "CMD", Form: jailfile.CommandExec, Args: []string{"echo", "hi"}},
+			},
+			wanted: "sha256:c1cccea4f2d8a34a2e9ea107ab42ae83bfc8307274466bfb0ba610695002489d",
+		},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			got, err := LayerIdentity(testCase.input)
+			if err != nil {
+				t.Fatalf("LayerIdentity error: %v", err)
+			}
+			if got != testCase.wanted {
+				t.Errorf("LayerIdentity = %q, want %q", got, testCase.wanted)
+			}
+		})
+	}
+}
+
+func TestLayerIdentitySensitivity(t *testing.T) {
+	parent := "sha256:" + strings.Repeat("a", 64)
+	base := LayerInput{
+		Parent: parent, Mode: jailfile.ModeDocker,
+		Instruction: jailfile.Instruction{
+			Kind: "COPY", Args: []string{"src", "/app"},
+			Modifiers: jailfile.Modifiers{Chown: "0:0", Chmod: "644", Exclude: []string{"b", "a"}},
+		},
+		ContentDigest: "sha256:" + strings.Repeat("c", 64),
+	}
+	original, err := LayerIdentity(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	same := base
+	same.Instruction.Modifiers.Exclude = []string{"a", "b"}
+	if got, err := LayerIdentity(same); err != nil || got != original {
+		t.Errorf("excluded-order identity = %q, %v; want %q", got, err, original)
+	}
+	// Canonical ENV/LABEL order and duplicate keys produce the same identity.
+	envA := LayerInput{Parent: parent, Mode: jailfile.ModeDocker,
+		Instruction: jailfile.Instruction{Kind: "ENV", Args: []string{"A=1", "B=2"}}}
+	envB := LayerInput{Parent: parent, Mode: jailfile.ModeDocker,
+		Instruction: jailfile.Instruction{Kind: "ENV", Args: []string{"B=2", "A=1"}}}
+	first, _ := LayerIdentity(envA)
+	second, _ := LayerIdentity(envB)
+	if first != second {
+		t.Errorf("ENV order changed identity: %q vs %q", first, second)
+	}
+	// Non-COPY/ADD content digests are ignored.
+	run := LayerInput{Parent: parent, Mode: jailfile.ModeDocker,
+		Instruction: jailfile.Instruction{Kind: "RUN", Form: jailfile.CommandShell, Command: "echo"}}
+	runBase, _ := LayerIdentity(run)
+	run.ContentDigest = "sha256:" + strings.Repeat("d", 64)
+	if got, _ := LayerIdentity(run); got != runBase {
+		t.Errorf("non-COPY content digest changed identity")
+	}
+	// Empty and length-prefix boundary inputs differ.
+	prefixA := LayerInput{Parent: parent, Mode: jailfile.ModeDocker,
+		Instruction: jailfile.Instruction{Kind: "RUN", Args: []string{"a"}, Form: jailfile.CommandExec}}
+	prefixB := prefixA
+	prefixB.Instruction.Args = []string{"a", ""}
+	first, _ = LayerIdentity(prefixA)
+	second, _ = LayerIdentity(prefixB)
+	if first == second {
+		t.Error("argument list boundary did not change identity")
+	}
+
+	mutations := []struct {
+		name   string
+		mutate func(*LayerInput)
+	}{
+		{name: "parent", mutate: func(input *LayerInput) { input.Parent = "sha256:" + strings.Repeat("f", 64) }},
+		{name: "mode", mutate: func(input *LayerInput) { input.Mode = jailfile.ModeBSD }},
+		{name: "kind", mutate: func(input *LayerInput) { input.Instruction.Kind = "ADD" }},
+		{name: "form", mutate: func(input *LayerInput) { input.Instruction.Form = jailfile.CommandShell }},
+		{name: "args", mutate: func(input *LayerInput) { input.Instruction.Args = []string{"src", "/other"} }},
+		{name: "command", mutate: func(input *LayerInput) { input.Instruction.Command = "echo" }},
+		{name: "chown", mutate: func(input *LayerInput) { input.Instruction.Modifiers.Chown = "1:1" }},
+		{name: "chmod", mutate: func(input *LayerInput) { input.Instruction.Modifiers.Chmod = "600" }},
+		{name: "exclude", mutate: func(input *LayerInput) { input.Instruction.Modifiers.Exclude = []string{"a"} }},
+		{name: "skip", mutate: func(input *LayerInput) { input.Instruction.Skipped = true; input.Instruction.SkipPhase = 3 }},
+		{name: "content", mutate: func(input *LayerInput) { input.ContentDigest = "sha256:" + strings.Repeat("e", 64) }},
+	}
+	for _, mutation := range mutations {
+		t.Run(mutation.name, func(t *testing.T) {
+			changed := base
+			changed.Instruction.Args = append([]string(nil), base.Instruction.Args...)
+			changed.Instruction.Modifiers.Exclude = append([]string(nil), base.Instruction.Modifiers.Exclude...)
+			mutation.mutate(&changed)
+			got, err := LayerIdentity(changed)
+			if err != nil {
+				t.Fatalf("LayerIdentity error: %v", err)
+			}
+			if got == original {
+				t.Errorf("%s change did not change identity", mutation.name)
+			}
+		})
+	}
+}
+
+func TestLayerIdentityErrors(t *testing.T) {
+	parent := "sha256:" + strings.Repeat("a", 64)
+	cases := []struct {
+		name  string
+		input LayerInput
+		want  string
+	}{
+		{name: "empty parent", input: LayerInput{Mode: jailfile.ModeDocker, Instruction: jailfile.Instruction{Kind: "RUN"}}, want: "parent"},
+		{name: "bad mode", input: LayerInput{Parent: parent, Mode: "bad", Instruction: jailfile.Instruction{Kind: "RUN"}}, want: "mode"},
+		{name: "empty kind", input: LayerInput{Parent: parent, Mode: jailfile.ModeDocker}, want: "kind"},
+		{name: "copy content", input: LayerInput{Parent: parent, Mode: jailfile.ModeDocker, Instruction: jailfile.Instruction{Kind: "COPY"}}, want: "content digest"},
+		{name: "add content", input: LayerInput{Parent: parent, Mode: jailfile.ModeDocker, Instruction: jailfile.Instruction{Kind: "ADD"}}, want: "content digest"},
+		{name: "skipped phase", input: LayerInput{Parent: parent, Mode: jailfile.ModeDocker,
+			Instruction: jailfile.Instruction{Kind: "VOLUME", Skipped: true}}, want: "phase"},
+		{name: "empty env", input: LayerInput{Parent: parent, Mode: jailfile.ModeDocker,
+			Instruction: jailfile.Instruction{Kind: "ENV"}}, want: "assignment"},
+		{name: "bad env", input: LayerInput{Parent: parent, Mode: jailfile.ModeDocker,
+			Instruction: jailfile.Instruction{Kind: "ENV", Args: []string{"missing"}}}, want: "KEY=value"},
+		{name: "empty env key", input: LayerInput{Parent: parent, Mode: jailfile.ModeDocker,
+			Instruction: jailfile.Instruction{Kind: "ENV", Args: []string{"=x"}}}, want: "KEY=value"},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			if _, err := LayerIdentity(testCase.input); err == nil ||
+				!strings.Contains(err.Error(), testCase.want) {
+				t.Fatalf("LayerIdentity error = %v, want %q", err, testCase.want)
+			}
+		})
+	}
+}

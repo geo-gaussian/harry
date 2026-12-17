@@ -174,7 +174,7 @@ changes, clean failures, and run built images with full metadata/composition.
 change a copied/modifier/selected file for positional rebuild, run it through
 the Phase 1 lifecycle and inject failures with zero residue.
 
-- [ ] T024 [P] [US2] Add canonical hash/digest vector tests for parent/profile/
+- [x] T024 [P] [US2] Add canonical hash/digest vector tests for parent/profile/
       instruction/forms/modifiers/skip/content/archive inputs and exclusions in
       `internal/build/hash_test.go` (#47)
 - [ ] T025 [P] [US2] Add cache/invalidation/`--no-cache` collision and failure
@@ -187,7 +187,7 @@ the Phase 1 lifecycle and inject failures with zero residue.
 - [ ] T027 [P] [US2] Add ZFS layer publication/working-clone/fixture replay and
       cleanup failure tests in `internal/build/layers_test.go` and
       `internal/zfs/layers_test.go` (#46, #101)
-- [ ] T028 [US2] Implement canonical layer hash/digest and image digest
+- [x] T028 [US2] Implement canonical layer hash/digest and image digest
       derivation in `internal/build/hash.go` and `internal/build/digest.go`,
       following `contracts/build.md` R-23 and `data-model.md`
       `Layer.identity`, `Layer.parent`, `Layer.mode` (#47)

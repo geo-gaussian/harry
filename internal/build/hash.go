@@ -4,7 +4,11 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
+	"fmt"
 	"sort"
+	"strings"
+
+	"github.com/geo-gaussian/harry-potter/internal/jailfile"
 )
 
 // ContentDigest returns the deterministic canonical digest of selected context
@@ -49,4 +53,103 @@ func writeUint64(writer digestWriter, value uint64) {
 	var buffer [8]byte
 	binary.BigEndian.PutUint64(buffer[:], value)
 	_, _ = writer.Write(buffer[:])
+}
+
+// LayerInput is the canonical input for one build layer identity.
+type LayerInput struct {
+	Parent        string
+	Mode          jailfile.Mode
+	Instruction   jailfile.Instruction
+	ContentDigest string
+}
+
+// LayerIdentity returns the deterministic harry-potter-layer-v1 identity.
+func LayerIdentity(input LayerInput) (string, error) {
+	kind := strings.ToUpper(input.Instruction.Kind)
+	if input.Parent == "" {
+		return "", fmt.Errorf("layer parent identity is empty")
+	}
+	if input.Mode != jailfile.ModeDocker && input.Mode != jailfile.ModeBSD {
+		return "", fmt.Errorf("unknown layer mode %q", input.Mode)
+	}
+	if kind == "" {
+		return "", fmt.Errorf("layer instruction kind is empty")
+	}
+	content := ""
+	if kind == "COPY" || kind == "ADD" {
+		if input.ContentDigest == "" {
+			return "", fmt.Errorf("%s layer requires a canonical content digest", kind)
+		}
+		content = input.ContentDigest
+	}
+	if input.Instruction.Skipped && input.Instruction.SkipPhase <= 0 {
+		return "", fmt.Errorf("skipped layer must name its phase")
+	}
+	digest := sha256.New()
+	writeField(digest, []byte("harry-potter-layer-v1"))
+	writeField(digest, []byte(input.Parent))
+	writeField(digest, []byte(input.Mode))
+	writeField(digest, []byte(kind))
+	writeField(digest, []byte(input.Instruction.Form))
+	if kind == "ENV" || kind == "LABEL" {
+		entries, err := canonicalAssignments(input.Instruction.Args)
+		if err != nil {
+			return "", fmt.Errorf("%s layer: %w", kind, err)
+		}
+		writeCount(digest, len(entries))
+		for _, entry := range entries {
+			writeField(digest, []byte(entry.key))
+			writeField(digest, []byte(entry.value))
+		}
+	} else {
+		writeCount(digest, len(input.Instruction.Args))
+		for _, argument := range input.Instruction.Args {
+			writeField(digest, []byte(argument))
+		}
+	}
+	writeField(digest, []byte(input.Instruction.Command))
+	writeField(digest, []byte(input.Instruction.Modifiers.Chown))
+	writeField(digest, []byte(input.Instruction.Modifiers.Chmod))
+	excludes := append([]string(nil), input.Instruction.Modifiers.Exclude...)
+	sort.Strings(excludes)
+	writeCount(digest, len(excludes))
+	for _, pattern := range excludes {
+		writeField(digest, []byte(pattern))
+	}
+	skipped := "false"
+	if input.Instruction.Skipped {
+		skipped = "skipped:" + fmt.Sprintf("%d", input.Instruction.SkipPhase)
+	}
+	writeField(digest, []byte(skipped))
+	writeField(digest, []byte(content))
+	return "sha256:" + hex.EncodeToString(digest.Sum(nil)), nil
+}
+
+type canonicalAssignment struct {
+	key   string
+	value string
+}
+
+func canonicalAssignments(args []string) ([]canonicalAssignment, error) {
+	if len(args) == 0 {
+		return nil, fmt.Errorf("requires at least one key/value assignment")
+	}
+	latest := make(map[string]string, len(args))
+	for _, arg := range args {
+		key, value, found := strings.Cut(arg, "=")
+		if !found || key == "" {
+			return nil, fmt.Errorf("requires KEY=value assignments")
+		}
+		latest[key] = value
+	}
+	keys := make([]string, 0, len(latest))
+	for key := range latest {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	entries := make([]canonicalAssignment, 0, len(keys))
+	for _, key := range keys {
+		entries = append(entries, canonicalAssignment{key: key, value: latest[key]})
+	}
+	return entries, nil
 }
