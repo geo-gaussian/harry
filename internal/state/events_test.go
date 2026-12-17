@@ -230,3 +230,21 @@ func TestAppendEventReportsAnEncodingError(t *testing.T) {
 		t.Fatal("AppendEvent returned no error for a detail that cannot be marshalled")
 	}
 }
+
+func TestSafeDetailFiltersSensitiveKeys(t *testing.T) {
+	if got := SafeDetail(nil); got != nil {
+		t.Errorf("SafeDetail(nil) = %v", got)
+	}
+	if got := SafeDetail(map[string]any{"ENV": "secret", "token": "x"}); got != nil {
+		t.Errorf("SafeDetail(all sensitive) = %v", got)
+	}
+	got := SafeDetail(map[string]any{
+		"from_version": 1, "to_version": 2, "image": "demo:latest", "Value": "secret",
+	})
+	if len(got) != 3 || got["from_version"] != 1 || got["image"] != "demo:latest" {
+		t.Errorf("SafeDetail = %v", got)
+	}
+	if _, ok := got["Value"]; ok {
+		t.Error("SafeDetail kept a sensitive key")
+	}
+}

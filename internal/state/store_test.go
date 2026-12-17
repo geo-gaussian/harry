@@ -479,3 +479,66 @@ func TestWriteRejectsACancelledContext(t *testing.T) {
 		t.Fatalf("write error = %v, want context.Canceled", err)
 	}
 }
+
+func TestBuildsStoreRoundtripAndFailures(t *testing.T) {
+	dir := t.TempDir()
+	store := New(dir)
+	ctx := context.Background()
+	missing, err := store.LoadBuilds(ctx)
+	if err != nil || missing.SchemaVersion != BuildsSchemaVersion || len(missing.Builds) != 0 {
+		t.Fatalf("missing builds = %+v, %v", missing, err)
+	}
+	record := validBuildRecord()
+	if err := store.SaveBuilds(ctx, BuildsFile{SchemaVersion: 1, Builds: []jail.BuildRecord{record}}); err != nil {
+		t.Fatalf("SaveBuilds: %v", err)
+	}
+	info, err := os.Stat(filepath.Join(dir, BuildsName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+		t.Errorf("builds mode = %o", info.Mode().Perm())
+	}
+	loaded, err := store.LoadBuilds(ctx)
+	if err != nil || len(loaded.Builds) != 1 || loaded.Builds[0].ID != record.ID {
+		t.Fatalf("loaded builds = %+v, %v", loaded, err)
+	}
+	if err := store.SaveBuilds(ctx, BuildsFile{Builds: []jail.BuildRecord{{ID: "bad"}}}); !errors.Is(err, ErrStateCorrupt) {
+		t.Fatalf("SaveBuilds invalid error = %v", err)
+	}
+	cancelCtx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := store.LoadBuilds(cancelCtx); !errors.Is(err, context.Canceled) {
+		t.Errorf("LoadBuilds cancelled error = %v", err)
+	}
+	if err := store.SaveBuilds(cancelCtx, BuildsFile{}); !errors.Is(err, context.Canceled) {
+		t.Errorf("SaveBuilds cancelled error = %v", err)
+	}
+	for _, testCase := range []struct {
+		name    string
+		content string
+		want    error
+	}{
+		{name: "corrupt", content: "{", want: ErrStateCorrupt},
+		{name: "newer", content: `{"schema_version":2}`, want: ErrSchemaTooNew},
+		{name: "missing schema", content: `{"builds":[]}`, want: ErrStateCorrupt},
+		{name: "invalid record", content: `{"schema_version":1,"builds":[{"id":"bad"}]}`, want: ErrStateCorrupt},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, BuildsName), []byte(testCase.content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := New(dir).LoadBuilds(context.Background()); !errors.Is(err, testCase.want) {
+				t.Fatalf("LoadBuilds error = %v, want %v", err, testCase.want)
+			}
+		})
+	}
+	dir = t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, BuildsName), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := New(dir).LoadBuilds(context.Background()); err == nil {
+		t.Fatal("LoadBuilds returned no error for a directory")
+	}
+}
