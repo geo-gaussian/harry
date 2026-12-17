@@ -232,7 +232,7 @@ func TestRootPreRunAllowsReadOnlyCommandsWithoutRoot(t *testing.T) {
 	resetRootState(t)
 	isRoot = func() bool { return false }
 
-	for _, name := range []string{"ps", "images", "version", "ls"} {
+	for _, name := range []string{"ps", "images", "version", "ls", "history"} {
 		if err := rootPreRun(&cobra.Command{Use: name}, nil); err != nil {
 			t.Errorf("%s: rootPreRun error = %v, want nil", name, err)
 		}

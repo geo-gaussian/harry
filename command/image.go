@@ -3,6 +3,7 @@ package command
 import (
 	"fmt"
 
+	"github.com/geo-gaussian/harry-potter/internal/lifecycle"
 	"github.com/spf13/cobra"
 )
 
@@ -25,7 +26,7 @@ var imageHistoryCommand = &cobra.Command{
 	Use:   "history [OPTIONS] IMAGE",
 	Short: "Show the history of an image",
 	Args:  cobra.ExactArgs(1),
-	RunE:  notImplemented,
+	RunE:  runHistory,
 }
 
 var imageImportCommand = &cobra.Command{
@@ -96,6 +97,33 @@ var imageTagCommand = &cobra.Command{
 	Short: "Create a tag TARGET_IMAGE that refers to SOURCE_IMAGE",
 	Args:  cobra.ExactArgs(2),
 	RunE:  runTag,
+}
+
+func runHistory(invoked *cobra.Command, args []string) error {
+	if err := rejectHistoryFlags(invoked); err != nil {
+		return err
+	}
+	if len(args) != 1 {
+		return fmt.Errorf("history requires one image reference")
+	}
+	service, err := imagesFactory()
+	if err != nil {
+		return err
+	}
+	entries, err := service.History(invoked.Context(), args[0])
+	if err != nil {
+		return err
+	}
+	return lifecycle.RenderHistory(invoked.OutOrStdout(), entries)
+}
+
+func rejectHistoryFlags(invoked *cobra.Command) error {
+	for _, name := range []string{"format", "human", "no-trunc", "quiet"} {
+		if invoked.Flags().Changed(name) {
+			return fmt.Errorf("%s: --%s is not supported in Phase 2", invoked.Name(), name)
+		}
+	}
+	return nil
 }
 
 func runTag(invoked *cobra.Command, args []string) error {

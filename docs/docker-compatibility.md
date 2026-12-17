@@ -131,7 +131,7 @@ denominator, and partial items do not count as complete.
 | Remove an image (`rmi`) | Supported | 1 | Unit-tested and E2E-verified; Phase 1 single-image removal only. |
 | Build an image (`build`) | Partial | 2 | Discovery, parsing, metadata composition, copy/ADD, layer hashing, cache/working-clone lifecycle, failure cleanup and `hp build` output are unit-tested with state/ZFS/jail seams; the concrete build-jail adapter and E2E remain pending. |
 | Tag an image (`tag`) | Supported | 2 | Unit-tested alias creation/move/idempotence, tag/digest source resolution and omitted-tag normalisation; tags share layers without copying. |
-| Show layer history (`history`) | Planned | 2 | Displays the layer chain without exposing `ENV` values. |
+| Show layer history (`history`) | Supported | 2 | Unit-tested ordered base-to-top chain with safe instruction summaries, redacted `ENV` values, read-only operation and omitted-tag normalisation. |
 | Shared tag and layer removal | Planned | 2 | `rmi` removes a tag or unreachable shared layers safely. |
 | Jail-to-image operations (`commit`, `diff`, `export`, `import`) | Planned | 3 | Uses the same layer and identity model as builds. |
 | Registry operations (`pull`, `push`, `login`, `logout`, `search`) | Planned | 5 | Registry distribution through the Phase 5 model. |
@@ -145,7 +145,7 @@ denominator, and partial items do not count as complete.
 | `RUN` | Partial | 2 | Shell and JSON exec command construction, env/workdir/user handoff, bounded output redaction and jail removal/cleanup are unit-tested through the `BuildJail` seam; the concrete ephemeral build-jail adapter, network/resolver support and E2E remain with HP-103/HP-104. |
 | `COPY` | Partial | 2 | Safe context resolution, copy digests, modifier application and profile semantics are wired into build steps and unit-tested with partial-write/working-clone cleanup; E2E remains pending. |
 | `ADD` | Partial | 2 | Local plain-file copy and bounded content-detected tar/gzip/bzip2 extraction are wired into build steps and unit-tested with xz/zstd Phase 6 rejection; remote/Git, `--unpack` and E2E remain pending. |
-| `ENV` | Partial | 2 | Parser, cumulative metadata composition, safe launch rendering, redacted layer/event summaries and build-step wiring are unit-tested; history output and E2E remain pending. |
+| `ENV` | Partial | 2 | Parser, cumulative metadata composition, safe launch rendering, redacted layer/event summaries, build-step wiring and history redaction are unit-tested; E2E remains pending. |
 | `EXPOSE` | Partial | 2 | Parser, cumulative metadata composition and build config registration are unit-tested; it remains informational and never publishes ports. Listing/inspection integration remains pending. |
 | `WORKDIR` | Partial | 2 | Parser resolution, metadata composition, build-step directory creation and runtime start helper are wired and unit-tested; E2E remains pending. |
 | `USER` | Partial | 2 | Parser, image database resolution, build-step validation, cache-hit final config resolution, metadata composition and numeric identity launch rendering are wired and unit-tested; E2E remains pending. |
