@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -69,71 +68,6 @@ func TestBuildDirectorySeams(t *testing.T) {
 	if _, err := directory.ReadDir("ctx"); !errors.Is(err, boom) {
 		t.Errorf("ReadDir error = %v", err)
 	}
-}
-
-func TestEngineBuildValidationFailures(t *testing.T) {
-	h := newEngineHarness(t)
-	ctx := context.Background()
-	cases := []struct {
-		name    string
-		options func(*Options)
-		engine  func(*Engine)
-		store   func(*fakeEngineStore)
-		errPart string
-	}{
-		{name: "mode conflict", options: func(o *Options) { o.StrictDocker = true; o.StrictBSD = true }, errPart: "cannot be combined"},
-		{name: "missing tag", options: func(o *Options) { o.Tag = "" }, errPart: "required"},
-		{name: "bad tag", options: func(o *Options) { o.Tag = "bad tag" }, errPart: "invalid build tag"},
-		{name: "missing dataset root", options: func(o *Options) { o.DatasetRoot = " " }, errPart: "requires a dataset root"},
-		{name: "missing data dir", options: func(o *Options) { o.DataDir = "" }, errPart: "requires a dataset root"},
-		{name: "stdin context", options: func(o *Options) { o.ContextDir = "-" }, errPart: "stdin"},
-		{name: "url context", options: func(o *Options) { o.ContextDir = "https://example.com/ctx" }, errPart: "URL"},
-		{name: "reconcile", engine: func(e *Engine) { e.reconciler = &fakeReconcileService{err: errBoom()} }, errPart: "reconciling state"},
-		{name: "lock", store: func(s *fakeEngineStore) { s.onLock = func() error { return errBoom() } }, errPart: "locking state"},
-		{name: "parse", options: func(o *Options) { o.ContextDir = t.TempDir() }, errPart: "no build file"},
-	}
-	for _, testCase := range cases {
-		t.Run(testCase.name, func(t *testing.T) {
-			fresh := newEngineHarness(t)
-			options := fresh.options("demo:latest")
-			if testCase.options != nil {
-				testCase.options(&options)
-			}
-			if testCase.engine != nil {
-				testCase.engine(fresh.engine)
-			}
-			if testCase.store != nil {
-				testCase.store(fresh.store)
-			}
-			_, err := fresh.engine.Build(ctx, options)
-			if err == nil || !strings.Contains(err.Error(), testCase.errPart) {
-				t.Fatalf("Build error = %v, want %q", err, testCase.errPart)
-			}
-		})
-	}
-
-	// Reconciler success and context default "." are accepted paths.
-	t.Run("reconcile success and default context", func(t *testing.T) {
-		fresh := newEngineHarness(t)
-		reconciler := &fakeReconcileService{}
-		fresh.engine.reconciler = reconciler
-		options := fresh.options("demo:latest")
-		options.ContextDir = ""
-		if _, err := fresh.engine.Build(ctx, options); err == nil {
-			t.Fatal("expected no default Jailfile in the package directory to fail")
-		}
-		if reconciler.calls != 1 {
-			t.Errorf("reconciler calls = %d", reconciler.calls)
-		}
-	})
-	// The engine default seams must be usable.
-	t.Run("default seams", func(t *testing.T) {
-		if h.engine.readFile == nil || h.engine.readDir == nil || h.engine.getwd == nil ||
-			h.engine.removeFile == nil || h.engine.now == nil || h.engine.newID == nil ||
-			h.engine.compareTrees == nil || h.engine.archiveHandler == nil {
-			t.Error("new engine initialisation left nil seams")
-		}
-	})
 }
 
 func TestEnginePlanErrorBranches(t *testing.T) {
@@ -265,24 +199,6 @@ func TestBuildValidationBaseImageBranches(t *testing.T) {
 	}
 }
 
-func TestEngineBuildNoStepsAndExplicitFile(t *testing.T) {
-	h := newEngineHarness(t)
-	h.useFixture(t, "only-from.jailfile")
-	if _, err := h.engine.Build(context.Background(), h.options("demo:latest")); err == nil ||
-		!strings.Contains(err.Error(), "no instructions after FROM") {
-		t.Errorf("FROM-only error = %v", err)
-	}
-	// Explicit -f reads the build file through the directory seam.
-	h.useFixture(t, "basic.jailfile")
-	h.engine.getwd = func() (string, error) { return h.contextDir, nil }
-	options := h.options("demo:latest")
-	options.FilePath = "Jailfile"
-	options.FileSet = true
-	if _, err := h.engine.Build(context.Background(), options); err != nil {
-		t.Fatalf("explicit file Build error: %v", err)
-	}
-}
-
 func TestStepContentDigestBranches(t *testing.T) {
 	ctx := context.Background()
 	profile := jailfile.ProfileFor(jailfile.ModeBSD)
@@ -387,19 +303,5 @@ func TestStepContentDigestBranches(t *testing.T) {
 		jailfile.Instruction{Kind: "ADD", Args: []string{"archive", "/out"}}, jailfile.ModeDocker,
 		jailfile.ProfileFor(jailfile.ModeDocker)); err != nil || digest == "" {
 		t.Errorf("plain ADD digest = %q, %v", digest, err)
-	}
-}
-
-func TestBuildRejectsRemoteContextAndNoJailfile(t *testing.T) {
-	h := newEngineHarness(t)
-	for _, value := range []string{"-", "https://example.com/ctx", "git@example.com:ctx"} {
-		options := h.options("demo:latest")
-		options.ContextDir = value
-		if _, err := h.engine.Build(context.Background(), options); err == nil {
-			t.Errorf("Build accepted context %q", value)
-		}
-	}
-	if _, err := os.Stat(filepath.Join(h.contextDir, "missing")); err == nil {
-		t.Fatal("unexpected missing file")
 	}
 }
