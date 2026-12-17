@@ -220,7 +220,7 @@ the Phase 1 lifecycle and inject failures with zero residue.
       selected-path/mode/warnings/built identity rendering in
       `command/image.go`, `command/shorthands.go` and `command/build_test.go`
       (#46, #197)
-- [ ] T035 [US2] Apply built-image runtime metadata and full command matrix to
+- [x] T035 [US2] Apply built-image runtime metadata and full command matrix to
       `jail.Params`, jail config/start helper and `hp run` in
       `internal/jail/config.go`, `internal/jail/manager.go`,
       `internal/lifecycle/run.go` and `command/run.go` (#198, #48)
@@ -252,25 +252,25 @@ built-image lifecycle integration.
 built image, share layers across images, and verify refusal/shared behaviour and
 zero residue.
 
-- [ ] T040 [P] [US3] Add tag/history/rmi/lookup/shared-layer/dependent-image
+- [x] T040 [P] [US3] Add tag/history/rmi/lookup/shared-layer/dependent-image
       tests in `internal/lifecycle/images_test.go`, `internal/image/lookup_test.go`
       and `command/images_test.go` (#48)
-- [ ] T041 [P] [US3] Add built-image `run`/omitted-tag/alias lifecycle and
+- [x] T041 [P] [US3] Add built-image `run`/omitted-tag/alias lifecycle and
       `ps`/`exec`/`stop`/`rm` integration tests in
       `internal/lifecycle/run_test.go` and `command/run_test.go` (#48)
-- [ ] T042 [US3] Implement built-reference tag normalisation and digest/tag
+- [x] T042 [US3] Implement built-reference tag normalisation and digest/tag
       lookup in `internal/image/identity.go` and `internal/image/lookup.go` (#48)
-- [ ] T043 [US3] Implement `hp tag` alias creation/move/idempotence and state
+- [x] T043 [US3] Implement `hp tag` alias creation/move/idempotence and state
       lock/root checks in `internal/lifecycle/images.go` and
       `command/image.go`/`command/shorthands.go` (#48, #199)
-- [ ] T044 [US3] Implement read-only redacted `hp history` ordered chain table
+- [x] T044 [US3] Implement read-only redacted `hp history` ordered chain table
       in `internal/lifecycle/history.go` and `command/image.go` (#48)
-- [ ] T045 [US3] Implement shared tag/layer reference checks, reverse-order
+- [x] T045 [US3] Implement shared tag/layer reference checks, reverse-order
       unreachable-layer removal and `rmi` refusal/error output in
       `internal/lifecycle/images.go` and `internal/build/layers.go` (#48, #199)
-- [ ] T046 [US3] Extend `hp images` listing and built-image display rows in
+- [x] T046 [US3] Extend `hp images` listing and built-image display rows in
       `internal/lifecycle/images.go` and `command/images.go` (#48)
-- [ ] T047 [US3] Verify built-image lifecycle/tag/history/removal tests in
+- [x] T047 [US3] Verify built-image lifecycle/tag/history/removal tests in
       `internal/lifecycle/images_test.go`, `internal/image/lookup_test.go` and
       `command/images_test.go` meet 100% package coverage and update
       compatibility evidence rows (#48, #202)
