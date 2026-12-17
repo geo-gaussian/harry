@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/geo-gaussian/harry-potter/internal/jail"
+	"github.com/geo-gaussian/harry-potter/internal/lifecycle"
 	"github.com/spf13/cobra"
 )
 
@@ -137,5 +138,81 @@ func TestRunTagRejectsArgumentsAndReportsErrors(t *testing.T) {
 	}
 	if err := runTag(&cobra.Command{}, []string{"source", "target"}); !errors.Is(err, boom) {
 		t.Fatalf("service error = %v, want boom", err)
+	}
+}
+
+func TestHistoryCommandsUseRunHistory(t *testing.T) {
+	if imageHistoryCommand.RunE == nil || historyCommand.RunE == nil {
+		t.Fatal("history command has no RunE handler")
+	}
+	resetImages(t)
+	service := &stubImagesService{history: []lifecycle.HistoryEntry{
+		{Layer: "sha256:base", Instruction: "FROM freebsd:14.5-RELEASE"},
+		{Layer: "sha256:layer", Instruction: "COPY app /app"},
+	}}
+	imagesFactory = func() (imagesService, error) { return service, nil }
+	command := &cobra.Command{Use: "history"}
+	stdout := &bytes.Buffer{}
+	command.SetOut(stdout)
+
+	if err := runHistory(command, []string{"demo"}); err != nil {
+		t.Fatalf("runHistory error: %v", err)
+	}
+	for _, want := range []string{"LAYER", "INSTRUCTION", "sha256:base", "COPY app /app"} {
+		if !strings.Contains(stdout.String(), want) {
+			t.Errorf("stdout missing %q:\n%s", want, stdout.String())
+		}
+	}
+	if service.historyCalls != 1 || service.historyRef != "demo" {
+		t.Errorf("history calls=%d ref=%q", service.historyCalls, service.historyRef)
+	}
+}
+
+func TestRunHistoryRejectsFlagsArgumentsAndReportsErrors(t *testing.T) {
+	for _, name := range []string{"format", "human", "no-trunc", "quiet"} {
+		t.Run(name, func(t *testing.T) {
+			command := &cobra.Command{Use: "history"}
+			switch name {
+			case "format":
+				command.Flags().String(name, "", "")
+				_ = command.Flags().Set(name, "json")
+			case "human":
+				command.Flags().Bool(name, true, "")
+				_ = command.Flags().Set(name, "false")
+			case "no-trunc":
+				command.Flags().Bool(name, false, "")
+				_ = command.Flags().Set(name, "true")
+			case "quiet":
+				command.Flags().BoolP(name, "q", false, "")
+				_ = command.Flags().Set(name, "true")
+			}
+			if err := runHistory(command, []string{"demo"}); err == nil ||
+				!strings.Contains(err.Error(), "--"+name) {
+				t.Fatalf("runHistory --%s error = %v", name, err)
+			}
+		})
+	}
+	resetImages(t)
+	boom := errors.New("boom")
+	if err := runHistory(&cobra.Command{Use: "history"}, nil); err == nil {
+		t.Fatal("runHistory accepted no arguments")
+	}
+	imagesFactory = func() (imagesService, error) { return nil, boom }
+	if err := runHistory(&cobra.Command{Use: "history"}, []string{"demo"}); !errors.Is(err, boom) {
+		t.Fatalf("factory error = %v, want boom", err)
+	}
+	imagesFactory = func() (imagesService, error) {
+		return &stubImagesService{historyErr: boom}, nil
+	}
+	if err := runHistory(&cobra.Command{Use: "history"}, []string{"demo"}); !errors.Is(err, boom) {
+		t.Fatalf("service error = %v, want boom", err)
+	}
+	imagesFactory = func() (imagesService, error) {
+		return &stubImagesService{history: []lifecycle.HistoryEntry{{Layer: "sha256:base"}}}, nil
+	}
+	command := &cobra.Command{Use: "history"}
+	command.SetOut(failingWriter{})
+	if err := runHistory(command, []string{"demo"}); err == nil {
+		t.Fatal("runHistory returned no error for a failing writer")
 	}
 }

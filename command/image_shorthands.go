@@ -15,7 +15,7 @@ var historyCommand = &cobra.Command{
 	Use:   "history [OPTIONS] IMAGE",
 	Short: imageHistoryCommand.Short,
 	Args:  cobra.ExactArgs(1),
-	RunE:  notImplemented,
+	RunE:  runHistory,
 }
 
 var imagesCommand = &cobra.Command{

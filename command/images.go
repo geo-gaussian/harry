@@ -21,6 +21,7 @@ type imagesService interface {
 	List(ctx context.Context) ([]jail.Image, error)
 	RemoveAll(ctx context.Context, refs []string) ([]jail.Image, error)
 	Tag(ctx context.Context, source, target string) (jail.Image, error)
+	History(ctx context.Context, ref string) ([]lifecycle.HistoryEntry, error)
 }
 
 // imagesFactory is a seam so command tests never touch the host.

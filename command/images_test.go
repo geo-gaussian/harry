@@ -8,24 +8,29 @@ import (
 	"testing"
 
 	"github.com/geo-gaussian/harry-potter/internal/jail"
+	"github.com/geo-gaussian/harry-potter/internal/lifecycle"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
 )
 
 type stubImagesService struct {
-	records   []jail.Image
-	listErr   error
-	removed   []jail.Image
-	removeErr error
-	refs      []string
-	listCalls int
-	rmiCalls  int
-	tagCalls  int
-	tagSource string
-	tagTarget string
-	tagged    jail.Image
-	tagErr    error
+	records      []jail.Image
+	listErr      error
+	removed      []jail.Image
+	removeErr    error
+	refs         []string
+	listCalls    int
+	rmiCalls     int
+	tagCalls     int
+	tagSource    string
+	tagTarget    string
+	tagged       jail.Image
+	tagErr       error
+	history      []lifecycle.HistoryEntry
+	historyRef   string
+	historyErr   error
+	historyCalls int
 }
 
 func (s *stubImagesService) List(context.Context) ([]jail.Image, error) {
@@ -44,6 +49,12 @@ func (s *stubImagesService) Tag(_ context.Context, source, target string) (jail.
 	s.tagSource = source
 	s.tagTarget = target
 	return s.tagged, s.tagErr
+}
+
+func (s *stubImagesService) History(_ context.Context, ref string) ([]lifecycle.HistoryEntry, error) {
+	s.historyCalls++
+	s.historyRef = ref
+	return append([]lifecycle.HistoryEntry(nil), s.history...), s.historyErr
 }
 
 func resetImages(t *testing.T) {
