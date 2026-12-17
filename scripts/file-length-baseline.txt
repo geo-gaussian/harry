@@ -1,4 +1,3 @@
 # Existing files above the limits. Remove an entry when the file is split below its limit.
 # Format: path<TAB>maximum allowed lines
-internal/lifecycle/run.go	780
 internal/lifecycle/run_test.go	1671
