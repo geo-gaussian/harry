@@ -7,11 +7,11 @@ relevant changes.
 ## 🧭 Working Approach
 
 - Inspect existing code and preserve unrelated work. Keep changes focused.
-- Keep each pull request to one ticket's work and state its size. Pull requests
-  are limited to 20 changed files and 800 added lines, excluding fixture files
-  under `testdata/` directories; run `make check-pr-size` and split larger work
-  into smaller tickets or stacked pull requests before opening one. Keep
-  fixture captures separate.
+- Keep each pull request to one ticket's work. Pull requests are limited to 20
+  changed files and 800 added lines, excluding fixture files under `testdata/`
+  directories; run `make check-pr-size` and split larger work into smaller
+  tickets or stacked pull requests before opening one. Keep fixture captures
+  separate.
 - Work only from a ticket. Create or cite the issue before branching, including
   for documentation and process changes; capture mid-flight scope first.
 - Use the `HPDU: ` prefix only for Dependabot-authored dependency updates; every

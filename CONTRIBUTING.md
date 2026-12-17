@@ -47,8 +47,8 @@ automated Dependabot updates are exempt in the GitHub workflow. Split a story
 or ticket by task when it needs more, or use stacked pull requests, and treat a
 fixture capture or refresh as its own pull request, as
 [testdata/README.md](./testdata/README.md) requires. Do not open an oversized
-pull request and explain why it cannot be split: split the work first. State the
-size in the description, and keep commits within a pull request mapped to
+pull request and explain why it cannot be split: split the work first. Keep the
+pull request description brief and keep commits within a pull request mapped to
 tickets so a reviewer can read them one at a time.
 
 ### 🔁 Carrying Over Unfinished Scope
