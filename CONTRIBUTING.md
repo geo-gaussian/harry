@@ -39,14 +39,18 @@ design. Coding agents should also follow [AGENTS.md](./AGENTS.md).
 
 ### 📏 Pull Request Size
 
-Keep each pull request to one ticket's work, except Dependabot's `HPDU` updates,
-and within roughly 20 changed files and 800 added lines, excluding captured
-fixtures under `testdata/`. Split a story by task when it needs more, and treat
-a fixture capture or refresh as its own pull request, as
-[testdata/README.md](./testdata/README.md) requires. State the size in the
-description and explain why a larger change cannot be split. The guide is a
-review aid, not a CI gate; commits within a pull request should still map to
-tickets so a reviewer can read them one at a time.
+Keep each pull request to one ticket's work, except Dependabot's `HPDU` updates.
+Pull requests are limited to **20 changed files and 800 added lines**, excluding
+fixture files under `testdata/` directories. The limit is enforced by
+`make check-pr-size` in CI and applies to human- and agent-authored changes;
+automated Dependabot updates are exempt in the GitHub workflow. Split a story
+or ticket by task when it needs more, or use stacked pull requests, and treat a
+fixture capture or refresh as its own pull request, as
+[testdata/README.md](./testdata/README.md) requires. Do not open an oversized
+pull request and explain why it cannot be split: split the work first. Keep the
+pull request description brief, summarise checks in Testing (for example
+`Lint passed`) instead of itemising every lint command, and keep commits within
+a pull request mapped to tickets so a reviewer can read them one at a time.
 
 ### 🔁 Carrying Over Unfinished Scope
 
