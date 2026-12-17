@@ -1,34 +1,40 @@
 # 🧙 harry-potter
 
 [![CodeCov](https://codecov.io/gh/geo-gaussian/harry-potter/branch/main/graph/badge.svg)](https://codecov.io/gh/geo-gaussian/harry-potter)
-[![Docker-compatible features](https://img.shields.io/badge/Docker--compatible_features-15%2F70_%2821%25%29-blue)](docs/docker-compatibility.md)
+[![Docker-compatible features](https://img.shields.io/badge/Docker--compatible_features-33%2F70_%2847%25%29-blue)](docs/docker-compatibility.md)
 [![License: BSD 3-Clause](https://img.shields.io/badge/License-BSD_3--Clause-blue.svg)](LICENSE)
 
 **harry-potter** (`hp`, `harry`, `potter`) is a Go command-line tool for a FreeBSD jail manager. It aims to provide a unified interface for jail lifecycle, images, networks, volumes, and system monitoring.
 
-> **Status:** `hp host-setup`, `hp pull`, `hp run -d`, `hp ps`, `hp exec`,
-> `hp stop`, `hp rm`, `hp images`, `hp rmi`, `run -p` and `hp init` are
-> implemented; all except the local `hp init` scaffolder are exercised by the
-> FreeBSD 14.5 E2E job. `hp init` writes the commented starter `Jailfile` and
-> refuses case-insensitive overwrite without `--force`. `hp host-setup` owns
-> its delimited `/etc/pf.conf` and `/etc/devfs.rules` blocks with backups,
-> validation, rollback and confirmation. The `--runtime` flag
-> selects the entry-point or run-control jail configuration. Entry-point jails
-> record their exit status and `ps -a` reports `exited (code)`; run-control
-> mode boots `/etc/rc` and shuts services down with `/etc/rc.shutdown`, and is
-> E2E-verified. `--rm` remains a follow-up. Attached `run -i` and `exec -i`
-> inherit the host's standard streams, and `-t` requires a terminal; raw mode
-> and window resizing are deferred by R-8. Crash recovery and partial-create
-> reconciliation are E2E-verified; the remaining image-build, network, volume,
-> system and registry operations are deferred. Port publishing is E2E-verified
-> on the host-local path and verified on the external LAN path during the pinned
-> hardware phase-exit run recorded in the
+> **Status:** `hp host-setup`, `hp pull`, `hp build`, `hp init`, `hp tag`,
+> `hp history`, `hp run -d`, `hp ps`, `hp exec`, `hp stop`, `hp rm`,
+> `hp images`, `hp rmi` and `run -p` are implemented. The Phase 1 lifecycle and
+> port flows plus the Phase 2 build, profile, cache, tag/history, built-image
+> and clean-host ownership flows are exercised by the FreeBSD 14.5 E2E job on
+> `amd64`; the identical `arm64` runtime parity run and Phase 2 exit evidence
+> remain open (#178). `hp init` writes the commented starter `Jailfile` and
+> refuses case-insensitive overwrite without `--force`. `hp host-setup` owns its
+> delimited `/etc/pf.conf` and `/etc/devfs.rules` blocks with backups,
+> validation, rollback and confirmation. `hp build` selects a `Jailfile` or
+> Dockerfile deterministically, supports strict Docker and BSD modes, applies
+> the supported directives and `COPY`/`ADD` modifiers, caches immutable ZFS
+> layers, issues deferred-directive warnings and rejects Phase 6 syntax before
+> mutation. The `--runtime` flag selects the entry-point or run-control jail
+> configuration; entry-point jails record their exit status and `ps -a` reports
+> `exited (code)`, while run-control mode boots `/etc/rc` and shuts services
+> down with `/etc/rc.shutdown`. `--rm` remains a follow-up. Attached `run -i`
+> and `exec -i` inherit the host's standard streams, and `-t` requires a
+> terminal; raw mode and window resizing are deferred by R-8. Crash recovery,
+> build failure cleanup and partial-create reconciliation are E2E-verified; the
+> remaining network, volume, system and registry operations are deferred. Port
+> publishing is E2E-verified on the host-local path and verified on the external
+> LAN path during the pinned hardware phase-exit run recorded in the
 > [Phase-Exit Report](specs/001-mvp-core/quickstart.md#-phase-exit-report). The
 > examples below describe the intended interface; only the implemented commands
 > work.
 > [BRD.md](./BRD.md) records the phased plan; the Phase 1 core covers
 > `host-setup`, `pull`, `run`, `ps`, `exec`, `stop`, `rm`, `images`, `rmi` and
-> `run -p`.
+> `run -p`, and Phase 2 adds `init`, `build`, `tag` and `history`.
 
 📚 Documentation and spike evidence: <https://geo-gaussian.github.io/harry-potter/>
 
@@ -71,7 +77,7 @@ support policy for the implemented commands.
 | Phase | Focus | Status |
 | --- | --- | --- |
 | **1 — MVP core** | `host-setup`, base image `pull`, `run`/`ps`/`exec`/`stop`/`rm`, `images`/`rmi`, dual runtime modes, `pf` port mapping, durable state. | Complete — hardware phase-exit run recorded; `--rm` remains a follow-up |
-| **2 — Builds** | `init` scaffolding, Docker-compatible Jailfile directives (`LABEL` and `MAINTAINER` included) and modifiers, Docker/BSD build modes, layer caching, tags/history, clean-host `host-setup` ownership and compatibility docs. | In progress — `hp init` and clean-host `host-setup` ownership delivered; build, profiles, caching and lifecycle work remain |
+| **2 — Builds** | `init` scaffolding, Docker-compatible Jailfile directives (`LABEL` and `MAINTAINER` included) and modifiers, Docker/BSD build modes, layer caching, tags/history, clean-host `host-setup` ownership and compatibility docs. | Implementation complete and verified by unit tests plus FreeBSD 14.5 `amd64` E2E; `arm64` exit verification, hardware exit record and documentation close-out remain (#178, #202) |
 | **3 — Operational parity** | Remaining jail commands, logs, statistics, events, structured output, volumes and `VOLUME`, `STOPSIGNAL`/`HEALTHCHECK`, `rctl` limits, system inspection. | Planned |
 | **4 — Virtual networking** | `epair(4)`/`bridge(4)` networks and VNET jails. | Planned |
 | **5 — Distribution** | Registry pull/push/login/logout/search, image save/load and metadata distribution. | Planned |
@@ -106,10 +112,11 @@ The binary is installed as `harry-potter`. Three symlinks pointing to the same b
 
 ## 🚀 Quick Start
 
-`hp host-setup`, `hp pull`, `hp run -d`, `hp ps`, `hp exec`, `hp stop`,
-`hp rm`, `hp images`, `hp rmi`, `run -p`, attached `run -i` and `exec -i`
-work. `--rm`, logs and the remaining commands in these examples describe the
-intended interface, not working operations. Start with a prepared FreeBSD host.
+`hp host-setup`, `hp pull`, `hp init`, `hp build`, `hp tag`, `hp history`,
+`hp run -d`, `hp ps`, `hp exec`, `hp stop`, `hp rm`, `hp images`, `hp rmi`,
+`run -p`, attached `run -i` and `exec -i` work. `--rm`, logs and the remaining
+commands in these examples describe the intended interface, not working
+operations. Start with a prepared FreeBSD host.
 
 ```sh
 # Prepare the host: datasets, loopback, pf and devfs managed blocks
@@ -145,10 +152,10 @@ hp rm web01
 hp images
 hp rmi freebsd:14.5-RELEASE
 
-# Build a custom image from a Jailfile (Phase 2)
+# Build a custom image from a Jailfile
 hp build -t myapp:latest .
 
-# Scaffold a Jailfile in the current directory (Phase 2)
+# Scaffold a Jailfile in the current directory
 hp init
 
 # Show system-wide disk usage (Phase 3)
@@ -156,16 +163,17 @@ hp system df
 ```
 
 Phase 1 covers `host-setup`, `pull`, `run` (including `-p`), `ps`, `exec`,
-`stop`, `rm`, `images` and `rmi`. The remaining commands are scheduled in later
-phases; see [BRD.md](./BRD.md).
+`stop`, `rm`, `images` and `rmi`; Phase 2 adds `init`, `build`, `tag` and
+`history`. Network, volume, system and registry commands are scheduled for
+later phases; see [BRD.md](./BRD.md).
 
 ## 🛠️ Management commands
 
 This section describes the full target interface. `hp host-setup` prepares the
-host and must run first. Phase 1 targets `host-setup`, `pull`, `run`, `ls`/`ps`,
-`exec`, `stop`, `rm`, `images` and `rmi`; the other commands follow in later
-phases as described in [BRD.md](./BRD.md). `hp init` scaffolds a commented
-starter `Jailfile`; image building arrives with the remaining Phase 2 work.
+host and must run first. Implemented commands are `host-setup`, `pull`, `init`,
+`build`, `tag`, `history`, `run`, `ls`/`ps`, `exec`, `stop`, `rm`, `images` and
+`rmi`; the remaining commands follow in later phases as described in
+[BRD.md](./BRD.md).
 
 ### 🔒 `jail` — manage jails
 
@@ -201,8 +209,9 @@ hp jail wait      Wait for a jail to exit
 
 ### 🖼️ `image` — manage images
 
-In Phase 1, `pull` fetches official FreeBSD base archives; registry pulls
-arrive in Phase 5.
+`pull` fetches official FreeBSD base archives; registry pulls arrive in Phase 5.
+`build`, `tag`, `history`, `ls` and `rm` operate on local images; inspect,
+prune, import, save and load remain later-phase commands.
 
 ```
 hp image build         Build an image from a Jailfile
@@ -273,8 +282,8 @@ implemented yet.
 
 ## 📄 Jailfile
 
-The planned `Jailfile` would define the steps to build a jail image, analogous
-to a `Dockerfile`. Phase 2 instructions are `FROM`, `RUN`, `COPY`, `ADD`,
+A `Jailfile` defines the steps to build a jail image, analogous to a
+`Dockerfile`. Phase 2 supports `FROM`, `RUN`, `COPY`, `ADD`,
 `ENV`, `EXPOSE`, `WORKDIR`, `USER`, `SHELL`, `LABEL`, `MAINTAINER`,
 `ENTRYPOINT` and `CMD`; `COPY` and `ADD` accept `--chown`, `--chmod` (octal and
 symbolic) and `--exclude`. Phase 2 `ADD` is limited to local files and
@@ -294,10 +303,9 @@ shares the Dockerfile grammar and runtime rules while applying stricter safety
 in the documented areas and reserving room for FreeBSD-specific extensions.
 Known Phase 3 standalone directives (`VOLUME`, `STOPSIGNAL`, `HEALTHCHECK`)
 warn and skip with a final summary; structural Phase 6 syntax fails naming its
-phase. Unknown or malformed syntax always fails. Image building is not
-implemented yet. `hp init` scaffolds a commented starter `Jailfile` in the
-current directory, analogous to `docker init`, and refuses case-insensitive
-overwrite without `--force`:
+phase. Unknown or malformed syntax always fails. `hp init` scaffolds a
+commented starter `Jailfile` in the current directory, analogous to
+`docker init`, and refuses case-insensitive overwrite without `--force`:
 
 ```dockerfile
 FROM freebsd:14.5-RELEASE
@@ -324,9 +332,10 @@ runs a single foreground process and stops the jail when that process exits.
 The CLI reads `~/.harry-potter/config.yaml` on startup and refuses to run when
 the file is invalid. Settings resolve as command-line flag, `HARRY_POTTER_*`
 environment variable, configuration file, built-in default. The following
-illustrates the settings; `host-setup`, `pull` and `run` apply them, and the
-remaining commands do not yet use them. ZFS is required for the planned runtime,
-so `zfs.enabled` is not intended to be disabled:
+illustrates the settings; `host-setup`, `pull`, `build`, `run`, `ps`, `exec`,
+`stop`, `rm`, `images`, `rmi`, `tag` and `history` apply them, and the remaining
+commands do not yet use them. ZFS is required for the runtime, so `zfs.enabled`
+is not intended to be disabled:
 
 ```yaml
 data_dir: /var/db/harry-potter

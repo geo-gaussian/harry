@@ -414,10 +414,10 @@ current and evidence-backed.
 with implemented/verified features, `make check-docker-compat` passes, quickstart
 examples run, and no manual host prerequisites remain.
 
-- [ ] T072 [P] [US7] Update `docs/docker-compatibility.md` statuses/notes and
+- [x] T072 [P] [US7] Update `docs/docker-compatibility.md` statuses/notes and
       README compatibility badge counts as each Phase 2 feature verifies, and
       run `make check-docker-compat` (#202)
-- [ ] T073 [P] [US7] Update `README.md`, `ARCHITECTURE.md`, `DEVELOPMENT.md`,
+- [x] T073 [P] [US7] Update `README.md`, `ARCHITECTURE.md`, `DEVELOPMENT.md`,
       `docs/index.md` and `docs/test-host.md` for the implemented Phase 2
       interface, modes, warnings and clean-host workflow (#202)
 - [ ] T074 [P] [US7] Update Jailfile syntax reference/CLI examples and
@@ -428,7 +428,7 @@ examples run, and no manual host prerequisites remain.
       release close-out material match verified coverage
       (`specs/002-declarative-builds/quickstart.md`, `specs/001-mvp-core/spec.md`)
       (#178, #202)
-- [ ] T076 [US7] Run documentation audit (links, commands, versions, claims,
+- [x] T076 [US7] Run documentation audit (links, commands, versions, claims,
       scope, process, hosts, style) and all `make check-spelling`/`make check-docs`/
       `make check-yaml-ext`/`make check-file-length`/`make check-docker-compat`
       gates (#202)

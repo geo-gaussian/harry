@@ -8,20 +8,27 @@ covers jail lifecycle, images, virtual networks, volumes, resource limits and
 system inspection. [BRD.md](./BRD.md) is the phased requirements baseline for
 that goal.
 
-The repository is a Go CLI with `hp host-setup`, `hp pull`, `hp run -d`,
-`hp ps`, `hp exec`, `hp stop`, `hp rm`, `hp images`, `hp rmi` and `run -p`
-implemented and unit-tested. The Phase 1 core lifecycle, entry-point exit
-detection, run-control service boot/shutdown, interactive stdio, crash recovery,
-image hygiene and port publishing are exercised by the FreeBSD 14.5 E2E job and
-the pinned hardware phase-exit run recorded in the
+The repository is a Go CLI with `hp host-setup`, `hp pull`, `hp init`,
+`hp build`, `hp tag`, `hp history`, `hp run -d`, `hp ps`, `hp exec`, `hp stop`,
+`hp rm`, `hp images`, `hp rmi` and `run -p` implemented and unit-tested. The
+Phase 1 core lifecycle, entry-point exit detection, run-control service
+boot/shutdown, interactive stdio, crash recovery, image hygiene and port
+publishing are exercised by the FreeBSD 14.5 E2E job and the pinned hardware
+phase-exit run recorded in the
 [Phase-Exit Report](specs/001-mvp-core/quickstart.md#-phase-exit-report).
-`--rm` remains. Raw mode and window resizing are deferred by R-8. Phase 2
-progress includes `hp init`, host-setup managed blocks, build-file
-discovery/parsing, context copy/ADD and modifiers, layer hashing/cache planning
-and the build engine pipeline with injectable build-jail/network seams; the
-concrete ephemeral build-jail adapter, image tag/history/shared removal, E2E
-coverage and remaining jail, network, volume, system and registry surface are
-still in progress or return a not-implemented error.
+`--rm` remains. Raw mode and window resizing are deferred by R-8.
+
+Phase 2 delivers deterministic build-file discovery and strict Docker/BSD
+profiles, the Jailfile parser with deferred warning/Phase 6 failure policy,
+safe context copy and bounded local `ADD`, `COPY`/`ADD` modifiers and metadata
+composition, canonical ZFS layer caching, the concrete ephemeral build-jail
+adapter with temporary resolver handling and address leasing, shared tag/layer
+removal, redacted history, built-image lifecycle and clean-host `host-setup`
+managed blocks. Those flows are unit-tested and E2E-verified on FreeBSD 14.5
+`amd64`; the identical `arm64` runtime parity run, hardware exit record and
+documentation close-out remain open in #178 and #202. Later-phase jail,
+network, volume, system and registry surface still returns a not-implemented
+error.
 
 ### 🧭 Phase 1 As Built
 
@@ -37,29 +44,45 @@ still in progress or return a not-implemented error.
 | Jail and ZFS adapter fixtures and error classes | `jls` and `zfs-list` fixtures replay; jail and pf error classes are classified; ZFS mount/unmount, busy retry and error context are covered | — |
 | Phase 1 exit | Hardware run, clean-host teardown and exit criteria recorded in the [Phase-Exit Report](specs/001-mvp-core/quickstart.md#-phase-exit-report) |
 
+### 🧭 Phase 2 As Built
+
+| Area | State |
+| :--- | :--- |
+| `init`, build-file discovery, profiles and warnings | `hp init` writes the starter `Jailfile` and refuses case-insensitive overwrite; deterministic discovery, strict Docker/BSD modes, explicit mode flags, deferred warning/skip summaries and Phase 6 rejection are unit-tested and E2E-verified |
+| Build engine, cache and layer lifecycle | Canonical hash/cache decisions, ZFS layer snapshots, working clones, `--no-cache` reload/conflict handling, failure cleanup and stale-build reconciliation are unit-tested and E2E-verified; cache misses and hits are deterministic |
+| Build jails and network `RUN` | Ephemeral `hp-build-<id>` jails, temporary resolver handling, ephemeral address leases, bounded output redaction and network-dependent RUN cache miss/hit are E2E-verified on FreeBSD 14.5 amd64; shared host networking remains until Phase 4 |
+| Extended directives, modifiers and command matrix | `WORKDIR`, `USER`, `SHELL`, `LABEL`, `MAINTAINER`, `ENV`, `EXPOSE`, `COPY`/`ADD` `--chown`/`--chmod`/`--exclude`, local tar/gzip/bzip2 `ADD`, metadata filesystem effects and the full `ENTRYPOINT`/`CMD` matrix are unit-tested and E2E-verified |
+| Tags, history and shared removal | `tag`, redacted base-to-top `history`, shared-layer `rmi` rules, referencing-jail refusal and built-image lifecycle with port publishing are unit-tested and E2E-verified |
+| Clean-host ownership and Phase 2 tooling | `host-setup` owns managed `pf.conf`/`devfs.rules` blocks with backups, validation, rollback and confirmation; the E2E suite and phase-exit script cover Phase 2 scenarios and failure injection on amd64, while arm64 exit verification remains #178 |
+| Phase 2 exit | Arm64 runtime parity, identical clean-host exit checklist evidence and documentation close-out remain open (#178, #202) |
+
 ## 🧩 Current Structure
 
 - `main.go` calls `command.Execute`.
 - `command/` defines the Cobra command tree, flags, argument validation,
   top-level shorthands, configuration initialisation, and version output.
-  `host-setup`, `pull`, `init`, `build`, `run -d`, `ps`, `exec`, `stop`, `rm`,
-  `images` and `rmi` are wired; `build` currently uses injectable build-jail
-  seams, and the remaining operations return a not-implemented error.
+  `host-setup`, `pull`, `init`, `build`, `tag`, `history`, `run -d`, `ps`,
+  `exec`, `stop`, `rm`, `images` and `rmi` are wired; `build` uses the concrete
+  ephemeral build-jail adapter and leases, `run` applies built-image metadata
+  and command composition, and the remaining operations return a not-implemented
+  error.
 - `internal/config/` resolves flags, `HARRY_POTTER_*` environment variables, the
   YAML configuration file and built-in defaults; `internal/image/` resolves,
   downloads, verifies and extracts base archives; `internal/lifecycle/` creates,
   starts, stops, lists, reconciles, records, executes commands in and removes
   jails, releases their network resources, and lists and removes images;
-  `internal/jail/` defines the domain types and the jail adapter seam. `internal/runner/` is the only package that executes a host
-  command. `internal/zfs/` and `internal/network/` carry the dataset, pf anchor,
-  loopback and address adapters; `internal/host/` adds the version policy and
-  host setup; `internal/jailfile/` holds build-file discovery, parsing,
-  composition and profile rules; `internal/build/` holds context/archive
-  handling, copy/modifiers, canonical layer hashing, cache decisions and the
-  build engine; `internal/state/` and `internal/encode/` hold the JSON store,
-  event log and dataset-name codec. `hp host-setup`, `hp pull`, `hp init`,
-  `hp build`, `hp run -d`, `hp ps`, `hp exec`, `hp stop`, `hp rm`, `hp images`
-  and `hp rmi` are wired; the remaining operations still return
+  `internal/jail/` defines the domain types, the jail adapter seam and the
+  ephemeral build-jail runner. `internal/runner/` is the only package that
+  executes a host command. `internal/zfs/` and `internal/network/` carry the
+  dataset, pf anchor, loopback and address adapters; `internal/host/` adds the
+  version policy, host setup and managed host blocks; `internal/jailfile/`
+  holds build-file discovery, parsing, composition, profile and warning rules;
+  `internal/build/` holds context/archive handling, copy/modifiers, canonical
+  layer hashing, cache decisions, layer publication/cleanup and the build
+  engine; `internal/state/` and `internal/encode/` hold the JSON store, event
+  log and dataset-name codec. `hp host-setup`, `hp pull`, `hp init`, `hp build`,
+  `hp tag`, `hp history`, `hp run -d`, `hp ps`, `hp exec`, `hp stop`, `hp rm`,
+  `hp images` and `hp rmi` are wired; the remaining operations still return
   not-implemented.
 - `.specify/` contains the Spec Kit templates, scripts, and workflow;
   `.github/skills/` contains the Copilot skills. Feature specifications will
@@ -67,9 +90,11 @@ still in progress or return a not-implemented error.
 - `e2e/` holds the FreeBSD-only acceptance harness. It creates a unique
   file-backed pool, dataset, state file and test anchor per run, exercises real
   ZFS snapshot, clone and destroy operations plus jail start, exec and remove,
-  runs the documented Phase 1 quickstart through the built CLI, injects pull,
-  clone, start, exec, stop and destroy failures with residue checks, reports
-  the FreeBSD version and always tears the environment down.
+  runs the documented Phase 1 quickstart through the built CLI, exercises Phase 2
+  scaffold, discovery, modes, modifiers, cache, command-matrix, tag/history/rmi,
+  built-image lifecycle, network RUN and failure-injection scenarios, injects
+  pull, clone, start, exec, stop, destroy and build failures with residue
+  checks, reports the FreeBSD version and always tears the environment down.
 - The GitHub and Forgejo builder workflows run Go checks and cross-compile
   FreeBSD binaries. Both also run a `vmactions/freebsd-vm` E2E job on FreeBSD
   14.5 that runs the harness in `e2e/` through `scripts/e2e.sh`; the harness
@@ -90,8 +115,8 @@ any jail still uses before destroying its dataset and snapshots. See
 
 ## 🗺️ Planned Architecture
 
-The following describes the intended design for Phase 1 and how later phases
-extend it. Requirements and acceptance criteria live in [BRD.md](./BRD.md).
+The following describes the implemented design and how later phases extend it.
+Requirements and acceptance criteria live in [BRD.md](./BRD.md).
 
 ### 🧱 Layering
 
@@ -149,8 +174,9 @@ the instruction, snapshots `@layer`, renames the dataset to
 with bounded busy retries on failure. `--no-cache` executes every step,
 compares rebuilt trees, reuses equal immutable snapshots and fails with
 `ErrLayerConflict` on divergence. Active transactions are persisted in
-`builds.json` under the state lock, and the concrete ephemeral build-jail
-network/resolver adapter remains a Phase 2 follow-up.
+`builds.json` under the state lock. Cache-miss `RUN` steps execute in an
+ephemeral `hp-build-<build-id>` jail with temporary resolver handling and an
+ephemeral loopback address lease, both removed before snapshots or cleanup.
 
 ### 🌐 Network Model and Migration Path
 
@@ -226,8 +252,10 @@ the pinned FreeBSD release changes.
 
 The Phase 1 decisions, including the kernel-versus-userland check and the
 dataset-name encoding, are resolved in
-[specs/001-mvp-core/spec.md](./specs/001-mvp-core/spec.md). Later phases settle
-their own decisions in their specifications rather than assuming them here.
+[specs/001-mvp-core/spec.md](./specs/001-mvp-core/spec.md); Phase 2 decisions
+are resolved in [specs/002-declarative-builds/spec.md](./specs/002-declarative-builds/spec.md).
+Later phases settle their own decisions in their specifications rather than
+assuming them here.
 
 ## 📚 Further Reading
 
