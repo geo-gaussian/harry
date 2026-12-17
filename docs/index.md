@@ -13,13 +13,17 @@ official FreeBSD image and run a detached jail.
 ## 🚦 Current Phase
 
 Phase 1 — MVP core is complete and its hardware phase-exit run is recorded.
-Phase 2 — Builds is in implementation; `host-setup` now owns the managed
-`/etc/pf.conf` and `/etc/devfs.rules` blocks and `hp init` scaffolds a commented
-starter `Jailfile`, with build, profiles, caching and lifecycle work
-continuing. See the
+Phase 2 — Builds implementation is delivered: `host-setup` owns the managed
+`/etc/pf.conf` and `/etc/devfs.rules` blocks, `hp init` scaffolds a commented
+starter `Jailfile`, and `hp build`, `hp tag` and `hp history` support
+Docker/BSD profiles, layer caching, extended directives and modifiers, and
+built-image lifecycle. The implementation is verified by unit tests and the
+FreeBSD 14.5 `amd64` E2E job; the identical `arm64` runtime parity run, hardware
+exit record and documentation close-out remain open (#178, #202). See the
 [Docker compatibility reference](https://github.com/geo-gaussian/harry-potter/blob/main/docs/docker-compatibility.md),
 [BRD](https://github.com/geo-gaussian/harry-potter/blob/main/BRD.md),
-[Phase 1 specification](https://github.com/geo-gaussian/harry-potter/tree/main/specs/001-mvp-core)
+[Phase 1 specification](https://github.com/geo-gaussian/harry-potter/tree/main/specs/001-mvp-core),
+[Phase 2 specification](https://github.com/geo-gaussian/harry-potter/tree/main/specs/002-declarative-builds)
 and [Phase 2 milestone](https://github.com/geo-gaussian/harry-potter/milestone/2).
 
 ## 🧪 Spike Evidence
