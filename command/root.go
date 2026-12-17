@@ -18,6 +18,7 @@ var ErrRootRequired = errors.New("root privileges required")
 // mutatingCommands lists the implemented commands that change host or state.
 // Read-only commands stay usable without root.
 var mutatingCommands = map[string]bool{
+	"build":      true,
 	"host-setup": true,
 	"pull":       true,
 	"run":        true,

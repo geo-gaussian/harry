@@ -1,0 +1,4 @@
+FROM freebsd:14.5-RELEASE
+SHELL ["/bin/custom", "-c"]
+RUN echo shell
+RUN ["/bin/exec", "arg value"]

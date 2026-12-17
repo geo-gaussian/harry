@@ -1,0 +1,4 @@
+FROM freebsd:14.5-RELEASE
+COPY app.txt /app.txt
+RUN echo hi
+VOLUME /data
