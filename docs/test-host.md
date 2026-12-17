@@ -275,9 +275,9 @@ Supported host matrix:
 | Host | Status | Notes |
 | :--- | :--- | :--- |
 | Apple Silicon arm64 host with QEMU HVF and `vagrant-qemu` 0.8.0 | Verified | Boot, clean reset, SSH/scp/rsync/root provisioning, `scripts/test-env.sh`, ZFS, `jail`, `pf`, `lo1`, manual `hp` and the full Phase 2 E2E suite passed in 4m16s; see the [HP-081 spike page](./spikes/hp-081.md). |
-| Linux hosts | Not verified | Expected to use QEMU KVM with Vagrant, but not exercised in the spike; use native arm64/Graviton as the arm64 exit fallback until verified. |
-| Windows hosts (native WHPX or WSL2 with Prism) | Not verified | WSL2 performance and installation and Prism/QEMU uncertainty remain unverified; use native arm64/Graviton as the arm64 exit fallback. |
-| FreeBSD hosts | Not verified for QEMU+Vagrant | Use the bhyve guest workflow above for local FreeBSD E2E or native arm64 FreeBSD/Graviton for the arm64 exit. |
+| Linux hosts | Not in the supported matrix | No Linux host test was run in the spike; use a native arm64/Graviton host as the arm64 exit fallback until verified. |
+| Windows hosts (native WHPX or WSL2 with Prism) | Not in the supported matrix | No Windows host test was run; WSL2 performance/installation and Prism/QEMU uncertainty remain unverified; use a native arm64/Graviton host as the arm64 exit fallback. |
+| FreeBSD hosts | Not in the supported matrix | QEMU+Vagrant on a FreeBSD host was not tested; use the bhyve guest workflow above for local FreeBSD E2E or a native arm64 FreeBSD/Graviton host for the arm64 exit. |
 
 The runner is functional-parity evidence on the verified Apple Silicon host,
 not a performance or timing claim. The desktop host is not a supported runtime
