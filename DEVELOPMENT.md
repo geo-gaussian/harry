@@ -27,6 +27,7 @@ running its workflow, but is not required for the checks.
 | `make check-docker-compat` | Verify the README Docker compatibility badge and licence badge match their sources. |
 | `make check-file-length` | Enforce source, script and test file line limits with an existing-file baseline. |
 | `make check-inline-programs` | Reject inline multi-line workflow/Makefile commands, embedded shebangs and program-like multi-line Go fixtures. |
+| `make check-pr-size` | Enforce the 20-changed-file and 800-added-line pull request limit against the pull request diff. |
 | `make check-windows` | Cross-build the Go code and tests for Windows without a Windows runner. |
 | `make vet` | Run `go vet ./...`. |
 | `make test` | Run Go tests with the race detector. |
@@ -51,7 +52,8 @@ current helpers are `scripts/build.sh`, `scripts/install.sh`, `scripts/uninstall
 `scripts/check-fmt.sh`, `scripts/check-yaml-ext.sh`,
 `scripts/check-docs.sh`, `scripts/check-docker-compat.sh`,
 `scripts/check-file-length.sh`, `scripts/check-inline-programs.sh`,
-`scripts/check-windows.sh` and `scripts/coverage-gate.sh`.
+`scripts/check-pr-size.sh`, `scripts/check-windows.sh` and
+`scripts/coverage-gate.sh`.
 `make check-inline-programs` enforces the inline-program policy in
 workflows, `Makefile` and Go source. The isolated FreeBSD environment is
 managed by `scripts/test-env.sh`, verified by `scripts/check-test-host.sh`,
@@ -66,11 +68,21 @@ over-limit files are recorded in `scripts/file-length-baseline.txt`; they
 may not grow, new over-limit files fail and stale entries must be removed.
 Do not extend the baseline for new code; split by responsibility instead.
 
+`make check-pr-size` enforces pull-request review limits: at most 20 changed
+files and 800 added lines in the diff from the pull-request base to its head,
+excluding fixture files under `testdata/` directories. The base defaults to
+`origin/$GITHUB_BASE_REF` in pull-request CI, then `origin/main` (falling back
+to `main`), and the head defaults to `HEAD`; pass `BASE=...`/`HEAD=...` to
+`make` or `--base`/`--head` to `scripts/check-pr-size.sh` to check other refs.
+GitHub and Forgejo lint jobs run it on pull requests; Dependabot updates are
+exempt in the GitHub workflow. Run it before opening a pull request and split
+the ticket or stack smaller pull requests when the diff exceeds either limit.
+
 Use the smallest relevant checks during development and run the applicable
 checks before submitting changes. Race-enabled checks require a supported Go
 platform and C toolchain. GitHub CI runs spelling, formatting, YAML extension,
 documentation link, Docker compatibility, file-length, inline-program,
-Windows cross-build, vet and coverage checks, FreeBSD
+pull-request-size, Windows cross-build, vet and coverage checks, FreeBSD
 cross-builds on Ubuntu, and a FreeBSD 14.5 E2E job on every pull request; the
 Forgejo workflow runs analogous jobs on its configured runner. The E2E job runs
 the FreeBSD-only harness in `e2e/` through `scripts/e2e.sh`; the harness creates

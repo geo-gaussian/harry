@@ -4,9 +4,12 @@
 audit below passes, then mark it ready for review. Explain the change and link
 relevant issues or feature specifications. -->
 
-**Size:** N files, M added lines, excluding captured fixtures. Explain why the
-change cannot be split when it exceeds the guide in
-[CONTRIBUTING.md](https://github.com/geo-gaussian/harry-potter/blob/main/CONTRIBUTING.md).
+**Size:** N files, M added lines, excluding fixtures under `testdata/`
+directories. Pull requests are limited to 20 changed files and 800 added lines
+by the enforced rule in
+[CONTRIBUTING.md](https://github.com/geo-gaussian/harry-potter/blob/main/CONTRIBUTING.md);
+run `make check-pr-size` and split larger work into smaller tickets or stacked
+pull requests instead of opening an oversized pull request.
 
 ## 🧪 Testing
 
