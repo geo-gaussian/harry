@@ -57,6 +57,17 @@ denominator, and partial items do not count as complete.
   build jails, configs, working clones and address leases, reports orphan layer
   datasets without deleting completed layers, and preserves Phase 1 state.
   Build execution itself remains Planned until the build engine lands.
+- Canonical `harry-potter-layer-v1` length-prefixed hashing contains the
+  parent identity, profile, instruction kind/form, canonical arguments and
+  sorted modifiers, skipped classification and COPY/ADD content digest; fixed
+  vectors cover copy, env, shell, skipped and exec forms, and excluded paths
+  keep digest stability. Chained planning changes the affected layer and its
+  descendants while preserving earlier layers, built-image digests resolve to
+  the top layer identity, and cache lookup/decision requires matching layer
+  records, immutable ZFS snapshots and layer/parent/mode properties without
+  creating clones; `--no-cache` exposes existing layers for comparison and
+  reports `ErrLayerConflict` on divergence. Build-engine execution and E2E
+  wiring remain with HP-047.
 - Build-context reading, safe copy and bounded local `ADD` handling are
   implemented and unit-tested: relative sources are validated, escaping
   symlinks and special files are rejected, Docker source normalisation and BSD
@@ -104,7 +115,7 @@ denominator, and partial items do not count as complete.
 | Base image pull (`pull freebsd:<release>`) | Supported | 1 | Official FreeBSD `base.txz` archives only; registry pull is Phase 5. |
 | List images (`images`) | Supported | 1 | Unit-tested and E2E-verified. |
 | Remove an image (`rmi`) | Supported | 1 | Unit-tested and E2E-verified; Phase 1 single-image removal only. |
-| Build an image (`build`) | Planned | 2 | Jailfile engine and deterministic layer caching. |
+| Build an image (`build`) | Partial | 2 | Discovery, parsing, metadata composition, safe copy/ADD, canonical layer hashing and cache planning are unit-tested; build-engine execution, command wiring and E2E remain pending. |
 | Tag an image (`tag`) | Planned | 2 | Tags resolve to a digest without copying layers. |
 | Show layer history (`history`) | Planned | 2 | Displays the layer chain without exposing `ENV` values. |
 | Shared tag and layer removal | Planned | 2 | `rmi` removes a tag or unreachable shared layers safely. |
@@ -141,7 +152,7 @@ denominator, and partial items do not count as complete.
 | Feature | Status | Phase | Notes |
 | :--- | :--- | :--- | :--- |
 | Scaffold a starter `Jailfile` (`init`) | Supported | 2 | Unit-tested CLI scaffolder with all Phase 2 directive and modifier examples; refuses case-insensitive variants without `--force`. |
-| Layer caching and `--no-cache` | Planned | 2 | Content-addressed ZFS layer cache with positional invalidation. |
+| Layer caching and `--no-cache` | Partial | 2 | Canonical layer hashing, positional invalidation planning, ZFS snapshot/record lookup and `--no-cache` conflict semantics are unit-tested; working-clone execution and E2E remain pending. |
 | `ARG` and `--build-arg` | Planned | 6 | Build-time variables and cache-key semantics. |
 | `ONBUILD` | Planned | 6 | Triggers instructions when used as a base image. |
 | `RUN` heredocs | Planned | 6 | Multi-line shell and copy syntax. |
