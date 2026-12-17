@@ -238,3 +238,48 @@ func TestPullFactoryReportsAnInvalidConfiguration(t *testing.T) {
 		t.Fatal("pullFactory returned no error")
 	}
 }
+
+func TestPullReconcilesBeforePulling(t *testing.T) {
+	resetPull(t)
+	reconciler := &stubReconciler{}
+	reconcileFactory = func() (reconcileService, error) { return reconciler, nil }
+	service := &stubPullService{record: jail.Image{Identity: "freebsd:14.5-RELEASE", Dataset: "zroot/azkaban/potions/freebsd"}}
+	pullFactory = func() (pullService, image.PullOptions, error) { return service, image.PullOptions{}, nil }
+
+	if err := runPull(pullCommand, []string{"freebsd:14.5-RELEASE"}); err != nil {
+		t.Fatalf("runPull error: %v", err)
+	}
+	if reconciler.calls != 1 || service.calls != 1 {
+		t.Errorf("reconcile calls=%d pull calls=%d", reconciler.calls, service.calls)
+	}
+}
+
+func TestPullReportsReconcileFailure(t *testing.T) {
+	resetPull(t)
+	boom := errors.New("reconcile")
+	reconcileFactory = func() (reconcileService, error) { return &stubReconciler{err: boom}, nil }
+	service := &stubPullService{}
+	pullFactory = func() (pullService, image.PullOptions, error) { return service, image.PullOptions{}, nil }
+
+	if err := runPull(pullCommand, []string{"freebsd:14.5-RELEASE"}); !errors.Is(err, boom) {
+		t.Fatalf("runPull error = %v, want boom", err)
+	}
+	if service.calls != 0 {
+		t.Errorf("pull calls = %d, want 0", service.calls)
+	}
+}
+
+func TestPullReportsReconcileFactoryFailure(t *testing.T) {
+	resetPull(t)
+	boom := errors.New("factory")
+	reconcileFactory = func() (reconcileService, error) { return nil, boom }
+	service := &stubPullService{}
+	pullFactory = func() (pullService, image.PullOptions, error) { return service, image.PullOptions{}, nil }
+
+	if err := runPull(pullCommand, []string{"freebsd:14.5-RELEASE"}); !errors.Is(err, boom) {
+		t.Fatalf("runPull error = %v, want boom", err)
+	}
+	if service.calls != 0 {
+		t.Errorf("pull calls = %d, want 0", service.calls)
+	}
+}

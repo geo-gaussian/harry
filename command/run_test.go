@@ -449,3 +449,76 @@ func TestRunFactoryReportsDevfsAndConfigErrors(t *testing.T) {
 		t.Fatal("runFactory returned no error for an invalid configuration")
 	}
 }
+
+func TestRunReconcilesBeforeAndAfterRunning(t *testing.T) {
+	resetRun(t)
+	reconciler := &stubReconciler{}
+	reconcileFactory = func() (reconcileService, error) { return reconciler, nil }
+	service := &stubRunService{record: jail.Jail{ID: "a1b2c3d4e5"}}
+	runFactory = func() (runService, lifecycle.RunOptions, error) { return service, lifecycle.RunOptions{}, nil }
+
+	if err := runCommand.Flags().Set("detach", "true"); err != nil {
+		t.Fatalf("set detach: %v", err)
+	}
+	if err := runJail(runCommand, []string{"freebsd:14.5-RELEASE"}); err != nil {
+		t.Fatalf("runJail error: %v", err)
+	}
+	if reconciler.calls != 2 || service.calls != 1 {
+		t.Errorf("reconcile calls=%d run calls=%d, want 2 and 1", reconciler.calls, service.calls)
+	}
+}
+
+func TestRunReportsReconcileFailure(t *testing.T) {
+	resetRun(t)
+	boom := errors.New("reconcile")
+	reconcileFactory = func() (reconcileService, error) { return &stubReconciler{err: boom}, nil }
+	service := &stubRunService{}
+	runFactory = func() (runService, lifecycle.RunOptions, error) { return service, lifecycle.RunOptions{}, nil }
+
+	if err := runCommand.Flags().Set("detach", "true"); err != nil {
+		t.Fatalf("set detach: %v", err)
+	}
+	if err := runJail(runCommand, []string{"freebsd:14.5-RELEASE"}); !errors.Is(err, boom) {
+		t.Fatalf("runJail error = %v, want boom", err)
+	}
+	if service.calls != 0 {
+		t.Errorf("run calls = %d, want 0", service.calls)
+	}
+}
+
+func TestRunReportsPostRunReconcileFailure(t *testing.T) {
+	resetRun(t)
+	boom := errors.New("post-run reconcile")
+	reconciler := &sequenceReconciler{failAt: 2, err: boom}
+	reconcileFactory = func() (reconcileService, error) { return reconciler, nil }
+	service := &stubRunService{record: jail.Jail{ID: "a1b2c3d4e5"}}
+	runFactory = func() (runService, lifecycle.RunOptions, error) { return service, lifecycle.RunOptions{}, nil }
+
+	if err := runCommand.Flags().Set("detach", "true"); err != nil {
+		t.Fatalf("set detach: %v", err)
+	}
+	if err := runJail(runCommand, []string{"freebsd:14.5-RELEASE"}); !errors.Is(err, boom) {
+		t.Fatalf("runJail error = %v, want boom", err)
+	}
+	if reconciler.calls != 2 || service.calls != 1 {
+		t.Errorf("reconcile calls=%d run calls=%d, want 2 and 1", reconciler.calls, service.calls)
+	}
+}
+
+func TestRunReportsReconcileFactoryFailure(t *testing.T) {
+	resetRun(t)
+	boom := errors.New("factory")
+	reconcileFactory = func() (reconcileService, error) { return nil, boom }
+	service := &stubRunService{}
+	runFactory = func() (runService, lifecycle.RunOptions, error) { return service, lifecycle.RunOptions{}, nil }
+
+	if err := runCommand.Flags().Set("detach", "true"); err != nil {
+		t.Fatalf("set detach: %v", err)
+	}
+	if err := runJail(runCommand, []string{"freebsd:14.5-RELEASE"}); !errors.Is(err, boom) {
+		t.Fatalf("runJail error = %v, want boom", err)
+	}
+	if service.calls != 0 {
+		t.Errorf("run calls = %d, want 0", service.calls)
+	}
+}
