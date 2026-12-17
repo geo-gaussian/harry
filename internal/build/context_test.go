@@ -302,3 +302,24 @@ func TestContextFileAndOpenErrors(t *testing.T) {
 		t.Errorf("unixMode = %o, want 7755", got)
 	}
 }
+
+func TestContextAdditionalFailures(t *testing.T) {
+	root := t.TempDir()
+	reader, _ := NewContextReader(root, jailfile.ModeDocker)
+	entries, err := reader.Resolve([]string{".."}, nil)
+	if err != nil || len(entries) != 1 || entries[0].Path != "." || entries[0].Type != EntryDir {
+		t.Errorf("Docker parent normalization = %+v, %v", entries, err)
+	}
+	if err := os.Mkdir(filepath.Join(root, "nested"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != "windows" {
+		if err := os.Symlink("../../escape", filepath.Join(root, "nested", "bad")); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := reader.Resolve([]string{"."}, nil); err == nil ||
+			!strings.Contains(err.Error(), "context symlink") {
+			t.Errorf("nested symlink error = %v", err)
+		}
+	}
+}

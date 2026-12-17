@@ -179,3 +179,18 @@ func TestApplyFileMetadataProfilesAndFailures(t *testing.T) {
 		t.Errorf("osFileMode = %o", mode)
 	}
 }
+
+func TestModifiersAdditionalReferenceCases(t *testing.T) {
+	for _, testCase := range []struct {
+		expr string
+		want uint32
+	}{
+		{expr: "u=o", want: 0o040},
+		{expr: "u=g", want: 0o440},
+	} {
+		got, err := ApplyChmod(0o640, false, testCase.expr)
+		if err != nil || got != testCase.want {
+			t.Errorf("ApplyChmod(%q) = %o, %v; want %o", testCase.expr, got, err, testCase.want)
+		}
+	}
+}
