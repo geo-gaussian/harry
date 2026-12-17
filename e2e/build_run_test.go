@@ -4,7 +4,12 @@ package e2e
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -27,9 +32,34 @@ func TestBuildNetworkRunAndCache(t *testing.T) {
 	env := newFailureEnvironment(t, ctx, h, 8, true, true, defaultE2EMirror)
 	cli := quickstartCLIPath(t)
 
+	proxyListener, err := net.Listen("tcp4", net.JoinHostPort(env.gateway, "0"))
+	if err != nil {
+		t.Fatalf("starting local HTTP server: %v", err)
+	}
+	proxyPort := proxyListener.Addr().(*net.TCPAddr).Port
+	httpServer := &http.Server{Handler: http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(writer, "ok")
+	})}
+	go func() { _ = httpServer.Serve(proxyListener) }()
+	t.Cleanup(func() { _ = httpServer.Close() })
+	startBuildTestDNS(t, env.gateway)
+
+	resolverPath := "/etc/resolv.conf"
+	originalResolver, originalErr := os.ReadFile(resolverPath)
+	t.Cleanup(func() {
+		if originalErr == nil {
+			_ = os.WriteFile(resolverPath, originalResolver, 0o644)
+			return
+		}
+		_ = os.Remove(resolverPath)
+	})
+	if err := os.WriteFile(resolverPath, []byte("nameserver "+env.gateway+"\n"), 0o644); err != nil {
+		t.Fatalf("writing temporary host resolver: %v", err)
+	}
+
 	contextDir := t.TempDir()
-	jailfile := "FROM freebsd:14.5-RELEASE\n" +
-		"RUN /usr/bin/fetch -q -o /tmp/hp-build-probe http://download.freebsd.org/releases/\n"
+	jailfile := fmt.Sprintf("FROM freebsd:14.5-RELEASE\n"+
+		"RUN /usr/bin/fetch -q -o /tmp/hp-build-probe http://build-e2e.test:%d/probe\n", proxyPort)
 	if err := os.WriteFile(filepath.Join(contextDir, "Jailfile"), []byte(jailfile), 0o600); err != nil {
 		t.Fatalf("writing Jailfile: %v", err)
 	}
@@ -134,4 +164,50 @@ func requireNoBuildResources(t *testing.T, ctx context.Context, env *failureEnvi
 	if strings.Contains(ifconfig, "10.97.9.2") {
 		t.Fatalf("ephemeral build address remains:\n%s", ifconfig)
 	}
+}
+
+func startBuildTestDNS(t *testing.T, gateway string) {
+	t.Helper()
+	conn, err := net.ListenPacket("udp4", net.JoinHostPort(gateway, "53"))
+	if err != nil {
+		t.Fatalf("starting local test DNS server: %v", err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	address := net.ParseIP(gateway).To4()
+	if address == nil {
+		t.Fatalf("gateway %q is not IPv4", gateway)
+	}
+	go func() {
+		buffer := make([]byte, 512)
+		for {
+			n, remote, err := conn.ReadFrom(buffer)
+			if err != nil {
+				return
+			}
+			if response := buildTestDNSResponse(buffer[:n], address); response != nil {
+				_, _ = conn.WriteTo(response, remote)
+			}
+		}
+	}()
+}
+
+func buildTestDNSResponse(query []byte, address []byte) []byte {
+	if len(query) < 12 || binary.BigEndian.Uint16(query[4:6]) != 1 {
+		return nil
+	}
+	offset := 12
+	for offset < len(query) && query[offset] != 0 {
+		offset += int(query[offset]) + 1
+	}
+	questionEnd := offset + 5
+	if offset >= len(query) || questionEnd > len(query) {
+		return nil
+	}
+	response := append([]byte(nil), query[:questionEnd]...)
+	binary.BigEndian.PutUint16(response[2:4], 0x8180)
+	binary.BigEndian.PutUint16(response[6:8], 1)
+	binary.BigEndian.PutUint16(response[8:10], 1)
+	binary.BigEndian.PutUint16(response[10:12], 0)
+	response = append(response, 0xC0, 0x0C, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x3C, 0x00, 0x04)
+	return append(response, address[0], address[1], address[2], address[3])
 }
