@@ -1,0 +1,5 @@
+FROM freebsd:14.5-RELEASE
+VOLUME /data
+STOPSIGNAL SIGTERM
+HEALTHCHECK CMD /bin/true
+LABEL role=web

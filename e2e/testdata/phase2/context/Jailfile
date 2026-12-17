@@ -1,0 +1,14 @@
+FROM freebsd:14.5-RELEASE
+EXPOSE 8080
+ENV APP_HOME=/opt/app SECRET=do-not-print
+WORKDIR /opt/app
+COPY --chown=daemon:daemon --chmod=640 --exclude=*.tmp payload/app.conf ./
+COPY --exclude=*.tmp files/ ./files/
+ADD bundle.tar.gz /opt/app/bundle/
+SHELL ["/usr/bin/env", "HP_SHELL=yes", "/bin/sh", "-c"]
+RUN printf '%s\n' "$APP_HOME" > env.txt && printf '%s\n' "$HP_SHELL" > shell.txt && pwd > pwd.txt && mkdir -p writable && chown daemon:daemon writable
+USER daemon:daemon
+RUN id -u > writable/uid.txt && id -g > writable/gid.txt
+CMD printf '%s\n' "$(id -u):$(id -g):$(pwd):$APP_HOME:$HP_SHELL"
+LABEL org.example.role=web
+MAINTAINER example@example.invalid

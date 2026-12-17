@@ -1,0 +1,3 @@
+FROM freebsd:14.5-RELEASE
+COPY --exclude=*.tmp payload/ /opt/payload/
+COPY files/ /opt/files/
