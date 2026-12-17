@@ -321,3 +321,120 @@ func TestBuildMetadataDirectivesDoNotChangeFilesystem(t *testing.T) {
 		t.Errorf("config = %+v", config)
 	}
 }
+
+func TestWithAddressLeasesAndNewBuildID(t *testing.T) {
+	leases := &fakeAddressLeaser{address: "10.0.0.2"}
+	engine := &Engine{}
+	if got := engine.WithAddressLeases(leases); got != engine || engine.leases != leases {
+		t.Fatal("WithAddressLeases did not configure the engine")
+	}
+	oldRand := buildIDRandRead
+	t.Cleanup(func() { buildIDRandRead = oldRand })
+	buildIDRandRead = func(buffer []byte) (int, error) {
+		for index := range buffer {
+			buffer[index] = byte(index)
+		}
+		return len(buffer), nil
+	}
+	id, err := newBuildID()
+	if err != nil || id != "0001020304" {
+		t.Fatalf("newBuildID = %q, %v", id, err)
+	}
+	boom := errors.New("rand")
+	buildIDRandRead = func([]byte) (int, error) { return 0, boom }
+	if _, err := newBuildID(); !errors.Is(err, boom) {
+		t.Errorf("newBuildID error = %v", err)
+	}
+}
+
+func TestEngineBuildLockedFailures(t *testing.T) {
+	boom := errors.New("locked")
+	baseJailfile := "basic.jailfile"
+	cases := []struct {
+		name    string
+		arrange func(*testing.T, *engineHarness)
+		errPart string
+	}{
+		{
+			name: "load builds",
+			arrange: func(_ *testing.T, h *engineHarness) {
+				h.store.onLoadBuilds = func() error { return boom }
+			},
+			errPart: "loading builds",
+		},
+		{
+			name: "active build",
+			arrange: func(t *testing.T, h *engineHarness) {
+				record := jail.BuildRecord{
+					ID: "b1b2c3d4e5", SourcePath: "/ctx/Jailfile", Mode: "bsd", Step: 0,
+					Parent: h.base.Digest, WorkingDataset: "zroot/azkaban/build/b1b2c3d4e5",
+					JailName:       "hp-build-b1b2c3d4e5",
+					JailConfigPath: filepath.Join(h.dataDir, "build", "b1b2c3d4e5.conf"),
+					StartedAt:      engineFixedTime, UpdatedAt: engineFixedTime,
+				}
+				if err := h.realStore.SaveBuilds(context.Background(), state.BuildsFile{
+					SchemaVersion: state.BuildsSchemaVersion, Builds: []jail.BuildRecord{record},
+				}); err != nil {
+					t.Fatal(err)
+				}
+			},
+			errPart: "another build is already active",
+		},
+		{
+			name: "prepare datasets",
+			arrange: func(_ *testing.T, h *engineHarness) {
+				h.zfs.fail("ensure:zroot/azkaban/layers", boom)
+			},
+			errPart: "preparing build dataset",
+		},
+		{
+			name: "new id error",
+			arrange: func(_ *testing.T, h *engineHarness) {
+				h.engine.newID = func() (string, error) { return "", boom }
+			},
+			errPart: "generating build id",
+		},
+		{
+			name: "invalid new id",
+			arrange: func(_ *testing.T, h *engineHarness) {
+				h.engine.newID = func() (string, error) { return "not-hex", nil }
+			},
+			errPart: "generated build id",
+		},
+		{
+			name: "lease acquire",
+			arrange: func(_ *testing.T, h *engineHarness) {
+				h.engine.leases = &fakeAddressLeaser{acquireErr: boom}
+			},
+			errPart: "acquiring build address",
+		},
+		{
+			name: "cleanup error joined",
+			arrange: func(_ *testing.T, h *engineHarness) {
+				h.publisher.createErr = boom
+				h.leases.releaseErr = boom
+			},
+			errPart: "releasing build address",
+		},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			h := newEngineHarness(t)
+			h.useFixture(t, baseJailfile)
+			testCase.arrange(t, h)
+			_, err := h.engine.Build(context.Background(), h.options("demo:latest"))
+			if err == nil || !strings.Contains(err.Error(), testCase.errPart) {
+				t.Fatalf("Build error = %v, want %q", err, testCase.errPart)
+			}
+		})
+	}
+	t.Run("nil leaser and nil build jail", func(t *testing.T) {
+		h := newEngineHarness(t)
+		h.useFixture(t, baseJailfile)
+		h.engine.leases = nil
+		h.engine.buildJail = nil
+		if _, err := h.engine.Build(context.Background(), h.options("demo:latest")); err != nil {
+			t.Fatalf("Build without leaser error: %v", err)
+		}
+	})
+}
