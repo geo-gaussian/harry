@@ -59,3 +59,14 @@ VNET
 vnode
 zatarain
 zroot
+cdrom
+gpart
+growfs
+mkisofs
+NOPASSWD
+qcow
+qcow2
+volid
+vtbd
+xorriso
+WHPX
