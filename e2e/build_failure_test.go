@@ -311,7 +311,7 @@ func testHostSetupRollback(t *testing.T, h *harness) {
 	if failed.exit == 0 {
 		t.Fatal("host-setup succeeded with an invalid pf.conf candidate")
 	}
-	requireQuickstartOutput(t, failed.stderr, "pfctl")
+	requireQuickstartOutput(t, failed.stderr, "pf rejected the rules", "syntax error")
 	current, err := os.ReadFile(pfPath)
 	if err != nil || string(current) != invalid {
 		t.Fatalf("failed host-setup changed pf.conf (err=%v):\n%s", err, current)
