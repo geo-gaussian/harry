@@ -502,7 +502,7 @@ func runHostCommand(ctx context.Context, t *testing.T, h *harness, name string, 
 
 func writeQuickstartConfig(t *testing.T, h *harness, datasetRoot, dataDir, interfaceName, subnet string) string {
 	t.Helper()
-	return writeE2EConfig(t, h, datasetRoot, dataDir, interfaceName, subnet, "https://download.freebsd.org/releases")
+	return writeE2EConfig(t, h, datasetRoot, dataDir, interfaceName, subnet, defaultE2EMirror)
 }
 
 func writeE2EConfig(t *testing.T, h *harness, datasetRoot, dataDir, interfaceName, subnet, mirror string) string {
