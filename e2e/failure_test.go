@@ -49,6 +49,7 @@ func TestFailureInjection(t *testing.T) {
 	t.Run("start", func(t *testing.T) { testStartFailure(t, h) })
 	t.Run("stop", func(t *testing.T) { testStopFailure(t, h) })
 	t.Run("destroy", func(t *testing.T) { testDestroyFailure(t, h) })
+	t.Run("host-setup rollback", func(t *testing.T) { testHostSetupRollback(t, h) })
 }
 
 func TestCrashRecovery(t *testing.T) {

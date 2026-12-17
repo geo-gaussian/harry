@@ -1,0 +1,3 @@
+FROM freebsd:14.5-RELEASE
+COPY payload.txt /opt/payload.txt
+RUN /usr/bin/fetch -q -o /dev/null http://127.0.0.1:1/

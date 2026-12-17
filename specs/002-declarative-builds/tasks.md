@@ -330,7 +330,7 @@ determines the emulated arm64 runner if viable.
       build/cache/invalidation, directives/modifiers, labels, command matrix,
       deferred warnings/failures, tags/history/rmi and built-image lifecycle in
       `e2e/quickstart_test.go` and new `e2e/build_test.go` (#201)
-- [ ] T057 [P] [US5] Add E2E failure injection/crash recovery for working
+- [x] T057 [P] [US5] Add E2E failure injection/crash recovery for working
       clones, snapshots, build jails, resolver/network, host-setup rollback and
       interrupted builds in `e2e/build_failure_test.go` and
       `e2e/failure_test.go` (#201)
