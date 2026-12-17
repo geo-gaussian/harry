@@ -110,27 +110,10 @@ type BuildJail interface {
 }
 
 // BuildJailSpec is one ephemeral build-jail command request.
-type BuildJailSpec struct {
-	ID             string
-	Name           string
-	Path           string
-	DevfsRuleset   string
-	ConfigPath     string
-	Address        string
-	Command        []string
-	Env            map[string]string
-	WorkDir        string
-	UserID         *int
-	GroupID        *int
-	ResolverConfig []byte
-}
+type BuildJailSpec = jail.BuildJailSpec
 
 // BuildJailResult is the bounded outcome of one build-jail command.
-type BuildJailResult struct {
-	ExitCode int
-	Stdout   []byte
-	Stderr   []byte
-}
+type BuildJailResult = jail.BuildJailResult
 
 // LayerPublisher wraps ZFS layer dataset and snapshot publication.
 type LayerPublisher interface {

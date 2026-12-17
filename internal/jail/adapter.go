@@ -30,6 +30,7 @@ type Adapter struct {
 	umountBinary string
 	mkdirAll     func(string, os.FileMode) error
 	writeFile    func(string, []byte) error
+	buildFiles   buildFileOps
 }
 
 var _ Manager = (*Adapter)(nil)
@@ -44,6 +45,7 @@ func New(r runner.CommandRunner) *Adapter {
 		umountBinary: DefaultUmountBinary,
 		mkdirAll:     os.MkdirAll,
 		writeFile:    writeConfig,
+		buildFiles:   defaultBuildFileOps(),
 	}
 }
 

@@ -62,7 +62,8 @@ func TestBuildCopiesRunsAndRegistersImage(t *testing.T) {
 	if spec.ID != "a1b2c3d4e5" || spec.Name != "hp-build-a1b2c3d4e5" ||
 		spec.ConfigPath != filepath.Join(h.dataDir, "build", "a1b2c3d4e5.conf") ||
 		spec.Address != "10.0.0.9" || spec.WorkDir != "/work" ||
-		strings.Join(spec.Command, " ") != "/bin/sh -c echo hi" || spec.Env["SECRET"] != "hidden" {
+		strings.Join(spec.Command, " ") != "/bin/sh -c echo hi" || spec.Env["SECRET"] != "hidden" ||
+		string(spec.ResolverConfig) != "nameserver 127.0.0.1\n" {
 		t.Errorf("jail spec = %+v", spec)
 	}
 	if len(h.publisher.publishCalls) != 5 {
