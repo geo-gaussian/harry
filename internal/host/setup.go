@@ -108,12 +108,7 @@ func (s *Setup) Setup(ctx context.Context, options SetupOptions) (Report, error)
 	if !s.isRoot() {
 		return report, ErrNotRoot
 	}
-	if options.PFConfPath == "" {
-		options.PFConfPath = DefaultPFConfPath
-	}
-	if options.DevfsRulesPath == "" {
-		options.DevfsRulesPath = DevfsRulesPath
-	}
+	options = withDefaultPaths(options)
 
 	version, err := s.prober.Probe(ctx)
 	if err != nil {
@@ -200,17 +195,8 @@ func (s *Setup) Setup(ctx context.Context, options SetupOptions) (Report, error)
 		report.Checks = append(report.Checks, "devfs ruleset: "+DevfsRulesetName)
 	}
 
-	if !options.Yes {
-		if !s.confirmer.IsTerminal() {
-			return report, fmt.Errorf("%w: pass -y/--yes to run non-interactively", ErrConfirmationRequired)
-		}
-		ok, err := s.confirmer.Confirm(ctx, report.Checks, report.Changes, report.Warnings)
-		if err != nil {
-			return report, err
-		}
-		if !ok {
-			return report, ErrDeclined
-		}
+	if err := s.confirm(ctx, options, report); err != nil {
+		return report, err
 	}
 
 	if options.DryRun {

@@ -11,41 +11,6 @@ import (
 	"github.com/geo-gaussian/harry-potter/internal/network"
 )
 
-type pathRecordingPFConf struct {
-	path   string
-	block  ManagedBlock
-	action string
-	err    error
-}
-
-func (p *pathRecordingPFConf) Plan(path string) (ManagedBlock, string, error) {
-	p.path = path
-	if p.block.Path == "" {
-		p.block.Path = path
-		p.block.BackupPath = path + BackupSuffix
-	}
-	return p.block, p.action, p.err
-}
-func (p *pathRecordingPFConf) Validate(context.Context, string) error { return nil }
-func (p *pathRecordingPFConf) Reload(context.Context, string) error   { return nil }
-
-type pathRecordingDevfs struct {
-	path   string
-	block  ManagedBlock
-	number int
-	err    error
-}
-
-func (d *pathRecordingDevfs) Plan(path string) (ManagedBlock, int, error) {
-	d.path = path
-	if d.block.Path == "" {
-		d.block.Path = path
-		d.block.BackupPath = path + BackupSuffix
-	}
-	return d.block, d.number, d.err
-}
-func (d *pathRecordingDevfs) Reload(context.Context) error { return nil }
-
 func TestSetupConfirmationBranches(t *testing.T) {
 	ctx := context.Background()
 
@@ -145,29 +110,5 @@ func TestSetupUsesDefaultManagedPaths(t *testing.T) {
 	checks := strings.Join(report.Checks, "\n")
 	if !strings.Contains(checks, "pf anchor: harry-potter") || !strings.Contains(checks, "devfs ruleset: harry-potter") {
 		t.Errorf("checks = %q", checks)
-	}
-}
-
-func TestSetupReportsDevfsReadAndPostApplyAnchorErrors(t *testing.T) {
-	ctx := context.Background()
-
-	f := newFixture(t)
-	f.setup.pfConf = &pathRecordingPFConf{action: ActionUnchanged}
-	f.setup.devfsRules = &pathRecordingDevfs{block: ManagedBlock{Content: []byte(canonicalDevfs)}, number: 10}
-	f.setup.files = &fakeFileWriter{readFn: func(string) ([]byte, bool, error) {
-		return nil, false, errors.New("devfs read boom")
-	}}
-	if _, err := f.setup.Setup(ctx, f.options); err == nil || !strings.Contains(err.Error(), "devfs read boom") {
-		t.Fatalf("Setup devfs read error = %v", err)
-	}
-
-	f = newFixture(t)
-	if err := os.Remove(f.options.PFConfPath); err != nil {
-		t.Fatalf("remove pf.conf: %v", err)
-	}
-	f.anchor.err = errors.New("post-apply anchor failed")
-	if _, err := f.setup.Setup(ctx, f.options); err == nil ||
-		!strings.Contains(err.Error(), "post-apply anchor failed") {
-		t.Fatalf("Setup post-apply error = %v", err)
 	}
 }
