@@ -219,6 +219,70 @@ interfaces left by a timed-out attempt. `scripts/test-env.sh teardown` only mana
 `hp-test` pool, not the per-run E2E resources. The guest is disposable: destroy
 it and recreate it if the platform is contaminated.
 
+### 💻 Local QEMU arm64 guest
+
+On arm64 development hosts with QEMU, Vagrant and the `vagrant-qemu` provider,
+`scripts/qemu-arm64-test-env.sh` builds a reproducible FreeBSD 14.5 arm64 box
+from the pinned official `BASIC-CLOUDINIT` cloud image and manages a disposable
+guest. It is a local development and arm64 exit enabler; it is not a
+replacement for the identical amd64/arm64 exit checklist and side-by-side
+report required by #178.
+
+Prerequisites are `vagrant`, `vagrant-qemu`, `qemu-img`,
+`qemu-system-aarch64`, `curl`, `xz`, `tar` and an ISO tool (`hdiutil` on an
+Apple Silicon host, or `genisoimage`, `mkisofs` or `xorriso` on Linux hosts).
+Allow several gigabytes for the cached source image, box archive and installed
+Vagrant box. The script actions are:
+
+```sh
+scripts/qemu-arm64-test-env.sh box
+scripts/qemu-arm64-test-env.sh up
+scripts/qemu-arm64-test-env.sh provision
+scripts/qemu-arm64-test-env.sh ssh
+scripts/qemu-arm64-test-env.sh status
+scripts/qemu-arm64-test-env.sh halt
+scripts/qemu-arm64-test-env.sh destroy
+scripts/qemu-arm64-test-env.sh reset
+```
+
+- `box` downloads the pinned
+  `FreeBSD-14.5-RELEASE-arm64-aarch64-BASIC-CLOUDINIT-ufs.qcow2.xz` image,
+  verifies the official archive SHA256
+  `8c0309f7aaa69674c3e657eb4d4642d5eef816094aea3c7c0b0b505a7049f0ca` and the
+  unpacked base image SHA256
+  `a632f2d9c3648a12cbc9ab93292a387b1ad11e3078cec75b003bc92884f3c7b3`,
+  creates a cloud-init seed ISO, boots the base image once and packages the
+  reusable `freebsd-14.5-arm64` Vagrant box. It writes provenance (source URL,
+  checksums, box size and SHA256, host and build time) to
+  `~/.harry-potter/qemu-arm64/provenance.txt`; pass `--force` to rebuild an
+  existing box.
+- `up` boots a disposable VM from the box with a 20 GiB primary disk and runs
+  `provision`. Provisioning grows the guest GPT partition and root filesystem,
+  installs `sudo` with passwordless access for the `vagrant` user and installs
+  `rsync`, verifies `sudo -n id`, selects the first non-loopback guest network
+  interface (normally `vtnet0`), and writes a test-host configuration with that
+  `external_interface` to `~/.harry-potter/qemu-arm64/test-host.yaml` and
+  `/home/vagrant/test-host.yaml`.
+- `reset` destroys the VM and boots a fresh one from the reusable box.
+  `vagrant-qemu` does not implement snapshots; destroy and recreate is the
+  clean reset path.
+- Environment overrides include `HP_QEMU_WORKDIR`, `HP_QEMU_BOX`,
+  `HP_QEMU_DISK_SIZE`, `HP_QEMU_SSH_PORT`, `HP_QEMU_MEMORY`, `HP_QEMU_SMP`,
+  `HP_QEMU_IMAGE_URL` (checksums still enforced) and `HP_QEMU_BOX_SSH_PORT`.
+
+Supported host matrix:
+
+| Host | Status | Notes |
+| :--- | :--- | :--- |
+| Apple Silicon arm64 host with QEMU HVF and `vagrant-qemu` 0.8.0 | Verified | Boot, clean reset, SSH/scp/rsync/root provisioning, `scripts/test-env.sh`, ZFS, `jail`, `pf`, `lo1`, manual `hp` and the full Phase 2 E2E suite passed in 4m16s; see the [HP-081 spike page](./spikes/hp-081.md). |
+| Linux hosts | Not verified | Expected to use QEMU KVM with Vagrant, but not exercised in the spike; use native arm64/Graviton as the arm64 exit fallback until verified. |
+| Windows hosts (native WHPX or WSL2 with Prism) | Not verified | WSL2 performance and installation and Prism/QEMU uncertainty remain unverified; use native arm64/Graviton as the arm64 exit fallback. |
+| FreeBSD hosts | Not verified for QEMU+Vagrant | Use the bhyve guest workflow above for local FreeBSD E2E or native arm64 FreeBSD/Graviton for the arm64 exit. |
+
+The runner is functional-parity evidence on the verified Apple Silicon host,
+not a performance or timing claim. The desktop host is not a supported runtime
+or test platform.
+
 ## 🔥 pf Anchor and SSH
 
 `host-setup` owns the delimited managed block in `/etc/pf.conf`. It inserts

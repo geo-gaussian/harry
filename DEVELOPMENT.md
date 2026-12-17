@@ -276,6 +276,15 @@ blocks, confirm SSH afterwards and console access, and point
 ticket before using the environment. The script is not a substitute for the
 host-specific steps.
 
+On arm64 development hosts with QEMU, Vagrant and `vagrant-qemu`,
+`scripts/qemu-arm64-test-env.sh` builds a pinned FreeBSD 14.5 arm64 box with
+checksum provenance and provisions a disposable guest for `scripts/test-env.sh`,
+the E2E suite and arm64 verification. See
+[the local QEMU arm64 guest section](./docs/test-host.md#-local-qemu-arm64-guest)
+for prerequisites, commands and the supported host matrix; native
+arm64/Graviton remains the fallback where the verified Apple Silicon host
+environment is unavailable.
+
 ## 🪝 Optional Git Hook
 
 To opt in to the repository's pre-commit hook, run:
