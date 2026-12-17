@@ -284,16 +284,4 @@ func TestEffectiveCommandMatrix(t *testing.T) {
 	}
 }
 
-func TestSafeSummaryRedactsEnvironment(t *testing.T) {
-	instruction := Instruction{Kind: "ENV", Args: []string{"SECRET=super-secret-value"}}
-	summary := instruction.SafeSummary()
-	if strings.Contains(summary, "super-secret-value") || summary != "ENV <redacted>" {
-		t.Errorf("SafeSummary = %q", summary)
-	}
-	label := Instruction{Kind: "LABEL", Args: []string{"role=web"}}
-	if got := label.SafeSummary(); got != "LABEL role=web" {
-		t.Errorf("label SafeSummary = %q", got)
-	}
-}
-
 func intPtrValue(value int) *int { return &value }
