@@ -8,7 +8,10 @@ import (
 
 	"github.com/geo-gaussian/harry-potter/internal/build"
 	"github.com/geo-gaussian/harry-potter/internal/config"
+	"github.com/geo-gaussian/harry-potter/internal/jail"
 	"github.com/geo-gaussian/harry-potter/internal/jailfile"
+	"github.com/geo-gaussian/harry-potter/internal/lifecycle"
+	"github.com/geo-gaussian/harry-potter/internal/network"
 	"github.com/geo-gaussian/harry-potter/internal/runner"
 	"github.com/geo-gaussian/harry-potter/internal/state"
 	"github.com/geo-gaussian/harry-potter/internal/zfs"
@@ -110,7 +113,12 @@ var buildFactory = func(cmd *cobra.Command, request buildRequest) (buildService,
 	if err != nil {
 		return nil, build.Options{}, err
 	}
-	service := build.NewEngine(state.New(cfg.DataDir), zfs.New(runner.New()), nil, nil)
+	hostRunner := runner.New()
+	store := state.New(cfg.DataDir)
+	addresses := network.NewLoopback(hostRunner)
+	service := build.NewEngine(store, zfs.New(hostRunner), nil, jail.New(hostRunner)).
+		WithAddressLeases(lifecycle.NewBuildAddressLease(
+			store, addresses, cfg.Network.LoopbackInterface, cfg.Network.LoopbackSubnet))
 	return service, build.Options{
 		ContextDir:   request.contextDir,
 		FilePath:     request.filePath,
