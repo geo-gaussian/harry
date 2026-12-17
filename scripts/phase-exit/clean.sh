@@ -142,7 +142,7 @@ verify_clean_host() {
   fi
 
   run_ok /usr/sbin/jls
-  if printf '%s\n' "$last_output" | grep -Eq 'azkaban/jails|demo|reboot-demo'; then
+  if printf '%s\n' "$last_output" | grep -Eq 'azkaban/jails|demo|reboot-demo|hp-build|phase2-exit'; then
     die "test jails remain"
   fi
   execute /sbin/ifconfig "$lo_if"
