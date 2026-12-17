@@ -48,8 +48,9 @@ or ticket by task when it needs more, or use stacked pull requests, and treat a
 fixture capture or refresh as its own pull request, as
 [testdata/README.md](./testdata/README.md) requires. Do not open an oversized
 pull request and explain why it cannot be split: split the work first. Keep the
-pull request description brief and keep commits within a pull request mapped to
-tickets so a reviewer can read them one at a time.
+pull request description brief, summarise checks in Testing (for example
+`Lint passed`) instead of itemising every lint command, and keep commits within
+a pull request mapped to tickets so a reviewer can read them one at a time.
 
 ### 🔁 Carrying Over Unfinished Scope
 

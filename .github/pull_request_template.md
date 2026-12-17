@@ -6,9 +6,8 @@ link relevant issues or feature specifications. -->
 
 ## 🧪 Testing
 
-<!-- Every list item in this section must be a tick box. Give one checklist item
-per check with the exact command and result, and note any platform or test
-omissions. -->
+<!-- Every list item in this section must be a tick box. Summarise related checks
+briefly (for example "Lint passed") and note any platform or test omissions. -->
 
 - [ ] Relevant tests added or updated, or not needed (explain above)
 - [ ] Documentation audited for relevance, currency and consistency
