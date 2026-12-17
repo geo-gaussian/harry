@@ -305,6 +305,17 @@ func TestRUNInstructionFailureBranches(t *testing.T) {
 			t.Fatalf("RUN not found remove error: %v", err)
 		}
 	})
+	t.Run("devfs unmount error is ignored", func(t *testing.T) {
+		h := newEngineHarness(t)
+		h.useFixture(t, "run-id.jailfile")
+		h.jails.unmountErr = boom
+		if _, err := h.engine.Build(context.Background(), h.options("demo:latest")); err != nil {
+			t.Fatalf("RUN with devfs unmount error: %v", err)
+		}
+		if len(h.jails.unmountCalls) != 1 {
+			t.Errorf("jail unmount calls = %v, want 1", h.jails.unmountCalls)
+		}
+	})
 	t.Run("run error remove error", func(t *testing.T) {
 		h := newEngineHarness(t)
 		h.useFixture(t, "run-id.jailfile")

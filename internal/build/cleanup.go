@@ -5,10 +5,22 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/geo-gaussian/harry-potter/internal/jail"
 	"github.com/geo-gaussian/harry-potter/internal/state"
 )
+
+func (s *buildSession) removeBuildJail(ctx context.Context) error {
+	if err := s.e.buildJail.Remove(ctx, s.jailName); err != nil && !errors.Is(err, jail.ErrNotFound) {
+		return fmt.Errorf("removing build jail %s: %w", s.jailName, err)
+	}
+	s.jailActive = false
+	if s.jailMountpoint != "" {
+		_ = s.e.buildJail.Unmount(ctx, filepath.Join(s.jailMountpoint, "dev"))
+	}
+	return nil
+}
 
 func (s *buildSession) releaseLease(ctx context.Context) error {
 	if !s.leaseAcquired || s.e.leases == nil {
@@ -81,11 +93,9 @@ func (s *buildSession) cleanupFailure() error {
 		}
 	}
 	if s.jailActive && s.e.buildJail != nil {
-		if err := s.e.buildJail.Remove(ctx, s.jailName); err != nil && !errors.Is(err, jail.ErrNotFound) {
-			failures = append(failures, fmt.Errorf("removing build jail %s: %w", s.jailName, err))
+		if err := s.removeBuildJail(ctx); err != nil {
+			failures = append(failures, err)
 			residue = true
-		} else {
-			s.jailActive = false
 		}
 	}
 	if err := s.removeConfig(); err != nil {

@@ -140,6 +140,7 @@ type buildSession struct {
 	workingCreated   bool
 	uncommittedLayer string
 	jailActive       bool
+	jailMountpoint   string
 	imageSaved       bool
 	previousImages   []jail.Image
 	chain            []jail.Layer

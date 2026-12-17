@@ -107,6 +107,7 @@ type ReconcileService interface {
 type BuildJail interface {
 	Run(ctx context.Context, spec BuildJailSpec) (BuildJailResult, error)
 	Remove(ctx context.Context, name string) error
+	Unmount(ctx context.Context, path string) error
 }
 
 // BuildJailSpec is one ephemeral build-jail command request.

@@ -118,16 +118,9 @@ func (s *buildSession) applyInstruction(instruction jailfile.Instruction,
 			ResolverConfig: resolverConfig,
 		}
 		s.jailActive = true
+		s.jailMountpoint = mountpoint
 		result, runErr := s.e.buildJail.Run(s.ctx, spec)
-		removeErr := s.e.buildJail.Remove(s.ctx, s.jailName)
-		if errors.Is(removeErr, jail.ErrNotFound) {
-			removeErr = nil
-		}
-		if removeErr != nil {
-			s.jailActive = true
-		} else {
-			s.jailActive = false
-		}
+		removeErr := s.removeBuildJail(s.ctx)
 		if runErr != nil {
 			if removeErr != nil {
 				return errors.Join(runErr, removeErr)
@@ -135,7 +128,7 @@ func (s *buildSession) applyInstruction(instruction jailfile.Instruction,
 			return runErr
 		}
 		if removeErr != nil {
-			return fmt.Errorf("removing build jail %s: %w", s.jailName, removeErr)
+			return removeErr
 		}
 		if result.ExitCode != 0 {
 			stderr := boundedOutput(result.Stderr, config.Env)
