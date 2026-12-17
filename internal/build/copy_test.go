@@ -570,3 +570,125 @@ func TestApplyAddErrorsAndHandlerBranches(t *testing.T) {
 		t.Fatalf("empty tree ADD error: %v", err)
 	}
 }
+
+func TestCopyAdditionalFailureBranches(t *testing.T) {
+	// Normalization failure after a fake reader returns entries.
+	fake := &fakeContextReader{
+		bySource: map[string][]ContextEntry{"../bad": {fileEntry("../bad", "x", 0o644)}},
+		data:     map[string]string{"../bad": "x"},
+	}
+	root := t.TempDir()
+	options := ApplyOptions{Mode: jailfile.ModeBSD, DestinationRoot: root, ops: ownerTrackingOps(new([]ownershipRecord))}
+	if _, err := ApplyCopy(context.Background(), fake, jailfile.Instruction{Kind: "COPY", Args: []string{"../bad", "/out"}}, options); err == nil {
+		t.Error("BSD normalization error was ignored")
+	}
+	// Archive destination directory failure via an existing destination symlink.
+	blocked := t.TempDir()
+	if err := os.Symlink(t.TempDir(), filepath.Join(blocked, "out")); err != nil {
+		t.Fatal(err)
+	}
+	archiveFake := &fakeContextReader{
+		bySource: map[string][]ContextEntry{"archive": {fileEntry("archive", "data", 0o644)}},
+		data:     map[string]string{"archive": "data"},
+	}
+	if _, err := ApplyAdd(context.Background(), archiveFake, jailfile.Instruction{Kind: "ADD", Args: []string{"archive", "/out"}}, ApplyOptions{
+		Mode: jailfile.ModeDocker, DestinationRoot: blocked, Handler: &fakeArchiveHandler{kind: ArchiveTar},
+		ops: ownerTrackingOps(new([]ownershipRecord)),
+	}); err == nil {
+		t.Error("archive destination failure was ignored")
+	}
+	// Directory source destination directory failure.
+	treeFake := &fakeContextReader{bySource: map[string][]ContextEntry{
+		"tree": {{Path: "tree", Type: EntryDir, Mode: 0o755}},
+	}}
+	if _, err := ApplyCopy(context.Background(), treeFake, jailfile.Instruction{Kind: "COPY", Args: []string{"tree", "/out"}}, ApplyOptions{
+		Mode: jailfile.ModeDocker, DestinationRoot: blocked, ops: ownerTrackingOps(new([]ownershipRecord)),
+	}); err == nil {
+		t.Error("directory destination failure was ignored")
+	}
+	// Multiple file sources destination directory failure.
+	multiFake := &fakeContextReader{bySource: map[string][]ContextEntry{
+		"a": {fileEntry("a", "a", 0o644)},
+		"b": {fileEntry("b", "b", 0o644)},
+	}}
+	if _, err := ApplyCopy(context.Background(), multiFake, jailfile.Instruction{Kind: "COPY", Args: []string{"a", "b", "/out"}}, ApplyOptions{
+		Mode: jailfile.ModeDocker, DestinationRoot: blocked, ops: ownerTrackingOps(new([]ownershipRecord)),
+	}); err == nil {
+		t.Error("multiple destination failure was ignored")
+	}
+	// Child directory conflict with symlink in the tree copy path.
+	if runtime.GOOS != "windows" {
+		symlinkRoot := t.TempDir()
+		if err := os.Mkdir(filepath.Join(symlinkRoot, "out"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink("elsewhere", filepath.Join(symlinkRoot, "out", "sub")); err != nil {
+			t.Fatal(err)
+		}
+		childDirFake := &fakeContextReader{bySource: map[string][]ContextEntry{
+			"tree": {
+				{Path: "tree", Type: EntryDir, Mode: 0o755},
+				{Path: "tree/sub", Type: EntryDir, Mode: 0o755},
+			},
+		}}
+		if _, err := ApplyCopy(context.Background(), childDirFake, jailfile.Instruction{Kind: "COPY", Args: []string{"tree", "/out"}}, ApplyOptions{
+			Mode: jailfile.ModeDocker, DestinationRoot: symlinkRoot, ops: ownerTrackingOps(new([]ownershipRecord)),
+		}); err == nil {
+			t.Error("child symlink conflict was ignored")
+		}
+	}
+	// Child file open failure inside a tree.
+	childFileFake := &fakeContextReader{
+		bySource: map[string][]ContextEntry{
+			"tree": {
+				{Path: "tree", Type: EntryDir, Mode: 0o755},
+				fileEntry("tree/file", "x", 0o644),
+			},
+		},
+		openErr: errors.New("open child"),
+	}
+	if _, err := ApplyCopy(context.Background(), childFileFake, jailfile.Instruction{Kind: "COPY", Args: []string{"tree", "/tree"}}, ApplyOptions{
+		Mode: jailfile.ModeDocker, DestinationRoot: t.TempDir(), ops: ownerTrackingOps(new([]ownershipRecord)),
+	}); err == nil {
+		t.Error("child open failure was ignored")
+	}
+	// Directory metadata failure inside a tree.
+	metaRoot := t.TempDir()
+	metaOps := ownerTrackingOps(new([]ownershipRecord))
+	metaOps.chmod = func(path string, _ os.FileMode) error {
+		if strings.HasSuffix(path, string(filepath.Separator)+"tree") {
+			return errors.New("tree chmod")
+		}
+		return nil
+	}
+	metaFake := &fakeContextReader{
+		bySource: map[string][]ContextEntry{
+			"tree": {
+				{Path: "tree", Type: EntryDir, Mode: 0o755},
+				fileEntry("tree/file", "x", 0o644),
+			},
+		},
+		data: map[string]string{"tree/file": "x"},
+	}
+	if _, err := ApplyCopy(context.Background(), metaFake, jailfile.Instruction{Kind: "COPY", Args: []string{"tree", "/tree"}}, ApplyOptions{
+		Mode: jailfile.ModeDocker, DestinationRoot: metaRoot, ops: metaOps,
+	}); err == nil {
+		t.Error("tree metadata failure was ignored")
+	}
+	// Symlink creation failure for a single source.
+	symlinkFake := &fakeContextReader{bySource: map[string][]ContextEntry{
+		"link": {{Path: "link", Type: EntrySymlink, Mode: 0o777, LinkTarget: "target"}},
+	}}
+	symlinkOps := ownerTrackingOps(new([]ownershipRecord))
+	symlinkOps.symlink = func(string, string) error { return errors.New("symlink") }
+	if _, err := ApplyCopy(context.Background(), symlinkFake, jailfile.Instruction{Kind: "COPY", Args: []string{"link", "/out"}}, ApplyOptions{
+		Mode: jailfile.ModeDocker, DestinationRoot: t.TempDir(), ops: symlinkOps,
+	}); err == nil {
+		t.Error("single symlink failure was ignored")
+	}
+	// readBoundedContextFile open failure.
+	if _, err := readBoundedContextFile(&fakeContextReader{openErr: errors.New("open")},
+		fileEntry("archive", "x", 0o644), 10); err == nil {
+		t.Error("archive bounded open failure was ignored")
+	}
+}

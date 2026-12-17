@@ -434,3 +434,105 @@ func TestCreateArchiveHardlinkErrors(t *testing.T) {
 		t.Error("hardlink remove error was ignored")
 	}
 }
+
+func TestArchiveExtractAdditionalFailures(t *testing.T) {
+	handler := NewArchiveHandler()
+	options := ExtractOptions{Mode: jailfile.ModeDocker}
+	if err := handler.Extract(context.Background(), bytes.NewReader([]byte{0x1f, 0x8b, 0x00, 0x00}),
+		t.TempDir(), options); err == nil {
+		t.Error("corrupt gzip Extract returned no error")
+	}
+	// Directory metadata failure.
+	dirTar := makeTar(t, tarSpec{name: "dir", typeflag: tar.TypeDir, mode: 0o755})
+	ops := ownerTrackingOps(new([]ownershipRecord))
+	ops.chmod = func(path string, _ os.FileMode) error {
+		if strings.HasSuffix(path, "dir") {
+			return errors.New("dir chmod")
+		}
+		return nil
+	}
+	if err := handler.Extract(context.Background(), bytes.NewReader(dirTar), t.TempDir(),
+		ExtractOptions{Mode: jailfile.ModeDocker, ops: ops}); err == nil ||
+		!strings.Contains(err.Error(), "dir chmod") {
+		t.Errorf("directory metadata error = %v", err)
+	}
+	// Hardlink metadata failure.
+	hardTar := makeTar(t, tarSpec{name: "file", body: "x"}, tarSpec{name: "hard", typeflag: tar.TypeLink, linkname: "file"})
+	ops = ownerTrackingOps(new([]ownershipRecord))
+	ops.chown = func(path string, _, _ int) error {
+		if strings.HasSuffix(path, "hard") {
+			return errors.New("hard chown")
+		}
+		return nil
+	}
+	if err := handler.Extract(context.Background(), bytes.NewReader(hardTar), t.TempDir(),
+		ExtractOptions{Mode: jailfile.ModeDocker, ops: ops}); err == nil ||
+		!strings.Contains(err.Error(), "hard chown") {
+		t.Errorf("hardlink metadata error = %v", err)
+	}
+	// Gzip decompressed size bound hits boundedDecompressedReader.Read.
+	gz := gzipData(t, makeTar(t, tarSpec{name: "file", body: strings.Repeat("x", 200)}))
+	err := handler.Validate(bytes.NewReader(gz), ExtractOptions{
+		Mode: jailfile.ModeDocker, Bounds: ArchiveBounds{MaxArchiveBytes: 1 << 20, MaxDecompressedBytes: 32},
+	})
+	if err == nil || !strings.Contains(err.Error(), "decompressed size") {
+		t.Errorf("gzip decompressed bound error = %v", err)
+	}
+	// Truncated tar body fails during inspection stream copy.
+	tarData := makeTar(t, tarSpec{name: "file", body: strings.Repeat("x", 600)})
+	if err := handler.Validate(bytes.NewReader(tarData[:515]), options); err == nil ||
+		!strings.Contains(err.Error(), "inspecting archive") {
+		t.Errorf("truncated tar error = %v", err)
+	}
+}
+
+func TestExtractArchiveEntriesDirectFailures(t *testing.T) {
+	options := ExtractOptions{Mode: jailfile.ModeDocker}
+	root := t.TempDir()
+	created := make([]string, 0)
+	tasks := make([]metadataTask, 0)
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := extractArchiveEntries(cancelled, tar.NewReader(bytes.NewReader(nil)), options, root,
+		defaultFileOps(), jailfile.ProfileFor(jailfile.ModeDocker), &tasks, &created); !errors.Is(err, context.Canceled) {
+		t.Errorf("cancelled extractArchiveEntries error = %v", err)
+	}
+	invalid := bytes.Repeat([]byte("x"), 512)
+	if err := extractArchiveEntries(context.Background(), tar.NewReader(bytes.NewReader(invalid)), options, root,
+		defaultFileOps(), jailfile.ProfileFor(jailfile.ModeDocker), &tasks, &created); err == nil ||
+		!strings.Contains(err.Error(), "reading archive entry") {
+		t.Errorf("invalid tar entry error = %v", err)
+	}
+	deepTar := makeTar(t, tarSpec{name: "a/b", body: "x"})
+	deepOptions := options
+	deepOptions.Bounds = ArchiveBounds{MaxDepth: 1}
+	if err := extractArchiveEntries(context.Background(), tar.NewReader(bytes.NewReader(deepTar)), deepOptions, root,
+		defaultFileOps(), jailfile.ProfileFor(jailfile.ModeDocker), &tasks, &created); err == nil {
+		t.Error("invalid normalized entry accepted")
+	}
+}
+
+func TestCreateArchiveHardlinkConditionalErrors(t *testing.T) {
+	root := t.TempDir()
+	ops := defaultFileOps()
+	ops.lstat = func(name string) (os.FileInfo, error) {
+		if strings.HasSuffix(name, "target") {
+			return fakeInfo{name: "old", mode: 0o644}, nil
+		}
+		return os.Lstat(name)
+	}
+	ops.remove = func(string) error { return errors.New("remove") }
+	if err := createArchiveHardlink(ops, root, filepath.Join(root, "target"), filepath.Join(root, "source"), new([]string)); err == nil {
+		t.Error("hardlink remove failure was ignored")
+	}
+	conditional := defaultFileOps()
+	conditional.lstat = func(name string) (os.FileInfo, error) {
+		if strings.HasSuffix(name, "target") {
+			return nil, errors.New("lstat target")
+		}
+		return os.Lstat(name)
+	}
+	if err := createArchiveHardlink(conditional, root, filepath.Join(root, "target"), filepath.Join(root, "source"), new([]string)); err == nil {
+		t.Error("hardlink lstat failure was ignored")
+	}
+}

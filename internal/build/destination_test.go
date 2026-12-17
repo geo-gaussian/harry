@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -226,5 +227,44 @@ func TestCleanupCreatedPaths(t *testing.T) {
 		if _, err := os.Stat(path); !os.IsNotExist(err) {
 			t.Errorf("created path %s still exists: %v", path, err)
 		}
+	}
+}
+
+func TestDestinationAdditionalFailureBranches(t *testing.T) {
+	root := t.TempDir()
+	ops := defaultFileOps()
+	if runtime.GOOS != "windows" {
+		link := filepath.Join(root, "symlink")
+		if err := os.Symlink(root, link); err != nil {
+			t.Fatal(err)
+		}
+		if err := ensureExistingDirectory(ops, link); err == nil ||
+			!strings.Contains(err.Error(), "symbolic link") {
+			t.Errorf("ensureExistingDirectory symlink error = %v", err)
+		}
+	}
+	file := filepath.Join(root, "file")
+	if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	created := make([]string, 0)
+	if err := ensureDestinationDirectory(ops, root, filepath.Join(file, "child"), &created); err == nil {
+		t.Error("ensureDestinationDirectory parent error was ignored")
+	}
+	conditional := defaultFileOps()
+	conditional.lstat = func(name string) (os.FileInfo, error) {
+		if strings.HasSuffix(name, "target") {
+			return nil, errors.New("lstat target")
+		}
+		return os.Lstat(name)
+	}
+	if err := ensureDestinationDirectory(conditional, root, filepath.Join(root, "target"), &created); err == nil {
+		t.Error("ensureDestinationDirectory lstat error was ignored")
+	}
+	if err := prepareDestinationFile(conditional, root, filepath.Join(root, "target"), &created); err == nil {
+		t.Error("prepareDestinationFile lstat error was ignored")
+	}
+	if err := createDestinationSymlink(conditional, root, filepath.Join(root, "target"), "target", &created); err == nil {
+		t.Error("createDestinationSymlink lstat error was ignored")
 	}
 }
