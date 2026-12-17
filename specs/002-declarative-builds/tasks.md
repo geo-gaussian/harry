@@ -371,7 +371,7 @@ archive safety and explicit failures.
       for `WORKDIR`/`USER`/`SHELL`/`LABEL`/`MAINTAINER` and profile semantics in
       `internal/jailfile/directives_test.go` and `internal/build/modifiers_test.go`
       (#198, #200)
-- [ ] T064 [P] [US6] Add archive/copy safety and failure tests for traversal,
+- [x] T064 [P] [US6] Add archive/copy safety and failure tests for traversal,
       escaping links, special files, corrupt/over-limit archives, compression
       detection and modifier validation in `internal/build/archive_test.go` and
       `internal/build/context_test.go` (#200)
@@ -379,10 +379,10 @@ archive safety and explicit failures.
       `USER` image database resolution, `SHELL` metadata and `LABEL`/
       `MAINTAINER` metadata application through `internal/jailfile/compose.go`,
       `internal/jail/users.go` and `internal/build/engine.go` (#198)
-- [ ] T066 [US6] Implement context reader canonical digest and safe copy
+- [x] T066 [US6] Implement context reader canonical digest and safe copy
       resolution including profile path rules in `internal/build/context.go`,
       `internal/build/copy.go` and `internal/build/hash.go` (#200, #47)
-- [ ] T067 [US6] Implement `ADD` content detection, uncompressed/gzip/bzip2
+- [x] T067 [US6] Implement `ADD` content detection, uncompressed/gzip/bzip2
       extraction, merge/conflict rules, decompression bounds and unsafe-entry
       rejection in `internal/build/archive.go` and `internal/build/archive_test.go`
       (#200)
@@ -390,7 +390,7 @@ archive safety and explicit failures.
       `--chmod` parser/application, repeated `filepath.Match` `--exclude`
       omission and layer-hash impact in `internal/build/modifiers.go` and
       `internal/build/modifiers_test.go` (#198, #200)
-- [ ] T069 [US6] Apply Docker/BSD ownership, permission, implicit setuid/setgid
+- [x] T069 [US6] Apply Docker/BSD ownership, permission, implicit setuid/setgid
       stripping and explicit special-bit warning behaviour across copy/ADD in
       `internal/build/copy.go`, `archive.go` and `internal/build/profile.go`
       (#197, #200)
@@ -398,7 +398,7 @@ archive safety and explicit failures.
       jail environment/workdir/user and history redaction with integration
       tests in `internal/build/engine.go`, `internal/jail/config.go` and
       `internal/lifecycle/history.go` (#198, #200, #203)
-- [ ] T071 [US6] Verify all extended directive/modifier packages meet 100%
+- [x] T071 [US6] Verify all extended directive/modifier packages meet 100%
       statement coverage and update compatibility evidence rows in
       `docs/docker-compatibility.md` with `make check-docker-compat` (#198, #200)
 

@@ -57,6 +57,21 @@ denominator, and partial items do not count as complete.
   build jails, configs, working clones and address leases, reports orphan layer
   datasets without deleting completed layers, and preserves Phase 1 state.
   Build execution itself remains Planned until the build engine lands.
+- Build-context reading, safe copy and bounded local `ADD` handling are
+  implemented and unit-tested: relative sources are validated, escaping
+  symlinks and special files are rejected, Docker source normalisation and BSD
+  rejection apply by profile, excluded paths do not affect canonical content
+  digests, and `ADD` detects and extracts uncompressed, gzip and bzip2 tar
+  archives within compressed, decompressed, file-count and depth bounds while
+  rejecting xz/zstd as Phase 6. `COPY`/`ADD` modifiers resolve `--chown`
+  against image databases, apply octal or symbolic `--chmod`, omit
+  `filepath.Match` `--exclude` matches, preserve ordinary modes, default
+  ownership to `root:root`, ignore implicit tar UID/GID in BSD mode, strip
+  implicit setuid/setgid with a warning, and honour explicit special bits with
+  a warning; strict Docker mode preserves archive ownership and special bits.
+  Failures clean partial destination writes. The build engine still has to wire
+  these operations into `hp build` and E2E, so the directive rows remain
+  Partial.
 - Image metadata composition is implemented and unit-tested: `ENV`, `EXPOSE`,
   `WORKDIR`, `USER`, `SHELL`, `LABEL`, `MAINTAINER`, `ENTRYPOINT` and `CMD`
   inherit in order, `USER` resolves names and numeric IDs against image
@@ -103,8 +118,8 @@ denominator, and partial items do not count as complete.
 | :--- | :--- | :--- | :--- |
 | `FROM` | Planned | 2 | Single local image; multi-stage builds are Phase 6. |
 | `RUN` | Planned | 2 | Shell and JSON exec forms inside an ephemeral build jail. |
-| `COPY` | Planned | 2 | Local context files; supports Phase 2 modifiers. |
-| `ADD` | Planned | 2 | Local context files and uncompressed/gzip/bzip2 tar archives; remote/Git URLs, xz/zstd and `--unpack` are Phase 6. |
+| `COPY` | Partial | 2 | Safe context resolution, copy digests, modifier application and profile semantics are unit-tested with partial-write cleanup; build-engine wiring and E2E remain pending. |
+| `ADD` | Partial | 2 | Local plain-file copy and bounded content-detected tar/gzip/bzip2 extraction are unit-tested with xz/zstd Phase 6 rejection; remote/Git, `--unpack` and build-engine E2E remain pending. |
 | `ENV` | Partial | 2 | Parser, cumulative metadata composition, safe launch rendering and redacted history summaries are unit-tested; build-engine wiring and E2E remain pending. |
 | `EXPOSE` | Partial | 2 | Parser and cumulative metadata composition are unit-tested; it remains informational and never publishes ports. Build/listing integration remains pending. |
 | `WORKDIR` | Partial | 2 | Parser resolution, metadata composition and runtime start helper are unit-tested; build-step directory creation remains with the build engine. |
@@ -112,9 +127,9 @@ denominator, and partial items do not count as complete.
 | `SHELL` | Partial | 2 | Parser, metadata composition and shell-form effective command resolution are unit-tested; build `RUN` integration remains pending. |
 | `ENTRYPOINT` | Partial | 2 | Exec/shell forms, inheritance, child reset and the full composition matrix are unit-tested and applied by `hp run` for built images; E2E and build engine wiring remain pending. |
 | `CMD` | Partial | 2 | Exec/shell forms and the full matrix including shell-form `ENTRYPOINT` ignoring `CMD` and runtime arguments are unit-tested and applied by `hp run` for built images; E2E remains pending. |
-| `COPY`/`ADD` `--chown` | Planned | 2 | Resolves user and group ownership. |
-| `COPY`/`ADD` `--chmod` | Planned | 2 | Supports octal and symbolic permissions; BSD mode strips implicit setuid/setgid and allows explicit special bits with a warning. |
-| `COPY`/`ADD` `--exclude` | Planned | 2 | Excluded paths do not affect the layer cache key. |
+| `COPY`/`ADD` `--chown` | Partial | 2 | Named and numeric user/group resolution against image databases and profile ownership policy are unit-tested; build-engine wiring remains pending. |
+| `COPY`/`ADD` `--chmod` | Partial | 2 | Octal and symbolic chmod parsing/application, BSD implicit special-bit stripping with warnings and explicit special-bit warnings are unit-tested; build-engine wiring remains pending. |
+| `COPY`/`ADD` `--exclude` | Partial | 2 | Repeated `filepath.Match` exclusion and deterministic content digest stability for omitted paths are unit-tested; build-engine cache integration remains pending. |
 | `LABEL` | Partial | 2 | Key/value composition, inheritance and validation are unit-tested without runtime side effects; inspection and structured output remain Phase 3. |
 | `MAINTAINER` | Partial | 2 | Deprecated author metadata composition, inheritance and validation are unit-tested; inspection output remains pending. |
 | `VOLUME` | Planned | 3 | Image-declared mount point with runtime volume support. |
