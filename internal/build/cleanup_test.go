@@ -159,11 +159,17 @@ func TestCleanupFailureResourceBranches(t *testing.T) {
 			name: "jail remove success",
 			arrange: func(h *engineHarness, s *buildSession) {
 				s.jailActive = true
+				s.jailMountpoint = "/tmp/hp-build-mount"
 				h.jails.removeErr = nil
+				h.jails.unmountErr = boom
 			},
 			check: func(t *testing.T, s *buildSession) {
 				if s.jailActive {
 					t.Error("jailActive was not cleared for success")
+				}
+				jails := s.e.buildJail.(*fakeBuildJail)
+				if len(jails.unmountCalls) != 1 || jails.unmountCalls[0] != "/tmp/hp-build-mount/dev" {
+					t.Errorf("unmount calls = %v, want /tmp/hp-build-mount/dev", jails.unmountCalls)
 				}
 			},
 		},

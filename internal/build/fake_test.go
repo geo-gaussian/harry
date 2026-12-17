@@ -394,14 +394,16 @@ func (p *fakeLayerPublisher) DestroyWorking(ctx context.Context, dataset string)
 }
 
 type fakeBuildJail struct {
-	runResult   BuildJailResult
-	runErr      error
-	removeErr   error
-	specs       []BuildJailSpec
-	runCalls    int
-	removeCalls int
-	onRun       func(ctx context.Context, spec BuildJailSpec) (BuildJailResult, error)
-	onRemove    func(ctx context.Context, name string) error
+	runResult    BuildJailResult
+	runErr       error
+	removeErr    error
+	unmountErr   error
+	specs        []BuildJailSpec
+	runCalls     int
+	removeCalls  int
+	unmountCalls []string
+	onRun        func(ctx context.Context, spec BuildJailSpec) (BuildJailResult, error)
+	onRemove     func(ctx context.Context, name string) error
 }
 
 func (j *fakeBuildJail) Run(ctx context.Context, spec BuildJailSpec) (BuildJailResult, error) {
@@ -421,6 +423,11 @@ func (j *fakeBuildJail) Remove(ctx context.Context, name string) error {
 		}
 	}
 	return j.removeErr
+}
+
+func (j *fakeBuildJail) Unmount(_ context.Context, path string) error {
+	j.unmountCalls = append(j.unmountCalls, path)
+	return j.unmountErr
 }
 
 type fakeAddressLeaser struct {

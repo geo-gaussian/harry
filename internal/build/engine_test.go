@@ -66,6 +66,9 @@ func TestBuildCopiesRunsAndRegistersImage(t *testing.T) {
 		string(spec.ResolverConfig) != "nameserver 127.0.0.1\n" {
 		t.Errorf("jail spec = %+v", spec)
 	}
+	if len(h.jails.unmountCalls) != 1 || h.jails.unmountCalls[0] != filepath.Join(spec.Path, "dev") {
+		t.Errorf("jail unmount calls = %v, want %s", h.jails.unmountCalls, filepath.Join(spec.Path, "dev"))
+	}
 	if len(h.publisher.publishCalls) != 5 {
 		t.Errorf("publish calls = %v", h.publisher.publishCalls)
 	}

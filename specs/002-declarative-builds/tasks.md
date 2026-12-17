@@ -394,7 +394,7 @@ archive safety and explicit failures.
       stripping and explicit special-bit warning behaviour across copy/ADD in
       `internal/build/copy.go`, `archive.go` and `internal/build/profile.go`
       (#197, #200)
-- [ ] T070 [US6] Wire directive/modifier behaviour into build execution, run
+- [x] T070 [US6] Wire directive/modifier behaviour into build execution, run
       jail environment/workdir/user and history redaction with integration
       tests in `internal/build/engine.go`, `internal/jail/config.go` and
       `internal/lifecycle/history.go` (#198, #200, #203)

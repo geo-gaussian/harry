@@ -53,8 +53,9 @@ denominator, and partial items do not count as complete.
   engine plans every instruction before host mutation, dispatches instructions
   through injectable copy/ADD/RUN seams under the state lock, records active
   build transactions, and registers the image tag only after all steps succeed;
-  the concrete ephemeral build-jail adapter, network/resolver handling and E2E
-  coverage remain with HP-103 and HP-104.
+  the concrete ephemeral build-jail adapter, temporary resolver handling and
+  ephemeral address leases are wired into `hp build` and unit-tested; E2E
+  evidence remains with HP-104.
 - The Phase 2 state store accepts `images.json` schema 1 and 2, converts v1
   records in memory and writes v2 with a `state.migrate` event on the first
   mutation, validates layer and built-image consistency, and persists active
@@ -142,7 +143,7 @@ denominator, and partial items do not count as complete.
 | Feature | Status | Phase | Notes |
 | :--- | :--- | :--- | :--- |
 | `FROM` | Partial | 2 | Single local base resolution and layer chain registration are wired into the engine and CLI with unit evidence; multi-stage builds are Phase 6 and E2E/concrete build-jail evidence remains pending. |
-| `RUN` | Partial | 2 | Shell and JSON exec command construction, env/workdir/user handoff, bounded output redaction and jail removal/cleanup are unit-tested through the `BuildJail` seam; the concrete ephemeral build-jail adapter, network/resolver support and E2E remain with HP-103/HP-104. |
+| `RUN` | Partial | 2 | Shell and JSON exec command construction, env/workdir/user handoff, bounded output redaction, concrete ephemeral build-jail execution, temporary resolver handling and ephemeral address leasing are unit-tested and wired into `hp build`; E2E evidence remains with HP-104. Build jails share the host network stack; VNET is Phase 4 and `RUN --network` remains Phase 6. |
 | `COPY` | Partial | 2 | Safe context resolution, copy digests, modifier application and profile semantics are wired into build steps and unit-tested with partial-write/working-clone cleanup; E2E remains pending. |
 | `ADD` | Partial | 2 | Local plain-file copy and bounded content-detected tar/gzip/bzip2 extraction are wired into build steps and unit-tested with xz/zstd Phase 6 rejection; remote/Git, `--unpack` and E2E remain pending. |
 | `ENV` | Partial | 2 | Parser, cumulative metadata composition, safe launch rendering, redacted layer/event summaries, build-step wiring and history redaction are unit-tested; E2E remains pending. |
