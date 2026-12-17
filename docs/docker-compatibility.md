@@ -5,7 +5,7 @@ source of truth for the README compatibility badge and is updated in the same
 change as every verified feature. Planned rows describe intent and are not
 evidence that a feature exists.
 
-**Last reviewed:** 16 December 2026.
+**Last reviewed:** 17 December 2026.
 
 ## 📐 Status and Percentage
 
@@ -48,15 +48,22 @@ denominator, and partial items do not count as complete.
   Phase 6 syntax fails naming its owning phase.
 - The discovery, mode-classification, profile-policy and deferred-classifier
   packages are implemented and unit-tested, and `hp build`/`hp image build`
-  register the mutually exclusive `--strict-docker-mode`/`--strict-bsd-mode`
-  flags; build execution itself remains Planned until the build engine lands.
+  reject unsupported flags, require one tag, render the selected path, mode,
+  deferred warnings and final identity, and enforce the root check. The build
+  engine plans every instruction before host mutation, dispatches instructions
+  through injectable copy/ADD/RUN seams under the state lock, records active
+  build transactions, and registers the image tag only after all steps succeed;
+  the concrete ephemeral build-jail adapter, network/resolver handling and E2E
+  coverage remain with HP-103 and HP-104.
 - The Phase 2 state store accepts `images.json` schema 1 and 2, converts v1
   records in memory and writes v2 with a `state.migrate` event on the first
   mutation, validates layer and built-image consistency, and persists active
   build transactions in `builds.json` schema 1. Reconciliation cleans stale
   build jails, configs, working clones and address leases, reports orphan layer
-  datasets without deleting completed layers, and preserves Phase 1 state.
-  Build execution itself remains Planned until the build engine lands.
+  datasets without deleting completed layers, and preserves Phase 1 state. The
+  build engine initialises the `layers` and `build` datasets idempotently and
+  records each step's parent, staging snapshot and cleanup resources in
+  `builds.json` before creating host work.
 - Canonical `harry-potter-layer-v1` length-prefixed hashing contains the
   parent identity, profile, instruction kind/form, canonical arguments and
   sorted modifiers, skipped classification and COPY/ADD content digest; fixed
@@ -65,9 +72,14 @@ denominator, and partial items do not count as complete.
   descendants while preserving earlier layers, built-image digests resolve to
   the top layer identity, and cache lookup/decision requires matching layer
   records, immutable ZFS snapshots and layer/parent/mode properties without
-  creating clones; `--no-cache` exposes existing layers for comparison and
-  reports `ErrLayerConflict` on divergence. Build-engine execution and E2E
-  wiring remain with HP-047.
+  creating clones. The engine reuses cache hits without creating working
+  clones or build jails, creates cache-miss working clones under `<build-id>`,
+  snapshots `@layer` and publishes immutable layer datasets with
+  `harry-potter:layer`/`parent`/`mode` properties. `--no-cache` executes every
+  step, compares equal rebuilt trees and reuses the immutable snapshot, or
+  removes the working clone and fails with `ErrLayerConflict` naming the
+  identity while leaving image/tag state unchanged; E2E evidence remains with
+  HP-104.
 - Build-context reading, safe copy and bounded local `ADD` handling are
   implemented and unit-tested: relative sources are validated, escaping
   symlinks and special files are rejected, Docker source normalisation and BSD
@@ -80,9 +92,9 @@ denominator, and partial items do not count as complete.
   ownership to `root:root`, ignore implicit tar UID/GID in BSD mode, strip
   implicit setuid/setgid with a warning, and honour explicit special bits with
   a warning; strict Docker mode preserves archive ownership and special bits.
-  Failures clean partial destination writes. The build engine still has to wire
-  these operations into `hp build` and E2E, so the directive rows remain
-  Partial.
+  Failures clean partial destination writes, and the build engine wires these
+  operations into `hp build` layer steps with warnings and failure cleanup;
+  E2E evidence and the concrete build-jail adapter remain pending.
 - Image metadata composition is implemented and unit-tested: `ENV`, `EXPOSE`,
   `WORKDIR`, `USER`, `SHELL`, `LABEL`, `MAINTAINER`, `ENTRYPOINT` and `CMD`
   inherit in order, `USER` resolves names and numeric IDs against image
@@ -90,8 +102,10 @@ denominator, and partial items do not count as complete.
   `ENTRYPOINT` resetting inherited `CMD`) produces the effective command. The
   jail start helper and attached exec wrapper apply resolved environment,
   working directory and numeric user/group without host shell interpolation.
-  The build engine still has to wire these steps into `hp build`, so the
-  directive rows remain Partial until build and E2E evidence lands.
+  The build engine composes each step's metadata and final image config,
+  creates `WORKDIR` directories, validates `USER` against image databases and
+  resolves named users on cache hits, and records redacted instruction
+  summaries and warnings in events; E2E evidence remains pending.
 
 ## 🚀 CLI and Jail Lifecycle
 
@@ -115,7 +129,7 @@ denominator, and partial items do not count as complete.
 | Base image pull (`pull freebsd:<release>`) | Supported | 1 | Official FreeBSD `base.txz` archives only; registry pull is Phase 5. |
 | List images (`images`) | Supported | 1 | Unit-tested and E2E-verified. |
 | Remove an image (`rmi`) | Supported | 1 | Unit-tested and E2E-verified; Phase 1 single-image removal only. |
-| Build an image (`build`) | Partial | 2 | Discovery, parsing, metadata composition, safe copy/ADD, canonical layer hashing and cache planning are unit-tested; build-engine execution, command wiring and E2E remain pending. |
+| Build an image (`build`) | Partial | 2 | Discovery, parsing, metadata composition, copy/ADD, layer hashing, cache/working-clone lifecycle, failure cleanup and `hp build` output are unit-tested with state/ZFS/jail seams; the concrete build-jail adapter and E2E remain pending. |
 | Tag an image (`tag`) | Planned | 2 | Tags resolve to a digest without copying layers. |
 | Show layer history (`history`) | Planned | 2 | Displays the layer chain without exposing `ENV` values. |
 | Shared tag and layer removal | Planned | 2 | `rmi` removes a tag or unreachable shared layers safely. |
@@ -127,22 +141,22 @@ denominator, and partial items do not count as complete.
 
 | Feature | Status | Phase | Notes |
 | :--- | :--- | :--- | :--- |
-| `FROM` | Planned | 2 | Single local image; multi-stage builds are Phase 6. |
-| `RUN` | Planned | 2 | Shell and JSON exec forms inside an ephemeral build jail. |
-| `COPY` | Partial | 2 | Safe context resolution, copy digests, modifier application and profile semantics are unit-tested with partial-write cleanup; build-engine wiring and E2E remain pending. |
-| `ADD` | Partial | 2 | Local plain-file copy and bounded content-detected tar/gzip/bzip2 extraction are unit-tested with xz/zstd Phase 6 rejection; remote/Git, `--unpack` and build-engine E2E remain pending. |
-| `ENV` | Partial | 2 | Parser, cumulative metadata composition, safe launch rendering and redacted history summaries are unit-tested; build-engine wiring and E2E remain pending. |
-| `EXPOSE` | Partial | 2 | Parser and cumulative metadata composition are unit-tested; it remains informational and never publishes ports. Build/listing integration remains pending. |
-| `WORKDIR` | Partial | 2 | Parser resolution, metadata composition and runtime start helper are unit-tested; build-step directory creation remains with the build engine. |
-| `USER` | Partial | 2 | Parser, image database resolution, metadata composition and numeric identity launch rendering are unit-tested; build-step and E2E wiring remain pending. |
-| `SHELL` | Partial | 2 | Parser, metadata composition and shell-form effective command resolution are unit-tested; build `RUN` integration remains pending. |
-| `ENTRYPOINT` | Partial | 2 | Exec/shell forms, inheritance, child reset and the full composition matrix are unit-tested and applied by `hp run` for built images; E2E and build engine wiring remain pending. |
-| `CMD` | Partial | 2 | Exec/shell forms and the full matrix including shell-form `ENTRYPOINT` ignoring `CMD` and runtime arguments are unit-tested and applied by `hp run` for built images; E2E remains pending. |
-| `COPY`/`ADD` `--chown` | Partial | 2 | Named and numeric user/group resolution against image databases and profile ownership policy are unit-tested; build-engine wiring remains pending. |
-| `COPY`/`ADD` `--chmod` | Partial | 2 | Octal and symbolic chmod parsing/application, BSD implicit special-bit stripping with warnings and explicit special-bit warnings are unit-tested; build-engine wiring remains pending. |
-| `COPY`/`ADD` `--exclude` | Partial | 2 | Repeated `filepath.Match` exclusion and deterministic content digest stability for omitted paths are unit-tested; build-engine cache integration remains pending. |
-| `LABEL` | Partial | 2 | Key/value composition, inheritance and validation are unit-tested without runtime side effects; inspection and structured output remain Phase 3. |
-| `MAINTAINER` | Partial | 2 | Deprecated author metadata composition, inheritance and validation are unit-tested; inspection output remains pending. |
+| `FROM` | Partial | 2 | Single local base resolution and layer chain registration are wired into the engine and CLI with unit evidence; multi-stage builds are Phase 6 and E2E/concrete build-jail evidence remains pending. |
+| `RUN` | Partial | 2 | Shell and JSON exec command construction, env/workdir/user handoff, bounded output redaction and jail removal/cleanup are unit-tested through the `BuildJail` seam; the concrete ephemeral build-jail adapter, network/resolver support and E2E remain with HP-103/HP-104. |
+| `COPY` | Partial | 2 | Safe context resolution, copy digests, modifier application and profile semantics are wired into build steps and unit-tested with partial-write/working-clone cleanup; E2E remains pending. |
+| `ADD` | Partial | 2 | Local plain-file copy and bounded content-detected tar/gzip/bzip2 extraction are wired into build steps and unit-tested with xz/zstd Phase 6 rejection; remote/Git, `--unpack` and E2E remain pending. |
+| `ENV` | Partial | 2 | Parser, cumulative metadata composition, safe launch rendering, redacted layer/event summaries and build-step wiring are unit-tested; history output and E2E remain pending. |
+| `EXPOSE` | Partial | 2 | Parser, cumulative metadata composition and build config registration are unit-tested; it remains informational and never publishes ports. Listing/inspection integration remains pending. |
+| `WORKDIR` | Partial | 2 | Parser resolution, metadata composition, build-step directory creation and runtime start helper are wired and unit-tested; E2E remains pending. |
+| `USER` | Partial | 2 | Parser, image database resolution, build-step validation, cache-hit final config resolution, metadata composition and numeric identity launch rendering are wired and unit-tested; E2E remains pending. |
+| `SHELL` | Partial | 2 | Parser, metadata composition, shell-form build `RUN` command construction and effective command resolution are wired and unit-tested; concrete build-jail and E2E evidence remain pending. |
+| `ENTRYPOINT` | Partial | 2 | Exec/shell forms, inheritance, child reset and the full composition matrix are unit-tested, registered by the build engine and applied by `hp run` for built images; E2E remains pending. |
+| `CMD` | Partial | 2 | Exec/shell forms and the full matrix including shell-form `ENTRYPOINT` ignoring `CMD` and runtime arguments are unit-tested, registered by the build engine and applied by `hp run` for built images; E2E remains pending. |
+| `COPY`/`ADD` `--chown` | Partial | 2 | Named and numeric user/group resolution against image databases and profile ownership policy are wired into build steps and unit-tested; E2E remains pending. |
+| `COPY`/`ADD` `--chmod` | Partial | 2 | Octal and symbolic chmod parsing/application, BSD implicit special-bit stripping with warnings and explicit special-bit warnings are wired into build steps and unit-tested; E2E remains pending. |
+| `COPY`/`ADD` `--exclude` | Partial | 2 | Repeated `filepath.Match` exclusion, deterministic content digest stability for omitted paths and build-engine cache integration are unit-tested; E2E remains pending. |
+| `LABEL` | Partial | 2 | Key/value composition, inheritance, validation and build config registration are unit-tested without runtime side effects; inspection and structured output remain Phase 3. |
+| `MAINTAINER` | Partial | 2 | Deprecated author metadata composition, inheritance, validation and build config registration are unit-tested; inspection output remains pending. |
 | `VOLUME` | Planned | 3 | Image-declared mount point with runtime volume support. |
 | `STOPSIGNAL` | Planned | 3 | Used by lifecycle stop behaviour. |
 | `HEALTHCHECK` | Planned | 3 | Requires the Phase 3 no-daemon execution model. |
@@ -152,7 +166,7 @@ denominator, and partial items do not count as complete.
 | Feature | Status | Phase | Notes |
 | :--- | :--- | :--- | :--- |
 | Scaffold a starter `Jailfile` (`init`) | Supported | 2 | Unit-tested CLI scaffolder with all Phase 2 directive and modifier examples; refuses case-insensitive variants without `--force`. |
-| Layer caching and `--no-cache` | Partial | 2 | Canonical layer hashing, positional invalidation planning, ZFS snapshot/record lookup and `--no-cache` conflict semantics are unit-tested; working-clone execution and E2E remain pending. |
+| Layer caching and `--no-cache` | Partial | 2 | Canonical layer hashing, positional invalidation planning, ZFS snapshot/record lookup, cache-hit reuse, working-clone publication/cleanup and `--no-cache` equal-snapshot/conflict semantics are unit-tested with seams; E2E remains pending. |
 | `ARG` and `--build-arg` | Planned | 6 | Build-time variables and cache-key semantics. |
 | `ONBUILD` | Planned | 6 | Triggers instructions when used as a base image. |
 | `RUN` heredocs | Planned | 6 | Multi-line shell and copy syntax. |

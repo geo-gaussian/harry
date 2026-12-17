@@ -57,7 +57,7 @@ complete before story work.
 - [x] T003 [P] Create pure `internal/jailfile` package types, error classes,
       `Directory` seam and test stubs in `internal/jailfile/types.go`,
       `errors.go` and `types_test.go` (#45, #197)
-- [ ] T004 [P] Create `internal/build` package options/result types and
+- [x] T004 [P] Create `internal/build` package options/result types and
       `Service`, `ContextReader`, `ArchiveHandler`, `BuildJail`,
       `LayerPublisher` interfaces in `internal/build/build.go` and
       `interfaces.go`, following `contracts/internals.md` (#46, #203)
@@ -177,36 +177,36 @@ the Phase 1 lifecycle and inject failures with zero residue.
 - [x] T024 [P] [US2] Add canonical hash/digest vector tests for parent/profile/
       instruction/forms/modifiers/skip/content/archive inputs and exclusions in
       `internal/build/hash_test.go` (#47)
-- [ ] T025 [P] [US2] Add cache/invalidation/`--no-cache` collision and failure
+- [x] T025 [P] [US2] Add cache/invalidation/`--no-cache` collision and failure
       cleanup tests in `internal/build/cache_test.go` and
       `internal/build/engine_test.go` (#46, #47)
 - [x] T026 [P] [US2] Add metadata/composition/effective-command tests for every
       Docker `ENTRYPOINT`/`CMD` matrix row, inheritance/reset, shell and
       no-command failure in `internal/jailfile/compose_test.go` and
       `internal/jail/composition_test.go` (#198)
-- [ ] T027 [P] [US2] Add ZFS layer publication/working-clone/fixture replay and
+- [x] T027 [P] [US2] Add ZFS layer publication/working-clone/fixture replay and
       cleanup failure tests in `internal/build/layers_test.go` and
       `internal/zfs/layers_test.go` (#46, #101)
 - [x] T028 [US2] Implement canonical layer hash/digest and image digest
       derivation in `internal/build/hash.go` and `internal/build/digest.go`,
       following `contracts/build.md` R-23 and `data-model.md`
       `Layer.identity`, `Layer.parent`, `Layer.mode` (#47)
-- [ ] T029 [US2] Implement working-clone creation, layer snapshot/rename
+- [x] T029 [US2] Implement working-clone creation, layer snapshot/rename
       publication, ZFS properties, dataset parent preparation and cleanup in
       `internal/build/layers.go` and `internal/build/cleanup.go`, citing
       `data-model.md` `Layer.dataset`, `Layer.snapshot`,
       `Layer.size_bytes`, `Layer.created_at` and `contracts/build.md` (#46, #177)
-- [ ] T030 [US2] Implement build planner and execution service with lock,
+- [x] T030 [US2] Implement build planner and execution service with lock,
       parse/validate-before-mutation, metadata reconstruction on cache hits,
       image/tag registration only on success and event recording in
       `internal/build/plan.go`, `internal/build/engine.go` and
       `internal/build/events.go` (#46, #47, #199)
-- [ ] T031 [US2] Implement cache lookup, positional invalidation and
+- [x] T031 [US2] Implement cache lookup, positional invalidation and
       `--no-cache` rebuild/compare/conflict semantics in
       `internal/build/cache.go` and `cache_test.go`, following
       `contracts/build.md` R-24 and `data-model.md` `Layer.skipped`/
       `Layer.skip_phase` (#47)
-- [ ] T032 [US2] Implement basic context `COPY` (files/directories/symlinks)
+- [x] T032 [US2] Implement basic context `COPY` (files/directories/symlinks)
       into the working clone with profile path checks in
       `internal/build/context.go` and `internal/build/copy.go` (#46, #200)
 - [x] T033 [US2] Implement image metadata composition and effective command
@@ -216,7 +216,7 @@ the Phase 1 lifecycle and inject failures with zero residue.
       `ImageConfig.workdir`, `ImageConfig.env`, `ImageConfig.user`,
       `ImageConfig.user_id`, `ImageConfig.group_id`, `ImageConfig.expose`,
       `ImageConfig.labels`, `ImageConfig.maintainer` (#198)
-- [ ] T034 [US2] Integrate build command/RunE, flags/output/root checks and
+- [x] T034 [US2] Integrate build command/RunE, flags/output/root checks and
       selected-path/mode/warnings/built identity rendering in
       `command/image.go`, `command/shorthands.go` and `command/build_test.go`
       (#46, #197)
@@ -228,11 +228,11 @@ the Phase 1 lifecycle and inject failures with zero residue.
       config rendering for shell/JSON `RUN`, env/workdir/user and bounded
       output/exit handling in `internal/jail/build.go` and `internal/jail/adapter.go`
       (#203)
-- [ ] T037 [US2] Wire `internal/build` to the build-jail seam, layer publisher,
+- [x] T037 [US2] Wire `internal/build` to the build-jail seam, layer publisher,
       copy/cache/state/events and image metadata, with unit integration tests
       and 100% package coverage in `internal/build/engine.go` and
       `internal/build/engine_test.go` (#46, #47, #198, #203)
-- [ ] T038 [US2] Implement `hp build` failure/interruption cleanup, completed
+- [x] T038 [US2] Implement `hp build` failure/interruption cleanup, completed
       layer retention and `ErrLayerConflict` paths and test them in
       `internal/build/cleanup_test.go` and `internal/build/cache_test.go`
       (#46, #47, #199)

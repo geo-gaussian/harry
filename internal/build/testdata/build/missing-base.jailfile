@@ -1,0 +1,2 @@
+FROM missing:tag
+ENV A=b

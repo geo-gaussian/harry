@@ -106,7 +106,7 @@ func addImageBuildFlags(target *cobra.Command) {
 	target.Flags().String("platform", "", "Set platform if image is multi-platform capable")
 	target.Flags().Bool("pull", false, "Always attempt to pull all referenced images")
 	target.Flags().BoolP("quiet", "q", false, "Suppress the build output and print image ID on success")
-	target.Flags().StringP("tag", "t", "", "Name and optionally a tag (format: name:tag)")
+	target.Flags().StringArrayP("tag", "t", nil, "Name and optionally a tag (format: name:tag)")
 	target.Flags().String("target", "", "Set the target build stage to build")
 	target.Flags().Bool("strict-docker-mode", false, "Force the strict Docker build profile")
 	target.Flags().Bool("strict-bsd-mode", false, "Force the BSD build profile")

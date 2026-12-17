@@ -1,0 +1,8 @@
+FROM freebsd:14.5-RELEASE
+EXPOSE 8080
+LABEL role=web
+MAINTAINER Example Maintainer
+ENTRYPOINT ["/app/start"]
+CMD ["--port", "8080"]
+ENV EMPTY=
+WORKDIR /srv

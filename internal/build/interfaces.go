@@ -1,11 +1,12 @@
-// Package build implements Phase 2 build context, archive, modifier and image
-// composition behaviour. Host execution stays behind injectable seams.
+// Package build implements Phase 2 build context, archive, modifier, cache and
+// image pipeline behaviour. Host execution stays behind injectable seams.
 package build
 
 import (
 	"context"
 	"io"
 
+	"github.com/geo-gaussian/harry-potter/internal/jail"
 	"github.com/geo-gaussian/harry-potter/internal/jailfile"
 )
 
@@ -95,4 +96,52 @@ type ApplyOptions struct {
 type ApplyResult struct {
 	Digest   string
 	Warnings []string
+}
+
+// ReconcileService cleans stale state and host build resources before a build.
+type ReconcileService interface {
+	Reconcile(ctx context.Context) ([]jail.Jail, error)
+}
+
+// BuildJail runs one ephemeral RUN step through the jail adapter seam.
+type BuildJail interface {
+	Run(ctx context.Context, spec BuildJailSpec) (BuildJailResult, error)
+	Remove(ctx context.Context, name string) error
+}
+
+// BuildJailSpec is one ephemeral build-jail command request.
+type BuildJailSpec struct {
+	ID             string
+	Name           string
+	Path           string
+	DevfsRuleset   string
+	ConfigPath     string
+	Address        string
+	Command        []string
+	Env            map[string]string
+	WorkDir        string
+	UserID         *int
+	GroupID        *int
+	ResolverConfig []byte
+}
+
+// BuildJailResult is the bounded outcome of one build-jail command.
+type BuildJailResult struct {
+	ExitCode int
+	Stdout   []byte
+	Stderr   []byte
+}
+
+// LayerPublisher wraps ZFS layer dataset and snapshot publication.
+type LayerPublisher interface {
+	CreateWorkingClone(ctx context.Context, parentSnapshot, workDataset string) error
+	Snapshot(ctx context.Context, dataset, snapshot string) error
+	Publish(ctx context.Context, workDataset, layerDataset, layerIdentity, parent, mode string) error
+	DestroyWorking(ctx context.Context, workDataset string) error
+}
+
+// AddressLeaser reserves and releases one ephemeral build loopback address.
+type AddressLeaser interface {
+	Acquire(ctx context.Context, buildID string) (string, error)
+	Release(ctx context.Context, buildID, address string) error
 }

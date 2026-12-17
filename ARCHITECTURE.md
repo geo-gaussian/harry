@@ -15,9 +15,13 @@ detection, run-control service boot/shutdown, interactive stdio, crash recovery,
 image hygiene and port publishing are exercised by the FreeBSD 14.5 E2E job and
 the pinned hardware phase-exit run recorded in the
 [Phase-Exit Report](specs/001-mvp-core/quickstart.md#-phase-exit-report).
-`--rm` remains. Raw mode and window resizing are deferred by R-8. Most of the
-remaining jail, image-build, network, volume, system and registry surface still
-returns a not-implemented error.
+`--rm` remains. Raw mode and window resizing are deferred by R-8. Phase 2
+progress includes `hp init`, host-setup managed blocks, build-file
+discovery/parsing, context copy/ADD and modifiers, layer hashing/cache planning
+and the build engine pipeline with injectable build-jail/network seams; the
+concrete ephemeral build-jail adapter, image tag/history/shared removal, E2E
+coverage and remaining jail, network, volume, system and registry surface are
+still in progress or return a not-implemented error.
 
 ### 🧭 Phase 1 As Built
 
@@ -38,8 +42,9 @@ returns a not-implemented error.
 - `main.go` calls `command.Execute`.
 - `command/` defines the Cobra command tree, flags, argument validation,
   top-level shorthands, configuration initialisation, and version output.
-  `host-setup`, `pull`, `run -d`, `ps`, `exec`, `stop`, `rm`, `images` and
-  `rmi` are wired; the remaining operations return a not-implemented error.
+  `host-setup`, `pull`, `init`, `build`, `run -d`, `ps`, `exec`, `stop`, `rm`,
+  `images` and `rmi` are wired; `build` currently uses injectable build-jail
+  seams, and the remaining operations return a not-implemented error.
 - `internal/config/` resolves flags, `HARRY_POTTER_*` environment variables, the
   YAML configuration file and built-in defaults; `internal/image/` resolves,
   downloads, verifies and extracts base archives; `internal/lifecycle/` creates,
@@ -48,10 +53,14 @@ returns a not-implemented error.
   `internal/jail/` defines the domain types and the jail adapter seam. `internal/runner/` is the only package that executes a host
   command. `internal/zfs/` and `internal/network/` carry the dataset, pf anchor,
   loopback and address adapters; `internal/host/` adds the version policy and
-  host setup; `internal/state/` and `internal/encode/` hold the JSON store,
-  event log and dataset-name codec. `hp host-setup`, `hp pull`, `hp run -d`,
-  `hp ps`, `hp exec`, `hp stop`, `hp rm`, `hp images` and `hp rmi` are wired;
-  the remaining operations still return not-implemented.
+  host setup; `internal/jailfile/` holds build-file discovery, parsing,
+  composition and profile rules; `internal/build/` holds context/archive
+  handling, copy/modifiers, canonical layer hashing, cache decisions and the
+  build engine; `internal/state/` and `internal/encode/` hold the JSON store,
+  event log and dataset-name codec. `hp host-setup`, `hp pull`, `hp init`,
+  `hp build`, `hp run -d`, `hp ps`, `hp exec`, `hp stop`, `hp rm`, `hp images`
+  and `hp rmi` are wired; the remaining operations still return
+  not-implemented.
 - `.specify/` contains the Spec Kit templates, scripts, and workflow;
   `.github/skills/` contains the Copilot skills. Feature specifications will
   normally be created under `specs/`.
@@ -69,10 +78,11 @@ returns a not-implemented error.
   `main`.
 
 The root command reads and validates configuration on startup. The settings
-drive `host-setup`, `pull`, `run`, `ps`, `exec`, `stop`, `rm`, `images` and
-`rmi`; the remaining commands do not yet use them. `ps`, `run`, `pull`, `exec`,
-`stop` and `rm` reconcile state with `jls` and `zfs list` before reading or
-acting, and migrate image dataset names when the encoding version advances.
+drive `host-setup`, `pull`, `build`, `run`, `ps`, `exec`, `stop`, `rm`,
+`images` and `rmi`; the remaining commands do not yet use them. `ps`, `run`,
+`pull`, `build`, `exec`, `stop` and `rm` reconcile state with `jls` and
+`zfs list` before reading or acting, and migrate image dataset names when the
+encoding version advances.
 `stop` and `rm` release the loopback address, port allocations and per-jail
 `pf` rules. `images` lists registered images, and `rmi` refuses an image that
 any jail still uses before destroying its dataset and snapshots. See
@@ -109,10 +119,13 @@ The dataset root comes from configuration (`zfs.dataset`, default
 ```text
 <dataset>/
 ├── potions/
-│   ├── freebsd_3A14.5-RELEASE_40sha256_3A…@base   # Base OS snapshot
-│   └── <encoded-image>@layer-<hash>               # Cached build layers
+│   └── <encoded-image>@base      # Pulled base image snapshot
+├── layers/
+│   └── <layer-hex>@layer         # Immutable build layer snapshot
+├── build/
+│   └── <build-id>/               # Ephemeral working clone
 └── jails/
-    └── <jail_id>/                                 # Writable clone
+    └── <jail_id>/                # Writable user jail clone
 ```
 
 Image identity is canonical in the state store as `repository:tag` plus a
@@ -126,12 +139,18 @@ the layer snapshot they were created from.
 
 ### 🔁 Layer Lifecycle
 
-A build step takes the parent layer snapshot, clones it to a working dataset,
-applies the instruction inside a jail, snapshots the result as the new layer
-and destroys the working clone. A failed step destroys the working clone before
-returning. Cache lookup hashes the parent identity, the instruction and the
-contents of copied files, so a matching layer is reused without executing the
-step.
+A build step hashes its parent identity, profile, instruction, modifiers,
+skipped classification and copied/added content. A matching immutable layer
+snapshot with matching `harry-potter:layer`, `parent` and `mode` properties is
+reused without creating a working clone or build jail. On a miss the engine
+clones the parent snapshot to `<dataset>/build/<build-id>`, mounts and applies
+the instruction, snapshots `@layer`, renames the dataset to
+`<dataset>/layers/<layer-hex>`, sets its properties and destroys working clones
+with bounded busy retries on failure. `--no-cache` executes every step,
+compares rebuilt trees, reuses equal immutable snapshots and fails with
+`ErrLayerConflict` on divergence. Active transactions are persisted in
+`builds.json` under the state lock, and the concrete ephemeral build-jail
+network/resolver adapter remains a Phase 2 follow-up.
 
 ### 🌐 Network Model and Migration Path
 
