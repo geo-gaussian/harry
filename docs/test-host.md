@@ -468,8 +468,9 @@ The checker verifies:
 - FreeBSD `14.5-RELEASE` on the kernel, running kernel and userland;
 - at least two boot environments, including the rollback environment;
 - the `hp-test` pool is file-backed and contains `hp-test/azkaban`;
-- bhyve is available (`vmm`, `bhyve` and `hw.vmm.maxcpu` greater than zero;
-  `/dev/vmm` appears while a VM exists);
+- on amd64 hosts, bhyve is available (`vmm`, `bhyve` and `hw.vmm.maxcpu`
+  greater than zero; `/dev/vmm` appears while a VM exists); arm64 hosts report
+  that bhyve is not checked because bhyve guests require an amd64 host;
 - the `harry-potter` anchor and `rdr-anchor` are active;
 - the `harry-potter` `devfs` ruleset is defined in `/etc/devfs.rules`;
 - `sshd` is running and listening;
@@ -510,10 +511,10 @@ own `prepare-*` directory.
 `run` performs the Phase 1 host, image, lifecycle and port checks and the
 Phase 2 build flow below before preparing the reboot; `resume` verifies the
 base image and empty `potions`, `jails`, `layers` and `build` datasets after
-reboot. Every `prepare`, `run` and `resume` transcript records the branch,
-commit, `uname -m` architecture and `freebsd-version -kru` release, and the
-same values are written to the run `meta` file so the architectures can be
-compared from the retained transcripts.
+reboot. Every `prepare`, `run` and `resume` transcript records the `uname -m`
+architecture and `freebsd-version -kru` release, records the branch and commit
+when the checkout includes Git metadata, and writes the same values to the run
+`meta` file so the retained transcripts can be compared across architectures.
 
 The complete clean-host Phase 2 exit for each architecture has two independent
 passes, each starting from a clean host or a freshly reset disposable guest:
@@ -877,8 +878,11 @@ phase created; do not reuse the pool, test configuration, anchors, `devfs`
 ruleset, loopback block or guest in the next phase.
 
 `scripts/phase-exit.sh clean` performs this teardown after a confirmation
-prompt and records the clean-state verification. Run the manual steps below
-only for recovery or if the script fails.
+prompt and records the clean-state verification. It flushes the test anchors
+after restoring the backup and, if FreeBSD still lists an empty `harry-potter`
+anchor node, unloads and reloads the `pf` module, re-enables `pf` and reloads
+the restored ruleset before verifying the clean host. Run the manual steps
+below only for recovery or if the script fails.
 
 Keep the console session open before reloading `pf`. Save the current ruleset,
 flush the test anchors, restore the pre-harry-potter backup and verify SSH from

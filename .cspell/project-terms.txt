@@ -24,6 +24,7 @@ Jailfile
 jailctl
 jexec
 kldload
+kldunload
 kldstat
 Linuxulator
 libxo

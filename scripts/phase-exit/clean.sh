@@ -54,6 +54,14 @@ remove_test_pf_config() {
       die "restored $current_pf failed pfctl -nf; previous ruleset restored"
     fi
     /sbin/pfctl -f "$current_pf"
+    /sbin/pfctl -a harry-potter/test -F all 2>/dev/null || true
+    /sbin/pfctl -a harry-potter -F all 2>/dev/null || true
+    if /sbin/pfctl -sA 2>/dev/null | grep -q 'harry-potter'; then
+      /sbin/kldunload pf 2>/dev/null || true
+      /sbin/kldload pf 2>/dev/null || true
+      /sbin/pfctl -e 2>/dev/null || true
+      /sbin/pfctl -f "$current_pf"
+    fi
     rm -f "$backup_pf" "$current_pf.pre-bhyve-nat" "$saved_pf"
     if [ "$yes" -ne 1 ] && [ "${HP_EXIT_YES:-0}" != 1 ]; then
       confirm_yes "Verify that a new SSH session works after reloading pf." ||

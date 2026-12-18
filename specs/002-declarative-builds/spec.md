@@ -1147,18 +1147,22 @@ configured `SHELL` is used when set.
   build, cache, extended directives/modifiers, `LABEL`/`MAINTAINER`,
   `ENTRYPOINT`/`CMD` composition, tag/history and host-setup coverage; lint
   jobs also run the Docker compatibility check.
-- **arm64 build** — CI cross-compiles for `freebsd/arm64` and runs unit tests
-  on the host architecture; Phase 2 adds the full Phase 2 parity acceptance
-  checklist at the phase exit.
-- **arm64 runtime** — a FreeBSD 14.5 arm64 environment (native arm hardware,
-  Graviton, or an emulated aarch64 guest) runs the same complete Phase 2
-  acceptance checklist as amd64 from a clean host at the Phase 2 exit and
-  records evidence side by side; emulation is acceptable for functional parity
-  only, not performance or timing, and any unverified required item blocks
-  phase closure.
-- **amd64 hardware** — the pinned 14.5 home server provides the clean-host
-  Phase 2 exit run with real ZFS, jails and the real NIC/LAN path after
-  `host-setup` owns the managed `pf.conf` and `devfs.rules` blocks.
+- **arm64 build** - CI cross-compiles for `freebsd/arm64` and runs unit tests
+  on the host architecture; the Phase 2 exit also ran `go test` with the
+  per-package coverage gate and the `freebsd/amd64` and `freebsd/arm64`
+  cross-builds on a clean FreeBSD 14.5-RELEASE arm64 guest.
+- **arm64 runtime** - verified at the Phase 2 exit (#178) on a clean FreeBSD
+  14.5-RELEASE arm64 QEMU WHPX guest on an arm64 host: the complete Phase 2
+  acceptance checklist and E2E suite passed, with the environment, commands,
+  outputs, exit codes and expected architecture-specific differences recorded
+  in the [Phase 2 exit report](quickstart.md#-phase-2-exit-report). Emulation is
+  functional parity only, not performance or timing evidence.
+- **amd64 hardware** - the pinned 14.5 home server provided the Phase 1
+  hardware exit with the real NIC/LAN path. The Phase 2 exit ran the identical
+  checklist on a clean FreeBSD 14.5-RELEASE amd64 QEMU TCG guest, with CI
+  running amd64 E2E per pull request; the emulated guest used QEMU user-mode
+  host forwarding for the second-host port check, recorded as an environment
+  difference.
 - **No nested jails** — privileged E2E and builds run in the CI VM, a bhyve
   guest or the dedicated host, never a jail; the Phase 1 host-safety and
   clean-host teardown protocol applies to Phase 2 exits.
