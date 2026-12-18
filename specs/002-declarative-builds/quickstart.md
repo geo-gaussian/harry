@@ -179,11 +179,16 @@ hp rmi demo:v1 demo:latest
 
 Run the identical checklist on the pinned FreeBSD 14.5 amd64 host and a
 FreeBSD 14.5 arm64 environment (native or emulated, recording environment,
-hypervisor/emulator, patch level and architecture; a reproducible local QEMU
-arm64 runner from HP-081 #143 may supply the emulated guest). Commands, outputs,
-exit codes, results and expected architecture-specific differences (`uname -m`,
-base archive checksum/digest, package paths) are recorded side by side in the
-Phase 2 exit report.
+hypervisor/emulator, patch level and architecture; the reproducible local QEMU
+arm64 runner from HP-081 runs the same checklist). On each environment make two
+independent clean passes: the automated E2E suite (`make build` and
+`HP_E2E=1 scripts/e2e.sh`) from a clean host, then the scripted
+`scripts/phase-exit.sh prepare`, `run`, reboot, `resume` and `clean` cycle from
+a clean or freshly reset host. Commands, outputs, exit codes, results and
+expected architecture-specific differences (`uname -m`, base archive
+checksum/digest, package paths) are recorded side by side in the Phase 2 exit
+report; the phase-exit transcripts capture branch, commit, architecture and
+`freebsd-version -kru` for both environments.
 
 - [ ] Clean host prepared only by `host-setup` (confirmation/`--dry-run`/`-y`,
       idempotence, backups/rollback path, unrelated pf lines preserved, SSH
@@ -195,7 +200,10 @@ Phase 2 exit report.
 - [ ] Build with supported directives/modifiers, `LABEL`/`MAINTAINER`, full
       `ENTRYPOINT`/`CMD` matrix, cache hit/invalidation, excluded-file stability,
       `--no-cache`, network-dependent `RUN` on cache miss, deferred warnings and
-      Phase 6 failures, failure cleanup and completed-layer reuse.
+      Phase 6 failures, failure cleanup and completed-layer reuse. Confirm the
+      E2E suite injects and cleans up working-clone/apply/snapshot/rename/
+      publish failures, build-jail start/resolver/network failures, host-setup
+      validation/rollback and interrupted-build recovery.
 - [ ] `tag`, `history`, `images`, `rmi` alias/shared-layer/reference rules;
       built image run/ps/exec/stop/rm and port publishing; no build jails in
       `ps`; no ENV/host-resolver leakage in layers/output/state.

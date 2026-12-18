@@ -117,10 +117,12 @@ type BuildJailSpec = jail.BuildJailSpec
 type BuildJailResult = jail.BuildJailResult
 
 // LayerPublisher wraps ZFS layer dataset and snapshot publication.
+// Publish reports whether the working dataset was renamed to layerDataset;
+// only then does the build own layerDataset for failure cleanup.
 type LayerPublisher interface {
 	CreateWorkingClone(ctx context.Context, parentSnapshot, workDataset string) error
 	Snapshot(ctx context.Context, dataset, snapshot string) error
-	Publish(ctx context.Context, workDataset, layerDataset, layerIdentity, parent, mode string) error
+	Publish(ctx context.Context, workDataset, layerDataset, layerIdentity, parent, mode string) (bool, error)
 	DestroyWorking(ctx context.Context, workDataset string) error
 }
 

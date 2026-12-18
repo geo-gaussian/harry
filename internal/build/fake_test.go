@@ -339,18 +339,19 @@ func (z *fakeEngineZFS) SetProperty(ctx context.Context, dataset, key, value str
 }
 
 type fakeLayerPublisher struct {
-	createErr    error
-	snapshotErr  error
-	publishErr   error
-	destroyErr   error
-	onCreate     func(ctx context.Context, parentSnapshot, workDataset string) error
-	onSnapshot   func(ctx context.Context, dataset, snapshot string) error
-	onPublish    func(ctx context.Context, workDataset, layerDataset, layerIdentity, parent, mode string) error
-	onDestroy    func(ctx context.Context, dataset string) error
-	createCalls  []string
-	snapCalls    []string
-	publishCalls []string
-	destroyCalls []string
+	createErr         error
+	snapshotErr       error
+	publishErr        error
+	publishNotRenamed bool
+	destroyErr        error
+	onCreate          func(ctx context.Context, parentSnapshot, workDataset string) error
+	onSnapshot        func(ctx context.Context, dataset, snapshot string) error
+	onPublish         func(ctx context.Context, workDataset, layerDataset, layerIdentity, parent, mode string) error
+	onDestroy         func(ctx context.Context, dataset string) error
+	createCalls       []string
+	snapCalls         []string
+	publishCalls      []string
+	destroyCalls      []string
 }
 
 func (p *fakeLayerPublisher) CreateWorkingClone(ctx context.Context, parentSnapshot, workDataset string) error {
@@ -373,14 +374,18 @@ func (p *fakeLayerPublisher) Snapshot(ctx context.Context, dataset, snapshot str
 	return p.snapshotErr
 }
 
-func (p *fakeLayerPublisher) Publish(ctx context.Context, workDataset, layerDataset, layerIdentity, parent, mode string) error {
+func (p *fakeLayerPublisher) Publish(ctx context.Context, workDataset, layerDataset, layerIdentity, parent, mode string) (bool, error) {
 	p.publishCalls = append(p.publishCalls, strings.Join([]string{workDataset, layerDataset, layerIdentity, parent, mode}, "|"))
+	renamed := !p.publishNotRenamed
 	if p.onPublish != nil {
 		if err := p.onPublish(ctx, workDataset, layerDataset, layerIdentity, parent, mode); err != nil {
-			return err
+			return renamed, err
 		}
 	}
-	return p.publishErr
+	if p.publishErr != nil {
+		return renamed, p.publishErr
+	}
+	return true, nil
 }
 
 func (p *fakeLayerPublisher) DestroyWorking(ctx context.Context, dataset string) error {

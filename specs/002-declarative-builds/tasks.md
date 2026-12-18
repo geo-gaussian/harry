@@ -321,7 +321,7 @@ acceptance checklist on clean amd64 and arm64 environments.
 record side-by-side evidence, expected differences and zero residue; HP-081
 determines the emulated arm64 runner if viable.
 
-- [ ] T055 [US5] Execute HP-081 QEMU+Vagrant arm64 spike per its updated DoD,
+- [x] T055 [US5] Execute HP-081 QEMU+Vagrant arm64 spike per its updated DoD,
       record findings/verdict in [Discussion #142](https://github.com/geo-gaussian/harry-potter/discussions/142),
       archive evidence under
       `docs/spikes/hp-081.md` and protected `spike/HP-081` tag, and create the
@@ -334,7 +334,7 @@ determines the emulated arm64 runner if viable.
       clones, snapshots, build jails, resolver/network, host-setup rollback and
       interrupted builds in `e2e/build_failure_test.go` and
       `e2e/failure_test.go` (#201)
-- [ ] T058 [US5] Implement the chosen HP-081 arm64 runner integration (standalone
+- [x] T058 [US5] Implement the chosen HP-081 arm64 runner integration (standalone
       script under `scripts/`, reusable box/Vagrantfile or recorded fallback)
       and document it in `docs/test-host.md` and `DEVELOPMENT.md` (#143, #178, #201)
 - [x] T059 [US5] Update `scripts/phase-exit.sh`, `docs/test-host.md` and

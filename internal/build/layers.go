@@ -70,9 +70,9 @@ func (p *zfsLayerPublisher) Snapshot(ctx context.Context, dataset, snapshot stri
 	return nil
 }
 
-func (p *zfsLayerPublisher) Publish(ctx context.Context, workDataset, layerDataset, layerIdentity, parent, mode string) error {
+func (p *zfsLayerPublisher) Publish(ctx context.Context, workDataset, layerDataset, layerIdentity, parent, mode string) (bool, error) {
 	if err := p.datasets.Rename(ctx, workDataset, layerDataset); err != nil {
-		return fmt.Errorf("renaming %s to %s: %w", workDataset, layerDataset, err)
+		return false, fmt.Errorf("renaming %s to %s: %w", workDataset, layerDataset, err)
 	}
 	properties := []struct {
 		key   string
@@ -87,12 +87,12 @@ func (p *zfsLayerPublisher) Publish(ctx context.Context, workDataset, layerDatas
 			rollbackErr := p.DestroyWorking(ctx, layerDataset)
 			err = fmt.Errorf("setting %s on layer %s: %w", property.key, layerIdentity, err)
 			if rollbackErr != nil {
-				return errors.Join(err, fmt.Errorf("rolling back failed layer %s: %w", layerDataset, rollbackErr))
+				return true, errors.Join(err, fmt.Errorf("rolling back failed layer %s: %w", layerDataset, rollbackErr))
 			}
-			return err
+			return true, err
 		}
 	}
-	return nil
+	return true, nil
 }
 
 func (p *zfsLayerPublisher) DestroyWorking(ctx context.Context, workDataset string) error {

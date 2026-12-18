@@ -517,6 +517,43 @@ func TestCompareRebuildAndPublishNewErrorBranches(t *testing.T) {
 	})
 }
 
+func TestPublishFailureOwnershipCleanup(t *testing.T) {
+	boom := errors.New("publish")
+	working := "zroot/azkaban/build/a1b2c3d4e5"
+	t.Run("rename failure leaves destination untouched", func(t *testing.T) {
+		h := newEngineHarness(t)
+		h.useFixture(t, "basic.jailfile")
+		h.publisher.onPublish = nil
+		h.publisher.publishNotRenamed = true
+		h.publisher.publishErr = boom
+		if _, err := h.engine.Build(context.Background(), h.options("demo:latest")); !errors.Is(err, boom) ||
+			!strings.Contains(err.Error(), "publishing layer") {
+			t.Fatalf("rename failure error = %v", err)
+		}
+		if len(h.publisher.destroyCalls) != 1 || h.publisher.destroyCalls[0] != working {
+			t.Errorf("cleanup destroyed %v, want only working clone %s", h.publisher.destroyCalls, working)
+		}
+	})
+	t.Run("property failure cleans renamed layer", func(t *testing.T) {
+		h := newEngineHarness(t)
+		h.useFixture(t, "basic.jailfile")
+		h.publisher.publishErr = boom
+		if _, err := h.engine.Build(context.Background(), h.options("demo:latest")); !errors.Is(err, boom) ||
+			!strings.Contains(err.Error(), "publishing layer") {
+			t.Fatalf("property failure error = %v", err)
+		}
+		cleanedLayer := false
+		for _, call := range h.publisher.destroyCalls {
+			if strings.HasPrefix(call, "zroot/azkaban/layers/") {
+				cleanedLayer = true
+			}
+		}
+		if !cleanedLayer {
+			t.Errorf("cleanup did not destroy renamed layer; calls=%v", h.publisher.destroyCalls)
+		}
+	})
+}
+
 func TestRUNResolverConfigurationBranches(t *testing.T) {
 	t.Run("missing host resolver", func(t *testing.T) {
 		h := newEngineHarness(t)

@@ -7,7 +7,7 @@ prepare_cycle() {
   setup_prepare_log
   say "== phase-exit prepare ($(date -u +%Y-%m-%dT%H:%M:%SZ)) =="
   cd "$repo_root"
-  say "commit: $(git -C "$repo_root" rev-parse HEAD 2>/dev/null || true)"
+  record_environment
 
   default_if=$(/sbin/route -n get default 2>/dev/null |
     awk '/interface:/ { print $2; exit }')

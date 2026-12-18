@@ -134,16 +134,16 @@ func TestLayerPublisherPublish(t *testing.T) {
 	boom := errors.New("publish")
 	publisher, datasets := newLayerPublisherFixture()
 	datasets.fail("rename", boom)
-	if err := publisher.Publish(ctx, "tank/work", "tank/layer", "id", "parent", "bsd"); !errors.Is(err, boom) ||
+	if published, err := publisher.Publish(ctx, "tank/work", "tank/layer", "id", "parent", "bsd"); published || !errors.Is(err, boom) ||
 		!strings.Contains(err.Error(), "renaming") {
-		t.Errorf("rename error = %v", err)
+		t.Errorf("rename error = published %v, err %v", published, err)
 	}
 
 	publisher, datasets = newLayerPublisherFixture()
 	datasets.datasets["tank/work"] = true
 	datasets.setProperty("tank/work", "mounted", "yes")
-	if err := publisher.Publish(ctx, "tank/work", "tank/layer", "id", "parent", "bsd"); err != nil {
-		t.Fatalf("publish success error: %v", err)
+	if published, err := publisher.Publish(ctx, "tank/work", "tank/layer", "id", "parent", "bsd"); !published || err != nil {
+		t.Fatalf("publish success = published %v, error %v", published, err)
 	}
 	if datasets.property("tank/layer", "harry-potter:layer") != "id" ||
 		datasets.property("tank/layer", "harry-potter:parent") != "parent" ||
@@ -159,9 +159,9 @@ func TestLayerPublisherPublish(t *testing.T) {
 			datasets.datasets["tank/work"] = true
 			datasets.setProperty("tank/work", "mounted", "yes")
 			datasets.fail("set:tank/layer:"+key, boom)
-			err := publisher.Publish(ctx, "tank/work", "tank/layer", "id", "parent", "bsd")
-			if !errors.Is(err, boom) || !strings.Contains(err.Error(), "setting "+key) {
-				t.Fatalf("set property error = %v", err)
+			published, err := publisher.Publish(ctx, "tank/work", "tank/layer", "id", "parent", "bsd")
+			if !published || !errors.Is(err, boom) || !strings.Contains(err.Error(), "setting "+key) {
+				t.Fatalf("set property = published %v, error %v", published, err)
 			}
 			if len(publisherSnapshotCalls(datasets, "destroy:tank/layer:true")) == 0 {
 				t.Errorf("rollback did not destroy layer; calls=%v", datasets.calls)
@@ -174,9 +174,9 @@ func TestLayerPublisherPublish(t *testing.T) {
 	datasets.setProperty("tank/work", "mounted", "yes")
 	datasets.fail("set:tank/layer:harry-potter:parent", boom)
 	datasets.fail("unmount", errors.New("rollback"))
-	if err := publisher.Publish(ctx, "tank/work", "tank/layer", "id", "parent", "bsd"); err == nil ||
+	if published, err := publisher.Publish(ctx, "tank/work", "tank/layer", "id", "parent", "bsd"); !published || err == nil ||
 		!strings.Contains(err.Error(), "rolling back failed layer") {
-		t.Errorf("rollback join error = %v", err)
+		t.Errorf("rollback join = published %v, error %v", published, err)
 	}
 }
 

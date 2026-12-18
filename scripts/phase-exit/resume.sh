@@ -13,7 +13,7 @@ resume_cycle() {
     *) cli="$repo_root/$cli" ;;
   esac
   say "== phase-exit resume ($(date -u +%Y-%m-%dT%H:%M:%SZ)) =="
-  say "commit: $(git -C "$repo_root" rev-parse HEAD 2>/dev/null || true)"
+  record_environment
 
   run_ok /sbin/ifconfig "$lo_if"
   require_output "inet "

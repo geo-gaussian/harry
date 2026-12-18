@@ -274,6 +274,7 @@ run_cycle() {
   say "== phase-exit run ($(date -u +%Y-%m-%dT%H:%M:%SZ)) =="
   cd "$repo_root"
   check_repo_state
+  record_environment
   load_test_config
   resolve_rollback_be
   write_meta config "$config"
