@@ -694,17 +694,18 @@ running.
   and `pf` are exercised inside it.
 - **arm64 build** — CI cross-compiles for `freebsd/arm64` and runs unit tests
   on the host architecture.
-- **arm64 runtime** — Phase 1 CI cross-compiles for `freebsd/arm64` and runs
-  unit tests on the host architecture. The emulated `arch: aarch64` guest or
-  native arm64 runtime parity validation (a Graviton instance using the 14.5
-  arm64 ZFS AMI, or a FreeBSD 14.5 aarch64 VM under UTM or QEMU on a native arm
-  VM host) is deferred to the Phase 2 exit (#178); the Phase 2 exit requires the
-  same complete acceptance checklist on `amd64` and `arm64`. The Phase 1
-  hardware exit was the pinned `amd64` host.
-- **amd64 hardware** — a bhyve guest on the pinned 14.5 home server provides
+- **arm64 runtime** - verified at the Phase 2 exit (#178) on a clean FreeBSD
+  14.5-RELEASE arm64 QEMU WHPX guest on an arm64 host: the complete Phase 2
+  acceptance checklist and E2E suite passed, with evidence side by side with
+  the clean amd64 guest in the
+  [Phase 2 exit report](../002-declarative-builds/quickstart.md#-phase-2-exit-report).
+  The Phase 1 hardware exit was the pinned `amd64` host.
+- **amd64 hardware** - a bhyve guest on the pinned 14.5 home server provides
   an isolated, disposable E2E environment with its own kernel, ZFS, `pf` and
-  network stack. At each phase exit, one run executes directly on the host to
-  validate the real NIC and LAN path.
+  network stack; the Phase 1 hardware exit ran directly on that host. The
+  Phase 2 exit used a clean FreeBSD 14.5-RELEASE amd64 QEMU TCG guest and amd64
+  CI; the emulated second-host port check is recorded in the Phase 2 exit
+  report.
 - **No nested jails** — the E2E environment is the `vmactions` VM, a bhyve
   guest or the host, never a jail. `pf`, `lo1` aliasing and `zpool` creation
   are host-level operations that a jail cannot own without near-host
@@ -723,7 +724,7 @@ host (`14.5-RELEASE-p5`, amd64) on 2026-12-08.
 | **OD-1** | Pinned FreeBSD release and supported range | **Resolved** | `14.5-RELEASE` with any `-pN` patch level, on `amd64` and `arm64`; fixtures are captured from the `14.5-RELEASE` `vmactions` guest and the reference host runs `14.5-RELEASE-p5` | Patch levels are security updates and must be accepted; the release branch is what fixtures and version checks depend on. |
 | **OD-2** | Kernel-versus-userland comparison mechanism | **Resolved** | `freebsd-version -k`, `-r` and `-u` are authoritative; `uname -K`, `-U` and `-m` are advisory cross-checks because `uname` honours `UNAME_*`; `14.5-RELEASE` plus any `-pN` is accepted, patch-level differences are legitimate, a release mismatch between the running kernel and the installed userland is an error, and an installed kernel with a newer patch level is a reboot-pending warning. Confirmed on the reference host: all three probes report `14.5-RELEASE-p5`, `uname -K` and `-U` report `1405000`, and `UNAME_r=99.9-RELEASE` changes `uname -r` but not `freebsd-version` | The BRD requires the check and forbids assuming a flag; the captured behaviour fixes the mechanism and avoids rejecting patched hosts. |
 | **OD-3** | Reversible dataset-name escaping scheme | **Resolved** | UTF-8 byte-wise whitelist: `A-Z`, `a-z`, `0-9`, `.` and `-` pass through, `_` becomes `_5F`, and every other byte becomes `_` plus two uppercase hexadecimal digits; the identity is one component, so `/`, `@` and `#` cannot create hierarchy or snapshot and bookmark semantics; `encoding_version: 1` is stored on the image record and as `harry-potter:encoding`, with the canonical identity in `harry-potter:identity`; `reconcile` renames datasets on a version bump; a 200-byte safety budget sits below the 255-byte ZFS path limit | The scheme must be reversible, collision-free and safe to change in a later release without data loss. |
-| **OD-4** | FreeBSD CI runner and E2E environment | **Resolved** | `vmactions/freebsd-vm@v1` on `ubuntu-latest` with `release: 14.5` runs amd64 E2E per pull request; Phase 1 CI cross-compiles for `freebsd/arm64` and runs unit tests on the host architecture while the emulated or native arm64 runtime parity validation is deferred to the Phase 2 exit (#178), where the same complete Phase 2 acceptance checklist runs on both architectures; a bhyve guest on the pinned 14.5 host provides isolated E2E; one direct host run per phase exit covers the real NIC and LAN path | `vmactions` gives reproducible per-PR coverage, bhyve gives an isolated real-kernel environment, the phase-exit run covers the real NIC and LAN path, and the arm64 runtime gap is tracked for Phase 2. |
+| **OD-4** | FreeBSD CI runner and E2E environment | **Resolved** | `vmactions/freebsd-vm@v1` on `ubuntu-latest` with `release: 14.5` runs amd64 E2E per pull request; CI cross-compiles for `freebsd/arm64` and runs unit tests on the host architecture. The arm64 runtime parity validation was completed at the Phase 2 exit (#178) on clean FreeBSD 14.5-RELEASE amd64 and arm64 QEMU guests, with the identical complete Phase 2 acceptance checklist and E2E suite recorded side by side in the Phase 2 exit report; a bhyve guest on the pinned 14.5 host provides isolated E2E; one direct host run per phase exit covers the real NIC and LAN path when the pinned hardware host is used, while the emulated Phase 2 guests record QEMU host forwarding as an environment difference | `vmactions` gives reproducible per-PR coverage, bhyve gives an isolated real-kernel environment, the phase-exit runs cover clean-host and emulated parity, and the arm64 runtime gap is closed with recorded evidence. |
 | **OD-5** | Loopback interface and subnet defaults | **Resolved** | `lo1` with `10.0.0.0/24` for jail addressing, configurable and overlap-checked; the external NIC remains separate and is used only by `pf` redirects | The jail loopback must not be the LAN interface, and the default block may collide with the LAN. |
 | **OD-6** | Runtime-mode flag name | **Resolved** | `--runtime ep\|entry-point\|rc\|run-control\|run-commands`, default `entry-point`; `ep`/`entry-point` and `rc`/`run-control`/`run-commands` are synonyms | Keeps Docker's `--init` (PID 1 reaper) distinct from booting `/etc/rc`. |
 | **OD-7** | Jail identifier format | **Resolved** | 10 lowercase hexadecimal characters (40 bits) with a uniqueness check | Compact output with enough entropy for a single host; the uniqueness check removes the collision risk. |
@@ -787,18 +788,18 @@ FreeBSD 14.5 E2E job. The pinned hardware phase exit was recorded in the
   recorded in the [Phase-Exit Report](quickstart.md#-phase-exit-report). The
   `14.4-RELEASE` refusal remains unit-tested with the synthetic fixture because
   no 14.4 host was available.
-- **The arm64 runtime parity validation is deferred.** CI cross-compiles for
-  `freebsd/arm64` and runs unit tests on the host architecture; the emulated or
-  native arm64 runtime parity validation is deferred to the Phase 2 exit
-  (#178), where the same complete Phase 2 acceptance checklist runs on both
-  architectures. The Phase 1 exit used the pinned `amd64` host.
+- **The arm64 runtime parity validation was completed.** The Phase 2 exit
+  (#178) ran the identical complete Phase 2 acceptance checklist from clean
+  FreeBSD 14.5-RELEASE amd64 and arm64 QEMU guests and recorded side-by-side
+  evidence in the Phase 2 exit report. The Phase 1 exit used the pinned
+  `amd64` host.
 
 ### 🚦 Exit Criteria
 
 - Met in CI/E2E: SC-001 (clean `vmactions` guest), SC-002, SC-003, SC-005,
   SC-006, SC-007 and SC-008 (cross-compiles for `amd64` and `arm64` and runs
-  on the base amd64 environment; the arm64 runtime parity validation is deferred
-  to #178).
+  on the base amd64 environment; arm64 runtime parity was completed at the
+  Phase 2 exit (#178)).
 - Met in unit tests: SC-010 (all four rename crash points with an injected
   encoder version; the binary still ships encoding version 1).
 - Met on the pinned hardware run: SC-004 (host-local and second-LAN-host port

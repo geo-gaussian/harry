@@ -235,12 +235,11 @@ The script now also performs the Phase 2 build cases documented in the
 [Phase 2 quickstart](../002-declarative-builds/quickstart.md) before preparing
 the reboot, and `host-setup` owns the managed host prerequisites so `prepare`
 makes no manual `pf.conf` or `devfs.rules` edits. The Phase 1 report below
-remains the historical 15 December 2026 `amd64` run. The Phase 2 exit must run
-the identical complete checklist from a clean host on the pinned `amd64` host
-and on a FreeBSD 14.5 `arm64` environment (native or emulated), recording the
-environment, commands, outputs, exit codes and expected architecture-specific
-differences side by side in the Phase 2 exit report; any unverified item blocks
-the parity claim.
+remains the historical 15 December 2026 `amd64` run. The Phase 2 exit ran the
+identical complete checklist from clean FreeBSD 14.5 `amd64` and `arm64` QEMU
+guests and recorded the environments, commands, outputs, exit codes and
+expected architecture-specific differences side by side in the
+[Phase 2 exit report](../002-declarative-builds/quickstart.md#-phase-2-exit-report).
 
 ## ✅ Exit Checklist
 
@@ -274,9 +273,9 @@ boot-environment names are omitted here.
   `harry-potter` and `rdr-anchor` present, `devfs` ruleset defined, `sshd`
   listening, and the test
   configuration pointing only at `hp-test` and `/var/db/harry-potter-test`.
-- CI cross-compiles the binary for `freebsd/arm64`; the emulated or native
-  arm64 runtime parity validation is deferred to the Phase 2 exit (#178), where
-  the same complete Phase 2 acceptance checklist runs on `amd64` and `arm64`.
+- CI cross-compiles the binary for `freebsd/arm64`; the arm64 runtime parity
+  validation was completed at the Phase 2 exit (#178) and recorded side by side
+  with `amd64` in the Phase 2 exit report.
 
 ### 🛠️ Host setup, image and lifecycle
 

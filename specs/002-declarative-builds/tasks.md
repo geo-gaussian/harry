@@ -341,12 +341,12 @@ determines the emulated arm64 runner if viable.
       `specs/001-mvp-core/quickstart.md` for the clean-host Phase 2 flow without
       manual `prepare` edits and for the identical amd64/arm64 checklist (#177,
       #178, #201)
-- [ ] T060 [US5] Run the identical complete Phase 2 acceptance checklist from
+- [x] T060 [US5] Run the identical complete Phase 2 acceptance checklist from
       clean hosts on pinned amd64 and FreeBSD 14.5 arm64 (native or HP-081
       emulated), verify expected architecture differences and record
       commands/outputs/exit codes/results side by side in
       `specs/002-declarative-builds/quickstart.md` Phase 2 exit report (#178)
-- [ ] T061 [US5] Update Phase 1 `OD-4`/verification text and Phase 2
+- [x] T061 [US5] Update Phase 1 `OD-4`/verification text and Phase 2
       Verification Environments with the verified amd64/arm64 coverage and
       blocker status in `specs/001-mvp-core/spec.md` and
       `specs/002-declarative-builds/spec.md` (#178)
