@@ -1142,9 +1142,11 @@ configured `SHELL` is used when set.
 ### 🧪 Verification Environments
 
 - **amd64 CI** — `vmactions/freebsd-vm@v1` boots a FreeBSD 14.5 guest with QEMU
-  on an `ubuntu-latest` runner and runs the E2E suite on every pull request,
-  extended for Phase 2 build-file discovery/modes, deferred-directive policy,
-  build, cache, extended directives/modifiers, `LABEL`/`MAINTAINER`,
+  on an `ubuntu-latest` runner and runs the E2E suite on pull requests that
+  change more than documentation; documentation-only pull requests report the
+  required E2E check as successful while skipping the guest and suite. The
+  suite is extended for Phase 2 build-file discovery/modes, deferred-directive
+  policy, build, cache, extended directives/modifiers, `LABEL`/`MAINTAINER`,
   `ENTRYPOINT`/`CMD` composition, tag/history and host-setup coverage; lint
   jobs also run the Docker compatibility check.
 - **arm64 build** - CI cross-compiles for `freebsd/arm64` and runs unit tests
@@ -1160,9 +1162,9 @@ configured `SHELL` is used when set.
 - **amd64 hardware** - the pinned 14.5 home server provided the Phase 1
   hardware exit with the real NIC/LAN path. The Phase 2 exit ran the identical
   checklist on a clean FreeBSD 14.5-RELEASE amd64 QEMU TCG guest, with CI
-  running amd64 E2E per pull request; the emulated guest used QEMU user-mode
-  host forwarding for the second-host port check, recorded as an environment
-  difference.
+  running amd64 E2E per pull request outside documentation-only changes; the
+  emulated guest used QEMU user-mode host forwarding for the second-host port
+  check, recorded as an environment difference.
 - **No nested jails** — privileged E2E and builds run in the CI VM, a bhyve
   guest or the dedicated host, never a jail; the Phase 1 host-safety and
   clean-host teardown protocol applies to Phase 2 exits.

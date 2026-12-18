@@ -100,7 +100,9 @@ error.
   14.5 that runs the harness in `e2e/` through `scripts/e2e.sh`; the harness
   prepares the dedicated file-backed pool and `pf` anchor, and the job uploads
   the host version and per-attempt logs. The E2E job is a required check for
-  `main`.
+  `main`. Documentation-only pull requests still report that required check as
+  successful but skip the E2E build, FreeBSD guest, suite and log upload;
+  push, tag and manual runs always execute E2E.
 
 The root command reads and validates configuration on startup. The settings
 drive `host-setup`, `pull`, `build`, `run`, `ps`, `exec`, `stop`, `rm`,

@@ -49,8 +49,10 @@ images and jail clones, plus JSON state under `data_dir` (default
 
 **Testing**: `go test -race` with a fake `CommandRunner`, golden fixtures under
 `testdata/`, a per-package 100% coverage gate, and E2E in a FreeBSD 14.5
-environment. `vmactions/freebsd-vm@v1` runs amd64 E2E per pull request; CI
-cross-compiles for `freebsd/arm64` and runs unit tests on the host architecture,
+environment. `vmactions/freebsd-vm@v1` runs amd64 E2E per pull request,
+skipping the build, guest and suite for documentation-only changes while
+reporting the required check as successful; CI cross-compiles for
+`freebsd/arm64` and runs unit tests on the host architecture,
 with the emulated or native arm64 runtime parity validation deferred to the
 Phase 2 exit (#178), where the same complete Phase 2 acceptance checklist runs
 on both architectures; a bhyve guest provides isolated amd64 E2E; one direct
