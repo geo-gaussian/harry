@@ -137,12 +137,26 @@ require_interface_matches_default_route() {
 
 check_repo_state() {
   if git -C "$repo_root" rev-parse --git-dir >/dev/null 2>&1; then
-    [ "$(git -C "$repo_root" rev-parse --abbrev-ref HEAD 2>/dev/null || true)" = "HEAD" ] ||
-      say "branch: $(git -C "$repo_root" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
-    say "commit: $(git -C "$repo_root" rev-parse HEAD 2>/dev/null || true)"
     if [ -n "$(git -C "$repo_root" status --porcelain --untracked-files=no 2>/dev/null || true)" ]; then
       die "repository has uncommitted changes; commit or reset before running"
     fi
+  fi
+}
+
+record_environment() {
+  env_branch=$(git -C "$repo_root" rev-parse --abbrev-ref HEAD 2>/dev/null || true)
+  env_commit=$(git -C "$repo_root" rev-parse HEAD 2>/dev/null || true)
+  env_arch=$(uname -m)
+  env_release=$(freebsd-version -kru 2>/dev/null | tr '\n' ' ' | sed 's/[[:space:]]*$//')
+  say "branch: ${env_branch:-unknown}"
+  say "commit: ${env_commit:-unknown}"
+  say "architecture: $env_arch"
+  say "freebsd-version -kru: $env_release"
+  if [ -n "${run_dir:-}" ]; then
+    write_meta branch "$env_branch"
+    write_meta commit "$env_commit"
+    write_meta architecture "$env_arch"
+    write_meta release "$env_release"
   fi
 }
 

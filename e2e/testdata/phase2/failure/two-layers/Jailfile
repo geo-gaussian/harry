@@ -1,0 +1,3 @@
+FROM freebsd:14.5-RELEASE
+COPY payload.txt /opt/payload.txt
+COPY second.txt /opt/second.txt

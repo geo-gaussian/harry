@@ -110,6 +110,184 @@ func TestPhase2BuildFailureInjection(t *testing.T) {
 		}
 	})
 
+	t.Run("build jail start failure cleans resources", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(context.Background(), quickstartTimeout)
+		defer cancel()
+		env := newFailureEnvironment(t, ctx, h, 18, true, true, defaultE2EMirror)
+		cli := quickstartCLIPath(t)
+
+		failed := phase2Build(ctx, t, cli, env.config, "phase2-fail:jail-start", phase2Fixture(h, "failure", "jail-start"))
+		if failed.exit == 0 {
+			t.Fatal("build succeeded when the image could not start a build jail")
+		}
+		requireQuickstartOutput(t, failed.stderr, "starting build jail")
+		phase2RequireNoImage(ctx, t, env, "phase2-fail:jail-start")
+		phase2RequireNoBuildResidue(ctx, t, env)
+		phase2RequireNoWorkingDatasets(ctx, t, env)
+		phase2RequireNoOrphanLayers(ctx, t, env)
+		images := phase2Images(ctx, t, env)
+		if len(images.Layers) != 1 {
+			t.Fatalf("layers after build jail start failure = %d, want 1 completed layer", len(images.Layers))
+		}
+		phase2RequireLayerUsable(ctx, t, h, images.Layers[0])
+	})
+
+	t.Run("build resolver injection failure cleans resources", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(context.Background(), quickstartTimeout)
+		defer cancel()
+		env := newFailureEnvironment(t, ctx, h, 19, true, true, defaultE2EMirror)
+		cli := quickstartCLIPath(t)
+		resolverBefore := phase2PrepareHostResolver(t)
+
+		contextDir := phase2CopyFixture(t, phase2Fixture(h, "failure", "resolver"))
+		if err := os.Symlink("payload.txt", filepath.Join(contextDir, "resolv-link")); err != nil {
+			t.Fatalf("creating the resolver symlink fixture: %v", err)
+		}
+		failed := phase2Build(ctx, t, cli, env.config, "phase2-fail:resolver", contextDir)
+		if failed.exit == 0 {
+			t.Fatal("build succeeded with a symbolic-link resolver in the working clone")
+		}
+		requireQuickstartOutput(t, failed.stderr, "injecting build resolver", "must not be a symbolic link")
+		phase2RequireNoImage(ctx, t, env, "phase2-fail:resolver")
+		phase2RequireNoBuildResidue(ctx, t, env)
+		phase2RequireNoWorkingDatasets(ctx, t, env)
+		phase2RequireNoOrphanLayers(ctx, t, env)
+		images := phase2Images(ctx, t, env)
+		if len(images.Layers) != 1 {
+			t.Fatalf("layers after resolver failure = %d, want 1 completed layer", len(images.Layers))
+		}
+		phase2RequireLayerUsable(ctx, t, h, images.Layers[0])
+		resolverAfter, err := os.ReadFile("/etc/resolv.conf")
+		if err != nil || string(resolverAfter) != string(resolverBefore) {
+			t.Fatalf("host resolver changed after failed build (err=%v)", err)
+		}
+	})
+
+	t.Run("snapshot failure retains completed layer", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(context.Background(), quickstartTimeout)
+		defer cancel()
+		env := newFailureEnvironment(t, ctx, h, 20, true, true, defaultE2EMirror)
+		cli := quickstartCLIPath(t)
+
+		phase2BuildAndLoad(ctx, t, cli, env, "phase2-fail:snapshot-seed", phase2Fixture(h, "failure", "completed"))
+		images := phase2Images(ctx, t, env)
+		if len(images.Layers) != 1 {
+			t.Fatalf("seed build layers = %d, want 1", len(images.Layers))
+		}
+		retained := images.Layers[0]
+		phase2RequireLayerUsable(ctx, t, h, retained)
+
+		pending := startPhase2CLI(ctx, t, cli, env.config, "build", "-t", "phase2-fail:snapshot",
+			phase2Fixture(h, "failure", "snapshot"))
+		working := phase2WaitForWorkingStep(ctx, t, pending, env, 1)
+		datasets := zfs.New(h.host)
+		if err := datasets.Snapshot(ctx, working, "layer"); err != nil {
+			t.Fatalf("injecting the conflicting working snapshot: %v", err)
+		}
+		mountpoint, err := datasets.GetProperty(ctx, working, "mountpoint")
+		if err != nil {
+			t.Fatalf("reading the working clone mountpoint: %v", err)
+		}
+		if err := os.WriteFile(filepath.Join(mountpoint, "hp-snapshot-ready"), []byte("ready\n"), 0o644); err != nil {
+			t.Fatalf("signalling the waiting RUN step: %v", err)
+		}
+		failed := pending.wait(t)
+		if failed.exit == 0 {
+			t.Fatal("build succeeded despite an existing staging snapshot")
+		}
+		requireQuickstartOutput(t, failed.stderr, "snapshotting working layer", "already exists")
+		phase2RequireNoImage(ctx, t, env, "phase2-fail:snapshot")
+		phase2RequireNoBuildResidue(ctx, t, env)
+		phase2RequireNoWorkingDatasets(ctx, t, env)
+		phase2RequireNoOrphanLayers(ctx, t, env)
+		images = phase2Images(ctx, t, env)
+		if len(images.Layers) != 1 || images.Layers[0].Identity != retained.Identity {
+			t.Fatalf("layers after snapshot failure = %+v, want retained %s", images.Layers, retained.Identity)
+		}
+		phase2RequireLayerUsable(ctx, t, h, retained)
+	})
+
+	t.Run("rename failure preserves existing target and cleans working clone", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(context.Background(), quickstartTimeout)
+		defer cancel()
+		env := newFailureEnvironment(t, ctx, h, 21, true, true, defaultE2EMirror)
+		cli := quickstartCLIPath(t)
+
+		phase2BuildAndLoad(ctx, t, cli, env, "phase2-fail:rename-seed", phase2Fixture(h, "failure", "two-layers"))
+		images := phase2Images(ctx, t, env)
+		if len(images.Layers) != 2 {
+			t.Fatalf("seed build layers = %d, want 2", len(images.Layers))
+		}
+		retained := images.Layers[0]
+		conflict := images.Layers[1]
+		phase2RequireLayerUsable(ctx, t, h, retained)
+		phase2RequireLayerUsable(ctx, t, h, conflict)
+
+		filtered := state.ImagesFile{SchemaVersion: state.ImagesSchemaVersion}
+		for _, image := range images.Images {
+			if image.Kind == jail.ImagePulled {
+				filtered.Images = append(filtered.Images, image)
+			}
+		}
+		filtered.Layers = []jail.Layer{retained}
+		if err := state.New(env.dataDir).SaveImages(ctx, filtered); err != nil {
+			t.Fatalf("removing the conflicting layer record: %v", err)
+		}
+
+		failed := phase2Build(ctx, t, cli, env.config, "phase2-fail:rename", phase2Fixture(h, "failure", "two-layers"))
+		if failed.exit == 0 {
+			t.Fatal("build succeeded when the layer rename target already existed")
+		}
+		requireQuickstartOutput(t, failed.stderr, "publishing layer", "renaming", "already exists")
+		phase2RequireNoImage(ctx, t, env, "phase2-fail:rename-seed")
+		phase2RequireNoImage(ctx, t, env, "phase2-fail:rename")
+		phase2RequireNoBuildResidue(ctx, t, env)
+		phase2RequireNoWorkingDatasets(ctx, t, env)
+		images = phase2Images(ctx, t, env)
+		if len(images.Layers) != 1 || images.Layers[0].Identity != retained.Identity {
+			t.Fatalf("layers after rename failure = %+v, want retained %s", images.Layers, retained.Identity)
+		}
+		phase2RequireLayerUsable(ctx, t, h, retained)
+		phase2RequireLayerUsable(ctx, t, h, conflict)
+	})
+
+	t.Run("publish failure cleans published layer", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(context.Background(), quickstartTimeout)
+		defer cancel()
+		env := newFailureEnvironment(t, ctx, h, 22, true, true, defaultE2EMirror)
+		cli := quickstartCLIPath(t)
+
+		phase2BuildAndLoad(ctx, t, cli, env, "phase2-fail:publish-seed", phase2Fixture(h, "failure", "completed"))
+		images := phase2Images(ctx, t, env)
+		if len(images.Layers) != 1 {
+			t.Fatalf("seed build layers = %d, want 1", len(images.Layers))
+		}
+		retained := images.Layers[0]
+		phase2RequireLayerUsable(ctx, t, h, retained)
+
+		blocker := filepath.Join(env.dataDir, "images.json.tmp")
+		if err := os.Mkdir(blocker, 0o700); err != nil {
+			t.Fatalf("blocking the layer state write: %v", err)
+		}
+		failed := phase2Build(ctx, t, cli, env.config, "phase2-fail:publish", phase2Fixture(h, "failure", "two-layers"))
+		if err := os.Remove(blocker); err != nil {
+			t.Fatalf("removing the layer state write blocker: %v", err)
+		}
+		if failed.exit == 0 {
+			t.Fatal("build succeeded when recording the published layer failed")
+		}
+		requireQuickstartOutput(t, failed.stderr, "recording layer", "images.json.tmp")
+		phase2RequireNoImage(ctx, t, env, "phase2-fail:publish")
+		phase2RequireNoBuildResidue(ctx, t, env)
+		phase2RequireNoWorkingDatasets(ctx, t, env)
+		phase2RequireNoOrphanLayers(ctx, t, env)
+		images = phase2Images(ctx, t, env)
+		if len(images.Layers) != 1 || images.Layers[0].Identity != retained.Identity {
+			t.Fatalf("layers after publish failure = %+v, want retained %s", images.Layers, retained.Identity)
+		}
+		phase2RequireLayerUsable(ctx, t, h, retained)
+	})
+
 	t.Run("interrupted build and orphan recovery", func(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), quickstartTimeout)
 		defer cancel()

@@ -276,9 +276,12 @@ func (s *buildSession) publishNew(index int, step PlannedLayer) error {
 	if err := s.e.publisher.Snapshot(s.ctx, s.workingDataset, LayerSnapshotName); err != nil {
 		return fmt.Errorf("snapshotting working layer: %w", err)
 	}
-	s.uncommittedLayer = layerDataset
-	if err := s.e.publisher.Publish(s.ctx, s.workingDataset, layerDataset,
-		step.Identity, step.Parent, string(s.planned.selection.Mode)); err != nil {
+	published, err := s.e.publisher.Publish(s.ctx, s.workingDataset, layerDataset,
+		step.Identity, step.Parent, string(s.planned.selection.Mode))
+	if published {
+		s.uncommittedLayer = layerDataset
+	}
+	if err != nil {
 		return fmt.Errorf("publishing layer %s: %w", step.Identity, err)
 	}
 	s.workingCreated = false

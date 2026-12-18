@@ -240,8 +240,10 @@ snapshot, clone and destroy operations plus jail start, exec and remove, runs
 the documented Phase 1 quickstart through the built CLI, exercises Phase 2
 scaffold, discovery, modes, modifiers, cache, command-matrix, tag/history/rmi,
 built-image lifecycle and network RUN scenarios, injects pull, clone, start,
-exec, stop, destroy and build failures (including stale build and orphan
-recovery) and asserts no orphaned dataset, jail, address or rule, reports the
+exec, stop, destroy, working-clone, apply, snapshot, rename, publish,
+build-jail start/resolver/network, host-setup rollback and interrupted-build
+failures (including stale build and orphan recovery) and asserts no orphaned
+dataset, jail, address or rule, reports the
 FreeBSD version and always tears the environment down, including after a
 failure. The E2E job runs the same script, uploads
 `artefacts/e2e/` with the host version and per-attempt logs, and is a required

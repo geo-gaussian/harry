@@ -275,6 +275,13 @@ scripts/qemu-arm64-test-env.sh reset
   `HP_QEMU_DIR`, `HP_QEMU_NO_DAEMONIZE`, `HP_QEMU_CONTROL_PORT` and
   `HP_QEMU_DEBUG_PORT`.
 
+After `up` or `reset`, the guest is a minimal base image. Install `go127` and
+`ca_root_nss` (`pkg install -y go127 ca_root_nss` with
+`/usr/local/go127/bin` on `PATH`) and copy or clone the repository into the
+guest before running `make build`, `scripts/e2e.sh` or `scripts/phase-exit.sh`.
+`scripts/phase-exit.sh prepare` writes the test configuration in the guest as
+root.
+
 #### 🪟 Windows arm64 host
 
 Windows 11 arm64 can run the same POSIX runner from Git Bash or MSYS2 against
@@ -503,15 +510,47 @@ own `prepare-*` directory.
 `run` performs the Phase 1 host, image, lifecycle and port checks and the
 Phase 2 build flow below before preparing the reboot; `resume` verifies the
 base image and empty `potions`, `jails`, `layers` and `build` datasets after
-reboot. The same script and commands run unchanged on the pinned FreeBSD 14.5
-`amd64` host and on a FreeBSD 14.5 `arm64` environment (native or emulated):
-record the environment, hypervisor or emulator, patch level, commands,
-outputs, exit codes and expected architecture-specific differences
-(`uname -m`, base archive checksum/digest and package paths) side by side in
-the [Phase 2 exit report](../specs/002-declarative-builds/quickstart.md), and
-do not claim parity for any unverified item. `host-setup` owns every managed
-host prerequisite in both runs; `prepare` never edits `/etc/pf.conf` or
+reboot. Every `prepare`, `run` and `resume` transcript records the branch,
+commit, `uname -m` architecture and `freebsd-version -kru` release, and the
+same values are written to the run `meta` file so the architectures can be
+compared from the retained transcripts.
+
+The complete clean-host Phase 2 exit for each architecture has two independent
+passes, each starting from a clean host or a freshly reset disposable guest:
+
+1. Run the automated E2E suite from the repository root:
+
+   ```sh
+   make build
+   HP_E2E=1 scripts/e2e.sh
+   ```
+
+   The suite exercises the full Phase 2 matrix, including failure injection at
+   working clones, apply, snapshots, rename, publish, build-jail start,
+   resolver/network, host-setup rollback and interrupted-build recovery. The
+   harness resets `/etc/pf.conf` to its own permissive baseline before testing
+   `host-setup`, so run it as a separate clean-host pass rather than during a
+   `phase-exit.sh` run.
+2. Run the scripted hardware and lifecycle cycle above (`prepare`, `run`,
+   reboot, `resume`, `clean`).
+
+The same commands run unchanged on the pinned FreeBSD 14.5 `amd64` host and on
+a FreeBSD 14.5 `arm64` environment (native or emulated): record the
+environment, hypervisor or emulator, patch level, commands, outputs, exit
+codes and expected architecture-specific differences (`uname -m`, base archive
+checksum/digest and package paths) side by side in the
+[Phase 2 exit report](../specs/002-declarative-builds/quickstart.md), and do
+not claim parity for any unverified item. `host-setup` owns every managed host
+prerequisite in both runs; `prepare` never edits `/etc/pf.conf` or
 `/etc/devfs.rules`.
+
+When using the local QEMU arm64 guest, run
+`scripts/qemu-arm64-test-env.sh reset` before each clean pass so the E2E suite
+and the phase-exit cycle each start from a fresh disposable guest. Copy or
+clone the repository and install the guest toolchain as described for E2E, then
+run the same commands from the repository root inside the guest. The Apple
+Silicon QEMU HVF and Windows arm64 QEMU WHPX hosts are the fallback arm64 exit
+environments when no native arm64/Graviton host is available.
 
 Set `HP_EXIT_ROLLBACK_BE=<dated rollback environment>` if the script cannot
 auto-detect it. `run` checks the repository, builds the CLI, resets any partial
