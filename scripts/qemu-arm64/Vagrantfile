@@ -5,9 +5,22 @@ Vagrant.configure("2") do |config|
   config.ssh.shell = "/bin/sh"
   config.vm.synced_folder ".", "/vagrant", disabled: true
   config.vm.disk :disk, primary: true, size: ENV.fetch("HP_QEMU_DISK_SIZE", "20GB")
+  config.vm.boot_timeout = 600
   config.vm.provider "qemu" do |qe|
     qe.ssh_port = ENV.fetch("HP_QEMU_SSH_PORT", "50023")
     qe.memory = ENV.fetch("HP_QEMU_MEMORY", "4G")
     qe.smp = ENV.fetch("HP_QEMU_SMP", "2")
+    qe.arch = ENV["HP_QEMU_ARCH"] unless ENV["HP_QEMU_ARCH"].to_s.empty?
+    qe.machine = ENV["HP_QEMU_MACHINE"] unless ENV["HP_QEMU_MACHINE"].to_s.empty?
+    qe.cpu = ENV["HP_QEMU_CPU"] unless ENV["HP_QEMU_CPU"].to_s.empty?
+    qe.qemu_bin = ENV["HP_QEMU_BIN"] unless ENV["HP_QEMU_BIN"].to_s.empty?
+    qe.qemu_dir = ENV["HP_QEMU_DIR"] unless ENV["HP_QEMU_DIR"].to_s.empty?
+    qe.no_daemonize = ENV["HP_QEMU_NO_DAEMONIZE"] == "1"
+    unless ENV["HP_QEMU_CONTROL_PORT"].to_s.empty?
+      qe.control_port = Integer(ENV["HP_QEMU_CONTROL_PORT"])
+    end
+    unless ENV["HP_QEMU_DEBUG_PORT"].to_s.empty?
+      qe.debug_port = Integer(ENV["HP_QEMU_DEBUG_PORT"])
+    end
   end
 end
