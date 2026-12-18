@@ -224,8 +224,10 @@ it and recreate it if the platform is contaminated.
 On arm64 development hosts with QEMU, Vagrant and the `vagrant-qemu` provider,
 `scripts/qemu-arm64-test-env.sh` builds a reproducible FreeBSD 14.5 arm64 box
 from the pinned official `BASIC-CLOUDINIT` cloud image and manages a disposable
-guest. It is a local development and arm64 exit enabler; it is not a
-replacement for the identical amd64/arm64 exit checklist and side-by-side
+guest. The verified Apple Silicon and Windows arm64 QEMU+Vagrant environments
+are the fallback for the arm64 exit when a native arm64/Graviton host is
+unavailable. The runner is a local development and arm64 exit enabler; it is
+not a replacement for the identical amd64/arm64 exit checklist and side-by-side
 report required by #178.
 
 Prerequisites are `vagrant`, `vagrant-qemu`, `qemu-img`,
@@ -313,9 +315,9 @@ Supported host matrix:
 | Host | Status | Notes |
 | :--- | :--- | :--- |
 | Apple Silicon arm64 host with QEMU HVF and `vagrant-qemu` 0.8.0 | Verified | Boot, clean reset, SSH/scp/rsync/root provisioning, `scripts/test-env.sh`, ZFS, `jail`, `pf`, `lo1`, manual `hp` and the full Phase 2 E2E suite passed in 4m16s; see the [HP-081 spike page](./spikes/hp-081.md). |
-| Linux hosts | Not in the supported matrix | No Linux host test was run in the spike; use a native arm64/Graviton host as the arm64 exit fallback until verified. |
+| Linux hosts | Not in the supported matrix | No Linux host test was run in the spike; use a native arm64/Graviton host for the arm64 exit when available, otherwise fall back to the verified Apple Silicon or Windows arm64 QEMU hosts. |
 | Windows arm64 hosts with QEMU WHPX (native) | Verified | Box build and provenance, clean boot and reset, SSH/rsync/root provisioning, `scripts/test-env.sh` and the full Phase 2 E2E suite passed on attempt 1 in 677.637s (894s wall time); WSL2/Prism was not pursued because of performance; see the [HP-081 spike page](./spikes/hp-081.md). |
-| FreeBSD hosts | Not in the supported matrix | QEMU+Vagrant on a FreeBSD host was not tested; use the bhyve guest workflow above for local FreeBSD E2E or a native arm64 FreeBSD/Graviton host for the arm64 exit. |
+| FreeBSD hosts | Not in the supported matrix | QEMU+Vagrant on a FreeBSD host was not tested; use the bhyve guest workflow above for local FreeBSD E2E, and fall back to the verified Apple Silicon or Windows arm64 QEMU hosts for the arm64 exit when a native arm64 FreeBSD/Graviton host is unavailable. |
 
 The runner is functional-parity evidence on the verified Apple Silicon and
 Windows arm64 hosts, not a performance or timing claim. The desktop host is not

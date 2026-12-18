@@ -37,8 +37,8 @@
 #   HP_QEMU_DEBUG_PORT     Windows QEMU serial TCP port (default 50026)
 #
 # Supported host matrix: Apple Silicon arm64 with QEMU HVF and Windows arm64
-# with QEMU WHPX via Git Bash/MSYS2 are verified. Linux and FreeBSD hosts remain
-# unverified and fall back to native arm64/Graviton for the arm64 exit.
+# with QEMU WHPX via Git Bash/MSYS2 are verified arm64 exit fallbacks when a
+# native arm64/Graviton host is unavailable; Linux and FreeBSD remain unverified.
 
 set -eu
 
