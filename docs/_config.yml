@@ -1,5 +1,5 @@
 title: harry-potter
-description: FreeBSD jail lifecycle manager — Phase 1 documentation and spike evidence
+description: FreeBSD jail lifecycle manager and declarative builds documentation and spike evidence
 theme: jekyll-theme-primer
 url: https://geo-gaussian.github.io
 baseurl: /harry-potter

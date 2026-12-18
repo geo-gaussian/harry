@@ -10,9 +10,11 @@
 > `hp history`, `hp run -d`, `hp ps`, `hp exec`, `hp stop`, `hp rm`,
 > `hp images`, `hp rmi` and `run -p` are implemented. The Phase 1 lifecycle and
 > port flows plus the Phase 2 build, profile, cache, tag/history, built-image
-> and clean-host ownership flows are exercised by the FreeBSD 14.5 E2E job on
-> `amd64`; the identical `arm64` runtime parity run and Phase 2 exit evidence
-> remain open (#178). `hp init` writes the commented starter `Jailfile` and
+> and clean-host ownership flows passed the FreeBSD 14.5 E2E suite and the
+> clean-host phase-exit checklist on `amd64` and `arm64`; the side-by-side
+> evidence is in the
+> [Phase 2 exit report](specs/002-declarative-builds/quickstart.md#-phase-2-exit-report).
+> `hp init` writes the commented starter `Jailfile` and
 > refuses case-insensitive overwrite without `--force`. `hp host-setup` owns its
 > delimited `/etc/pf.conf` and `/etc/devfs.rules` blocks with backups,
 > validation, rollback and confirmation. `hp build` selects a `Jailfile` or
@@ -59,8 +61,9 @@ Phases refer to the delivery plan in [BRD.md](./BRD.md).
 
 ## 📋 Intended Runtime Requirements
 
-These are target requirements for the planned runtime, not yet a verified
-support policy for the implemented commands.
+These requirements apply to the implemented commands; the clean-host Phase 2
+exit verified FreeBSD 14.5 `amd64` and `arm64` functional parity, with emulation
+recorded as functional evidence rather than a performance claim.
 
 - FreeBSD `14.5-RELEASE` and its patch levels on `amd64` or `arm64`; older
   releases are unsupported for the MVP
@@ -77,7 +80,7 @@ support policy for the implemented commands.
 | Phase | Focus | Status |
 | --- | --- | --- |
 | **1 — MVP core** | `host-setup`, base image `pull`, `run`/`ps`/`exec`/`stop`/`rm`, `images`/`rmi`, dual runtime modes, `pf` port mapping, durable state. | Complete — hardware phase-exit run recorded; `--rm` remains a follow-up |
-| **2 — Builds** | `init` scaffolding, Docker-compatible Jailfile directives (`LABEL` and `MAINTAINER` included) and modifiers, Docker/BSD build modes, layer caching, tags/history, clean-host `host-setup` ownership and compatibility docs. | Implementation complete and verified by unit tests plus FreeBSD 14.5 `amd64` E2E; `arm64` exit verification, hardware exit record and documentation close-out remain (#178, #202) |
+| **2 — Builds** | `init` scaffolding, Docker-compatible Jailfile directives (`LABEL` and `MAINTAINER` included) and modifiers, Docker/BSD build modes, layer caching, tags/history, clean-host `host-setup` ownership and compatibility docs. | Complete — unit tests, FreeBSD 14.5 `amd64`/`arm64` E2E and the clean-host Phase 2 exit evidence are recorded in the [Phase 2 report](specs/002-declarative-builds/quickstart.md#-phase-2-exit-report) |
 | **3 — Operational parity** | Remaining jail commands, logs, statistics, events, structured output, volumes and `VOLUME`, `STOPSIGNAL`/`HEALTHCHECK`, `rctl` limits, system inspection. | Planned |
 | **4 — Virtual networking** | `epair(4)`/`bridge(4)` networks and VNET jails. | Planned |
 | **5 — Distribution** | Registry pull/push/login/logout/search, image save/load and metadata distribution. | Planned |
@@ -152,11 +155,16 @@ hp rm web01
 hp images
 hp rmi freebsd:14.5-RELEASE
 
-# Build a custom image from a Jailfile
-hp build -t myapp:latest .
-
 # Scaffold a Jailfile in the current directory
 hp init
+
+# Build a custom image from a Jailfile, inspect history and add a tag
+hp build -t myapp:latest .
+hp history myapp:latest
+hp tag myapp:latest myapp:v1
+
+# Rebuild without reusing cached layers
+hp build --no-cache -t myapp:latest .
 
 # Show system-wide disk usage (Phase 3)
 hp system df
@@ -310,17 +318,28 @@ commented starter `Jailfile` in the current directory, analogous to
 ```dockerfile
 FROM freebsd:14.5-RELEASE
 
+LABEL org.example.role=web
+MAINTAINER example@example.invalid
 ENV NGINX_VERSION=1.26
+WORKDIR /usr/local/etc/nginx
 
 RUN pkg install -y nginx
 
-COPY nginx.conf /usr/local/etc/nginx/nginx.conf
+COPY --chown=www:www --chmod=640 --exclude=*.tmp nginx.conf ./nginx.conf
+ADD sites.tar.gz ./sites/
 
 EXPOSE 80/tcp
-
+SHELL ["/bin/sh", "-c"]
 ENTRYPOINT ["/usr/local/sbin/nginx"]
 CMD ["-g", "daemon off;"]
 ```
+
+The supported `COPY`/`ADD` modifiers are `--chown` (named or numeric IDs),
+`--chmod` (octal or symbolic) and repeatable `--exclude` patterns. `--strict-docker-mode`
+and `--strict-bsd-mode` select an explicit profile for a build; `-f/--file`
+selects an explicit build file. Phase 6 syntax and malformed instructions fail
+before mutation, while the deferred Phase 3 directives warn, skip and produce a
+final summary.
 
 Jails support two runtime modes: `run-control` (`rc`, `run-commands`), which
 boots `/etc/rc` for full userland services, and `entry-point` (`ep`), which

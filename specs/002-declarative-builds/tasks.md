@@ -420,10 +420,10 @@ examples run, and no manual host prerequisites remain.
 - [x] T073 [P] [US7] Update `README.md`, `ARCHITECTURE.md`, `DEVELOPMENT.md`,
       `docs/index.md` and `docs/test-host.md` for the implemented Phase 2
       interface, modes, warnings and clean-host workflow (#202)
-- [ ] T074 [P] [US7] Update Jailfile syntax reference/CLI examples and
+- [x] T074 [P] [US7] Update Jailfile syntax reference/CLI examples and
       quickstart validation inputs in `docs/`/`specs/002-declarative-builds/quickstart.md`
       and run documented examples through acceptance tests (#202, #49, #50, #51)
-- [ ] T075 [US7] Update Phase 2 exit report evidence links (issues/tags/releases,
+- [x] T075 [US7] Update Phase 2 exit report evidence links (issues/tags/releases,
       never expiring workflow artefacts) and ensure OD-4/verification text and
       release close-out material match verified coverage
       (`specs/002-declarative-builds/quickstart.md`, `specs/001-mvp-core/spec.md`)

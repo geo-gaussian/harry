@@ -5,7 +5,7 @@ source of truth for the README compatibility badge and is updated in the same
 change as every verified feature. Planned rows describe intent and are not
 evidence that a feature exists.
 
-**Last reviewed:** 17 December 2026.
+**Last reviewed:** 18 December 2026.
 
 ## 📐 Status and Percentage
 
@@ -21,10 +21,9 @@ to the nearest whole percent. Out-of-scope items are excluded from the
 denominator, and partial items do not count as complete.
 `make check-docker-compat` verifies that the README badge matches these counts.
 
-The Phase 2 rows below are verified by unit tests and the FreeBSD 14.5 `amd64`
-E2E job; the identical `arm64` runtime parity run and the hardware phase-exit
-evidence remain tracked in
-[#178](https://github.com/geo-gaussian/harry-potter/issues/178).
+The Phase 2 rows below are verified by unit tests, the FreeBSD 14.5 `amd64`
+E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
+[Phase 2 exit report](../specs/002-declarative-builds/quickstart.md#-phase-2-exit-report).
 
 ## 🛠️ Build Files, Profiles and Warnings
 
@@ -61,7 +60,7 @@ evidence remain tracked in
   the concrete ephemeral build-jail adapter, temporary resolver handling and
   ephemeral address leases are wired into `hp build` and unit-tested; discovery,
   profile selection, warnings and build execution are E2E-verified on FreeBSD
-  14.5 amd64.
+  14.5 `amd64` and `arm64`.
 - The Phase 2 state store accepts `images.json` schema 1 and 2, converts v1
   records in memory and writes v2 with a `state.migrate` event on the first
   mutation, validates layer and built-image consistency, and persists active
@@ -87,8 +86,8 @@ evidence remain tracked in
   removes the working clone and fails with `ErrLayerConflict` naming the
   identity while leaving image/tag state unchanged. Cache hits, excluded-file
   stability, positional invalidation, `--no-cache` reuse and failed-build
-  cleanup are E2E-verified on FreeBSD 14.5 amd64; the `--no-cache` conflict
-  path is unit-tested.
+  cleanup are E2E-verified on FreeBSD 14.5 `amd64` and `arm64`; the
+  `--no-cache` conflict path is unit-tested.
 - Build-context reading, safe copy and bounded local `ADD` handling are
   implemented and unit-tested: relative sources are validated, escaping
   symlinks and special files are rejected, Docker source normalisation and BSD
@@ -104,7 +103,7 @@ evidence remain tracked in
   Failures clean partial destination writes, and the build engine wires these
   operations into `hp build` layer steps with warnings and failure cleanup;
   modifiers, archive extraction, ownership, modes and excludes are
-  E2E-verified on FreeBSD 14.5 amd64.
+  E2E-verified on FreeBSD 14.5 `amd64` and `arm64`.
 - Image metadata composition is implemented and unit-tested: `ENV`, `EXPOSE`,
   `WORKDIR`, `USER`, `SHELL`, `LABEL`, `MAINTAINER`, `ENTRYPOINT` and `CMD`
   inherit in order, `USER` resolves names and numeric IDs against image
@@ -117,7 +116,7 @@ evidence remain tracked in
   resolves named users on cache hits, and records redacted instruction
   summaries and warnings in events; metadata composition, the full
   `ENTRYPOINT`/`CMD` matrix and built-image runtime application are E2E-verified
-  on FreeBSD 14.5 amd64.
+  on FreeBSD 14.5 `amd64` and `arm64`.
 
 ## 🚀 CLI and Jail Lifecycle
 
@@ -141,7 +140,7 @@ evidence remain tracked in
 | Base image pull (`pull freebsd:<release>`) | Supported | 1 | Official FreeBSD `base.txz` archives only; registry pull is Phase 5. |
 | List images (`images`) | Supported | 1 | Unit-tested and E2E-verified. |
 | Remove an image (`rmi`) | Supported | 1 | Unit-tested and E2E-verified for Phase 1; extended with Phase 2 shared tag/layer rules. |
-| Build an image (`build`) | Supported | 2 | Discovery, parsing, metadata composition, copy/ADD, layer hashing, cache and working-clone lifecycle, failure cleanup and CLI output are unit-tested and E2E-verified on FreeBSD 14.5 amd64; Phase 6 syntax remains planned. |
+| Build an image (`build`) | Supported | 2 | Discovery, parsing, metadata composition, copy/ADD, layer hashing, cache and working-clone lifecycle, failure cleanup and CLI output are unit-tested and E2E-verified on FreeBSD 14.5 `amd64` and `arm64`; Phase 6 syntax remains planned. |
 | Tag an image (`tag`) | Supported | 2 | Unit-tested and E2E-verified alias creation/move/idempotence, tag/digest source resolution and omitted-tag normalisation; tags share layers without copying. |
 | Show layer history (`history`) | Supported | 2 | Unit-tested and E2E-verified ordered base-to-top chain with safe instruction summaries, redacted `ENV` values, read-only operation and omitted-tag normalisation. |
 | Shared tag and layer removal | Supported | 2 | Unit-tested and E2E-verified tag alias removal without destroying shared layers/datasets; last-reference removal refuses referencing jails and dependent built images and destroys unreachable layers top-to-bottom when safe. |
@@ -154,14 +153,14 @@ evidence remain tracked in
 | Feature | Status | Phase | Notes |
 | :--- | :--- | :--- | :--- |
 | `FROM` | Supported | 2 | Single local base resolution and layer chain registration are unit-tested and E2E-verified; multi-stage builds are Phase 6. |
-| `RUN` | Supported | 2 | Shell and JSON forms, env/workdir/user handoff, bounded output redaction, ephemeral build-jail execution, temporary resolver handling, address leasing and network RUN are unit-tested and E2E-verified on FreeBSD 14.5 amd64; build jails share the host network stack (VNET is Phase 4 and `RUN --network` is Phase 6). |
-| `COPY` | Supported | 2 | Safe context resolution, copy digests, modifier application, profile semantics and cleanup are unit-tested and E2E-verified on FreeBSD 14.5 amd64. |
+| `RUN` | Supported | 2 | Shell and JSON forms, env/workdir/user handoff, bounded output redaction, ephemeral build-jail execution, temporary resolver handling, address leasing and network RUN are unit-tested and E2E-verified on FreeBSD 14.5 `amd64` and `arm64`; build jails share the host network stack (VNET is Phase 4 and `RUN --network` is Phase 6). |
+| `COPY` | Supported | 2 | Safe context resolution, copy digests, modifier application, profile semantics and cleanup are unit-tested and E2E-verified on FreeBSD 14.5 `amd64` and `arm64`. |
 | `ADD` | Supported | 2 | Local plain-file copy and bounded content-detected tar/gzip/bzip2 extraction are unit-tested and E2E-verified; remote/Git sources, `--unpack` and xz/zstd remain Phase 6. |
 | `ENV` | Supported | 2 | Parser, cumulative metadata composition, safe launch rendering, redacted layer/event summaries, build-step wiring and history redaction are unit-tested and E2E-verified; inspection output remains Phase 3. |
 | `EXPOSE` | Supported | 2 | Parser, cumulative metadata composition and build config registration are unit-tested and E2E-verified; it remains informational, never publishes ports and inspection arrives in Phase 3. |
 | `WORKDIR` | Supported | 2 | Parser resolution, metadata composition, build-step directory creation and runtime start helper are wired, unit-tested and E2E-verified. |
 | `USER` | Supported | 2 | Parser, image database resolution, build-step validation, cache-hit final config resolution, metadata composition and numeric identity launch rendering are wired, unit-tested and E2E-verified. |
-| `SHELL` | Supported | 2 | Parser, metadata composition, shell-form build `RUN` command construction and effective command resolution are wired, unit-tested and E2E-verified on FreeBSD 14.5 amd64. |
+| `SHELL` | Supported | 2 | Parser, metadata composition, shell-form build `RUN` command construction and effective command resolution are wired, unit-tested and E2E-verified on FreeBSD 14.5 `amd64` and `arm64`. |
 | `ENTRYPOINT` | Supported | 2 | Exec/shell forms, inheritance, child reset, the full composition matrix, top-layer clone and built-image lifecycle services are unit-tested and E2E-verified, registered by the build engine and applied by `hp run`. |
 | `CMD` | Supported | 2 | Exec/shell forms and the full matrix including shell-form `ENTRYPOINT` ignoring `CMD` and runtime arguments are unit-tested and E2E-verified, registered by the build engine and applied by `hp run` for built images. |
 | `COPY`/`ADD` `--chown` | Supported | 2 | Named and numeric user/group resolution against image databases and profile ownership policy are wired into build steps, unit-tested and E2E-verified. |
@@ -178,7 +177,7 @@ evidence remain tracked in
 | Feature | Status | Phase | Notes |
 | :--- | :--- | :--- | :--- |
 | Scaffold a starter `Jailfile` (`init`) | Supported | 2 | Unit-tested and E2E-verified CLI scaffolder with all Phase 2 directive and modifier examples; refuses case-insensitive variants without `--force`. |
-| Layer caching and `--no-cache` | Supported | 2 | Canonical layer hashing, positional invalidation planning, ZFS snapshot/record lookup, cache-hit reuse, working-clone publication/cleanup and `--no-cache` equal-snapshot/conflict semantics are unit-tested; cache hit, invalidation, excluded-file stability, `--no-cache` reuse and failure cleanup are E2E-verified on FreeBSD 14.5 amd64. |
+| Layer caching and `--no-cache` | Supported | 2 | Canonical layer hashing, positional invalidation planning, ZFS snapshot/record lookup, cache-hit reuse, working-clone publication/cleanup and `--no-cache` equal-snapshot/conflict semantics are unit-tested; cache hit, invalidation, excluded-file stability, `--no-cache` reuse and failure cleanup are E2E-verified on FreeBSD 14.5 `amd64` and `arm64`. |
 | `ARG` and `--build-arg` | Planned | 6 | Build-time variables and cache-key semantics. |
 | `ONBUILD` | Planned | 6 | Triggers instructions when used as a base image. |
 | `RUN` heredocs | Planned | 6 | Multi-line shell and copy syntax. |

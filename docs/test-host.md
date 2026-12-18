@@ -225,10 +225,11 @@ On arm64 development hosts with QEMU, Vagrant and the `vagrant-qemu` provider,
 `scripts/qemu-arm64-test-env.sh` builds a reproducible FreeBSD 14.5 arm64 box
 from the pinned official `BASIC-CLOUDINIT` cloud image and manages a disposable
 guest. The verified Apple Silicon and Windows arm64 QEMU+Vagrant environments
-are the fallback for the arm64 exit when a native arm64/Graviton host is
-unavailable. The runner is a local development and arm64 exit enabler; it is
-not a replacement for the identical amd64/arm64 exit checklist and side-by-side
-report required by #178.
+are the fallback arm64 verification hosts when a native arm64/Graviton host is
+unavailable. The runner is a local development and arm64 verification enabler;
+it is not a replacement for the identical amd64/arm64 exit checklist and
+side-by-side report recorded in the
+[Phase 2 exit report](../specs/002-declarative-builds/quickstart.md#-phase-2-exit-report).
 
 Prerequisites are `vagrant`, `vagrant-qemu`, `qemu-img`,
 `qemu-system-aarch64`, `curl`, `xz`, `tar` and an ISO tool (`hdiutil` on an
@@ -322,9 +323,9 @@ Supported host matrix:
 | Host | Status | Notes |
 | :--- | :--- | :--- |
 | Apple Silicon arm64 host with QEMU HVF and `vagrant-qemu` 0.8.0 | Verified | Boot, clean reset, SSH/scp/rsync/root provisioning, `scripts/test-env.sh`, ZFS, `jail`, `pf`, `lo1`, manual `hp` and the full Phase 2 E2E suite passed in 4m16s; see the [HP-081 spike page](./spikes/hp-081.md). |
-| Linux hosts | Not in the supported matrix | No Linux host test was run in the spike; use a native arm64/Graviton host for the arm64 exit when available, otherwise fall back to the verified Apple Silicon or Windows arm64 QEMU hosts. |
+| Linux hosts | Not in the supported matrix | No Linux host test was run in the spike; use a native arm64/Graviton host for arm64 verification when available, otherwise fall back to the verified Apple Silicon or Windows arm64 QEMU hosts. |
 | Windows arm64 hosts with QEMU WHPX (native) | Verified | Box build and provenance, clean boot and reset, SSH/rsync/root provisioning, `scripts/test-env.sh` and the full Phase 2 E2E suite passed on attempt 1 in 677.637s (894s wall time); WSL2/Prism was not pursued because of performance; see the [HP-081 spike page](./spikes/hp-081.md). |
-| FreeBSD hosts | Not in the supported matrix | QEMU+Vagrant on a FreeBSD host was not tested; use the bhyve guest workflow above for local FreeBSD E2E, and fall back to the verified Apple Silicon or Windows arm64 QEMU hosts for the arm64 exit when a native arm64 FreeBSD/Graviton host is unavailable. |
+| FreeBSD hosts | Not in the supported matrix | QEMU+Vagrant on a FreeBSD host was not tested; use the bhyve guest workflow above for local FreeBSD E2E, and fall back to the verified Apple Silicon or Windows arm64 QEMU hosts for arm64 verification when a native arm64 FreeBSD/Graviton host is unavailable. |
 
 The runner is functional-parity evidence on the verified Apple Silicon and
 Windows arm64 hosts, not a performance or timing claim. The desktop host is not
@@ -540,9 +541,9 @@ a FreeBSD 14.5 `arm64` environment (native or emulated): record the
 environment, hypervisor or emulator, patch level, commands, outputs, exit
 codes and expected architecture-specific differences (`uname -m`, base archive
 checksum/digest and package paths) side by side in the
-[Phase 2 exit report](../specs/002-declarative-builds/quickstart.md), and do
-not claim parity for any unverified item. `host-setup` owns every managed host
-prerequisite in both runs; `prepare` never edits `/etc/pf.conf` or
+[Phase 2 exit report](../specs/002-declarative-builds/quickstart.md#-phase-2-exit-report),
+and do not claim parity for any unverified item. `host-setup` owns every managed
+host prerequisite in both runs; `prepare` never edits `/etc/pf.conf` or
 `/etc/devfs.rules`.
 
 When using the local QEMU arm64 guest, run
@@ -550,8 +551,8 @@ When using the local QEMU arm64 guest, run
 and the phase-exit cycle each start from a fresh disposable guest. Copy or
 clone the repository and install the guest toolchain as described for E2E, then
 run the same commands from the repository root inside the guest. The Apple
-Silicon QEMU HVF and Windows arm64 QEMU WHPX hosts are the fallback arm64 exit
-environments when no native arm64/Graviton host is available.
+Silicon QEMU HVF and Windows arm64 QEMU WHPX hosts are the fallback arm64
+verification environments when no native arm64/Graviton host is available.
 
 Set `HP_EXIT_ROLLBACK_BE=<dated rollback environment>` if the script cannot
 auto-detect it. `run` checks the repository, builds the CLI, resets any partial
