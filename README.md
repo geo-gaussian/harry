@@ -41,7 +41,10 @@
 📚 Documentation and spike evidence: <https://geo-gaussian.github.io/harry-potter/>
 
 Tracked Docker-compatible features and their verification status are listed in
-[docs/docker-compatibility.md](docs/docker-compatibility.md).
+[docs/docker-compatibility.md](docs/docker-compatibility.md). The
+[Jailfile reference](docs/jailfile-reference.md) documents the supported
+instructions, modifiers, profiles, deferred syntax and runtime command
+composition with examples.
 
 ## ✨ Intended Features
 
@@ -298,6 +301,8 @@ symbolic) and `--exclude`. Phase 2 `ADD` is limited to local files and
 content-detected uncompressed, gzip and bzip2 tar archives; remote/Git sources,
 `xz`/`zstd`, `--unpack`, wildcard/JSON source forms and instruction environment
 substitution are deferred to Phase 6. The
+[Jailfile reference](docs/jailfile-reference.md) gives the full syntax,
+modifier, profile and runtime-composition reference with examples; the
 [compatibility reference](docs/docker-compatibility.md) tracks status by
 domain.
 
