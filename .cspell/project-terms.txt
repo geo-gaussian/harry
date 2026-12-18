@@ -75,3 +75,4 @@ volid
 vtbd
 xorriso
 WHPX
+HKLM

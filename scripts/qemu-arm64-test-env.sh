@@ -36,9 +36,8 @@
 #   HP_QEMU_CONTROL_PORT   Windows QEMU monitor TCP port (default 50025)
 #   HP_QEMU_DEBUG_PORT     Windows QEMU serial TCP port (default 50026)
 #
-# Supported host matrix: Apple Silicon arm64 development host with QEMU HVF,
-# Vagrant and vagrant-qemu is verified. Windows arm64 hosts use QEMU WHPX via
-# Git Bash/MSYS2 and remain pending verification; Linux and FreeBSD hosts remain
+# Supported host matrix: Apple Silicon arm64 with QEMU HVF and Windows arm64
+# with QEMU WHPX via Git Bash/MSYS2 are verified. Linux and FreeBSD hosts remain
 # unverified and fall back to native arm64/Graviton for the arm64 exit.
 
 set -eu
@@ -282,7 +281,8 @@ box_build() {
   box_size=$(wc -c <"$box_archive" | tr -d ' ')
   host_line=$(uname -srm)
   if [ "$is_windows" -eq 1 ]; then
-    host_line="$host_line windows_arch=${PROCESSOR_ARCHITEW6432:-${PROCESSOR_ARCHITECTURE:-unknown}}"
+    windows_arch=$(reg query 'HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment' //v PROCESSOR_ARCHITECTURE 2>/dev/null | awk '$1 == "PROCESSOR_ARCHITECTURE" { print $NF; exit }')
+    host_line="$host_line windows_arch=${windows_arch:-${PROCESSOR_ARCHITEW6432:-${PROCESSOR_ARCHITECTURE:-unknown}}}"
   fi
   {
     printf 'created_utc: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"

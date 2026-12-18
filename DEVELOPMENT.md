@@ -282,8 +282,8 @@ checksum provenance and provisions a disposable guest for `scripts/test-env.sh`,
 the E2E suite and arm64 verification. See
 [the local QEMU arm64 guest section](./docs/test-host.md#-local-qemu-arm64-guest)
 for prerequisites, commands and the supported host matrix; native
-arm64/Graviton remains the fallback where the verified Apple Silicon host
-environment is unavailable.
+arm64/Graviton remains the fallback where a verified Apple Silicon or Windows
+arm64 host environment is unavailable.
 
 ## 🪝 Optional Git Hook
 
