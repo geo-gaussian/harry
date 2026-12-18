@@ -217,7 +217,8 @@ make_seed_iso() {
   elif command -v mkisofs >/dev/null 2>&1; then
     mkisofs -quiet -output "$raw_path" -volid cidata -joliet -rock "$source_path"
   elif command -v xorriso >/dev/null 2>&1; then
-    xorriso -as mkisofs -output "$raw_path" -volid cidata -joliet -rock "$source_path" >/dev/null
+    # MSYS2 xorriso expects POSIX paths, not cygpath -m paths.
+    xorriso -as mkisofs -output "$raw" -volid cidata -joliet -rock "$source_dir" >/dev/null
   else
     die "an ISO image tool (hdiutil, genisoimage, mkisofs or xorriso) is required"
   fi
