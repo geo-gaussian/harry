@@ -230,9 +230,9 @@ report required by #178.
 
 Prerequisites are `vagrant`, `vagrant-qemu`, `qemu-img`,
 `qemu-system-aarch64`, `curl`, `xz`, `tar` and an ISO tool (`hdiutil` on an
-Apple Silicon host, or `genisoimage`, `mkisofs` or `xorriso` on Linux hosts).
-Allow several gigabytes for the cached source image, box archive and installed
-Vagrant box. The script actions are:
+Apple Silicon host, or `genisoimage`, `mkisofs` or `xorriso` on Linux and
+Windows hosts). Allow several gigabytes for the cached source image, box
+archive and installed Vagrant box. The script actions are:
 
 ```sh
 scripts/qemu-arm64-test-env.sh box
@@ -268,7 +268,33 @@ scripts/qemu-arm64-test-env.sh reset
   clean reset path.
 - Environment overrides include `HP_QEMU_WORKDIR`, `HP_QEMU_BOX`,
   `HP_QEMU_DISK_SIZE`, `HP_QEMU_SSH_PORT`, `HP_QEMU_MEMORY`, `HP_QEMU_SMP`,
-  `HP_QEMU_IMAGE_URL` (checksums still enforced) and `HP_QEMU_BOX_SSH_PORT`.
+  `HP_QEMU_IMAGE_URL` (checksums still enforced), `HP_QEMU_BOX_SSH_PORT`,
+  `HP_QEMU_ARCH`, `HP_QEMU_MACHINE`, `HP_QEMU_CPU`, `HP_QEMU_BIN`,
+  `HP_QEMU_DIR`, `HP_QEMU_NO_DAEMONIZE`, `HP_QEMU_CONTROL_PORT` and
+  `HP_QEMU_DEBUG_PORT`.
+
+#### 🪟 Windows arm64 host
+
+Windows 11 arm64 can run the same POSIX runner from Git Bash or MSYS2 against
+a QEMU Windows-on-ARM build with WHPX enabled. The runner detects MSYS/Git
+Bash, selects `arch=aarch64`, `machine=virt,highmem=on,accel=whpx`,
+`cpu=host`, `no_daemonize=1` and TCP monitor/serial ports, converts the work
+directory, base-image and seed-ISO paths to Windows paths for Vagrant and
+QEMU, and locates the QEMU firmware directory next to `qemu-img`. Override the
+defaults with `HP_QEMU_ARCH`, `HP_QEMU_MACHINE`, `HP_QEMU_CPU`,
+`HP_QEMU_BIN`, `HP_QEMU_DIR`, `HP_QEMU_NO_DAEMONIZE`,
+`HP_QEMU_CONTROL_PORT` and `HP_QEMU_DEBUG_PORT`.
+
+Prerequisites on Windows arm64 are Windows 11 24H2 or later with the April
+2025 optional or May 2025 security updates, the Windows Hypervisor Platform
+feature enabled, a QEMU Windows-on-ARM build that reports `whpx` as an
+accelerator, Vagrant 2.4.3 or newer with `vagrant-qemu` 0.8.0, and Git Bash or
+MSYS2 with `curl`, `xz`, `tar`, `sha256sum` and an ISO tool (`genisoimage`,
+`mkisofs` or `xorriso`) on `PATH`. Vagrant runs under x64 emulation on arm64
+Windows; set `HP_QEMU_BIN` to the `qemu-system-aarch64.exe` path if it is not
+found automatically. Windows arm64 WHPX host verification is still pending
+evidence in #279; the platform remains outside the verified matrix until that
+run is recorded.
 
 Supported host matrix:
 
@@ -276,7 +302,7 @@ Supported host matrix:
 | :--- | :--- | :--- |
 | Apple Silicon arm64 host with QEMU HVF and `vagrant-qemu` 0.8.0 | Verified | Boot, clean reset, SSH/scp/rsync/root provisioning, `scripts/test-env.sh`, ZFS, `jail`, `pf`, `lo1`, manual `hp` and the full Phase 2 E2E suite passed in 4m16s; see the [HP-081 spike page](./spikes/hp-081.md). |
 | Linux hosts | Not in the supported matrix | No Linux host test was run in the spike; use a native arm64/Graviton host as the arm64 exit fallback until verified. |
-| Windows hosts (native WHPX or WSL2 with Prism) | Not in the supported matrix | No Windows host test was run; WSL2 performance/installation and Prism/QEMU uncertainty remain unverified; use a native arm64/Graviton host as the arm64 exit fallback. |
+| Windows arm64 hosts with QEMU WHPX (native) | Not in the supported matrix | The runner has Windows arm64 WHPX support, but no verification run has been recorded yet; WSL2 was not pursued because of performance; use a native arm64/Graviton host as the arm64 exit fallback until the Windows run is recorded in #279. |
 | FreeBSD hosts | Not in the supported matrix | QEMU+Vagrant on a FreeBSD host was not tested; use the bhyve guest workflow above for local FreeBSD E2E or a native arm64 FreeBSD/Graviton host for the arm64 exit. |
 
 The runner is functional-parity evidence on the verified Apple Silicon host,

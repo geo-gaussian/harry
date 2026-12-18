@@ -1,4 +1,6 @@
 aarch64
+accel
+ARCHITEW
 azkaban
 bectl
 beadm
@@ -27,6 +29,7 @@ Linuxulator
 libxo
 mdconfig
 msgbuf
+MSYS
 myapp
 netif
 nullfs
@@ -54,9 +57,11 @@ vtnet
 resolv
 resolvconf
 zvol
+virt
 vmactions
 VNET
 vnode
+vars
 zatarain
 zroot
 cdrom

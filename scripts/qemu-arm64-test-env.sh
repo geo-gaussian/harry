@@ -27,9 +27,18 @@
 #   HP_QEMU_SMP            guest vCPUs (default 2)
 #   HP_QEMU_IMAGE_URL      pinned image URL override; checksum still required
 #   HP_QEMU_BOX_SSH_PORT   SSH port used while building the box (default 50024)
+#   HP_QEMU_ARCH           QEMU guest architecture override (Windows: aarch64)
+#   HP_QEMU_MACHINE        QEMU machine/accelerator override (Windows: virt,highmem=on,accel=whpx)
+#   HP_QEMU_CPU            QEMU CPU override (Windows: host)
+#   HP_QEMU_BIN            qemu-system-aarch64 executable path override
+#   HP_QEMU_DIR            QEMU firmware directory override
+#   HP_QEMU_NO_DAEMONIZE   set to 1 for Windows QEMU (no daemonize or Unix sockets)
+#   HP_QEMU_CONTROL_PORT   Windows QEMU monitor TCP port (default 50025)
+#   HP_QEMU_DEBUG_PORT     Windows QEMU serial TCP port (default 50026)
 #
 # Supported host matrix: Apple Silicon arm64 development host with QEMU HVF,
-# Vagrant and vagrant-qemu is verified; Linux, Windows and FreeBSD hosts remain
+# Vagrant and vagrant-qemu is verified. Windows arm64 hosts use QEMU WHPX via
+# Git Bash/MSYS2 and remain pending verification; Linux and FreeBSD hosts remain
 # unverified and fall back to native arm64/Graviton for the arm64 exit.
 
 set -eu
@@ -43,6 +52,68 @@ ssh_port=${HP_QEMU_SSH_PORT:-50023}
 memory=${HP_QEMU_MEMORY:-4G}
 smp=${HP_QEMU_SMP:-2}
 box_ssh_port=${HP_QEMU_BOX_SSH_PORT:-50024}
+
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*) is_windows=1 ;;
+  *) is_windows=0 ;;
+esac
+
+native_path() {
+  if [ "$is_windows" -eq 1 ] && command -v cygpath >/dev/null 2>&1; then
+    cygpath -m "$1"
+  else
+    printf '%s\n' "$1"
+  fi
+}
+
+if [ "$is_windows" -eq 1 ] && command -v cygpath >/dev/null 2>&1; then
+  case "$workdir" in
+    [A-Za-z]:[\\/]*) workdir=$(cygpath -u "$workdir") ;;
+  esac
+fi
+
+HP_QEMU_ARCH=${HP_QEMU_ARCH:-}
+HP_QEMU_MACHINE=${HP_QEMU_MACHINE:-}
+HP_QEMU_CPU=${HP_QEMU_CPU:-}
+HP_QEMU_BIN=${HP_QEMU_BIN:-}
+HP_QEMU_DIR=${HP_QEMU_DIR:-}
+HP_QEMU_NO_DAEMONIZE=${HP_QEMU_NO_DAEMONIZE:-}
+HP_QEMU_CONTROL_PORT=${HP_QEMU_CONTROL_PORT:-}
+HP_QEMU_DEBUG_PORT=${HP_QEMU_DEBUG_PORT:-}
+if [ "$is_windows" -eq 1 ]; then
+  [ -n "$HP_QEMU_ARCH" ] || HP_QEMU_ARCH=aarch64
+  [ -n "$HP_QEMU_MACHINE" ] || HP_QEMU_MACHINE=virt,highmem=on,accel=whpx
+  [ -n "$HP_QEMU_CPU" ] || HP_QEMU_CPU=host
+  [ -n "$HP_QEMU_NO_DAEMONIZE" ] || HP_QEMU_NO_DAEMONIZE=1
+  [ -n "$HP_QEMU_CONTROL_PORT" ] || HP_QEMU_CONTROL_PORT=50025
+  [ -n "$HP_QEMU_DEBUG_PORT" ] || HP_QEMU_DEBUG_PORT=50026
+  for candidate_name in qemu-system-aarch64 qemu-system-aarch64.exe; do
+    [ -n "$HP_QEMU_BIN" ] && break
+    candidate=$(command -v "$candidate_name" 2>/dev/null || true)
+    if [ -n "$candidate" ] && [ -f "$candidate" ]; then
+      HP_QEMU_BIN=$candidate
+    elif [ -n "$candidate" ] && [ -f "$candidate.exe" ]; then
+      HP_QEMU_BIN="$candidate.exe"
+    fi
+  done
+fi
+[ -z "$HP_QEMU_BIN" ] || HP_QEMU_BIN=$(native_path "$HP_QEMU_BIN")
+if [ -n "$HP_QEMU_DIR" ]; then
+  HP_QEMU_DIR=$(native_path "$HP_QEMU_DIR")
+elif [ "$is_windows" -eq 1 ]; then
+  qemu_img=$(command -v qemu-img 2>/dev/null || true)
+  if [ -n "$qemu_img" ]; then
+    qemu_root=$(dirname -- "$qemu_img")
+    for candidate in "$qemu_root/share/qemu" "$qemu_root/share" "$qemu_root"; do
+      if [ -f "$candidate/edk2-aarch64-code.fd" ] &&
+        [ -f "$candidate/edk2-arm-vars.fd" ]; then
+        HP_QEMU_DIR=$(native_path "$candidate")
+        break
+      fi
+    done
+  fi
+fi
+export HP_QEMU_ARCH HP_QEMU_MACHINE HP_QEMU_CPU HP_QEMU_BIN HP_QEMU_DIR HP_QEMU_NO_DAEMONIZE HP_QEMU_CONTROL_PORT HP_QEMU_DEBUG_PORT
 
 release=14.5-RELEASE
 image_name=FreeBSD-14.5-RELEASE-arm64-aarch64-BASIC-CLOUDINIT-ufs.qcow2.xz
@@ -72,9 +143,21 @@ need() {
 sha256_file() {
   if command -v shasum >/dev/null 2>&1; then
     shasum -a 256 "$1" | awk '{print $1}'
-  else
+  elif command -v sha256sum >/dev/null 2>&1; then
     sha256sum "$1" | awk '{print $1}'
+  elif command -v sha256 >/dev/null 2>&1; then
+    sha256 -q "$1"
+  else
+    die "shasum, sha256sum or sha256 is required"
   fi
+}
+
+require_qemu_host() {
+  [ "$is_windows" -eq 1 ] || return 0
+  [ -n "$HP_QEMU_BIN" ] ||
+    die "qemu-system-aarch64.exe was not found; add QEMU to PATH or set HP_QEMU_BIN"
+  [ -n "$HP_QEMU_DIR" ] ||
+    die "QEMU firmware directory was not found; set HP_QEMU_DIR to the directory containing edk2-aarch64-code.fd and edk2-arm-vars.fd"
 }
 
 box_installed() {
@@ -124,15 +207,17 @@ make_seed_iso() {
   fi
   source_dir="$script_dir/qemu-arm64/cidata"
   raw="$workdir/seed.iso.tmp.$$.iso"
+  source_path=$(native_path "$source_dir")
+  raw_path=$(native_path "$raw")
   rm -f "$raw"
   if command -v hdiutil >/dev/null 2>&1; then
-    hdiutil makehybrid -o "$raw" -hfs -joliet -iso -default-volume-name cidata "$source_dir" >/dev/null
+    hdiutil makehybrid -o "$raw_path" -hfs -joliet -iso -default-volume-name cidata "$source_path" >/dev/null
   elif command -v genisoimage >/dev/null 2>&1; then
-    genisoimage -quiet -output "$raw" -volid cidata -joliet -rock "$source_dir"
+    genisoimage -quiet -output "$raw_path" -volid cidata -joliet -rock "$source_path"
   elif command -v mkisofs >/dev/null 2>&1; then
-    mkisofs -quiet -output "$raw" -volid cidata -joliet -rock "$source_dir"
+    mkisofs -quiet -output "$raw_path" -volid cidata -joliet -rock "$source_path"
   elif command -v xorriso >/dev/null 2>&1; then
-    xorriso -as mkisofs -output "$raw" -volid cidata -joliet -rock "$source_dir" >/dev/null
+    xorriso -as mkisofs -output "$raw_path" -volid cidata -joliet -rock "$source_path" >/dev/null
   else
     die "an ISO image tool (hdiutil, genisoimage, mkisofs or xorriso) is required"
   fi
@@ -149,6 +234,7 @@ box_build() {
   need vagrant
   need qemu-img
   need tar
+  require_qemu_host
   box_fetch_image
   make_seed_iso
 
@@ -158,7 +244,7 @@ box_build() {
   placeholder_added=0
   rm -rf "$build_dir"
   mkdir -p "$placeholder_dir"
-  qemu-img create -f qcow2 "$placeholder_dir/box.img" 64M >/dev/null
+  qemu-img create -f qcow2 "$(native_path "$placeholder_dir/box.img")" 64M >/dev/null
   cp "$script_dir/qemu-arm64/placeholder/metadata.json" "$placeholder_dir/metadata.json"
   cp "$script_dir/qemu-arm64/placeholder/Vagrantfile" "$placeholder_dir/Vagrantfile"
   tar -czf "$build_dir/placeholder.box" -C "$placeholder_dir" .
@@ -176,23 +262,27 @@ box_build() {
   trap cleanup_box_build EXIT INT TERM
 
   say "adding temporary placeholder box"
-  vagrant box add --name "$placeholder_box" "$build_dir/placeholder.box" >/dev/null
+  vagrant box add --name "$placeholder_box" "$(native_path "$build_dir/placeholder.box")" >/dev/null
   placeholder_added=1
   export HP_QEMU_PLACEHOLDER_BOX="$placeholder_box"
-  export HP_QEMU_BASE_IMAGE="$workdir/$base_file"
-  export HP_QEMU_SEED_ISO="$seed_iso"
+  export HP_QEMU_BASE_IMAGE="$(native_path "$workdir/$base_file")"
+  export HP_QEMU_SEED_ISO="$(native_path "$seed_iso")"
   export HP_QEMU_BOX_SSH_PORT="$box_ssh_port"
 
   say "booting base image to create the reusable Vagrant box"
   (cd "$build_dir" && vagrant up --provider qemu)
   say "packaging $box_name"
-  (cd "$build_dir" && vagrant package --output "$box_archive")
+  (cd "$build_dir" && vagrant package --output "$(native_path "$box_archive")")
   (cd "$build_dir" && vagrant destroy -f >/dev/null 2>&1 || true)
   say "installing Vagrant box $box_name"
-  vagrant box add --force --name "$box_name" "$box_archive" >/dev/null
+  vagrant box add --force --name "$box_name" "$(native_path "$box_archive")" >/dev/null
 
   box_sha=$(sha256_file "$box_archive")
   box_size=$(wc -c <"$box_archive" | tr -d ' ')
+  host_line=$(uname -srm)
+  if [ "$is_windows" -eq 1 ]; then
+    host_line="$host_line windows_arch=${PROCESSOR_ARCHITEW6432:-${PROCESSOR_ARCHITECTURE:-unknown}}"
+  fi
   {
     printf 'created_utc: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     printf 'name: %s\n' "$box_name"
@@ -205,7 +295,10 @@ box_build() {
     printf 'box_archive: %s\n' "$box_archive"
     printf 'box_size_bytes: %s\n' "$box_size"
     printf 'box_sha256: %s\n' "$box_sha"
-    printf 'host: %s\n' "$(uname -srm)"
+    printf 'host: %s\n' "$host_line"
+    printf 'qemu: arch=%s machine=%s cpu=%s no_daemonize=%s\n' \
+      "${HP_QEMU_ARCH:-auto}" "${HP_QEMU_MACHINE:-auto}" \
+      "${HP_QEMU_CPU:-auto}" "${HP_QEMU_NO_DAEMONIZE:-0}"
   } >"$provenance"
   say "wrote provenance to $provenance"
   cleanup_box_build
@@ -246,6 +339,7 @@ project_vagrant() {
 
 up_vm() {
   need vagrant
+  require_qemu_host
   box_installed || die "box $box_name is not installed; run '$(basename "$0") box' first"
   mkdir -p "$project"
   cp "$script_dir/qemu-arm64/Vagrantfile" "$project/Vagrantfile"
