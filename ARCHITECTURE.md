@@ -24,11 +24,12 @@ safe context copy and bounded local `ADD`, `COPY`/`ADD` modifiers and metadata
 composition, canonical ZFS layer caching, the concrete ephemeral build-jail
 adapter with temporary resolver handling and address leasing, shared tag/layer
 removal, redacted history, built-image lifecycle and clean-host `host-setup`
-managed blocks. Those flows are unit-tested and E2E-verified on FreeBSD 14.5
-`amd64`; the identical `arm64` runtime parity run, hardware exit record and
-documentation close-out remain open in #178 and #202. Later-phase jail,
-network, volume, system and registry surface still returns a not-implemented
-error.
+managed blocks. Those flows are unit-tested and verified by the FreeBSD 14.5
+E2E suite and the clean-host phase-exit checklist on `amd64` and `arm64`; the
+side-by-side evidence is recorded in the
+[Phase 2 exit report](specs/002-declarative-builds/quickstart.md#-phase-2-exit-report).
+Later-phase jail, network, volume, system and registry surface still returns a
+not-implemented error.
 
 ### 🧭 Phase 1 As Built
 
@@ -50,11 +51,11 @@ error.
 | :--- | :--- |
 | `init`, build-file discovery, profiles and warnings | `hp init` writes the starter `Jailfile` and refuses case-insensitive overwrite; deterministic discovery, strict Docker/BSD modes, explicit mode flags, deferred warning/skip summaries and Phase 6 rejection are unit-tested and E2E-verified |
 | Build engine, cache and layer lifecycle | Canonical hash/cache decisions, ZFS layer snapshots, working clones, `--no-cache` reload/conflict handling, failure cleanup and stale-build reconciliation are unit-tested and E2E-verified; cache misses and hits are deterministic |
-| Build jails and network `RUN` | Ephemeral `hp-build-<id>` jails, temporary resolver handling, ephemeral address leases, bounded output redaction and network-dependent RUN cache miss/hit are E2E-verified on FreeBSD 14.5 amd64; shared host networking remains until Phase 4 |
+| Build jails and network `RUN` | Ephemeral `hp-build-<id>` jails, temporary resolver handling, ephemeral address leases, bounded output redaction and network-dependent RUN cache miss/hit are E2E-verified on FreeBSD 14.5 `amd64` and `arm64`; shared host networking remains until Phase 4 |
 | Extended directives, modifiers and command matrix | `WORKDIR`, `USER`, `SHELL`, `LABEL`, `MAINTAINER`, `ENV`, `EXPOSE`, `COPY`/`ADD` `--chown`/`--chmod`/`--exclude`, local tar/gzip/bzip2 `ADD`, metadata filesystem effects and the full `ENTRYPOINT`/`CMD` matrix are unit-tested and E2E-verified |
 | Tags, history and shared removal | `tag`, redacted base-to-top `history`, shared-layer `rmi` rules, referencing-jail refusal and built-image lifecycle with port publishing are unit-tested and E2E-verified |
-| Clean-host ownership and Phase 2 tooling | `host-setup` owns managed `pf.conf`/`devfs.rules` blocks with backups, validation, rollback and confirmation; the E2E suite and phase-exit script cover Phase 2 scenarios and failure injection on amd64, while arm64 exit verification remains #178 |
-| Phase 2 exit | Arm64 runtime parity, identical clean-host exit checklist evidence and documentation close-out remain open (#178, #202) |
+| Clean-host ownership and Phase 2 tooling | `host-setup` owns managed `pf.conf`/`devfs.rules` blocks with backups, validation, rollback and confirmation; the E2E suite and phase-exit script cover Phase 2 scenarios, failure injection and clean-host teardown on `amd64` and `arm64` |
+| Phase 2 exit | Complete: clean-host `amd64`/`arm64` checklist and parity evidence are recorded in the [Phase 2 exit report](specs/002-declarative-builds/quickstart.md#-phase-2-exit-report) |
 
 ## 🧩 Current Structure
 
@@ -93,8 +94,10 @@ error.
   runs the documented Phase 1 quickstart through the built CLI, exercises Phase 2
   scaffold, discovery, modes, modifiers, cache, command-matrix, tag/history/rmi,
   built-image lifecycle, network RUN and failure-injection scenarios, injects
-  pull, clone, start, exec, stop, destroy and build failures with residue
-  checks, reports the FreeBSD version and always tears the environment down.
+  pull, clone, start, exec, stop, destroy, working-clone, apply, snapshot,
+  rename, publish, build-jail start/resolver/network, host-setup rollback and
+  interrupted-build failures with residue checks, reports the FreeBSD version
+  and always tears the environment down.
 - The GitHub and Forgejo builder workflows run Go checks and cross-compile
   FreeBSD binaries. Both also run a `vmactions/freebsd-vm` E2E job on FreeBSD
   14.5 that runs the harness in `e2e/` through `scripts/e2e.sh`; the harness

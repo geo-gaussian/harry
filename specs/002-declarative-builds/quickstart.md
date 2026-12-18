@@ -18,10 +18,11 @@ executed as root on the isolated FreeBSD 14.5 environment unless noted.
 - An isolated FreeBSD `14.5-RELEASE` host/guest (`amd64` or `arm64`, any `-pN`)
   with ZFS and `pf` enabled, root access, console/rollback access and a clean
   state: no existing harry-potter datasets, state, anchors, devfs ruleset,
-  loopback alias or test jails. The arm64 exit environment may be native or an
-  emulated aarch64 guest; HP-081 (#143) evaluates QEMU virtualization managed
-  through the Vagrant CLI with a reusable box and Vagrantfile as a reproducible
-  local arm64 guest enabler and records the fallback recommendation.
+  loopback alias or test jails. The arm64 environment may be native or an
+  emulated aarch64 guest; the verified QEMU arm64 fallback runner and host
+  matrix are documented in
+  [docs/test-host.md](../../docs/test-host.md#-local-qemu-arm64-guest), and the
+  clean-host Phase 2 exit evidence is in the report below.
 - The built `bin/harry-potter` binary (with `hp` aliases when installed).
 - A local build context containing a `Jailfile` or `Dockerfile`; no registry
   access is required for pulling in Phase 2, but a `RUN` package-install scenario
@@ -74,6 +75,11 @@ mkdir demo && cd demo
 hp init
 # edit Jailfile or copy an unchanged Dockerfile into this directory
 hp build -t demo:latest .
+
+# With a Dockerfile or custom.docker present, override discovery or select a profile
+hp build -f custom.docker -t demo:docker .
+hp build --strict-docker-mode -t demo:docker .
+hp build --strict-bsd-mode -t demo:bsd .
 ```
 
 - `hp init` writes the commented starter `Jailfile` and next-step guidance;
@@ -99,28 +105,28 @@ ENV APP_HOME=/app
 WORKDIR /app
 COPY --chmod=644 --exclude=*.tmp app.conf /app/
 ADD assets.tar.gz /app/assets/
-USER app:app
+USER root:wheel
 LABEL org.example.role=web
 MAINTAINER example@example.invalid
 SHELL ["/bin/sh", "-c"]
 RUN pkg install -y jq
-ENTRYPOINT ["jq"]
-CMD ["--version"]
+ENTRYPOINT ["/bin/sh", "-c"]
+CMD ["jq --version; exec sleep 300"]
 ```
 
-(Adjust package installation/user to exist in the image or use a simple local
-`ADD`/`COPY`/`RUN` command as appropriate for the clean-host smoke; the
-validation checklist covers ownership, modes, exclusions, labels, user/shell
-and the full command matrix with controlled fixtures.)
+(Create `app.conf` and the local tar archive `assets.tar.gz` in the build
+context; the validation checklist covers ownership, modes, exclusions, labels,
+user/shell and the full command matrix with controlled fixtures.)
 
 ```sh
 hp build -t demo:latest .
+hp build --no-cache -t demo:latest .
 hp images
 hp history demo:latest
-hp tag demo:v1
+hp tag demo:latest demo:v1
 hp run -d --name app demo:latest
 hp ps
-hp exec app /bin/sh -c 'echo ok; test "$(id -u)" = ...'
+hp exec app /bin/sh -c 'echo ok; pwd'
 hp stop app
 hp rm app
 hp rmi demo:v1 demo:latest
@@ -177,19 +183,19 @@ hp rmi demo:v1 demo:latest
 
 ## 🧪 Phase 2 Exit Checklist (amd64 and arm64)
 
-Run the identical checklist on the pinned FreeBSD 14.5 amd64 host and a
-FreeBSD 14.5 arm64 environment (native or emulated, recording environment,
-hypervisor/emulator, patch level and architecture; the reproducible local QEMU
-arm64 runner from HP-081 runs the same checklist). On each environment make two
-independent clean passes: the automated E2E suite (`make build` and
-`HP_E2E=1 scripts/e2e.sh`) from a clean host, then the scripted
-`scripts/phase-exit.sh prepare`, `run`, reboot, `resume` and `clean` cycle from
-a clean or freshly reset host. Commands, outputs, exit codes, results and
-expected architecture-specific differences (`uname -m`, base archive
-checksum/digest, package paths) are recorded side by side in the Phase 2 exit
-report; the phase-exit transcripts capture architecture and
-`freebsd-version -kru`, and record branch and commit when the checkout includes
-Git metadata.
+Run the identical checklist on clean FreeBSD 14.5 `amd64` and `arm64`
+environments (native or emulated, recording environment, hypervisor/emulator,
+patch level and architecture; the Phase 2 exit report records clean QEMU TCG
+amd64 and QEMU WHPX arm64 guests, and the HP-081 local QEMU runner provides the
+reproducible arm64 fallback). On each environment make two independent clean
+passes: the automated E2E suite (`make build` and `HP_E2E=1 scripts/e2e.sh`)
+from a clean host, then the scripted `scripts/phase-exit.sh prepare`, `run`,
+reboot, `resume` and `clean` cycle from a clean or freshly reset host.
+Commands, outputs, exit codes, results and expected architecture-specific
+differences (`uname -m`, base archive checksum/digest, package paths) are
+recorded side by side in the Phase 2 exit report; the phase-exit transcripts
+capture architecture and `freebsd-version -kru`, and record branch and commit
+when the checkout includes Git metadata.
 
 - [x] Clean host prepared only by `host-setup` (confirmation/`--dry-run`/`-y`,
       idempotence, backups/rollback path, unrelated pf lines preserved, SSH
@@ -221,11 +227,16 @@ Git metadata.
 
 Recorded on 18 December 2026 by running the complete checklist twice from clean
 FreeBSD guests: first the E2E suite and then the scripted `phase-exit` cycle on
-each architecture. Runtime code was commit `20a0ab3`; the arm64 phase-exit pass used
-scripts at `1154301` and the amd64 pass used scripts at `4817064`, whose only
-later difference is the amd64 `vmm` host-check fix. The CLI and E2E test
-binaries reported Version and Git commit `20a0ab3` (`freebsd/amd64` and
-`freebsd/arm64` respectively).
+each architecture. Evidence is tracked in
+[#178](https://github.com/geo-gaussian/harry-potter/issues/178), with the
+failure-injection scenarios from
+[#201](https://github.com/geo-gaussian/harry-potter/issues/201) and merged pull
+request [#284](https://github.com/geo-gaussian/harry-potter/pull/284); no
+expiring workflow artefacts are linked. Runtime code was commit `20a0ab3`; the
+arm64 phase-exit pass used scripts at `1154301` and the amd64 pass used scripts
+at `4817064`, whose only later difference is the amd64 `vmm` host-check fix.
+The CLI and E2E test binaries reported Version and Git commit `20a0ab3`
+(`freebsd/amd64` and `freebsd/arm64` respectively).
 
 | Environment item | amd64 | arm64 |
 | :--- | :--- | :--- |

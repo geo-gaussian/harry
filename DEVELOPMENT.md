@@ -284,8 +284,10 @@ checksum provenance and provisions a disposable guest for `scripts/test-env.sh`,
 the E2E suite and arm64 verification. See
 [the local QEMU arm64 guest section](./docs/test-host.md#-local-qemu-arm64-guest)
 for prerequisites, commands and the supported host matrix; the verified Apple
-Silicon and Windows arm64 QEMU+Vagrant environments are the fallback for the
-arm64 exit when a native arm64/Graviton host is unavailable.
+Silicon and Windows arm64 QEMU+Vagrant environments are the fallback arm64
+verification environments when a native arm64/Graviton host is unavailable; the
+clean-host `amd64`/`arm64` Phase 2 exit evidence is recorded in the
+[Phase 2 exit report](./specs/002-declarative-builds/quickstart.md#-phase-2-exit-report).
 
 ## 🪝 Optional Git Hook
 
