@@ -87,13 +87,25 @@ jobs:
     steps:
       - name: Check out the repository
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Detect documentation-only changes
+        id: changes
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.sha }}
+        run: scripts/check-docs-only.sh >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-go@v7
+        if: steps.changes.outputs.docs_only != 'true'
         with:
           go-version-file: go.mod
           cache: true
 
       - name: Build the CLI
+        if: steps.changes.outputs.docs_only != 'true'
         env:
           GOOS: freebsd
           GOARCH: amd64
@@ -101,20 +113,23 @@ jobs:
         run: make build BINARY=harry-potter
 
       - name: Build the E2E test binary
+        if: steps.changes.outputs.docs_only != 'true'
         run: GOOS=freebsd GOARCH=amd64 CGO_ENABLED=0 go test -c -o bin/e2e.test ./e2e
 
       - name: Start FreeBSD 14.5
+        if: steps.changes.outputs.docs_only != 'true'
         uses: vmactions/freebsd-vm@v1
         with:
           release: "14.5"
           sync: rsync
 
       - name: Run the E2E suite
+        if: steps.changes.outputs.docs_only != 'true'
         shell: freebsd {0}
         run: HP_E2E_MIRROR=https://mirror.math.princeton.edu/pub/FreeBSD/releases HP_E2E_BINARY=bin/e2e.test sh ./scripts/e2e.sh
 
       - name: Upload E2E logs
-        if: always()
+        if: always() && steps.changes.outputs.docs_only != 'true'
         uses: actions/upload-artifact@v7
         with:
           name: e2e-logs-freebsd-amd64
