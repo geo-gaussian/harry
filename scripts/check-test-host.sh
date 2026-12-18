@@ -133,7 +133,7 @@ check_bhyve() {
 		info "bhyve is not checked on $(uname -m); bhyve guests require an amd64 host"
 		return
 	fi
-	if kldstat -m vmm >/dev/null 2>&1; then
+	if kldstat -q -n vmm >/dev/null 2>&1; then
 		pass "vmm module is loaded"
 	else
 		fail "vmm module is not loaded; run kldload vmm"
