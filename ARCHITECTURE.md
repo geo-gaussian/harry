@@ -167,6 +167,47 @@ Each image dataset records `harry-potter:identity` and
 idempotently when the encoding version advances. Jails are writable clones of
 the layer snapshot they were created from.
 
+### 🧱 Host Managed Blocks and pf Anchor
+
+`host-setup` owns the managed host configuration; no other command edits
+`/etc/pf.conf`, `/etc/devfs.rules` or `/etc/rc.conf.d/netif`. Each managed block
+is delimited by `# BEGIN harry-potter` and `# END harry-potter` markers,
+preserves every unrelated line, and keeps one retained
+`<path>.pre-harry-potter` backup before the first change. A candidate file is
+written atomically through `<path>.harry-potter.tmp` and rolled back to the
+backup (or removed when it did not exist) if validation or reload fails.
+
+- **`/etc/pf.conf`:** the managed block inserts the parent anchor rules
+  `rdr-anchor "harry-potter/*"` and `anchor "harry-potter/*"` before the first
+  filter rule so redirects and filter rules apply. A candidate file is checked
+  with `pfctl -nf` before it replaces `/etc/pf.conf`, and `pfctl -f` reloads the
+  active ruleset. Existing exact anchor lines outside the managed block are
+  accepted only when both are present; partial or duplicate anchor entries are
+  refused.
+- **Per-jail redirects:** each jail's `rdr` rules live only in the
+  `harry-potter/<jail-id>` sub-anchor. Applying redirects replaces that
+  sub-anchor's contents idempotently; `stop` and `rm` flush the jail's filter and
+  translation rules, and reconciliation prunes sub-anchors whose jail is no
+  longer recorded. No rule is written outside the `harry-potter` anchor tree, and
+  a disabled `pf` or missing parent anchor is classified explicitly.
+- **`/etc/devfs.rules`:** the managed block defines `[harry-potter=<number>]`
+  with `$devfsrules_hide_all`, `$devfsrules_unhide_basic` and
+  `$devfsrules_unhide_login`. `host-setup` reuses an existing managed or
+  operator-managed `harry-potter` ruleset number, or selects the lowest unused
+  number starting at 10. A conflicting or duplicate ruleset is refused, and a
+  reload failure rolls the file back.
+- **`/etc/rc.conf.d/netif`:** the managed block adds the configured loopback
+  interface to `cloned_interfaces` when no operator setting already includes it
+  and persists `ifconfig_<interface>_alias0="inet <gateway>/<prefix>"` for the
+  subnet's gateway address (default `lo1` and `10.0.0.1/24` for
+  `10.0.0.0/24`). A conflicting operator `cloned_interfaces` setting fails with
+  the exact replacement line instead of being overwritten.
+
+`host-setup` prints checks, exact planned changes and warnings, requires
+confirmation on a terminal unless `-y`/`--yes` is given, refuses to change a
+non-terminal host without those flags, and writes nothing in `--dry-run`. The
+second run reports the host as initialised and emits no change lines.
+
 ### 🔁 Layer Lifecycle
 
 A build step hashes its parent identity, profile, instruction, modifiers,
@@ -204,9 +245,12 @@ append-only `events.jsonl` under the configured data directory
 records and top-level layer records. Readers accept `images.json` v1 and v2,
 convert v1 in memory and rewrite it atomically as v2 with a `state.migrate`
 event on the first mutating operation; corrupt or newer versions are refused
-without being overwritten. The JSON documents are replaced atomically through
-a temporary file, `fsync` and rename, while the event log is appended and
-`fsync`ed. On startup the store reconciles with `jls` and `zfs list`,
+without being overwritten. State documents are written with mode `0600`, an
+exclusive `state.lock` lock serialises writers, and every JSON document is
+replaced atomically through a temporary file, `fsync` and rename while the
+event log is appended and `fsync`ed. Event records carry an action, subject,
+outcome and optional detail, but never ENV values, image contents or secrets. On
+startup the store reconciles with `jls` and `zfs list`,
 correcting jails that were stopped, removed or partially created while the CLI
 was not running, validating referenced layer datasets and snapshots, cleaning
 stale build jails, configs, working clones and ephemeral address leases, and

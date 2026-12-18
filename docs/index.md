@@ -49,6 +49,7 @@ attachments.
 - [Phase 2 quickstart](https://github.com/geo-gaussian/harry-potter/blob/main/specs/002-declarative-builds/quickstart.md)
 - [Phase 2 CLI contract](https://github.com/geo-gaussian/harry-potter/blob/main/specs/002-declarative-builds/contracts/cli.md)
 - [Phase 2 Jailfile syntax contract](https://github.com/geo-gaussian/harry-potter/blob/main/specs/002-declarative-builds/contracts/jailfile.md)
+- [Jailfile reference](https://github.com/geo-gaussian/harry-potter/blob/main/docs/jailfile-reference.md)
 - [Docker compatibility](https://github.com/geo-gaussian/harry-potter/blob/main/docs/docker-compatibility.md)
 - [Development guide](https://github.com/geo-gaussian/harry-potter/blob/main/DEVELOPMENT.md)
 - [Discussions](https://github.com/geo-gaussian/harry-potter/discussions)
