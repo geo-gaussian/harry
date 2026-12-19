@@ -1,31 +1,34 @@
 # 📋 Business Requirements
 
 **Project:** harry-potter (`hp`, `harry`, `potter`)
-**Document version:** 2.1 (consolidated, scheduled)
-**Status:** Draft — phased baseline, not yet approved
-**Date:** 6 December 2026
+**Document version:** 2.2 (MVP release)
+**Status:** MVP baseline — Phases 1 and 2 delivered as v0.1.0
+**Date:** 19 December 2026
 
 ## 🚧 Status and Scope of This Document
 
 This document consolidates the project's original business requirements and its
-MVP draft into a single phased baseline. It records intent and a route to that
-intent; it is not an approved or complete requirements baseline. It supersedes
-the MVP draft, which was never an approved document either.
+MVP draft into a single phased baseline. It records the delivered MVP baseline
+and the route to the remaining intent; it supersedes the MVP draft, which was
+never an approved document either.
 
-The command scaffold's names, flags and data types express intent. They do not
-prove that a capability exists: most jail, image, network, volume, system and
-registry operations still return a not-implemented error, and only
-`host-setup`, base image `pull`, `run -d`, `ps`, `exec`, `stop` and `rm` are
-implemented so far. Do not treat this document, or the scaffold, as evidence of
-working behaviour.
+The MVP release v0.1.0 delivers Phase 1 and Phase 2: `host-setup`, base image
+`pull`, `init`, `build`, `tag`, `history`, `run`, `ps`, `exec`, `stop`, `rm`,
+`images` and `rmi`, together with dual runtime modes, `pf` port publishing,
+durable JSON state, declarative `Jailfile` builds and ZFS layer caching. Later
+jail, network, volume, system and registry operations still return a
+not-implemented error until their phases are specified and implemented; do not
+treat the command scaffold or later-phase descriptions as evidence of working
+behaviour.
 
 The **final goal** is a single Go binary that offers a Docker-like command-line
 experience for FreeBSD jails backed by OpenZFS, covering jail lifecycle,
-images, virtual networks, volumes and system inspection. **Phase 1 (MVP core) is
-a deliberate, smaller slice of that goal**, not a separate product: every part
-of it survives into the final product. Where Phase 1 simplifies a long-term
-design decision, this document records both the simplification and the
-migration path, so that the simplification is reversible rather than silent.
+images, virtual networks, volumes and system inspection. **The MVP release
+(Phases 1 and 2) is a deliberate, smaller slice of that goal**, not a separate
+product: every part of it survives into the final product. Where the MVP
+simplifies a long-term design decision, this document records both the
+simplification and the migration path, so that the simplification is reversible
+rather than silent.
 
 **Naming:** the project is `harry-potter`, installed with the `hp`, `harry` and
 `potter` aliases. The earlier working title `jailctl` is dropped. Identifiers
@@ -358,10 +361,9 @@ Phase 2 (weeks 11–13) and MVP release (weeks 14–15). Work is tracked in GitH
 issues and the `harry-potter MVP` project board.
 
 Phase 2 scope was expanded on 16 December 2026 with additional
-Docker-compatible directives, modifiers and the compatibility reference. The
-Phase 2 plan will re-estimate weeks 11–13 and confirm the committed milestone
-date; Phase 6 is post-MVP and unscheduled until its own specification is
-reviewed.
+Docker-compatible directives, modifiers and the compatibility reference; the
+expanded scope and Phase 2 exit were delivered in v0.1.0. Phase 6 is post-MVP
+and unscheduled until its own specification is reviewed.
 
 ## ⚠️ Risks and Mitigations
 
@@ -424,7 +426,7 @@ and is amended only through a reviewed change.
   escape, versioned as `encoding_version: 1` on the record and in a ZFS user
   property. A later encoder bumps the version and reconciliation renames the
   dataset idempotently, so the scheme can improve without losing data.
-- **Canonical repository:** GitHub `geo-gaussian/harry-potter` for the MVP, and
-  the Go module path matches it. A move to Codeberg may follow after the MVP is
-  implemented; the module path and import paths change in the same change if
-  that move happens.
+- **Canonical repository:** GitHub `geo-gaussian/harry-potter` for the MVP
+  release, and the Go module path matches it. A move to Codeberg may follow
+  after the MVP release; the module path and import paths change in the same
+  change if that move happens.

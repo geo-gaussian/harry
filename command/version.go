@@ -8,7 +8,7 @@ import (
 )
 
 var (
-	Version   = "dev"
+	Version   = "v0.1.0"
 	Commit    = "none"
 	BuildDate = "unknown"
 )
