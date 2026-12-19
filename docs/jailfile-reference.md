@@ -331,24 +331,25 @@ immutable snapshot only when the rebuilt tree is identical.
 
 ## ✅ Complete Example
 
-The following context assumes `nginx.conf` is a file, `sites.tar.gz` is a local
+The following context assumes `app.conf` is a file, `sites.tar.gz` is a local
 gzip tar archive and the base image has been pulled with
-`hp pull freebsd:14.5-RELEASE`:
+`hp pull freebsd:14.5-RELEASE`. The example uses only tools present in the base
+image so it can be built on an isolated host:
 
 ```dockerfile
 FROM freebsd:14.5-RELEASE
 
-ENV NGINX_VERSION=1.26
-WORKDIR /usr/local/etc/nginx
-RUN pkg install -y nginx
-COPY --chown=www:www --chmod=640 --exclude=*.tmp nginx.conf ./nginx.conf
+ENV APP_HOME=/app
+WORKDIR /app
+RUN printf 'ready\n' > index.html
+COPY --chown=daemon:daemon --chmod=640 --exclude=*.tmp app.conf ./app.conf
 ADD --chown=root:wheel --chmod=644 sites.tar.gz ./sites/
 LABEL org.example.role=web
 MAINTAINER Example Maintainer <maintainer@example.invalid>
-EXPOSE 80/tcp
+EXPOSE 8080/tcp
 SHELL ["/bin/sh", "-c"]
-ENTRYPOINT ["/usr/local/sbin/nginx"]
-CMD ["-g", "daemon off;"]
+ENTRYPOINT ["/bin/sh", "-c"]
+CMD ["echo ready"]
 ```
 
 Build and inspect it with:
