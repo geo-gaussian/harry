@@ -52,13 +52,14 @@ Run as root on the pinned host. Use the test configuration and test anchor.
 ### 🛠️ 1. Prepare the host
 
 ```sh
-hp host-setup --dry-run
-hp host-setup
-hp host-setup
+hp host-setup --dry-run -y
+hp host-setup -y
+hp host-setup -y
 ```
 
-Confirm the displayed plan interactively, or add `-y`/`--yes` for automated
-runs (including `--dry-run`, which never writes files).
+Without `-y`/`--yes` the command displays the plan and asks for interactive
+confirmation; the block passes `-y` for automated runs (including `--dry-run`,
+which never writes files).
 
 Expected:
 
@@ -150,8 +151,8 @@ timeout bounds the clean shutdown before the forced path.
 
 ```sh
 hp run -d --name web -p 8080:80 freebsd:14.5-RELEASE \
-  /bin/sh -c 'while true; do nc -l 80; done'
-curl -fsS http://127.0.0.1:8080/
+  /bin/sh -c 'while true; do printf "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok" | /usr/bin/nc -4 -l 80; done'
+fetch -qo - http://127.0.0.1:8080/
 ```
 
 Expected: the connection succeeds within 5 seconds of `run` returning,
@@ -166,6 +167,8 @@ pinned hardware exit run and is recorded in the
 ```sh
 hp stop demo
 hp rm demo
+hp stop web
+hp rm web
 hp rmi freebsd:14.5-RELEASE
 ```
 

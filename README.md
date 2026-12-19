@@ -140,7 +140,7 @@ hp run -d --name web01 --ip 10.0.0.10 freebsd:14.5-RELEASE /usr/local/sbin/nginx
 
 # Publish jail port 80 on host port 8080
 hp run -d --name web -p 8080:80 freebsd:14.5-RELEASE /usr/local/sbin/nginx
-curl -fsS http://127.0.0.1:8080/
+fetch -qo - http://127.0.0.1:8080/
 
 # List running jails
 hp ps
@@ -319,25 +319,25 @@ Known Phase 3 standalone directives (`VOLUME`, `STOPSIGNAL`, `HEALTHCHECK`)
 warn and skip with a final summary; structural Phase 6 syntax fails naming its
 phase. Unknown or malformed syntax always fails. `hp init` scaffolds a
 commented starter `Jailfile` in the current directory, analogous to
-`docker init`, and refuses case-insensitive overwrite without `--force`:
+`docker init`, and refuses case-insensitive overwrite without `--force`. The
+following example assumes `app.conf` and `sites.tar.gz` (a local gzip tar
+archive) are in the build context and the base image has been pulled with
+`hp pull freebsd:14.5-RELEASE`:
 
 ```dockerfile
 FROM freebsd:14.5-RELEASE
 
+ENV APP_HOME=/app
+WORKDIR /app
+RUN printf 'ready\n' > index.html
+COPY --chown=daemon:daemon --chmod=640 --exclude=*.tmp app.conf ./app.conf
+ADD --chown=root:wheel --chmod=644 sites.tar.gz ./sites/
 LABEL org.example.role=web
 MAINTAINER example@example.invalid
-ENV NGINX_VERSION=1.26
-WORKDIR /usr/local/etc/nginx
-
-RUN pkg install -y nginx
-
-COPY --chown=www:www --chmod=640 --exclude=*.tmp nginx.conf ./nginx.conf
-ADD sites.tar.gz ./sites/
-
-EXPOSE 80/tcp
+EXPOSE 8080/tcp
 SHELL ["/bin/sh", "-c"]
-ENTRYPOINT ["/usr/local/sbin/nginx"]
-CMD ["-g", "daemon off;"]
+ENTRYPOINT ["/bin/sh", "-c"]
+CMD ["echo ready"]
 ```
 
 The supported `COPY`/`ADD` modifiers are `--chown` (named or numeric IDs),

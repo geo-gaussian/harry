@@ -9,6 +9,7 @@ Codeberg
 devd
 devfs
 devfsrules
+docexamples
 DIOCGETRULES
 DIOCGETRULESETS
 epair

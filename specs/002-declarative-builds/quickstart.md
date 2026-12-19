@@ -52,7 +52,7 @@ updated FreeBSD version/command provenance.
 ### 🛠️ 1. Prepare a clean host with confirmation
 
 ```sh
-bin/harry-potter host-setup --dry-run
+bin/harry-potter host-setup --dry-run -y
 bin/harry-potter host-setup -y
 bin/harry-potter host-setup -y
 ```
@@ -73,10 +73,15 @@ bin/harry-potter host-setup -y
 ```sh
 mkdir demo && cd demo
 hp init
-# edit Jailfile or copy an unchanged Dockerfile into this directory
-hp build -t demo:latest .
+```
 
-# With a Dockerfile or custom.docker present, override discovery or select a profile
+After adding instructions to `Jailfile` (the context in the next section is a
+complete example), copy it to a Docker-named file for explicit selection and
+build:
+
+```sh
+cp Jailfile custom.docker
+hp build -t demo:latest .
 hp build -f custom.docker -t demo:docker .
 hp build --strict-docker-mode -t demo:docker .
 hp build --strict-bsd-mode -t demo:bsd .
@@ -109,9 +114,9 @@ USER root:wheel
 LABEL org.example.role=web
 MAINTAINER example@example.invalid
 SHELL ["/bin/sh", "-c"]
-RUN pkg install -y jq
+RUN printf '%s\n' "$APP_HOME" > env.txt
 ENTRYPOINT ["/bin/sh", "-c"]
-CMD ["jq --version; exec sleep 300"]
+CMD ["echo ready; exec sleep 300"]
 ```
 
 (Create `app.conf` and the local tar archive `assets.tar.gz` in the build
