@@ -73,14 +73,14 @@ bin/harry-potter host-setup -y
 ```sh
 mkdir demo && cd demo
 hp init
-# copy the starter to a Docker-named file for explicit selection
-cp Jailfile custom.docker
 ```
 
 After adding instructions to `Jailfile` (the context in the next section is a
-complete example), build and select the file and profile:
+complete example), copy it to a Docker-named file for explicit selection and
+build:
 
 ```sh
+cp Jailfile custom.docker
 hp build -t demo:latest .
 hp build -f custom.docker -t demo:docker .
 hp build --strict-docker-mode -t demo:docker .
