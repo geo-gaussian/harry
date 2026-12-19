@@ -41,6 +41,7 @@ pnpm
 pypi
 rctl
 rmp
+roff
 sass
 schg
 SCHILY
