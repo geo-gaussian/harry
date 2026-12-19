@@ -96,14 +96,21 @@ func requireDocExampleOutput(t *testing.T, block docexamples.Block, output strin
 	}
 }
 
-func docExampleHasFrom(content string) bool {
+func docExampleComplete(content string) bool {
+	hasFrom := false
+	instructions := 0
 	for _, line := range strings.Split(content, "\n") {
 		fields := strings.Fields(line)
-		if len(fields) > 0 && !strings.HasPrefix(fields[0], "#") && strings.EqualFold(fields[0], "FROM") {
-			return true
+		if len(fields) == 0 || strings.HasPrefix(fields[0], "#") {
+			continue
 		}
+		if strings.EqualFold(fields[0], "FROM") {
+			hasFrom = true
+			continue
+		}
+		instructions++
 	}
-	return false
+	return hasFrom && instructions > 0
 }
 
 func TestDocumentedJailfileExamples(t *testing.T) {
@@ -127,7 +134,7 @@ func TestDocumentedJailfileExamples(t *testing.T) {
 
 	count := 0
 	for _, block := range blocks {
-		if block.Language != "dockerfile" || !docExampleHasFrom(block.Content) {
+		if block.Language != "dockerfile" || !docExampleComplete(block.Content) {
 			continue
 		}
 		count++
@@ -153,7 +160,7 @@ func TestDocumentedJailfileExamples(t *testing.T) {
 	complete := ""
 	for _, block := range blocks {
 		if block.File == "docs/jailfile-reference.md" && block.Language == "dockerfile" &&
-			docExampleHasFrom(block.Content) {
+			docExampleComplete(block.Content) {
 			complete = block.Content
 		}
 	}
@@ -249,6 +256,7 @@ func TestDocumentedQuickstartExamples(t *testing.T) {
 		}
 		pulled := false
 		executed := 0
+		demoPrepared := false
 		demoDir := filepath.Join(workdir, "demo")
 		for _, block := range blocks {
 			if block.Language != "sh" {
@@ -266,24 +274,30 @@ func TestDocumentedQuickstartExamples(t *testing.T) {
 			case strings.Contains(block.Content, "hp init"):
 				executed++
 				output := runDocumentedShellExample(ctx, t, block, workdir, binDir, true)
-				requireDocExampleOutput(t, block, output, "wrote Jailfile", "built demo:latest@sha256:")
+				requireDocExampleOutput(t, block, output, "wrote Jailfile")
 				writeDocExampleContext(t, demoDir)
 				for _, candidate := range blocks {
-					if candidate.Language == "dockerfile" && docExampleHasFrom(candidate.Content) {
+					if candidate.Language == "dockerfile" && docExampleComplete(candidate.Content) {
 						if err := os.WriteFile(filepath.Join(demoDir, "Jailfile"), []byte(candidate.Content), 0o600); err != nil {
 							t.Fatal(err)
 						}
 					}
 				}
-			case strings.Contains(block.Content, "hp build -t demo:latest"):
+				demoPrepared = true
+			case demoPrepared:
 				executed++
 				output := runDocumentedShellExample(ctx, t, block, demoDir, binDir, true)
-				requireDocExampleOutput(t, block, output,
-					"built demo:latest@sha256:", "ENV <redacted>", "ok", "/app")
+				if strings.Contains(block.Content, "hp history") {
+					requireDocExampleOutput(t, block, output,
+						"built demo:latest@sha256:", "ENV <redacted>", "ok", "/app")
+				} else {
+					requireDocExampleOutput(t, block, output,
+						"built demo:latest@sha256:", "built demo:docker@sha256:", "built demo:bsd@sha256:")
+				}
 			}
 		}
-		if executed != 3 {
-			t.Fatalf("executed Phase 2 quickstart shell examples = %d, want 3", executed)
+		if executed != 4 {
+			t.Fatalf("executed Phase 2 quickstart shell examples = %d, want 4", executed)
 		}
 	})
 }

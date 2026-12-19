@@ -75,9 +75,13 @@ mkdir demo && cd demo
 hp init
 # copy the starter to a Docker-named file for explicit selection
 cp Jailfile custom.docker
-hp build -t demo:latest .
+```
 
-# With a Dockerfile or custom.docker present, override discovery or select a profile
+After adding instructions to `Jailfile` (the context in the next section is a
+complete example), build and select the file and profile:
+
+```sh
+hp build -t demo:latest .
 hp build -f custom.docker -t demo:docker .
 hp build --strict-docker-mode -t demo:docker .
 hp build --strict-bsd-mode -t demo:bsd .
