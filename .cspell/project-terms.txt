@@ -79,3 +79,5 @@ vtbd
 xorriso
 WHPX
 HKLM
+changelog
+SHA256SUMS

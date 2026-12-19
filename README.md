@@ -1,14 +1,16 @@
 # 🧙 harry-potter
 
 [![CodeCov](https://codecov.io/gh/geo-gaussian/harry-potter/branch/main/graph/badge.svg)](https://codecov.io/gh/geo-gaussian/harry-potter)
+[![Release](https://img.shields.io/github/v/release/geo-gaussian/harry-potter)](https://github.com/geo-gaussian/harry-potter/releases)
 [![Docker-compatible features](https://img.shields.io/badge/Docker--compatible_features-33%2F70_%2847%25%29-blue)](docs/docker-compatibility.md)
 [![License: BSD 3-Clause](https://img.shields.io/badge/License-BSD_3--Clause-blue.svg)](LICENSE)
 
 **harry-potter** (`hp`, `harry`, `potter`) is a Go command-line tool for a FreeBSD jail manager. It aims to provide a unified interface for jail lifecycle, images, networks, volumes, and system monitoring.
 
-> **Status:** `hp host-setup`, `hp pull`, `hp build`, `hp init`, `hp tag`,
-> `hp history`, `hp run -d`, `hp ps`, `hp exec`, `hp stop`, `hp rm`,
-> `hp images`, `hp rmi` and `run -p` are implemented. The Phase 1 lifecycle and
+> **Status:** MVP **v0.1.0** was released on 19 December 2026; see
+> [CHANGELOG.md](./CHANGELOG.md). `hp host-setup`, `hp pull`, `hp build`,
+> `hp init`, `hp tag`, `hp history`, `hp run -d`, `hp ps`, `hp exec`, `hp stop`,
+> `hp rm`, `hp images`, `hp rmi` and `run -p` are implemented. The Phase 1 lifecycle and
 > port flows plus the Phase 2 build, profile, cache, tag/history, built-image
 > and clean-host ownership flows passed the FreeBSD 14.5 E2E suite and the
 > clean-host phase-exit checklist on `amd64` and `arm64`; the side-by-side
@@ -31,10 +33,9 @@
 > remaining network, volume, system and registry operations are deferred. Port
 > publishing is E2E-verified on the host-local path and verified on the external
 > LAN path during the pinned hardware phase-exit run recorded in the
-> [Phase-Exit Report](specs/001-mvp-core/quickstart.md#-phase-exit-report). The
-> examples below describe the intended interface; only the implemented commands
-> work.
-> [BRD.md](./BRD.md) records the phased plan; the Phase 1 core covers
+> [Phase-Exit Report](specs/001-mvp-core/quickstart.md#-phase-exit-report).
+> Examples for Phase 3 and later describe the intended interface, not working
+> operations. [BRD.md](./BRD.md) records the phased plan; Phase 1 covers
 > `host-setup`, `pull`, `run`, `ps`, `exec`, `stop`, `rm`, `images`, `rmi` and
 > `run -p`, and Phase 2 adds `init`, `build`, `tag` and `history`.
 
@@ -45,7 +46,8 @@ Tracked Docker-compatible features and their verification status are listed in
 [Jailfile reference](docs/jailfile-reference.md) documents the supported
 instructions, modifiers, profiles, deferred syntax and runtime command
 composition with examples. The [CLI reference](docs/cli-reference.md) is
-generated from the command tree by `make docs`.
+generated from the command tree by `make docs`. Release history is recorded in
+[CHANGELOG.md](./CHANGELOG.md).
 
 ## ✨ Intended Features
 
@@ -72,8 +74,8 @@ recorded as functional evidence rather than a performance claim.
 - FreeBSD `14.5-RELEASE` and its patch levels on `amd64` or `arm64`; older
   releases are unsupported for the MVP
 - Root; implemented mutating commands fail early when the process is not
-  privileged, while `ps`, `images` and `version` remain usable. The CLI does
-  not drop privileges and must not be installed setuid or setgid
+  privileged, while `ps`, `images`, `history` and `version` remain usable. The
+  CLI does not drop privileges and must not be installed setuid or setgid
 - ZFS required (`kern.features.zfs=1`) for image layering, cloning, and snapshots
 - `pf(4)` enabled for port forwarding
 - Phase 1 addresses jails on a dedicated loopback interface; virtual network
@@ -90,9 +92,10 @@ recorded as functional evidence rather than a performance claim.
 | **5 — Distribution** | Registry pull/push/login/logout/search, image save/load and metadata distribution. | Planned |
 | **6 — Advanced builds** | `ARG`, `ONBUILD`, heredocs, BuildKit modifiers, remote/Git `ADD`, `xz`/`zstd`, `--unpack`, wildcard/JSON forms, instruction substitution, multi-stage builds and remaining Dockerfile compatibility. | Planned — post-MVP, unscheduled |
 
-See [BRD.md](./BRD.md) for requirements, acceptance criteria, and the rationale
-for this order. Work is tracked in GitHub issues and the `harry-potter MVP`
-project board.
+The MVP release is v0.1.0, covering Phases 1 and 2; the later phases remain
+planned and require their own reviewed specifications. See [BRD.md](./BRD.md)
+for requirements, acceptance criteria, and the rationale for this order. Work
+is tracked in GitHub issues and the `harry-potter MVP` project board.
 
 ## 📦 Installation
 
@@ -103,9 +106,9 @@ make build
 make install   # installs harry-potter and creates hp, harry, potter symlinks in /usr/local/bin
 ```
 
-GitHub is the canonical repository for the MVP, and the Go module path is
-`github.com/geo-gaussian/harry-potter`. A move to Codeberg may follow after the
-MVP is implemented; the module path and import paths change with it.
+GitHub is the canonical repository for the MVP release, and the Go module path
+is `github.com/geo-gaussian/harry-potter`. A move to Codeberg may follow after
+the MVP release; the module path and import paths change with it.
 
 ### 🔗 Command aliases
 

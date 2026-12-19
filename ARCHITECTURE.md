@@ -5,8 +5,9 @@
 harry-potter aims to offer a Docker-like command-line experience for managing
 FreeBSD jails and related resources, backed by OpenZFS. The long-term product
 covers jail lifecycle, images, virtual networks, volumes, resource limits and
-system inspection. [BRD.md](./BRD.md) is the phased requirements baseline for
-that goal.
+system inspection. The MVP release v0.1.0 delivers Phase 1 and Phase 2; the
+later phases remain planned. [BRD.md](./BRD.md) is the phased requirements
+baseline for that goal.
 
 The repository is a Go CLI with `hp host-setup`, `hp pull`, `hp init`,
 `hp build`, `hp tag`, `hp history`, `hp run -d`, `hp ps`, `hp exec`, `hp stop`,

@@ -418,6 +418,18 @@ descriptions carry the verdict and evidence because they were reconstructed afte
 the spike; future spikes follow the question-only Discussion and comment-based
 verdict above.
 
+### 📦 Product Releases
+
+Product releases use annotated `vMAJOR.MINOR.PATCH` tags on `main` and are
+reserved for versioned artefacts; never reuse a `spike/HP-NNN` tag for a product
+release. Prepare a release in a pull request that updates `CHANGELOG.md`, the
+README, `SECURITY.md` and the BRD status, and bumps the version default in
+`command/version.go`. After the pull request merges, tag the merge commit and
+publish the GitHub release with the versioned FreeBSD `amd64` and `arm64`
+binaries built from that tag and a `SHA256SUMS` file; `scripts/build.sh` injects
+the nearest tag into `hp version`. Release notes mirror the `CHANGELOG.md`
+entry and follow the documentation style rules.
+
 ## 📬 Pull Request Lifecycle
 
 Every human- or agent-authored pull request is opened as a draft. It becomes
@@ -437,8 +449,8 @@ Work through this fixed checklist and fix whatever the change made stale:
   without authentication; and do not link a workflow run, job or artefact.
 - Commands: examples match the Makefile, `scripts/` and the CI workflows, and
   still work from a clean checkout.
-- Versions: the Go version, FreeBSD release and tool versions match the
-  repository files.
+- Versions: the Go version, FreeBSD release, tool versions and release version
+  in `command/version.go` and `CHANGELOG.md` match the repository files.
 - Claims: statements describe verified behaviour in both directions: nothing is
   called implemented without evidence, and nothing still says a delivered
   capability is missing or planned.
