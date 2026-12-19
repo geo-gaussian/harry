@@ -64,6 +64,12 @@ func TestBinaryName(t *testing.T) {
 	}
 }
 
+func TestRootCommandReturnsTheCommandTree(t *testing.T) {
+	if RootCommand() != rootCommand {
+		t.Error("RootCommand() did not return rootCommand")
+	}
+}
+
 func TestRootCommandPersistentFlags(t *testing.T) {
 	for _, flag := range []string{"config", "verbose"} {
 		if !hasPersistentFlag(rootCommand, flag) {

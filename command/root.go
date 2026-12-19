@@ -133,6 +133,11 @@ func binaryName() string {
 	return filepath.Base(os.Args[0])
 }
 
+// RootCommand returns the root command tree for documentation generation.
+func RootCommand() *cobra.Command {
+	return rootCommand
+}
+
 func notImplemented(invoked *cobra.Command, _ []string) error {
 	return fmt.Errorf("%q is not yet implemented", invoked.CommandPath())
 }

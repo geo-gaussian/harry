@@ -44,7 +44,8 @@ Tracked Docker-compatible features and their verification status are listed in
 [docs/docker-compatibility.md](docs/docker-compatibility.md). The
 [Jailfile reference](docs/jailfile-reference.md) documents the supported
 instructions, modifiers, profiles, deferred syntax and runtime command
-composition with examples.
+composition with examples. The [CLI reference](docs/cli-reference.md) is
+generated from the command tree by `make docs`.
 
 ## ✨ Intended Features
 
