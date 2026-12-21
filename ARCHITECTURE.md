@@ -107,7 +107,7 @@ not-implemented error.
   `main`. Pull requests whose changed paths are all explicitly allowlisted
   non-runtime paths still report that required check as successful but skip the
   E2E build, FreeBSD guest, suite and log upload; runtime code, `Makefile`,
-  `testdata`, E2E and host scripts, workflow files and
+  `testdata`, E2E and host scripts, the builder workflows and
   `scripts/check-e2e-skip.sh` always run E2E, as do push, tag and manual runs.
 
 The root command reads and validates configuration on startup. The settings

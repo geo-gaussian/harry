@@ -92,9 +92,9 @@ E2E build, FreeBSD guest and suite while the required `E2E (freebsd/amd64)` job
 reports success; `scripts/check-e2e-skip.sh` classifies the pull-request range,
 and any other path, mixed diff or unresolvable comparison runs E2E.
 Documentation, process and repository metadata, issue and discussion templates,
-and lint or maintainer-only scripts are allowlisted; runtime code, `Makefile`,
-`testdata`, E2E and host scripts, workflow files and the classifier itself are
-not. Push, tag and manual-dispatch runs always execute E2E. The E2E job runs the FreeBSD-only
+the pull request description checker, and lint or maintainer-only scripts are
+allowlisted; runtime code, `Makefile`, `testdata`, E2E and host scripts, the
+builder workflows and the classifier itself are not. Push, tag and manual-dispatch runs always execute E2E. The E2E job runs the FreeBSD-only
 harness in `e2e/` through `scripts/e2e.sh`; the harness creates
 the file-backed test pool and test anchor through `scripts/test-env.sh`,
 exercises real ZFS and jail operations, and runs the documented Phase 1
