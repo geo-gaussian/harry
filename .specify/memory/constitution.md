@@ -143,6 +143,25 @@ makes progress bars disagree; partitioning a phase into workstream epics makes
 each progress bar truthful while keeping every parent within the issue
 tracker's sub-issue limit.
 
+### 🧪 IX. Verification Proportional to Change
+
+Every change MUST run the checks its risk requires, and every applicable
+non-runtime check MUST still run. Documentation, process metadata and tooling
+that cannot affect the runtime SHOULD skip expensive host or end-to-end
+verification. Runtime code, build definitions, fixtures, end-to-end harnesses,
+workflow definitions and the scope classifier itself MUST run the full
+end-to-end suite. Scope classification MUST be explicit, deterministic and
+allowlist-based; mixed, unknown, empty or unresolvable changes MUST default to
+running full verification. When heavy work is skipped, every required check
+MUST still report its expected successful status so branch protection remains
+truthful, and skipping MUST NOT rely on an unaudited manual override.
+
+*Rationale*: running a full host suite for documentation or maintainer tooling
+is an invisible tax that encourages batching or bypassing CI, while skipping it
+for behavioural changes hides real risk. A conservative, deterministic
+classification keeps the heavy evidence where operational risk lives and keeps
+required checks honest.
+
 ## ⚙️ Technology and Platform Constraints
 
 The deliverable is a single Go binary (Go 1.27 or later) that runs on a base
@@ -242,4 +261,4 @@ MUST state its compliance with these principles and justify any deviation;
 unresolved violations block merge. This constitution takes effect for the version
 whose ratification date is recorded below.
 
-**Version**: 2.3.0 | **Ratified**: 2026-12-09 | **Last Amended**: 2026-12-21
+**Version**: 2.4.0 | **Ratified**: 2026-12-09 | **Last Amended**: 2026-12-21
