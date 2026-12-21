@@ -154,14 +154,16 @@ while IFS= read -r path || [ -n "${path:-}" ]; do
 	*.md | LICENSE | docs/_config.yml | \
 		.github/ISSUE_TEMPLATE/* | .github/DISCUSSION_TEMPLATE/*.yml | \
 		.github/DISCUSSION_TEMPLATE/*.yaml | \
+		.github/workflows/pr-description.yaml | \
+		.forgejo/workflows/pr-description.yaml | \
 		.specify/* | .cspell/* | cspell.config.yaml | .editorconfig | \
 		.npmrc | pnpm-lock.yaml | package.json | codecov.yaml | \
 		scripts/audit-tickets.sh | scripts/check-docs.sh | \
 		scripts/check-fmt.sh | scripts/check-yaml-ext.sh | \
 		scripts/check-docker-compat.sh | scripts/check-file-length.sh | \
-		scripts/check-inline-programs.sh | scripts/check-pr-size.sh | \
-		scripts/check-spike-assets.sh | scripts/check-windows.sh | \
-		scripts/coverage-*.sh)
+		scripts/check-inline-programs.sh | scripts/check-pr-description.sh | \
+		scripts/check-pr-size.sh | scripts/check-spike-assets.sh | \
+		scripts/check-windows.sh | scripts/coverage-*.sh)
 		;;
 	*)
 		printf 'check-e2e-skip: E2E-required path changed: %s\n' "$path" >&2
