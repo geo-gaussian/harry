@@ -138,8 +138,10 @@ checkbox hygiene and pull requests created since 2026-12-11 that do not link an
 issue. It also checks that issues and human pull requests created since
 2026-12-21 use their own `HP-<issue number>` prefix and that the number matches
 an existing issue, and that concrete tickets created from the hierarchy cutoff
-(default `2026-12-21T13:34:10Z`, the adoption ticket's creation time) are direct
-children of a same-phase partition epic. Set `HP_AUDIT_SINCE`,
+(default `2026-12-21T13:33:04Z`, the first partition epic's creation time) are
+direct children of a same-phase partition epic. The phase milestone union check
+applies to phases created from that cutoff; historical phases keep their
+recorded hierarchy without being re-parented. Set `HP_AUDIT_SINCE`,
 `HP_AUDIT_NUMBER_SINCE` or `HP_AUDIT_PARENT_SINCE` to move the respective cutoff
 dates. Projects v2 is not readable with the default CI token, so the audit is a
 maintainer tool rather than a CI gate.
