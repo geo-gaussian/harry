@@ -120,6 +120,29 @@ possible; work without one is invisible until it lands, and cannot be reviewed,
 scheduled or audited. The narrow `HPDU` exception keeps routine dependency
 maintenance visible without inventing a ticket for every bot pull request.
 
+### 🗂️ VIII. Epics Partition Phase Scope
+
+Every issue MUST either be a top-level partition epic or a concrete ticket.
+Every concrete ticket MUST be a direct sub-issue of exactly one partition epic,
+and every partition epic MUST have no parent. Each phase MUST have one
+milestone and one or more partition epics labelled for that phase; the
+milestone MUST contain exactly the concrete tickets that are direct sub-issues
+of those partition epics, and partition epics MUST NOT themselves be members of
+the milestone. Every concrete ticket MUST carry the same phase label as its
+parent epic and belong to the phase milestone. Planning or specification
+tickets are concrete tickets, never parents of other work. Partition epics MUST
+stay within the issue tracker's per-parent sub-issue limit; add or split a
+partition epic when a partition approaches that limit rather than nesting work
+or leaving tickets unparented. The ticket audit MUST enforce the hierarchy.
+Issues and epics created before the rule's adoption keep their historical
+hierarchy and are not retroactively re-parented.
+
+*Rationale*: a partition epic is the roll-up that progress views and audits
+read. Orphan tickets hide work, and inconsistent epic and milestone membership
+makes progress bars disagree; partitioning a phase into workstream epics makes
+each progress bar truthful while keeping every parent within the issue
+tracker's sub-issue limit.
+
 ## ⚙️ Technology and Platform Constraints
 
 The deliverable is a single Go binary (Go 1.27 or later) that runs on a base
@@ -219,4 +242,4 @@ MUST state its compliance with these principles and justify any deviation;
 unresolved violations block merge. This constitution takes effect for the version
 whose ratification date is recorded below.
 
-**Version**: 2.2.0 | **Ratified**: 2026-12-09 | **Last Amended**: 2026-12-21
+**Version**: 2.3.0 | **Ratified**: 2026-12-09 | **Last Amended**: 2026-12-21

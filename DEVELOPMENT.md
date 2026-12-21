@@ -132,11 +132,15 @@ uploading. To confirm an upload, check the job log and the commit on codecov.io.
 
 Run `make audit-tickets` before a phase review or release. It is read-only,
 uses your authenticated `gh`, and checks board membership, milestone
-membership, epic parity, closed-ticket checkbox hygiene and pull requests
-created since 2026-12-11 that do not link an issue. It also checks that issues
-and human pull requests created since 2026-12-21 use their own
-`HP-<issue number>` prefix and that the number matches an existing issue. Set
-`HP_AUDIT_SINCE` or `HP_AUDIT_NUMBER_SINCE` to move the respective cutoff
+membership, that each phase milestone equals the union of its partition epics'
+sub-issues, that partition epics have no parent or milestone, closed-ticket
+checkbox hygiene and pull requests created since 2026-12-11 that do not link an
+issue. It also checks that issues and human pull requests created since
+2026-12-21 use their own `HP-<issue number>` prefix and that the number matches
+an existing issue, and that concrete tickets created from the hierarchy cutoff
+(default `2026-12-21T13:34:10Z`, the adoption ticket's creation time) are direct
+children of a same-phase partition epic. Set `HP_AUDIT_SINCE`,
+`HP_AUDIT_NUMBER_SINCE` or `HP_AUDIT_PARENT_SINCE` to move the respective cutoff
 dates. Projects v2 is not readable with the default CI token, so the audit is a
 maintainer tool rather than a CI gate.
 
