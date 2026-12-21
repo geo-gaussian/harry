@@ -154,8 +154,6 @@ while IFS= read -r path || [ -n "${path:-}" ]; do
 	*.md | LICENSE | docs/_config.yml | \
 		.github/ISSUE_TEMPLATE/* | .github/DISCUSSION_TEMPLATE/*.yml | \
 		.github/DISCUSSION_TEMPLATE/*.yaml | \
-		.github/workflows/pr-description.yaml | \
-		.forgejo/workflows/pr-description.yaml | \
 		.specify/* | .cspell/* | cspell.config.yaml | .editorconfig | \
 		.npmrc | pnpm-lock.yaml | package.json | codecov.yaml | \
 		scripts/audit-tickets.sh | scripts/check-docs.sh | \
