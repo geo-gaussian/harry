@@ -104,9 +104,11 @@ not-implemented error.
   14.5 that runs the harness in `e2e/` through `scripts/e2e.sh`; the harness
   prepares the dedicated file-backed pool and `pf` anchor, and the job uploads
   the host version and per-attempt logs. The E2E job is a required check for
-  `main`. Documentation-only pull requests still report that required check as
-  successful but skip the E2E build, FreeBSD guest, suite and log upload;
-  push, tag and manual runs always execute E2E.
+  `main`. Pull requests whose changed paths are all explicitly allowlisted
+  non-runtime paths still report that required check as successful but skip the
+  E2E build, FreeBSD guest, suite and log upload; runtime code, `Makefile`,
+  `testdata`, E2E and host scripts, workflow files and
+  `scripts/check-e2e-skip.sh` always run E2E, as do push, tag and manual runs.
 
 The root command reads and validates configuration on startup. The settings
 drive `host-setup`, `pull`, `build`, `run`, `ps`, `exec`, `stop`, `rm`,
