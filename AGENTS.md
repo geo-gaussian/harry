@@ -55,7 +55,9 @@ relevant changes.
   paragraph or at most three bullets and 600 characters), include
   `Closes #<issue>` only when the merge completes the ticket or
   `Refs #<issue>`/`Part of #<issue>` otherwise, make every Testing item a tick
-  box, and tick all of them before marking ready. Do not manually wrap issue
+  box, keep Testing items high-level (for example `Lint checks passed`) instead
+  of enumerating individual lint commands, and tick all of them before marking
+  ready. Do not manually wrap issue
   bodies, issue comments, pull request descriptions, discussion posts or review
   comments to a fixed width; GitHub wraps them. Use an itemised list for
   references instead of comma-separated runs of links. Run

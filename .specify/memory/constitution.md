@@ -193,8 +193,9 @@ paragraph or at most three bullets, at most 600 characters after comments are
 removed. Each body MUST link its ticket with a closing keyword such as
 `Closes #N` when the merge completes the ticket, or a reference keyword such as
 `Refs #N` or `Part of #N` otherwise. Every item in the Testing section MUST be
-a tick box, and all of them MUST be ticked before the pull request is marked
-ready for review. Issue bodies, issue comments, pull request descriptions,
+a tick box, SHOULD stay high-level (for example `Lint checks passed`) instead
+of enumerating individual lint commands, and all MUST be ticked before the pull
+request is marked ready for review. Issue bodies, issue comments, pull request descriptions,
 discussion posts and review comments MUST NOT be manually wrapped to a fixed
 column width; the issue tracker wraps them when rendering and merging, while
 commit subjects and pull request titles keep their length limit. Reference

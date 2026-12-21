@@ -471,8 +471,7 @@ change.
 The description uses `.github/pull_request_template.md`: keep the Summary to
 one short paragraph or at most three bullets within 600 characters, include an
 explicit `Closes #N` or `Refs #N`/`Part of #N` ticket line, make every Testing
-item a tick box, tick all of them before marking ready, and do not manually
-wrap issue, discussion or pull request prose. Reference lists use itemised
+item a tick box, keep Testing items high-level (for example `Lint checks passed`) instead of enumerating individual lint commands, tick all of them before marking ready, and do not manually wrap issue, discussion or pull request prose. Reference lists use itemised
 lists rather than comma-separated links. The lightweight PR description
 workflows in
 `.github/workflows/` and `.forgejo/workflows/` run

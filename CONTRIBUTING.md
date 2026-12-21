@@ -49,7 +49,7 @@ fixture capture or refresh as its own pull request, as
 [testdata/README.md](./testdata/README.md) requires. Do not open an oversized
 pull request and explain why it cannot be split: split the work first. Keep the
 pull request description brief, summarise checks in Testing (for example
-`Lint passed`) instead of itemising every lint command, and keep commits within
+`Lint checks passed`) instead of itemising every lint command, and keep commits within
 a pull request mapped to tickets so a reviewer can read them one at a time.
 
 ### 📝 Pull Request Descriptions
@@ -61,7 +61,9 @@ Use `.github/pull_request_template.md` and keep the description concise:
 - **Ticket:** link the ticket with `Closes #N` when the merge completes its
   definition of done, otherwise `Refs #N` or `Part of #N`.
 - **Testing:** every item MUST be a tick box (`- [ ]` or `- [x]`), with no loose
-  prose or bare bullets, and all items MUST be ticked before marking ready.
+  prose or bare bullets, keep items high-level (for example `Lint checks passed`)
+  instead of enumerating individual lint commands, and tick all items before
+  marking ready.
 - **Wrapping:** do not manually wrap pull request descriptions, issue bodies,
   issue comments, discussion posts or review comments to a fixed width; GitHub
   wraps them when rendering and merging. Commit subjects and pull request
