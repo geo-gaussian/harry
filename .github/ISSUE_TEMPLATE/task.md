@@ -8,12 +8,12 @@ assignees: ''
 
 ## 📋 Context
 
-<!-- Explain the task, name the phase, and link the parent issue or specification. -->
+<!-- Explain the task, name the phase, and link the parent epic or specification. -->
 
 ## 🧭 Tracking
 
 - Phase milestone:
-- Delivery epic:
+- Parent epic:
 
 ## ✅ Definition of done
 

@@ -25,8 +25,14 @@ relevant changes.
   before branching.
 - Hand leftover scope to a follow-up ticket; never tick an unfinished item or
   reopen a closed ticket. Strike the item and link the follow-up.
-- Track each phase with one open epic whose sub-issues mirror the milestone; a
-  completed planning ticket is a child, never the parent.
+- Track each phase with one phase milestone and one or more partition epics,
+  such as `Phase 3 — Product` and `Phase 3 — Housekeeping`. Every concrete
+  issue is a direct sub-issue of exactly one partition epic, carries the same
+  `phase/N` label and belongs to the phase milestone; partition epics have no
+  parent and are not in the milestone. Create the phase milestone and partition
+  epic before creating tickets, split a partition epic if it approaches the
+  issue tracker's sub-issue limit, and keep a completed planning ticket a
+  child, never the parent. Historical pre-adoption hierarchy stays unchanged.
 - Check the current phase in [BRD.md](./BRD.md) and implement only that phase's
   scope. Do not pull later-phase behaviour forward without a reviewed
   specification.

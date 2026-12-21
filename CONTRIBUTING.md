@@ -93,13 +93,13 @@ renumbered, mapped or rewritten.
 
 ### 🚦 Definition of Ready
 
-Before implementation starts, a delivery ticket has a phase label, the matching
-phase milestone, the phase delivery epic, an item on the project board, an
-assignee and an In Progress status. Process and tooling tickets are grouped on
-the board by Phase but do not join the phase milestone or epic; they are still
-assigned before work starts. The project's *Auto-add to project* workflow must
-stay enabled so new issues reach the board; check it when the board looks
-incomplete.
+Before implementation starts, a concrete ticket has a phase label, the matching
+phase milestone, a direct parent partition epic, an item on the project board,
+an assignee and an In Progress status. Process and tooling tickets follow the
+same rule and normally join the phase housekeeping epic. A partition epic has a
+phase label, `type/epic`, an item on the board and no parent or milestone. The
+project's *Auto-add to project* workflow must stay enabled so new issues reach
+the board; check it when the board looks incomplete.
 
 Link a pull request with a closing keyword such as `Closes #12` only when the
 merge completes the ticket's whole definition of done. A partially complete
@@ -108,16 +108,27 @@ never leaves an open ticket that is already finished.
 
 ### 🗂️ Phase Epics and Delivery Progress
 
-Each phase has one open epic whose sub-issues mirror the phase milestone. The
-epic's progress bar is the phase rollup. A completed specification or plan
-ticket is a child of the epic, never the parent of implementation work. When a
-ticket joins a phase, add it to both the milestone and the epic so the two
-counts stay equal. Detach a planning ticket's children before adding it to the
-epic: a parent issue cannot also be a sub-issue.
+Each phase has one milestone and one or more partition epics, such as
+`Phase 3 — Product` and `Phase 3 — Housekeeping`. Partition epics are top-level
+issues labelled `type/epic` and `phase/N`, titled
+`HP-<issue number>: Phase N — <Partition>`, on the board, with no parent and no
+milestone.
 
-The project board's Phase field and the milestone remain the grouping; the epic
-is the issue-level rollup. Label the epic `type/epic` and the phase label;
-`make audit-tickets` discovers epics from that label and reports any drift.
+Every concrete ticket is a direct sub-issue of exactly one partition epic,
+carries the same phase label and belongs to the phase milestone. The milestone
+is therefore the disjoint union of the partition epics' direct sub-issues: the
+milestone progress is the phase total and each epic's progress bar is its
+partition. A completed specification or plan ticket is a concrete ticket under
+its partition epic, never the parent of implementation work. Add existing
+tickets as sub-issues before starting work; never nest concrete tickets under
+other concrete tickets. GitHub allows at most 100 direct sub-issues per parent,
+so add or split a partition epic before a partition approaches that limit.
+Historical pre-adoption hierarchy is not retroactively re-parented.
+
+The project board's Phase field and the milestone remain the grouping; the
+partition epics are the issue-level rollups.
+`make audit-tickets` discovers epics from the `type/epic` label and reports any
+hierarchy drift.
 
 ### 📬 Pull Request Lifecycle
 
