@@ -187,10 +187,20 @@ spelling, within 72 characters and without a trailing full stop. Tickets,
 references, tags and releases created before this rule's adoption keep their
 historical `HP-001`–`HP-133` identifiers unchanged; they are not renumbered,
 mapped to issue numbers or rewritten. Pull requests and issues MUST use the
-matching `.github/` template with its sections and checklists intact.
-Project-authored prose is British English, and every heading at levels 1 to 3
-begins with a relevant emoji; headings and filenames a managed tool requires
-verbatim are preserved.
+matching `.github/` template with its sections and checklists intact. Pull
+request descriptions MUST keep the Summary brief and meaningful: one short
+paragraph or at most three bullets, at most 600 characters after comments are
+removed. Each body MUST link its ticket with a closing keyword such as
+`Closes #N` when the merge completes the ticket, or a reference keyword such as
+`Refs #N` or `Part of #N` otherwise. Every item in the Testing section MUST be
+a tick box, and all of them MUST be ticked before the pull request is marked
+ready for review. Pull request descriptions MUST NOT be manually wrapped to a
+fixed column width; the issue tracker wraps them when rendering and merging,
+while commit subjects and pull request titles keep their length limit. The
+pull request description check MUST enforce these rules in continuous
+integration. Project-authored prose is British English, and every heading at
+levels 1 to 3 begins with a relevant emoji; headings and filenames a managed
+tool requires verbatim are preserved.
 `make check-spelling`, `check-fmt`, `check-yaml-ext`, `vet`, `test` and
 `coverage` are the applicable gates, and `gofmt` formatting is mandatory. Work
 MUST be delivered in pull requests a reviewer can hold in one sitting: one
@@ -226,11 +236,14 @@ tag and evidence are recorded, and attachment files MUST pass
 `scripts/check-spike-assets.sh` before they are uploaded to a Discussion or
 Pages.
 
-Agents MUST open pull requests as drafts and MUST NOT mark one ready for review
-until they have audited the documentation for relevance, currency and
-consistency, including links, commands, versions and claims. When review
-requests changes, the pull request MUST return to draft before the changes are
-made, and the audit MUST be repeated before it is marked ready again.
+Every human- or agent-authored pull request MUST be opened as a draft. Agents
+MUST NOT mark one ready for review until checks pass and they have audited the
+documentation for relevance, currency and consistency, including links,
+commands, versions and claims, and all Testing tick boxes MUST be ticked before
+marking ready. When review requests changes, the pull request MUST return to
+draft before the changes are made, and the audit MUST be repeated before it is
+marked ready again. Dependabot-authored dependency updates MAY open ready for
+review.
 Project-authored YAML files MUST use the `.yaml` extension; managed Spec Kit
 assets, tool-required filenames such as Jekyll's `docs/_config.yml`, GitHub
 discussion forms under `.github/DISCUSSION_TEMPLATE/`,
@@ -261,4 +274,4 @@ MUST state its compliance with these principles and justify any deviation;
 unresolved violations block merge. This constitution takes effect for the version
 whose ratification date is recorded below.
 
-**Version**: 2.4.0 | **Ratified**: 2026-12-09 | **Last Amended**: 2026-12-21
+**Version**: 2.5.0 | **Ratified**: 2026-12-09 | **Last Amended**: 2026-12-21

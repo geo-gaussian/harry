@@ -1,0 +1,22 @@
+---
+name: Harry Potter PR description
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+jobs:
+  description:
+    name: PR description
+    runs-on: geo-gaussian
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check pull request description
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_IS_DRAFT: ${{ github.event.pull_request.draft }}
+          PR_ACTION: ${{ github.event.action }}
+        run: scripts/check-pr-description.sh

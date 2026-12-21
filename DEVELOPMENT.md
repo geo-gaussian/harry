@@ -52,6 +52,7 @@ the binary must load embedded template files, not Go string literals. The
 current helpers are `scripts/build.sh`, `scripts/install.sh`, `scripts/uninstall.sh`,
 `scripts/check-fmt.sh`, `scripts/check-yaml-ext.sh`,
 `scripts/check-docs.sh`, `scripts/check-e2e-skip.sh`,
+`scripts/check-pr-description.sh`,
 `scripts/check-docker-compat.sh`, `scripts/check-file-length.sh`,
 `scripts/check-inline-programs.sh`, `scripts/check-pr-size.sh`,
 `scripts/check-windows.sh` and `scripts/coverage-gate.sh`.
@@ -459,12 +460,23 @@ entry and follow the documentation style rules.
 ## 📬 Pull Request Lifecycle
 
 Every human- or agent-authored pull request is opened as a draft. It becomes
-ready for review only after a documentation audit, and a pull request that needs
-changes returns to draft before anything is edited. Dependabot opens its own
-updates ready for review; review them and merge only after CI. Keep each pull
-request to one ticket, or the Dependabot `HPDU` exception, and within the size
-guide in [CONTRIBUTING.md](./CONTRIBUTING.md); captured fixtures are their own
-reviewed change.
+ready for review only after a documentation audit and all Testing tick boxes
+are ticked, and a pull request that needs changes returns to draft before
+anything is edited. Dependabot opens its own updates ready for review; review
+them and merge only after CI. Keep each pull request to one ticket, or the
+Dependabot `HPDU` exception, and within the size guide in
+[CONTRIBUTING.md](./CONTRIBUTING.md); captured fixtures are their own reviewed
+change.
+
+The description uses `.github/pull_request_template.md`: keep the Summary to
+one short paragraph or at most three bullets within 600 characters, include an
+explicit `Closes #N` or `Refs #N`/`Part of #N` ticket line, make every Testing
+item a tick box, tick all of them before marking ready, and do not manually
+wrap description lines. The lightweight PR description workflows in
+`.github/workflows/` and `.forgejo/workflows/` run
+`scripts/check-pr-description.sh` on opened, edited, branch-update, reopened and
+ready-for-review events, exempt Dependabot and do not run E2E. Edit the
+description when the check fails.
 
 ### 🔍 Documentation Audit
 
@@ -533,7 +545,8 @@ enforces the emoji rule yet, so reviewers check it.
 The files in `.github/` are authoritative:
 
 - `pull_request_template.md` structures every pull request as Summary, Testing,
-  and Impact and Documentation.
+  and Impact and Documentation, with the description rules enforced by
+  `scripts/check-pr-description.sh`.
 - `ISSUE_TEMPLATE/*.md` structures issues by kind: `task.md` for delivery
   tasks, `bug_report.md` for defects, `feature_request.md` for proposals,
   `documentation_issue.md` for documentation gaps, `spike.md` for timeboxed
