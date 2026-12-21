@@ -62,9 +62,12 @@ Use `.github/pull_request_template.md` and keep the description concise:
   definition of done, otherwise `Refs #N` or `Part of #N`.
 - **Testing:** every item MUST be a tick box (`- [ ]` or `- [x]`), with no loose
   prose or bare bullets, and all items MUST be ticked before marking ready.
-- **Wrapping:** do not manually wrap description lines to a fixed width; GitHub
+- **Wrapping:** do not manually wrap pull request descriptions, issue bodies,
+  issue comments, discussion posts or review comments to a fixed width; GitHub
   wraps them when rendering and merging. Commit subjects and pull request
   titles keep the 72-character limit.
+- **References:** use an itemised list for references in issues, pull requests,
+  discussions and project documents; never comma-separated runs of links.
 
 `scripts/check-pr-description.sh` enforces these rules in the pull request
 description workflow, including draft-first and ready-state checks.
@@ -168,7 +171,9 @@ Project-authored Markdown uses British English, and every heading at levels 1
 to 3 starts with a relevant emoji, for example `## 🗂️ Dataset Layout`. This
 covers the repository documents, specifications, issue bodies, pull request
 descriptions and release notes. Preserve external names and headings that a
-managed tool requires verbatim. Follow EditorConfig and `gofmt`; use `.yaml`
+managed tool requires verbatim. Issue bodies, discussion posts and review
+comments are not manually wrapped to a fixed width, and reference lists use
+itemised lists rather than comma-separated links. Follow EditorConfig and `gofmt`; use `.yaml`
 for new project-authored YAML files. Run `make check-spelling` for the British
 English spelling check.
 

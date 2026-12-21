@@ -19,4 +19,5 @@ tick all items before marking the pull request ready for review. -->
 ## 📋 Impact and Documentation
 
 <!-- Brief note of behaviour, compatibility, operational impact and
-documentation changes. -->
+documentation changes. Use itemised lists for references, not comma-separated
+links. -->

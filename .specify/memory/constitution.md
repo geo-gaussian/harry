@@ -194,11 +194,13 @@ removed. Each body MUST link its ticket with a closing keyword such as
 `Closes #N` when the merge completes the ticket, or a reference keyword such as
 `Refs #N` or `Part of #N` otherwise. Every item in the Testing section MUST be
 a tick box, and all of them MUST be ticked before the pull request is marked
-ready for review. Pull request descriptions MUST NOT be manually wrapped to a
-fixed column width; the issue tracker wraps them when rendering and merging,
-while commit subjects and pull request titles keep their length limit. The
-pull request description check MUST enforce these rules in continuous
-integration. Project-authored prose is British English, and every heading at
+ready for review. Issue bodies, issue comments, pull request descriptions,
+discussion posts and review comments MUST NOT be manually wrapped to a fixed
+column width; the issue tracker wraps them when rendering and merging, while
+commit subjects and pull request titles keep their length limit. Reference
+lists in issues, pull requests, discussions and project documents MUST use
+itemised lists rather than comma-separated runs of links or prose. The pull
+request description check MUST enforce these rules in continuous integration. Project-authored prose is British English, and every heading at
 levels 1 to 3 begins with a relevant emoji; headings and filenames a managed
 tool requires verbatim are preserved.
 `make check-spelling`, `check-fmt`, `check-yaml-ext`, `vet`, `test` and

@@ -472,7 +472,9 @@ The description uses `.github/pull_request_template.md`: keep the Summary to
 one short paragraph or at most three bullets within 600 characters, include an
 explicit `Closes #N` or `Refs #N`/`Part of #N` ticket line, make every Testing
 item a tick box, tick all of them before marking ready, and do not manually
-wrap description lines. The lightweight PR description workflows in
+wrap issue, discussion or pull request prose. Reference lists use itemised
+lists rather than comma-separated links. The lightweight PR description
+workflows in
 `.github/workflows/` and `.forgejo/workflows/` run
 `scripts/check-pr-description.sh` on opened, edited, branch-update, reopened and
 ready-for-review events, exempt Dependabot and do not run E2E. Edit the
@@ -504,8 +506,10 @@ Work through this fixed checklist and fix whatever the change made stale:
 - Hosts: no project-authored document, issue, pull request or review comment
   names a developer operating system as a supported runtime; scan the
   project-authored text for operating-system names and classify each hit.
-- Style: British English, emoji headings, `.yaml` for project-authored YAML,
-  and a passing `make check-spelling`.
+- Style: British English, emoji headings, itemised reference lists rather than
+  comma-separated links, no manual wrapping of issue, discussion or pull
+  request prose, `.yaml` for project-authored YAML, and a passing
+  `make check-spelling`.
 
 Record the audit in the pull request body, and repeat it after any further
 change. Run the same checklist after external changes such as a Dependabot
@@ -538,7 +542,11 @@ a managed tool requires verbatim; keep those unchanged and note the exemption
 in review.
 
 `make check-spelling` checks British English spelling. No automated check
-enforces the emoji rule yet, so reviewers check it.
+enforces the emoji rule yet, so reviewers check it. Issue bodies, issue
+comments, pull request descriptions, discussion posts and review comments are
+not manually wrapped to a fixed width; the tracker wraps them on render and
+merge. Reference lists use itemised lists rather than comma-separated runs of
+links.
 
 ## 🧾 Templates
 

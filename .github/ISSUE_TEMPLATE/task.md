@@ -21,4 +21,4 @@ assignees: ''
 
 ## 🔗 Reference
 
-<!-- Link the BRD requirement, architecture section or specification. -->
+<!-- Link the BRD requirement, architecture section or specification. Use an itemised list; do not manually wrap lines. -->
