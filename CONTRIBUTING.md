@@ -80,6 +80,17 @@ the only exception: they use the `HPDU` context prefix instead of a ticket and
 are still reviewed like any other change, as
 [DEVELOPMENT.md](./DEVELOPMENT.md) describes.
 
+### 🏷️ Ticket Identifiers
+
+New tickets use `HP-<issue number>`, the decimal GitHub issue number of the
+ticket with no leading zeroes (issue `#293` is `HP-293`). Create the issue
+first, then edit its title to start with `HP-<issue number>: ` before
+branching. `HP-N` always refers to GitHub issue `N`; gaps are expected because
+GitHub shares its numbering with pull requests and discussions, and numbers
+are never reused. Tickets, references and tags created before the rule's
+adoption keep their historical `HP-001`–`HP-133` identifiers and are not
+renumbered, mapped or rewritten.
+
 ### 🚦 Definition of Ready
 
 Before implementation starts, a delivery ticket has a phase label, the matching
@@ -145,9 +156,10 @@ public issue.
 ### 🏷️ Commit and Pull Request Titles
 
 Start the subject with the ticket number and a gerund phrase, for example
-`HP-003: Adding the Phase 1 specification`. Capitalise the first word after the
-colon, use British spelling, omit the trailing full stop and keep the subject
-within 72 characters. Pull request titles use the same form because GitHub
+`HP-293: Aligning HP ticket numbers with GitHub issue numbers`. Capitalise the
+first word after the colon, use British spelling, omit the trailing full stop
+and keep the subject within 72 characters. The number must match the GitHub
+issue cited by the change. Pull request titles use the same form because GitHub
 squash-merges with the pull request title. Dependabot-authored dependency
 updates use `HPDU: ` with the generated `Bump ...` subject instead; the ticket
 and gerund rules do not apply to those bot pull requests.

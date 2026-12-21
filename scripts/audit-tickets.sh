@@ -12,6 +12,7 @@
 #   HP_AUDIT_PROJECT_OWNER   project owner (default: repository owner)
 #   HP_AUDIT_PROJECT_NUMBER  project number (default: 1)
 #   HP_AUDIT_SINCE           pull request cutoff date (default: 2026-12-11)
+#   HP_AUDIT_NUMBER_SINCE    ticket-number cutoff date (default: 2026-12-21)
 
 set -eu
 
@@ -26,7 +27,10 @@ Checks:
   - each type/epic matches its milestone membership;
   - closed tickets have no unresolved unchecked items;
   - pull requests since the cutoff link an issue, unless Dependabot authored
-    them with the HPDU prefix.
+    them with the HPDU prefix;
+  - issues created since the ticket-number cutoff are titled HP-<issue number>;
+  - human pull requests created since that cutoff are titled HP-<issue number>
+    and cite an existing issue.
 EOF
 }
 
@@ -55,6 +59,7 @@ repo=$(gh repo view --json nameWithOwner -q .nameWithOwner)
 project_owner=${HP_AUDIT_PROJECT_OWNER:-${repo%%/*}}
 project_number=${HP_AUDIT_PROJECT_NUMBER:-1}
 since=${HP_AUDIT_SINCE:-2026-12-11}
+number_since=${HP_AUDIT_NUMBER_SINCE:-2026-12-21}
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/hp-audit.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT INT TERM
@@ -70,7 +75,8 @@ link() {
 }
 
 printf 'Ticket audit for %s\n' "$repo"
-printf 'Project: %s/%s, pull requests since %s\n\n' "$project_owner" "$project_number" "$since"
+printf 'Project: %s/%s, pull requests since %s, ticket numbers since %s\n\n' \
+	"$project_owner" "$project_number" "$since" "$number_since"
 
 # Issues and project membership.
 gh api "repos/$repo/issues?state=all&per_page=100" --paginate \
@@ -179,6 +185,21 @@ while IFS= read -r number; do
 	[ -n "$number" ] && finding "#$number is closed with an unresolved unchecked item"
 done <"$tmp/boxes"
 
+# Issues created since the ticket-number cutoff must use their own HP number.
+gh api "repos/$repo/issues?state=all&per_page=100" --paginate \
+	--jq '.[] | select(.pull_request == null)
+		| select(.createdAt >= "'"$number_since"'")
+		| [.number, .title] | @tsv' >"$tmp/issue-titles"
+
+while IFS="$(printf '\t')" read -r number title; do
+	[ -n "$number" ] || continue
+	prefix="HP-$number: "
+	case "$title" in
+	"$prefix"*) : ;;
+	*) finding "#$number title must start with '$prefix' (found '$title')" ;;
+	esac
+done <"$tmp/issue-titles"
+
 # Pull requests since the cutoff must link an issue. Dependabot-authored
 # dependency updates may use the HPDU prefix instead; the prefix does not
 # exempt human-authored pull requests.
@@ -194,6 +215,46 @@ gh pr list --state all --limit 200 --json number,state,title,body,createdAt,auth
 while IFS="$(printf '\t')" read -r number title; do
 	[ -n "$number" ] && finding "PR #$number does not link an issue: $title"
 done <"$tmp/prs"
+
+# Human pull requests created since the ticket-number cutoff must use
+# HP-<issue number> and cite an existing issue. Historical pull requests and
+# Dependabot-authored HPDU updates are exempt.
+gh pr list --state all --limit 200 --json number,state,title,createdAt,author \
+	--jq '.[] | select(.createdAt >= "'"$number_since"'")
+		| select(.state != "CLOSED")
+		| select(
+			(((.author.login // "") | test("^(app/)?dependabot(\\[bot\\])?$"))
+				and (.title | startswith("HPDU: "))) | not)
+		| [.number, .title] | @tsv' >"$tmp/pr-titles"
+
+while IFS="$(printf '\t')" read -r number title; do
+	[ -n "$number" ] || continue
+	case "$title" in
+	HP-[0-9]*)
+		prefix=${title%%:*}
+		digits=${prefix#HP-}
+		case "$digits" in
+		'' | *[!0-9]*)
+			finding "PR #$number title must start with 'HP-<issue number>: ' (found '$title')"
+			continue
+			;;
+		esac
+		case "$title" in
+		"HP-$digits: "*) : ;;
+		*)
+			finding "PR #$number title must start with 'HP-<issue number>: ' (found '$title')"
+			continue
+			;;
+		esac
+		if ! grep -qx "$digits" "$tmp/issues"; then
+			finding "PR #$number cites HP-$digits but issue #$digits does not exist"
+		fi
+		;;
+	*)
+		finding "PR #$number title must start with 'HP-<issue number>: ' (found '$title')"
+		;;
+	esac
+done <"$tmp/pr-titles"
 
 findings=$(wc -l <"$tmp/findings" | tr -d ' ')
 issues=$(wc -l <"$tmp/issues" | tr -d ' ')

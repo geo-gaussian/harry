@@ -134,12 +134,21 @@ host-specific data MUST NOT appear in source, logs, examples, fixtures or state.
 
 ## 🔄 Workflow and Quality Gates
 
-Commit subjects and pull request titles take the form
-`HP-NNN: <Gerund phrase>`, in British spelling, within 72 characters and without
-a trailing full stop. Pull requests and issues MUST use the matching `.github/`
-template with its sections and checklists intact. Project-authored prose is
-British English, and every heading at levels 1 to 3 begins with a relevant
-emoji; headings and filenames a managed tool requires verbatim are preserved.
+Ticket identifiers take the form `HP-<issue number>`, where `<issue number>`
+is the decimal GitHub issue number of the ticket with no leading zeroes (for
+example issue `#293` is `HP-293`). `HP-N` refers to GitHub issue `N`; gaps in
+the sequence are expected because GitHub shares numbering with pull requests
+and discussions, and numbers are never reused. Create the issue first, then
+add `HP-<issue number>` to its title before branching. Commit subjects and pull
+request titles take the form `HP-<issue number>: <Gerund phrase>`, in British
+spelling, within 72 characters and without a trailing full stop. Tickets,
+references, tags and releases created before this rule's adoption keep their
+historical `HP-001`–`HP-133` identifiers unchanged; they are not renumbered,
+mapped to issue numbers or rewritten. Pull requests and issues MUST use the
+matching `.github/` template with its sections and checklists intact.
+Project-authored prose is British English, and every heading at levels 1 to 3
+begins with a relevant emoji; headings and filenames a managed tool requires
+verbatim are preserved.
 `make check-spelling`, `check-fmt`, `check-yaml-ext`, `vet`, `test` and
 `coverage` are the applicable gates, and `gofmt` formatting is mandatory. Work
 MUST be delivered in pull requests a reviewer can hold in one sitting: one
@@ -155,12 +164,13 @@ closes with an unfinished item, the item stays unticked and is struck through, a
 follow-up cites the original. A follow-up that already exists is cited instead
 of being duplicated. Errors MUST surface explicitly, and documentation MUST be
 updated whenever verified behaviour changes. Spike and investigation work MUST
-be preserved as a protected, annotated `spike/HP-NNN` tag whose commit contains
-the evidence: a README with the question, environment, commands, verdict and
-follow-ups, the exact `git diff --binary` patch against the recorded base
-commit, and the sanitised logs or other output. The spike issue records the
-timebox and outcome, and a closed, locked Discussion titled
-`Spike HP-NNN: <title>` links the tag and the issue. A Discussion MAY be opened
+be preserved as a protected, annotated `spike/HP-<issue number>` tag whose
+commit contains the evidence: a README with the question, environment,
+commands, verdict and follow-ups, the exact `git diff --binary` patch against
+the recorded base commit, and the sanitised logs or other output. The spike
+issue records the timebox and outcome, and a closed, locked Discussion titled
+`Spike HP-<issue number>: <title>` links the tag and the issue. A Discussion
+MAY be opened
 first to frame the question and its context, but no spike work starts until the
 issue is assigned and In Progress. The initial Discussion post carries the
 question, context and impact; findings and the verdict belong in comments, and
@@ -209,4 +219,4 @@ MUST state its compliance with these principles and justify any deviation;
 unresolved violations block merge. This constitution takes effect for the version
 whose ratification date is recorded below.
 
-**Version**: 2.1.0 | **Ratified**: 2026-12-09 | **Last Amended**: 2026-12-16
+**Version**: 2.2.0 | **Ratified**: 2026-12-09 | **Last Amended**: 2026-12-21

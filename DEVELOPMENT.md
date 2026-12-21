@@ -133,9 +133,12 @@ uploading. To confirm an upload, check the job log and the commit on codecov.io.
 Run `make audit-tickets` before a phase review or release. It is read-only,
 uses your authenticated `gh`, and checks board membership, milestone
 membership, epic parity, closed-ticket checkbox hygiene and pull requests
-created since 2026-12-11 that do not link an issue. Set `HP_AUDIT_SINCE` to move
-that cutoff. Projects v2 is not readable with the default CI token, so the audit
-is a maintainer tool rather than a CI gate.
+created since 2026-12-11 that do not link an issue. It also checks that issues
+and human pull requests created since 2026-12-21 use their own
+`HP-<issue number>` prefix and that the number matches an existing issue. Set
+`HP_AUDIT_SINCE` or `HP_AUDIT_NUMBER_SINCE` to move the respective cutoff
+dates. Projects v2 is not readable with the default CI token, so the audit is a
+maintainer tool rather than a CI gate.
 
 Adapter tests replay golden fixtures under `testdata/`, captured from a real
 FreeBSD host. `scripts/capture-fixtures.sh` records a set into
@@ -161,15 +164,26 @@ minor and patch updates per ecosystem, opens at most five pull requests per
 ecosystem and leaves major updates as individual pull requests. Pull requests
 carry the `dependencies` label and are assigned to the maintainer.
 
+### 🏷️ Ticket Numbers
+
+New tickets use `HP-<issue number>`, the ticket's decimal GitHub issue number
+with no leading zeroes (issue `#293` is `HP-293`). Create the issue first, then
+edit its title to start with `HP-<issue number>: ` before branching. `HP-N`
+refers to GitHub issue `N`; gaps are expected because GitHub shares its
+numbering with pull requests and discussions, and numbers are never reused.
+Tickets, references, spike tags and releases created before this rule's
+adoption keep their historical `HP-001`–`HP-133` identifiers unchanged and are
+not mapped or renumbered.
+
 ### 🏷️ HPDU Prefix
 
 Dependabot-authored commits and pull requests use the `HPDU: ` prefix instead of
-an `HP-NNN` ticket number, for example
+an `HP-<issue number>` ticket number, for example
 `HPDU: Bump github.com/spf13/cobra from 1.8.1 to 1.9.0`. The prefix is a context
 marker for automated dependency maintenance, not a ticket. It is valid only for
 Dependabot-authored pull requests: `make audit-tickets` accepts it only when the
 author is Dependabot, and a human-authored pull request still needs a ticket.
-Every other change keeps the `HP-NNN` prefix.
+Every other change keeps the `HP-<issue number>` prefix.
 
 ### 🛡️ Review and Merging
 
@@ -324,13 +338,13 @@ surfaces:
 
 - the **Discussion** is discovery and context;
 - the **issue** is the brief timeboxed work wrapper;
-- the protected **`spike/HP-NNN` tag** is the evidence of record.
+- the protected **`spike/HP-<issue number>` tag** is the evidence of record.
 
 A product release is never used for a spike.
 
 ### 🧭 Workflow
 
-1. Open a Discussion titled `Spike HP-NNN: <title>` with only:
+1. Open a Discussion with the provisional title `Spike: <title>` and only:
    - the question;
    - the context and why it matters;
    - the impact of guessing or delaying;
@@ -340,10 +354,12 @@ A product release is never used for a spike.
    Discussion is discovery, not work. The category form at
    `.github/DISCUSSION_TEMPLATE/spikes.yml` prompts for these fields.
 
-2. Create a brief spike issue from the template, link the Discussion and the
-   issue to each other, assign the issue and set it In Progress. The issue
-   carries the timebox, base commit, a short definition of done and links; it
-   does not duplicate the Discussion or the full probe plan.
+2. Create a brief spike issue from the template, edit its title to start with
+   `HP-<issue number>: `, retitle the Discussion to
+   `Spike HP-<issue number>: <title>`, link the Discussion and the issue to
+   each other, assign the issue and set it In Progress. The issue carries the
+   timebox, base commit, a short definition of done and links; it does not
+   duplicate the Discussion or the full probe plan.
 
 3. Run the spike. Put commands, findings and evidence links in Discussion
    comments and keep a short record in the issue. The verdict also belongs in a
@@ -357,23 +373,23 @@ A product release is never used for a spike.
    git format-patch --stdout <base>..<spike> > changes.patch
    ```
 
-5. Create an evidence commit under `spike/HP-NNN/` containing:
+5. Create an evidence commit under `spike/HP-<issue number>/` containing:
    - `README.md` with the question, environment, commands, verdict and
      follow-ups;
    - `changes.patch` and `base-commit.txt`;
    - sanitised logs or other small output.
 
-6. Tag that commit with an annotated `spike/HP-NNN` tag, push it, and delete the
-   scratch branch only after the tag and evidence are recorded.
+6. Tag that commit with an annotated `spike/HP-<issue number>` tag, push it,
+   and delete the scratch branch only after the tag and evidence are recorded.
 
 7. Run `make check-spike-assets`, then attach convenience copies to the
    Discussion. The tagged commit is durable; Discussion attachments are not.
    Large binaries belong in a durable evidence repository or protected archive,
    not in a Discussion or Pages.
 
-8. Add a Pages page titled `Spike HP-NNN: <title>` under `/spikes/hp-nnn/` with
-   the base commit and reproduction commands. Pages is a readable index, never
-   the record.
+8. Add a Pages page titled `Spike HP-<issue number>: <title>` under
+   `/spikes/hp-<issue number>/` with the base commit and reproduction commands.
+   Pages is a readable index, never the record.
 
 9. Record the verdict and follow-ups in the issue, close it when complete, and
    close and lock the Discussion.
@@ -386,17 +402,17 @@ the base.
 
 ```sh
 git checkout <base-commit>
-git apply --check spike-HP-NNN.patch
-git apply spike-HP-NNN.patch
+git apply --check spike-HP-<issue number>.patch
+git apply spike-HP-<issue number>.patch
 ```
 
 To inspect or clone the complete tagged history instead of applying the patch:
 
 ```sh
-# After unzipping spike-HP-NNN.bundle.zip
-git bundle verify spike-HP-NNN.bundle
-git clone spike-HP-NNN.bundle hp-NNN
-cd hp-NNN
+# After unzipping spike-HP-<issue number>.bundle.zip
+git bundle verify spike-HP-<issue number>.bundle
+git clone spike-HP-<issue number>.bundle hp-<issue number>
+cd hp-<issue number>
 git log --oneline --decorate -n 5
 ```
 
@@ -413,7 +429,7 @@ the supporting output also belong in the issue and Discussion.
 Product releases are reserved for versioned artefacts (`v*`). The four
 historical spike releases are migrated to this model: their assets moved to the
 Discussions and the Pages index, and the releases were deleted after the upload
-was confirmed. Their protected `spike/HP-NNN` tags remain, and their Discussion
+was confirmed. Their historical protected `spike/HP-NNN` tags remain, and their Discussion
 descriptions carry the verdict and evidence because they were reconstructed after
 the spike; future spikes follow the question-only Discussion and comment-based
 verdict above.
@@ -421,8 +437,8 @@ verdict above.
 ### 📦 Product Releases
 
 Product releases use annotated `vMAJOR.MINOR.PATCH` tags on `main` and are
-reserved for versioned artefacts; never reuse a `spike/HP-NNN` tag for a product
-release. Prepare a release in a pull request that updates `CHANGELOG.md`, the
+reserved for versioned artefacts; never reuse a `spike/HP-<issue number>` tag
+for a product release. Prepare a release in a pull request that updates `CHANGELOG.md`, the
 README, `SECURITY.md` and the BRD status, and bumps the version default in
 `command/version.go`. After the pull request merges, tag the merge commit and
 publish the GitHub release with the versioned FreeBSD `amd64` and `arm64`
@@ -482,7 +498,7 @@ filenames.
 
 Link issues, pull requests, releases, tags and commit SHAs. Do not link workflow
 runs, jobs or artefacts: their logs and contents expire. Product releases carry
-versioned artefacts; spike evidence lives in its protected `spike/HP-NNN` tag,
+versioned artefacts; spike evidence lives in its protected `spike/HP-<issue number>` tag,
 with the conclusion recorded in the ticket and Discussion.
 
 ## 📝 Documentation Style
@@ -524,9 +540,11 @@ body.
 ## 🏷️ Commit and Pull Request Titles
 
 Commit subjects and pull request titles start with the ticket number and a
-gerund phrase, for example `HP-003: Adding the Phase 1 specification`.
-Capitalise the first word after the colon, use British spelling, omit the
-trailing full stop and keep the subject within 72 characters.
+gerund phrase, for example
+`HP-293: Aligning HP ticket numbers with GitHub issue numbers`. Capitalise the
+first word after the colon, use British spelling, omit the trailing full stop
+and keep the subject within 72 characters. The number must match the GitHub
+issue cited by the change.
 
 GitHub uses the pull request title as the squash-merge subject, so both forms
 stay aligned. The convention applies to new work; earlier titles are left as
