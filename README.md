@@ -95,7 +95,7 @@ recorded as functional evidence rather than a performance claim.
 The MVP release is v0.1.0, covering Phases 1 and 2; the later phases remain
 planned and require their own reviewed specifications. See [BRD.md](./BRD.md)
 for requirements, acceptance criteria, and the rationale for this order. Work
-is tracked in GitHub issues and the `harry-potter MVP` project board.
+is tracked in GitHub issues and the `harry-potter CLI` project board.
 
 ## 📦 Installation
 

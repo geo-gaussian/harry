@@ -13,7 +13,7 @@
 #   HP_AUDIT_PROJECT_NUMBER  project number (default: 1)
 #   HP_AUDIT_SINCE           pull request cutoff date (default: 2026-12-11)
 #   HP_AUDIT_NUMBER_SINCE    ticket-number cutoff date (default: 2026-12-21)
-#   HP_AUDIT_PARENT_SINCE    ticket hierarchy cutoff (default: 2026-12-21T13:34:10Z)
+#   HP_AUDIT_PARENT_SINCE    ticket hierarchy cutoff (default: 2026-12-21T13:33:04Z)
 
 set -eu
 
@@ -25,7 +25,8 @@ Checks:
   - every issue is on the project board;
   - in-progress items have an assignee;
   - phase-labelled delivery tickets sit in their phase milestone;
-  - each phase milestone matches the union of its partition epics' children;
+  - each phase milestone from the hierarchy cutoff matches the union of its
+    partition epics' children;
   - partition epics have no parent and are not in a milestone;
   - closed tickets have no unresolved unchecked items;
   - pull requests since the cutoff link an issue, unless Dependabot authored
@@ -64,7 +65,7 @@ project_owner=${HP_AUDIT_PROJECT_OWNER:-${repo%%/*}}
 project_number=${HP_AUDIT_PROJECT_NUMBER:-1}
 since=${HP_AUDIT_SINCE:-2026-12-11}
 number_since=${HP_AUDIT_NUMBER_SINCE:-2026-12-21}
-parent_since=${HP_AUDIT_PARENT_SINCE:-2026-12-21T13:34:10Z}
+parent_since=${HP_AUDIT_PARENT_SINCE:-2026-12-21T13:33:04Z}
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/hp-audit.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT INT TERM
@@ -141,26 +142,26 @@ done <"$tmp/delivery"
 # their combined children must match the phase milestone.
 gh api "repos/$repo/issues?labels=type/epic&state=all&per_page=100" --paginate \
 	--jq '.[] | select(.pull_request == null)
-		| [.number, ([.labels[].name | select(startswith("phase/"))] | .[0] // ""),
-			(.milestone.title // ""), (.parent_issue_url // "")]
+		| [.number, ([.labels[].name | select(startswith("phase/"))] | .[0] // "none"),
+			(.milestone.title // "none"), (.parent_issue_url // "none"), .created_at]
 		| @tsv' >"$tmp/epics"
 
 epic_count=$(wc -l <"$tmp/epics" | tr -d ' ')
 
-while IFS="$(printf '\t')" read -r epic phase milestone_title parent_url; do
+while IFS="$(printf '\t')" read -r epic phase milestone_title parent_url epic_created; do
 	[ -n "$epic" ] || continue
-	if [ -z "$phase" ]; then
+	if [ "$phase" = "none" ]; then
 		finding "epic #$epic has no phase label ($(link "$epic"))"
 	fi
-	if [ -n "$parent_url" ]; then
+	if [ "$parent_url" != "none" ]; then
 		finding "epic #$epic must not have a parent"
 	fi
-	if [ -n "$milestone_title" ]; then
+	if [ "$milestone_title" != "none" ]; then
 		finding "epic #$epic must not be in a milestone (found '$milestone_title')"
 	fi
 done <"$tmp/epics"
 
-cut -f2 "$tmp/epics" | grep -v '^$' | sort -u >"$tmp/epic-phases"
+cut -f2 "$tmp/epics" | grep -v -E '^(none)?$' | sort -u >"$tmp/epic-phases"
 while IFS= read -r phase; do
 	[ -n "$phase" ] || continue
 	index=${phase#phase/}
@@ -170,6 +171,13 @@ while IFS= read -r phase; do
 		while IFS= read -r epic; do
 			finding "epic #$epic ($phase) has no matching milestone"
 		done <"$tmp/phase-epics"
+		continue
+	fi
+	# Phases whose epics all predate the hierarchy cutoff keep their recorded
+	# historical hierarchy and are not checked for milestone union parity.
+	if ! awk -F '\t' -v p="$phase" -v cutoff="$parent_since" \
+		'$2 == p && $5 >= cutoff { found = 1 } END { exit found ? 0 : 1 }' \
+		"$tmp/epics"; then
 		continue
 	fi
 
@@ -229,9 +237,10 @@ gh api "repos/$repo/issues?state=all&per_page=100" --paginate \
 	--jq '.[] | select(.pull_request == null)
 		| select(.created_at >= "'"$parent_since"'")
 		| select(any(.labels[]; .name == "type/epic") | not)
-		| [.number, (.parent_issue_url // ""),
-			([.labels[].name | select(startswith("phase/"))] | join(",")),
-			(.milestone.title // "")]
+		| [.number, (.parent_issue_url // "none"),
+			([.labels[].name | select(startswith("phase/"))] | join(",")
+				| if . == "" then "none" else . end),
+			(.milestone.title // "none")]
 		| @tsv' >"$tmp/concrete"
 
 concrete_count=$(wc -l <"$tmp/concrete" | tr -d ' ')
@@ -239,7 +248,7 @@ cut -f1 "$tmp/epics" >"$tmp/epic-numbers"
 
 while IFS="$(printf '\t')" read -r number parent_url child_phases milestone_title; do
 	[ -n "$number" ] || continue
-	if [ -z "$parent_url" ]; then
+	if [ "$parent_url" = "none" ]; then
 		finding "#$number must be a direct sub-issue of a phase partition epic"
 		continue
 	fi
@@ -249,7 +258,7 @@ while IFS="$(printf '\t')" read -r number parent_url child_phases milestone_titl
 		continue
 	fi
 	parent_phase=$(awk -F '\t' -v p="$parent" '$1 == p {print $2; exit}' "$tmp/epics")
-	if [ -n "$parent_phase" ]; then
+	if [ -n "$parent_phase" ] && [ "$parent_phase" != "none" ]; then
 		if [ "$child_phases" != "$parent_phase" ]; then
 			finding "#$number phase labels '$child_phases' must match parent epic #$parent ($parent_phase)"
 		fi

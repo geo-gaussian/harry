@@ -358,7 +358,7 @@ over 14 weeks with a final buffer week.
 
 Issue tracking groups these weeks into three milestones: Phase 1 (weeks 1–10),
 Phase 2 (weeks 11–13) and MVP release (weeks 14–15). Work is tracked in GitHub
-issues and the `harry-potter MVP` project board.
+issues and the `harry-potter CLI` project board.
 
 Phase 2 scope was expanded on 16 December 2026 with additional
 Docker-compatible directives, modifiers and the compatibility reference; the
