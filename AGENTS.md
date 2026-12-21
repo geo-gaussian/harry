@@ -61,8 +61,8 @@ relevant changes.
   bodies, issue comments, pull request descriptions, discussion posts or review
   comments to a fixed width; GitHub wraps them. Use an itemised list for
   references instead of comma-separated runs of links. Run
-  `scripts/check-pr-description.sh` or rely on the PR description workflow,
-  which validates edits and ready state.
+  `scripts/check-pr-description.sh` or rely on the Lint job's PR description
+  check, which validates edits and ready state.
   If review requests changes, return the pull request to draft before editing,
   then audit again before marking it ready. Dependabot opens its own updates
   ready for review; review them and merge only after CI.
