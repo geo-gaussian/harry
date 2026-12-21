@@ -1,17 +1,24 @@
 ## 📝 Summary
 
-<!-- Open this pull request as a draft. Keep it in draft until the documentation
-audit below passes, then mark it ready for review. Keep this summary brief and
-link relevant issues or feature specifications. -->
+<!-- One short paragraph or at most three bullets on what changed and why. Link
+the ticket with Closes #N when the merge completes its definition of done, or
+Refs #N / Part of #N otherwise. Do not manually wrap lines; GitHub wraps
+descriptions when rendering and merging. -->
+
+Closes #<issue number>
 
 ## 🧪 Testing
 
-<!-- Every list item in this section must be a tick box. Summarise related checks
-briefly (for example "Lint passed") and note any platform or test omissions. -->
+<!-- Every item in this section must be a tick box. Keep items high-level (for
+example "Lint checks passed") instead of enumerating individual lint commands,
+and tick all items before marking the pull request ready for review. -->
 
-- [ ] Relevant tests added or updated, or not needed (explain above)
+- [ ] Focused tests added or updated (or not needed; explain why)
+- [ ] Lint checks passed
 - [ ] Documentation audited for relevance, currency and consistency
 
 ## 📋 Impact and Documentation
 
-<!-- Describe behaviour, compatibility, operational impact, and documentation changes. -->
+<!-- Brief note of behaviour, compatibility, operational impact and
+documentation changes. Use itemised lists for references, not comma-separated
+links. -->

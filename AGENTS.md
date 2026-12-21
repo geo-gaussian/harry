@@ -48,11 +48,24 @@ relevant changes.
 - Open a pull request and stop there. Only the maintainer merges: never merge,
   squash, rebase or otherwise land a pull request, and never push to `main`,
   even when a session asks for it.
-- Open every human- or agent-authored pull request as a draft. Mark it ready for
-  review only after the documentation audit in [DEVELOPMENT.md](./DEVELOPMENT.md)
-  passes. Dependabot opens its own updates ready for review; review them and
-  merge only after CI. If review requests changes, return the pull request to
-  draft before editing, then audit again before marking it ready.
+- Open every human- or agent-authored pull request as a draft and mark it ready
+  only after checks and the documentation audit in
+  [DEVELOPMENT.md](./DEVELOPMENT.md) pass. Follow
+  `.github/pull_request_template.md`: keep the Summary brief (one short
+  paragraph or at most three bullets and 600 characters), include
+  `Closes #<issue>` only when the merge completes the ticket or
+  `Refs #<issue>`/`Part of #<issue>` otherwise, make every Testing item a tick
+  box, keep Testing items high-level (for example `Lint checks passed`) instead
+  of enumerating individual lint commands, and tick all of them before marking
+  ready. Do not manually wrap issue
+  bodies, issue comments, pull request descriptions, discussion posts or review
+  comments to a fixed width; GitHub wraps them. Use an itemised list for
+  references instead of comma-separated runs of links. Run
+  `scripts/check-pr-description.sh` or rely on the Lint job's PR description
+  check, which validates edits and ready state.
+  If review requests changes, return the pull request to draft before editing,
+  then audit again before marking it ready. Dependabot opens its own updates
+  ready for review; review them and merge only after CI.
 - Open a spike Discussion first with only the question, its context and the
   impact; that is discovery, not work. Create a brief timeboxed spike issue
   from it, assign it and set In Progress before the experiment, and reference

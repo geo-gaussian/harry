@@ -52,6 +52,7 @@ the binary must load embedded template files, not Go string literals. The
 current helpers are `scripts/build.sh`, `scripts/install.sh`, `scripts/uninstall.sh`,
 `scripts/check-fmt.sh`, `scripts/check-yaml-ext.sh`,
 `scripts/check-docs.sh`, `scripts/check-e2e-skip.sh`,
+`scripts/check-pr-description.sh`,
 `scripts/check-docker-compat.sh`, `scripts/check-file-length.sh`,
 `scripts/check-inline-programs.sh`, `scripts/check-pr-size.sh`,
 `scripts/check-windows.sh` and `scripts/coverage-gate.sh`.
@@ -459,12 +460,24 @@ entry and follow the documentation style rules.
 ## 📬 Pull Request Lifecycle
 
 Every human- or agent-authored pull request is opened as a draft. It becomes
-ready for review only after a documentation audit, and a pull request that needs
-changes returns to draft before anything is edited. Dependabot opens its own
-updates ready for review; review them and merge only after CI. Keep each pull
-request to one ticket, or the Dependabot `HPDU` exception, and within the size
-guide in [CONTRIBUTING.md](./CONTRIBUTING.md); captured fixtures are their own
-reviewed change.
+ready for review only after a documentation audit and all Testing tick boxes
+are ticked, and a pull request that needs changes returns to draft before
+anything is edited. Dependabot opens its own updates ready for review; review
+them and merge only after CI. Keep each pull request to one ticket, or the
+Dependabot `HPDU` exception, and within the size guide in
+[CONTRIBUTING.md](./CONTRIBUTING.md); captured fixtures are their own reviewed
+change.
+
+The description uses `.github/pull_request_template.md`: keep the Summary to
+one short paragraph or at most three bullets within 600 characters, include an
+explicit `Closes #N` or `Refs #N`/`Part of #N` ticket line, make every Testing
+item a tick box, keep Testing items high-level (for example `Lint checks passed`) instead of enumerating individual lint commands, tick all of them before marking ready, and do not manually wrap issue, discussion or pull request prose. Reference lists use itemised
+lists rather than comma-separated links. The Lint job in the single CI/CD
+workflows under `.github/workflows/` and `.forgejo/workflows/` runs
+`scripts/check-pr-description.sh` on opened, edited, branch-update, reopened and
+ready-for-review events and exempts Dependabot. The Test, Build and E2E jobs
+skip description edits and ready-for-review events so those checks never rerun
+E2E. Edit the description when the check fails.
 
 ### 🔍 Documentation Audit
 
@@ -492,8 +505,10 @@ Work through this fixed checklist and fix whatever the change made stale:
 - Hosts: no project-authored document, issue, pull request or review comment
   names a developer operating system as a supported runtime; scan the
   project-authored text for operating-system names and classify each hit.
-- Style: British English, emoji headings, `.yaml` for project-authored YAML,
-  and a passing `make check-spelling`.
+- Style: British English, emoji headings, itemised reference lists rather than
+  comma-separated links, no manual wrapping of issue, discussion or pull
+  request prose, `.yaml` for project-authored YAML, and a passing
+  `make check-spelling`.
 
 Record the audit in the pull request body, and repeat it after any further
 change. Run the same checklist after external changes such as a Dependabot
@@ -526,14 +541,19 @@ a managed tool requires verbatim; keep those unchanged and note the exemption
 in review.
 
 `make check-spelling` checks British English spelling. No automated check
-enforces the emoji rule yet, so reviewers check it.
+enforces the emoji rule yet, so reviewers check it. Issue bodies, issue
+comments, pull request descriptions, discussion posts and review comments are
+not manually wrapped to a fixed width; the tracker wraps them on render and
+merge. Reference lists use itemised lists rather than comma-separated runs of
+links.
 
 ## 🧾 Templates
 
 The files in `.github/` are authoritative:
 
 - `pull_request_template.md` structures every pull request as Summary, Testing,
-  and Impact and Documentation.
+  and Impact and Documentation, with the description rules enforced by
+  `scripts/check-pr-description.sh`.
 - `ISSUE_TEMPLATE/*.md` structures issues by kind: `task.md` for delivery
   tasks, `bug_report.md` for defects, `feature_request.md` for proposals,
   `documentation_issue.md` for documentation gaps, `spike.md` for timeboxed
