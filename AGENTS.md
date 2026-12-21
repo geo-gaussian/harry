@@ -14,9 +14,13 @@ relevant changes.
   separate.
 - Work only from a ticket. Create or cite the issue before branching, including
   for documentation and process changes; capture mid-flight scope first.
+  Ticket identifiers use `HP-<issue number>`, the decimal GitHub issue number
+  with no leading zeroes (issue `#293` is `HP-293`); add it to the issue title
+  after creation, and expect gaps in the sequence. Historical
+  `HP-001`–`HP-133` identifiers stay unchanged.
 - Use the `HPDU: ` prefix only for Dependabot-authored dependency updates; every
-  human change keeps the `HP-NNN` ticket prefix. The ticket audit accepts `HPDU`
-  only from Dependabot.
+  human change keeps the `HP-<issue number>` ticket prefix. The ticket audit
+  accepts `HPDU` only from Dependabot.
 - Assign the ticket to yourself (`@me`) and set its board status to In Progress
   before branching.
 - Hand leftover scope to a follow-up ticket; never tick an unfinished item or
@@ -47,8 +51,9 @@ relevant changes.
   impact; that is discovery, not work. Create a brief timeboxed spike issue
   from it, assign it and set In Progress before the experiment, and reference
   the Discussion and issue from each other.
-- Archive spike and investigation evidence as a protected `spike/HP-NNN` tag
-  whose commit carries the README, patch and sanitised logs. Put findings and
+- Archive spike and investigation evidence as a protected
+  `spike/HP-<issue number>` tag whose commit carries the README, patch and
+  sanitised logs. Put findings and
   the verdict in Discussion comments, close and lock the Discussion, link it
   from the issue, and do not create a product release for a spike. Run
   `make check-spike-assets` before uploading attachments, as described in
@@ -66,7 +71,8 @@ relevant changes.
 - Use the templates in `.github/` for pull requests and issues, keeping their
   sections and checklist items rather than inventing a structure.
 - Start commit subjects and pull request titles with the ticket number and a
-  gerund phrase, for example `HP-003: Adding the Phase 1 specification`.
+  gerund phrase, for example
+  `HP-293: Aligning HP ticket numbers with GitHub issue numbers`.
 - Surface errors explicitly. Validate untrusted input and pass command
   arguments separately instead of constructing shell commands.
 - FreeBSD jail, filesystem, network, and firewall operations affect the host.

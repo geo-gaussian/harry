@@ -32,8 +32,9 @@ the [releases page](https://github.com/geo-gaussian/harry-potter/releases).
 
 ## 🧪 Spike Evidence
 
-Spikes are archived as protected `spike/HP-NNN` tags. The tagged commit carries
-the patch, logs and provenance; the Discussion carries the narrative and small
+Spikes are archived as protected `spike/HP-<issue number>` tags; historical
+spikes keep their earlier `spike/HP-NNN` tags. The tagged commit carries the
+patch, logs and provenance; the Discussion carries the narrative and small
 attachments.
 
 | Spike | Title | Evidence |
