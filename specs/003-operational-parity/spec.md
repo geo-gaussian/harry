@@ -1,5 +1,4 @@
 # 📋 Feature Specification: Phase 3 — Operational Parity
-
 **Feature Branch:** `hp-336/phase-3-specification`
 
 **Created:** 22 December 2026
@@ -10,7 +9,6 @@
 [BRD.md](../../BRD.md)
 
 ## 🎯 Overview
-
 Phase 3 completes the operational surface of harry-potter so the CLI behaves
 like a dependable local jail runtime rather than only a container creation and
 build tool. Operators can create, start, inspect, pause, copy into, wait for,
@@ -27,7 +25,6 @@ settled in the plan that follows this review. Choices that need a Phase 3
 decision are recorded under **❓ Decisions** rather than assumed.
 
 ### 📐 Scope Boundary
-
 **In scope — BRD FR-14 to FR-19 and the Phase 3 carried items:**
 
 - full jail lifecycle commands: `create`, `start`, `restart`, `rename`,
@@ -49,6 +46,9 @@ decision are recorded under **❓ Decisions** rather than assumed.
   an explicit no-daemon `HEALTHCHECK` reporting model;
 - system pruning and resource cleanup, including stopped jails, unused images
   and unused volumes;
+- Docker-style live build progress on stdout, live cache and skipped-directive
+  feedback, and `--quiet`/`-q` and `--progress` (`auto`, `plain`, `tty`,
+  `rawjson`) controls;
 - Phase 3 documentation, compatibility matrix, coverage, failure handling and
   clean-host amd64/arm64 exit evidence.
 
@@ -64,7 +64,6 @@ decision are recorded under **❓ Decisions** rather than assumed.
 - the clean-break `harry` rename and documentation migration — Phase 3 housekeeping scope (#295), not product scope.
 
 ### 📖 Terminology
-
 - **Created jail** — a stopped jail record whose root filesystem clone exists
   and whose configuration is ready to start.
 - **Lifecycle state** — the recorded and observed state of a jail: created,
@@ -99,9 +98,7 @@ decision are recorded under **❓ Decisions** rather than assumed.
   invocations and host queries; no long-running background service is required.
 
 ## 🎭 User Scenarios and Testing
-
 ### 👤 User Story 1 — Manage the complete jail lifecycle (Priority: P1)
-
 An operator creates a jailed service without starting it, starts and restarts
 it, renames it, pauses and resumes processes, sends signals, copies files
 between host and jail, attaches to its streams, inspects its processes, waits
@@ -140,7 +137,6 @@ after removal or pruning.
    untouched.
 
 ### 👤 User Story 2 — Observe jails and the host without a daemon (Priority: P1)
-
 An operator follows a jail's logs, reads live statistics, streams or filters
 the event log, inspects host and runtime information and sees disk usage by
 images, jails and volumes — all through synchronous CLI commands.
@@ -172,7 +168,6 @@ background process started.
    secret data is not disclosed.
 
 ### 👤 User Story 3 — Consume consistent structured output (Priority: P1)
-
 An operator pipes listing and inspection commands into JSON or renders selected
 Go-template fields, and can see Phase 2 image metadata including labels and
 maintainer information in the same representation across commands.
@@ -201,7 +196,6 @@ and verify image metadata and invalid-format errors.
    image record.
 
 ### 👤 User Story 4 — Use persistent volumes and image `VOLUME` declarations (Priority: P1)
-
 An operator creates named volumes, mounts named or bind-mounted paths into a
 jail, sees image `VOLUME` paths applied automatically, inspects usage, removes
 or prunes unused volumes safely and keeps persistent data across jail removal.
@@ -237,7 +231,6 @@ ownership and in-use rules.
    while either jail references them.
 
 ### 👤 User Story 5 — Enforce and update resource limits (Priority: P2)
-
 An operator sets CPU, CPU-set, memory, swap and process limits when creating or
 running a jail, sees them applied, and updates them on a running jail without
 leaking old or partial limits.
@@ -262,7 +255,6 @@ jail, and verify unsupported or invalid changes fail before mutation.
    are distinguished and removal clears associated host limits.
 
 ### 👤 User Story 6 — Turn jail state into images and back (Priority: P2)
-
 An operator inspects changes in a jail, commits its filesystem and metadata into
 a new image with the same layer identity model as builds, exports the
 filesystem to a local tar and imports a safe tar as a new image.
@@ -294,7 +286,6 @@ digests, history and rejection of unsafe archives and mount paths.
    documented and verifiable.
 
 ### 👤 User Story 7 — Report healthcheck metadata without a daemon (Priority: P2)
-
 An operator declares `HEALTHCHECK` instructions in a Jailfile, sees the
 normalised command and timing metadata on the image and jail, and understands
 the explicit no-daemon reporting boundary.
@@ -323,7 +314,6 @@ is started.
    and reason before host mutation, and no daemon or scheduled probe is created.
 
 ### 👤 User Story 8 — Reclaim unused resources safely (Priority: P2)
-
 An operator prunes stopped jails, unused images, unused volumes and combined
 unused resources, with clear confirmation, filters and reclaimed-capacity
 reporting while in-use resources are always protected.
@@ -350,7 +340,6 @@ and verify only eligible unused resources disappear and running jails remain.
    outcome in events.
 
 ### 👤 User Story 9 — Verify the Phase 3 exit on both supported architectures (Priority: P3)
-
 The Phase 3 feature set is demonstrated by unit, adapter and E2E evidence and by
 an identical clean-host exit checklist on `amd64` and `arm64`, with honest
 compatibility and documentation updates.
@@ -372,8 +361,21 @@ exit report, while running the repository quality checks and documentation audit
    README, CLI reference and quickstart checks run, **Then** claims match the
    verified matrix and no historical reviewed specification is rewritten.
 
-### ⚠️ Edge Cases
+### 👤 User Story 10 — Follow build progress live (Priority: P2)
+An operator runs `hp build` and sees Docker-style build output on stdout while the build runs: planned and executing steps with safe summaries, cache hit/miss/rebuild decisions, skipped/deferred directive warnings and completion or failure status. `--quiet`/`-q` suppresses normal build output and prints only the final image identity/digest on success, and `--progress` accepts `auto`, `plain`, `tty` and `rawjson`.
 
+**Why this priority**: silent builds hide long-running steps and cache behaviour, and operators need live feedback plus quiet and machine-readable modes without a daemon or TUI dependency.
+
+**Independent Test**: Run builds with cache miss, cache hit, `--no-cache`, a skipped/deferred directive, failure, `--quiet` and every `--progress` value; assert live stdout ordering, stderr errors, valid raw JSON lines, no secret leakage and unchanged cleanup.
+
+**Acceptance Scenarios**:
+
+1. **Given** a cache miss, **When** `hp build` runs, **Then** stdout shows each step as it starts and completes with its safe summary and cache decision before the next step, ending with the normal build result.
+2. **Given** cached layers or `--no-cache`, **When** the build runs, **Then** hit/reuse or forced rebuild decisions appear live for each affected step, and skipped/deferred directive warnings appear when determined rather than only at completion.
+3. **Given** `--quiet`/`-q`, **When** the build succeeds, **Then** progress, selection and warning output are suppressed and only the final image identity/digest is printed to stdout; errors remain on stderr and `--quiet` takes precedence over `--progress`.
+4. **Given** `--progress auto|plain|tty|rawjson`, **When** the build runs, **Then** the selected rendering is used, `rawjson` emits valid newline-delimited JSON records for progress, warnings and the final result with no human text on stdout, and an invalid value fails before any host mutation.
+
+### ⚠️ Edge Cases
 - A jail name is duplicated, missing, invalid, renamed onto an existing name, or disappears between reconciliation and an operation.
 - `start`, `stop`, `restart`, `pause`, `unpause`, `kill`, `attach`, `top` or `wait` targets a jail in the wrong state, with conflicting flags, or with an unknown or unsupported signal; a process ignores the stop signal until the timeout kills it.
 - `cp` encounters missing paths, malformed `jail:path` syntax, symlink loops, special files, permission failures, or a path escaping the jail root.
@@ -394,15 +396,13 @@ exit report, while running the repository quality checks and documentation audit
 - `export` encounters a read error or closed stdout; `import` receives an empty, compressed, truncated, traversal, symlink-attack, special-file or unsupported archive and must publish no image or tag.
 - `commit -c` or `import -c` receives file-mutating or malformed instructions; `HEALTHCHECK` receives invalid durations, retries, command syntax or `NONE` arguments; secrets remain redacted.
 - Structured output receives malformed templates, unknown fields, non-ASCII values or write failures; commands fail non-zero without corrupting state.
+- Build stdout closes or blocks mid-step, `rawjson` output is truncated, a step fails after earlier progress, warnings occur before the first or after the final step, or `--quiet`/`--progress` receive conflicting/invalid input; no state corruption or secret leak may occur.
 - Prune runs concurrently with jail creation, builds or volume mounts; in-use resources are never removed and partial failures are reported.
 - The CLI is interrupted or crashes during any mutation; state, ZFS clones, jails, mounts, limits, rules and event logs reconcile or report actionable recovery without orphan residue.
 
 ## 📋 Requirements
-
 ### ⚙️ Functional Requirements
-
 #### 🚦 Jail Lifecycle
-
 - **FR-122**: `create` MUST create a stopped jail from a local image, persist
   its configuration and filesystem clone, and not start it until `start` or
   `run` is invoked.
@@ -445,7 +445,6 @@ exit report, while running the repository quality checks and documentation audit
   datasets, mounts, limits, addresses or rules after failure.
 
 #### 🧩 Runtime Directives and Image Metadata
-
 - **FR-135**: `VOLUME` MUST be accepted in both profiles, recorded cumulatively
   in image metadata and used to apply default anonymous volumes at jail
   creation/run unless overridden by an explicit mount.
@@ -465,7 +464,6 @@ exit report, while running the repository quality checks and documentation audit
   values.
 
 #### 👁️ Observability and Host Queries
-
 - **FR-140**: `logs` MUST retrieve captured jail standard output and error
   with follow, tail, timestamp, since, until and detail options, preserve
   ordering and terminate cleanly when the stream or jail ends.
@@ -492,7 +490,6 @@ exit report, while running the repository quality checks and documentation audit
   explicitly on host query failure.
 
 #### 🗂️ Volumes and Mounts
-
 - **FR-148**: `volume create`, `inspect`, `ls`, `rm` and `prune` MUST manage
   named volumes with validation, persistence, structured output and explicit
   in-use protection.
@@ -512,7 +509,6 @@ exit report, while running the repository quality checks and documentation audit
   startup or orphan residue.
 
 #### ⚖️ Resource Limits
-
 - **FR-153**: `create`, `run` and `update` MUST accept validated CPU, CPU-set,
   memory, swap and process-count limits and apply supported limits through
   `rctl(8)` or jail parameters.
@@ -525,7 +521,6 @@ exit report, while running the repository quality checks and documentation audit
   values, and jail removal MUST clear associated limit records.
 
 #### 🖼️ Jail-to-Image Operations
-
 - **FR-157**: `commit` MUST create a new immutable image layer and identity from
   a jail's filesystem changes using the Phase 2 layer, parent, digest and
   history model, with tags and metadata overrides validated before publication.
@@ -546,7 +541,6 @@ exit report, while running the repository quality checks and documentation audit
   MUST NOT silently overwrite an existing image or tag.
 
 #### 🖥️ Structured Output
-
 - **FR-163**: Every listing and inspection surface MUST support default table
   output, JSON output and Go-template output through one shared formatting
   layer.
@@ -562,8 +556,14 @@ exit report, while running the repository quality checks and documentation audit
   deterministic ordering and handle missing or failing targets explicitly in
   each output mode.
 
-#### 🛡️ Verification, Safety and Phase Exit
+#### 📣 Build Progress Feedback
+- **FR-173**: `build` MUST stream Docker-style progress to stdout while planning and executing, showing step position/total, safe instruction summary, cache hit/miss/rebuild decision and completion or failure before subsequent steps, while preserving the existing final result in normal mode and errors on stderr.
+- **FR-174**: Skipped/deferred directive warnings with line, directive and phase MUST be emitted live on the active output stream when determined, retained in the final warning summary where applicable and never leak secret values.
+- **FR-175**: `--quiet`/`-q` MUST suppress progress, selection and warning output, print only the final image identity/digest to stdout on success, keep errors on stderr and take precedence if supplied with `--progress`.
+- **FR-176**: `--progress` MUST accept `auto`, `plain`, `tty` and `rawjson` with `auto` as default; invalid values MUST fail before host mutation; `auto` uses terminal-oriented output on a terminal stdout and `plain` otherwise, `plain` is line-oriented, `tty` is terminal-oriented with a plain fallback when stdout is not a terminal, and `rawjson` emits newline-delimited JSON records for the complete progress, warning and final-result stream with no human text on stdout.
+- **FR-177**: Progress and raw JSON output MUST use redacted, bounded summaries and handle closed stdout or write failures explicitly without masking build state, leaking secrets or skipping cleanup and reconciliation.
 
+#### 🛡️ Verification, Safety and Phase Exit
 - **FR-168**: Every Phase 3 executable behaviour MUST have focused unit or
   adapter tests and relevant E2E coverage, including failure cleanup and
   concurrent or interrupted-operation reconciliation.
@@ -582,7 +582,6 @@ exit report, while running the repository quality checks and documentation audit
   within their own managed storage.
 
 ### 🗂️ Key Entities
-
 - **Jail record**: identity, name, image/layer parent, lifecycle state, runtime
   mode, command, mounts, volumes, limits, port rules, address and timestamps.
 - **Image and layer record**: canonical digest, parent layer identity, build
@@ -602,7 +601,6 @@ exit report, while running the repository quality checks and documentation audit
   renderers for each listing or inspection command.
 
 ### 🧱 Design Constraints
-
 - The runtime target is FreeBSD `14.5-RELEASE` on `amd64` or `arm64`; no
   daemon, container runtime or OCI dependency is introduced.
 - Existing Phase 1/2 state, layer identity, cache, events, adapters and host
@@ -617,9 +615,7 @@ exit report, while running the repository quality checks and documentation audit
   failure must never mask a successful mutation or corrupt state.
 
 ## 🎯 Success Criteria
-
 ### 📊 Measurable Outcomes
-
 - **SC-027**: Every Phase 3 lifecycle command succeeds from a created jail
   through removal or prune in the E2E suite, with correct state, process and
   cleanup observations and zero orphaned resources.
@@ -652,9 +648,9 @@ exit report, while running the repository quality checks and documentation audit
 - **SC-036**: Unit, adapter and E2E coverage meets the 100% per-package gate and
   an identical clean-host Phase 3 exit check passes on amd64 and arm64 with
   documented evidence.
+- **SC-037**: Builds emit live Docker-style progress and warning records on stdout with verified cache decisions, quiet and all four progress modes behave as specified under success and failure, and no secret or cleanup regression occurs.
 
 ## 🧯 Failure Modes and Required Handling
-
 | Failure | Required handling |
 | :--- | :--- |
 | Host jail or jail target missing or in the wrong state | Reject with a clear state error before mutation; reconcile state from host facts where safe. |
@@ -670,7 +666,6 @@ exit report, while running the repository quality checks and documentation audit
 | Daemon or background probe suggested as a shortcut | Reject the design; all observability and healthcheck reporting must remain synchronous and no-daemon. |
 
 ## 📌 Assumptions
-
 - **Phase 1 and Phase 2 foundation:** state store, ZFS layer snapshots, image
   metadata, event log, jail lifecycle, port rules, runner seam and host-setup
   ownership are implemented and remain the base for Phase 3.
@@ -691,6 +686,7 @@ exit report, while running the repository quality checks and documentation audit
 - **Structured output compatibility:** existing table output stays readable and
   stable unless a field is documented as new; JSON and Go-template modes follow
   the shared output contract.
+- **Build feedback stream:** normal progress and warnings go to stdout while errors stay on stderr; `--quiet` prints only the final image identity/digest on success; `rawjson` is newline-delimited JSON; no daemon or terminal-only dependency is required.
 - **FreeBSD tools and host facts:** `jls`, `jexec`, `jail`, `mount`, `umount`,
   `nullfs`, `zfs`, `rctl`, `ps`, `df` and related supported host commands are
   available as appropriate; missing optional capabilities are reported.
@@ -700,7 +696,6 @@ exit report, while running the repository quality checks and documentation audit
   functional parity only.
 
 ### 🧪 Verification Environments
-
 - **amd64 CI** — the FreeBSD 14.5 E2E job runs Phase 3 scenarios for lifecycle,
   observability, structured output, volumes, limits, directives, jail-to-image
   operations, pruning, failure cleanup and teardown after runtime changes.
@@ -715,7 +710,6 @@ exit report, while running the repository quality checks and documentation audit
   capabilities; unverified platform or feature gaps are reported.
 
 ## ❓ Decisions
-
 | ID | Decision | Status | Value or proposal | Why it matters |
 | :--- | :--- | :--- | :--- | :--- |
 | **OD-26** | No-daemon observability model | **Proposed — open for review** | Logs are captured per jail under the configured log directory; `stats`, `system df` and `system info` query host state synchronously; `system events` reads the append-only event log with filtering and follow; no background daemon or timer is created. | Satisfies FR-15 without compromising the no-daemon product constraint. |
@@ -727,9 +721,9 @@ exit report, while running the repository quality checks and documentation audit
 | **OD-32** | Lifecycle state and prune rules | **Proposed — open for review** | A created jail is stopped and runnable; lifecycle commands reject wrong states, `rename` is atomic, `restart` preserves configuration and applies stop/start rules, and prune/remove operations protect running jails, in-use volumes and active limits while reporting partial failures. | Prevents state corruption and resource loss during operational workflows. |
 | **OD-33** | Runtime-directive inheritance | **Proposed — open for review** | `VOLUME` is cumulative; `STOPSIGNAL` is last-definition-wins and validated; `HEALTHCHECK` supports full option validation and `NONE` clears inheritance; all participate in cache identity and replace Phase 2 warning/skip behaviour. | Completes Phase 2 deferrals with deterministic image semantics. |
 | **OD-34** | Scope and compatibility decisions | **Resolved by maintainer scope decision** | `--volumes-from` is in Phase 3; remote URL `import` is assigned to Phase 5; bind propagation modes and host-path ownership changes are documented FreeBSD/host-safety differences that fail explicitly rather than being silently promised; daemon/OCI/Linuxulator, compose-like orchestration and GUI are out of scope for the current product horizon, revisitable through a reviewed BRD change. | Records the maintainer scope decisions while OD-26 to OD-33 remain open for review. |
+| **OD-35** | Build progress feedback | **Resolved by maintainer decision** | Docker-style live build progress and warnings go to stdout, with cache decisions and skipped/deferred directive warnings streamed before completion; `--quiet`/`-q` prints only the final image identity/digest on success; `--progress` supports `auto`, `plain`, `tty` and `rawjson` in Phase 3; errors remain on stderr. | Operator feedback decision for Phase 3; exact wire glyphs and raw JSON field names remain plan details. |
 
 ## 🔗 Traceability
-
 | BRD requirement | Specification coverage |
 | :--- | :--- |
 | FR-14 Full jail lifecycle | US-1; FR-122 to FR-134; SC-027, SC-028 |
@@ -739,10 +733,10 @@ exit report, while running the repository quality checks and documentation audit
 | FR-18 Resource limits | US-5; FR-153 to FR-156; SC-032 |
 | FR-19 Jail-to-image operations | US-6; FR-157 to FR-162; SC-033 |
 | Phase 3 exit, verification and documentation | US-9; FR-168 to FR-171; SC-036 |
+| Phase 3 build progress feedback | US-10; FR-173 to FR-177; SC-037 |
 | BRD BO-1, BO-2, BO-6 and no-daemon constraints | FR-134, FR-147, FR-169; Failure Modes; Assumptions |
 
 ## 📚 References
-
 - [BRD.md](../../BRD.md) — Phase 3 FR-14 to FR-19, risks and assumptions.
 - [Phase 1 specification](../001-mvp-core/spec.md) — state, lifecycle, image
   identity, safety and verification foundations.
