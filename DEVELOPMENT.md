@@ -143,10 +143,14 @@ issue. It also checks that issues and human pull requests created since
 2026-12-21 use their own `HP-<issue number>` prefix and that the number matches
 an existing issue, and that concrete tickets created from the hierarchy cutoff
 (default `2026-12-21T13:33:04Z`, the first partition epic's creation time) are
-direct children of a same-phase partition epic. The phase milestone union check
-applies to phases created from that cutoff; historical phases keep their
-recorded hierarchy without being re-parented. Set `HP_AUDIT_SINCE`,
-`HP_AUDIT_NUMBER_SINCE` or `HP_AUDIT_PARENT_SINCE` to move the respective cutoff
+direct children of a same-phase partition epic. It also checks that tickets
+created from the task-traceability cutoff (default `2026-12-22T10:02:50Z`) have
+exactly one valid `Spec task`, `Requirements` and `Depends on` field; task IDs
+must exist in the matching phase `tasks.md` and must not be claimed by two
+tickets. The phase milestone union check applies to phases created from that
+cutoff; historical phases keep their recorded hierarchy without being
+re-parented. Set `HP_AUDIT_SINCE`, `HP_AUDIT_NUMBER_SINCE`,
+`HP_AUDIT_PARENT_SINCE` or `HP_AUDIT_TASK_SINCE` to move the respective cutoff
 dates. Projects v2 is not readable with the default CI token, so the audit is a
 maintainer tool rather than a CI gate.
 
@@ -470,8 +474,12 @@ change.
 
 The description uses `.github/pull_request_template.md`: keep the Summary to
 one short paragraph or at most three bullets within 600 characters, include an
-explicit `Closes #N` or `Refs #N`/`Part of #N` ticket line, make every Testing
-item a tick box, keep Testing items high-level (for example `Lint checks passed`) instead of enumerating individual lint commands, tick all of them before marking ready, and do not manually wrap issue, discussion or pull request prose. Reference lists use itemised
+explicit `Closes #N` or `Refs #N`/`Part of #N` ticket line, include the required
+`Task: TNNN` or `Task: none (reason)` and `Requirements: FR-NN` or
+`Requirements: none (reason)` lines, make every Testing item a tick box, keep
+Testing items high-level (for example `Lint checks passed`) instead of
+enumerating individual lint commands, tick all of them before marking ready,
+and do not manually wrap issue, discussion or pull request prose. Reference lists use itemised
 lists rather than comma-separated links. The Lint job in the single CI/CD
 workflows under `.github/workflows/` and `.forgejo/workflows/` runs
 `scripts/check-pr-description.sh` on opened, edited, branch-update, reopened and
@@ -555,7 +563,8 @@ The files in `.github/` are authoritative:
   and Impact and Documentation, with the description rules enforced by
   `scripts/check-pr-description.sh`.
 - `ISSUE_TEMPLATE/*.md` structures issues by kind: `task.md` for delivery
-  tasks, `bug_report.md` for defects, `feature_request.md` for proposals,
+  tasks (with `Spec task`, `Requirements` and `Depends on` tracking fields),
+  `bug_report.md` for defects, `feature_request.md` for proposals,
   `documentation_issue.md` for documentation gaps, `spike.md` for timeboxed
   investigations, and `troubleshooting.md` for questions.
 - `DISCUSSION_TEMPLATE/spikes.yml` is the category form for the **Spikes**
@@ -595,11 +604,15 @@ The phased requirements baseline is [BRD.md](./BRD.md). Each phase needs its
 own specification under `specs/` before implementation; the BRD records intent
 and acceptance criteria, not proof that a capability exists.
 
+Each task in a phase `tasks.md` uses a stable `TNNN` identifier and describes one concrete, reviewable deliverable with its files or packages, requirement references (`FR-NN`, `USn`, and relevant `OD`/`SC` IDs, or an explicit `none (reason)`), dependencies, size and ticket number. One task maps to exactly one ticket and one ticket to exactly one task; never bundle tasks. Size each task for one PR within the review limit unless a maintainer explicitly approves an exception before work starts. A task may use several PRs, but the ticket stays open and the task stays unticked until its whole definition of done is complete. Historical phases are not retroactively remapped.
+
 The managed task template and task and implementation skills call for focused
 tests for changed executable behaviour and relevant failure cases; they do not
 require tests for documentation-only changes or test-first development unless
-the constitution or user requires it. Preserve this adaptation when updating
-Spec Kit. Local feature selection in `.specify/feature.json` is ignored;
+the constitution or user requires it. They also adapt the task format for
+stable `TNNN` identifiers, files, requirements, ticket and dependency fields,
+one task per ticket and PR-sized deliverables. Preserve both adaptations when
+updating Spec Kit. Local feature selection in `.specify/feature.json` is ignored;
 feature specifications normally live under `specs/`.
 
 The managed integration was taken from the SDD template; its licence notice is

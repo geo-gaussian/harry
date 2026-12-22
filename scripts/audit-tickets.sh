@@ -14,6 +14,7 @@
 #   HP_AUDIT_SINCE           pull request cutoff date (default: 2026-12-11)
 #   HP_AUDIT_NUMBER_SINCE    ticket-number cutoff date (default: 2026-12-21)
 #   HP_AUDIT_PARENT_SINCE    ticket hierarchy cutoff (default: 2026-12-21T13:33:04Z)
+#   HP_AUDIT_TASK_SINCE      task-traceability cutoff (default: 2026-12-22T10:02:50Z)
 
 set -eu
 
@@ -35,7 +36,10 @@ Checks:
   - human pull requests created since that cutoff are titled HP-<issue number>
     and cite an existing issue;
   - concrete tickets created since the hierarchy cutoff are children of a
-    same-phase partition epic.
+    same-phase partition epic;
+  - issues created since the task-traceability cutoff have one valid
+    Spec task, Requirements and Depends on field; task IDs must exist in the
+    phase tasks file and must not be claimed by another ticket.
 EOF
 }
 
@@ -66,6 +70,7 @@ project_number=${HP_AUDIT_PROJECT_NUMBER:-1}
 since=${HP_AUDIT_SINCE:-2026-12-11}
 number_since=${HP_AUDIT_NUMBER_SINCE:-2026-12-21}
 parent_since=${HP_AUDIT_PARENT_SINCE:-2026-12-21T13:33:04Z}
+task_since=${HP_AUDIT_TASK_SINCE:-2026-12-22T10:02:50Z}
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/hp-audit.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT INT TERM
@@ -81,8 +86,8 @@ link() {
 }
 
 printf 'Ticket audit for %s\n' "$repo"
-printf 'Project: %s/%s, pull requests since %s, ticket numbers since %s, hierarchy since %s\n\n' \
-	"$project_owner" "$project_number" "$since" "$number_since" "$parent_since"
+printf 'Project: %s/%s, pull requests since %s, ticket numbers since %s, hierarchy since %s, tasks since %s\n\n' \
+	"$project_owner" "$project_number" "$since" "$number_since" "$parent_since" "$task_since"
 
 # Issues and project membership.
 gh api "repos/$repo/issues?state=all&per_page=100" --paginate \
@@ -270,6 +275,62 @@ while IFS="$(printf '\t')" read -r number parent_url child_phases milestone_titl
 	fi
 done <"$tmp/concrete"
 
+# Issues created since the task-traceability cutoff must record one valid
+# spec task, requirements and dependency line; task IDs must exist in the
+# phase tasks file and not be claimed by two tickets.
+gh api "repos/$repo/issues?state=all&per_page=100" --paginate \
+	--jq '.[] | select(.pull_request == null)
+		| select(.created_at >= "'"$task_since"'")
+		| select(any(.labels[]; .name == "type/epic") | not)
+		| .number' | sort >"$tmp/task-issues"
+: >"$tmp/task-seen"
+while IFS= read -r number; do
+	[ -n "$number" ] || continue
+	gh api "repos/$repo/issues/$number" --jq '.body // ""' >"$tmp/task-body"
+	phase=$(gh api "repos/$repo/issues/$number" \
+		--jq '([.labels[].name | select(startswith("phase/"))] | .[0] // "")')
+	spec_count=$(grep -c '^- Spec task: ' "$tmp/task-body" || true)
+	req_count=$(grep -c '^- Requirements: ' "$tmp/task-body" || true)
+	dep_count=$(grep -c '^- Depends on: ' "$tmp/task-body" || true)
+	spec_value=$(grep -m1 '^- Spec task: ' "$tmp/task-body" | sed 's/^- Spec task: //')
+	req_value=$(grep -m1 '^- Requirements: ' "$tmp/task-body" | sed 's/^- Requirements: //')
+	dep_value=$(grep -m1 '^- Depends on: ' "$tmp/task-body" | sed 's/^- Depends on: //')
+	if [ "$spec_count" -ne 1 ]; then
+		finding "#$number must contain exactly one '- Spec task:' line (found $spec_count)"
+	elif ! printf '%s\n' "$spec_value" | grep -E -q '^(T[0-9]+|none \([^()]+\))[[:space:]]*$'; then
+		finding "#$number Spec task must be TNNN or none (reason)"
+	elif printf '%s\n' "$spec_value" | grep -E -q '^T[0-9]+'; then
+		task_id=$(printf '%s\n' "$spec_value" | cut -d' ' -f1)
+		if [ -z "$phase" ]; then
+			finding "#$number references $task_id but has no phase label"
+		else
+			index=${phase#phase/}
+			tasks_file=$(find specs -maxdepth 2 -path "specs/0${index}-*/tasks.md" -type f 2>/dev/null | head -n 1)
+			if [ -z "$tasks_file" ]; then
+				finding "#$number references $task_id but no tasks.md exists for $phase"
+			elif ! grep -Eq "(^|[[:space:]])${task_id}([^A-Za-z0-9]|$)" "$tasks_file"; then
+				finding "#$number spec task $task_id is not defined in $tasks_file"
+			fi
+			key="${phase}:${task_id}"
+			existing=$(grep -F "${key}	" "$tmp/task-seen" 2>/dev/null | head -n 1 | cut -f2 || true)
+			if [ -n "$existing" ]; then
+				finding "#$number duplicates spec task $task_id in $phase already claimed by #$existing"
+			else
+				printf '%s\t%s\n' "$key" "$number" >>"$tmp/task-seen"
+			fi
+		fi
+	fi
+	if [ "$req_count" -ne 1 ]; then
+		finding "#$number must contain exactly one '- Requirements:' line (found $req_count)"
+	elif ! printf '%s\n' "$req_value" | grep -E -q '^(none( \([^()]+\))?|(FR|US|OD|SC)-?[0-9]+(, (FR|US|OD|SC)-?[0-9]+)*)[[:space:]]*$'; then
+		finding "#$number Requirements must list FR/US/OD/SC IDs or none (reason)"
+	fi
+	if [ "$dep_count" -ne 1 ]; then
+		finding "#$number must contain exactly one '- Depends on:' line (found $dep_count)"
+	elif ! printf '%s\n' "$dep_value" | grep -E -q '^(none|T[0-9]+(, T[0-9]+)*)[[:space:]]*$'; then
+		finding "#$number Depends on must be none or a list of TNNN IDs"
+	fi
+done <"$tmp/task-issues"
 # Pull requests since the cutoff must link an issue. Dependabot-authored
 # dependency updates may use the HPDU prefix instead; the prefix does not
 # exempt human-authored pull requests.

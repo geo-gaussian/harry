@@ -20,9 +20,10 @@ Environment:
   PR_IS_DRAFT  true when the pull request is a draft
   PR_ACTION    pull request event action
 
-Validates the required headings, the Closes/Refs/Part of ticket line, the
-concise Summary budget, checkbox-only Testing items and draft/ready state.
-Dependabot-authored pull requests are exempt.
+Validates the required headings, the Task and Requirements tracking lines,
+the Closes/Refs/Part of ticket line, the concise Summary budget,
+checkbox-only Testing items and draft/ready state. Dependabot-authored pull
+requests are exempt.
 EOF
 }
 
@@ -91,6 +92,10 @@ testing_seen=0
 impact_seen=0
 in_comment=0
 section=""
+task_count=0
+task_value=""
+req_count=0
+req_value=""
 
 while IFS= read -r line || [ -n "${line:-}" ]; do
 	case "$line" in
@@ -110,6 +115,17 @@ while IFS= read -r line || [ -n "${line:-}" ]; do
 		esac
 		continue
 	fi
+
+	case "$line" in
+	"Task: "*)
+		task_count=$((task_count + 1))
+		task_value=${line#Task: }
+		;;
+	"Requirements: "*)
+		req_count=$((req_count + 1))
+		req_value=${line#Requirements: }
+		;;
+	esac
 
 	case "$line" in
 	"## 📝 Summary")
@@ -137,10 +153,15 @@ while IFS= read -r line || [ -n "${line:-}" ]; do
 	*[![:space:]]*)
 		case "$section" in
 		summary)
-			if ! printf '%s\n' "$line" | grep -i -E -q \
-				'^(closes?|closed|fixes?|fixed|resolves?|resolved|refs?|references|part of) #[0-9]+'; then
-				printf '%s\n' "$line" >>"$tmp/summary"
-			fi
+			case "$line" in
+			"Task: "* | "Requirements: "*) : ;;
+			*)
+				if ! printf '%s\n' "$line" | grep -i -E -q \
+					'^(closes?|closed|fixes?|fixed|resolves?|resolved|refs?|references|part of) #[0-9]+'; then
+					printf '%s\n' "$line" >>"$tmp/summary"
+				fi
+				;;
+			esac
 			;;
 		testing) printf '%s\n' "$line" >>"$tmp/testing" ;;
 		impact) printf '%s\n' "$line" >>"$tmp/impact" ;;
@@ -185,6 +206,18 @@ else
 		"$tmp/body"; then
 		fail "body must reference a ticket with Closes, Refs or Part of"
 	fi
+fi
+
+if [ "$task_count" -ne 1 ]; then
+	fail "body must contain exactly one 'Task: TNNN' or 'Task: none (reason)' line (found $task_count)"
+elif ! printf '%s\n' "$task_value" | grep -E -q '^(T[0-9]+|none \([^()]+\))[[:space:]]*$'; then
+	fail "Task line must be TNNN or none (reason)"
+fi
+
+if [ "$req_count" -ne 1 ]; then
+	fail "body must contain exactly one 'Requirements: ...' line (found $req_count)"
+elif ! printf '%s\n' "$req_value" | grep -E -q '^(none( \([^()]+\))?|(FR|US|OD|SC)-?[0-9]+(, (FR|US|OD|SC)-?[0-9]+)*)[[:space:]]*$'; then
+	fail "Requirements line must list FR/US/OD/SC IDs or none (reason)"
 fi
 
 testing_items=0

@@ -14,6 +14,9 @@ assignees: ''
 
 - Phase milestone:
 - Parent epic:
+- Spec task: TNNN (or `none (process/tooling/housekeeping)`)
+- Requirements: FR-NN, USn (or `none (reason)`)
+- Depends on: TNNN (or `none`)
 
 ## ✅ Definition of done
 
