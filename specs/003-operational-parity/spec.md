@@ -4,7 +4,7 @@
 
 **Created:** 22 December 2026
 
-**Status:** Draft for review
+**Status:** Draft for review — proposed decisions await maintainer confirmation
 
 **Input:** HP-336 (#336); Phase 3 — Product epic (#335); Phase 3 of
 [BRD.md](../../BRD.md)
@@ -39,8 +39,8 @@ decision are recorded under **❓ Decisions** rather than assumed.
 - shared structured output for every listing and inspection surface, including
   table, JSON and Go-template forms and image metadata (`LABEL`, `MAINTAINER`
   and the other recorded Phase 2 metadata);
-- named and anonymous volumes, bind mounts, `run`/`create` volume mounts and
-  image `VOLUME` declarations;
+- named and anonymous volumes, bind mounts, `--volumes-from` inheritance,
+  `run`/`create` volume mounts and image `VOLUME` declarations;
 - CPU, memory, swap and process-count resource limits through `rctl(8)` or jail
   parameters where applicable, including `update` for running jails;
 - jail-to-image operations: `commit`, `diff`, `export` and `import`, using the
@@ -52,24 +52,16 @@ decision are recorded under **❓ Decisions** rather than assumed.
 - Phase 3 documentation, compatibility matrix, coverage, failure handling and
   clean-host amd64/arm64 exit evidence.
 
-**Out of scope for Phase 3 — deferred by [BRD.md](../../BRD.md):**
+**Out of scope for Phase 3 or the current product horizon:**
 
-- virtual networks, VNET jails, `epair(4)`/`bridge(4)` networks and `network`
-  commands — Phase 4;
-- registry operations (`push`, `login`, `logout`, `search`, remote `pull`),
-  `save` and `load` — Phase 5;
-- advanced build syntax and BuildKit features (`ARG`, `ONBUILD`, heredocs,
-  `RUN --mount`, `RUN --network`, `COPY --link`, `COPY --from`, remote/Git
-  `ADD`, `xz`/`zstd`, `ADD --unpack`, wildcard/JSON sources, instruction
-  substitution and multi-stage builds) — Phase 6;
-- a background daemon, live scheduled health probes, health-based automatic
-  restarts or a Docker-compatible remote API;
-- remote URL `import` sources, `--volumes-from`, bind propagation modes and
-  host-path ownership changes outside the documented Phase 3 contract;
-- automatic host firewall and devfs management by commands other than
-  `host-setup`;
-- the clean-break `harry` rename and documentation migration — Phase 3
-  housekeeping scope (#295), not product scope.
+- virtual networks, VNET jails, `epair(4)`/`bridge(4)` networks and `network` commands — Phase 4.
+- registry operations (`push`, `login`, `logout`, `search`, remote `pull`), `save`, `load` and remote URL `import` sources — Phase 5 image distribution; Phase 3 `import` accepts a local file or standard input only.
+- advanced build syntax and BuildKit features (`ARG`, `ONBUILD`, heredocs, `RUN --mount`, `RUN --network`, `COPY --link`, `COPY --from`, remote/Git `ADD`, `xz`/`zstd`, `ADD --unpack`, wildcard/JSON sources, instruction substitution and multi-stage builds) — Phase 6.
+- a background daemon, live scheduled health probes, health-based automatic restarts, a Docker-compatible remote API, OCI/Docker Hub image compatibility, Linuxulator integration, compose-like orchestration and a graphical interface — out of scope for the current product horizon; revisit only through a reviewed BRD change.
+- bind propagation modes (`shared`, `slave`, `private` and recursive forms) — a FreeBSD `nullfs` platform difference, rejected explicitly rather than silently ignored.
+- automatic ownership or permission changes to host bind paths — a host-safety difference; host paths retain their ownership and permissions.
+- automatic host firewall and devfs management by commands other than `host-setup`.
+- the clean-break `harry` rename and documentation migration — Phase 3 housekeeping scope (#295), not product scope.
 
 ### 📖 Terminology
 
@@ -238,6 +230,11 @@ ownership and in-use rules.
 4. **Given** an explicit bind or named mount that conflicts with or escapes a
    declared target, **When** the operator starts the jail, **Then** the
    conflict is rejected before mutation and the jail is not partially started.
+5. **Given** a source jail with named, anonymous or bind mounts, **When** the
+   operator passes `--volumes-from source` to `create` or `run`, **Then** its
+   mounts are inherited at their targets, explicit target mounts take
+   precedence or conflicts fail cleanly, and shared volumes stay protected
+   while either jail references them.
 
 ### 👤 User Story 5 — Enforce and update resource limits (Priority: P2)
 
@@ -389,6 +386,8 @@ exit report, while running the repository quality checks and documentation audit
 - A volume name is invalid or already exists; a mount target is relative, escapes the jail, duplicates another target, or collides with an image-declared mount.
 - A volume is in use, has dependent snapshots, is removed while used, or is orphaned by an interrupted create/remove operation; `rm` with and without `-v` must apply the documented ownership rule.
 - An image `VOLUME` path is absolute or duplicated; an explicit mount overrides it; a bind source is missing, read-only or a symlink; mount setup fails after the jail clone exists and must roll back cleanly.
+- A `--volumes-from` source is missing, repeated, has colliding mounts or is removed while the target remains; shared anonymous and named volumes must stay protected by reference.
+- A bind propagation option is supplied or host-path ownership adjustment is requested; the CLI rejects the unsupported/dangerous request and leaves host ownership unchanged.
 - Resource limits are malformed, zero, negative, exceed host capability, conflict, or the host controller is unavailable; `update` succeeds for one value and fails for another.
 - `commit` targets a running jail during concurrent writes, a stopped jail, a missing base image, or fails to pause or snapshot without mutating the source.
 - `diff` runs with an unavailable image layer, a large tree or concurrent writes; it must return a stable explicit result or error.
@@ -500,15 +499,17 @@ exit report, while running the repository quality checks and documentation audit
 - **FR-149**: Named volumes MUST use a persistent host storage backend and
   anonymous volumes MUST be created for image `VOLUME` paths without explicit
   mounts, with deterministic ownership and no host path escape.
-- **FR-150**: `run` and `create` MUST accept named and bind volume mounts,
-  validate target paths and conflicts before mutation, mount them with the
+- **FR-150**: `run` and `create` MUST accept named and bind volume mounts and
+  repeatable `--volumes-from` inheritance from existing jails, validate
+  sources, target paths and conflicts before mutation, mount them with the
   documented precedence and expose mount configuration in inspection.
 - **FR-151**: `rm` without `-v` MUST preserve volumes by default; `rm -v`,
-  `volume rm` and `volume prune` MUST remove only eligible unused volumes and
-  never delete a volume used by any jail or running mount.
-- **FR-152**: Volume, bind-mount and image-`VOLUME` failures MUST roll back
-  created clones, mounts and records without partial jail startup or orphan
-  residue.
+  `volume rm` and `volume prune` MUST remove only eligible unused volumes,
+  keep volumes referenced by any remaining jail including `--volumes-from`
+  inheritance, and never delete a volume used by a running mount.
+- **FR-152**: Volume, bind-mount, `--volumes-from` and image-`VOLUME` failures
+  MUST roll back created clones, mounts and records without partial jail
+  startup or orphan residue.
 
 #### ⚖️ Resource Limits
 
@@ -575,6 +576,10 @@ exit report, while running the repository quality checks and documentation audit
 - **FR-171**: The Phase 3 exit MUST record an identical clean-host amd64/arm64
   checklist and full E2E evidence, with any architecture-specific difference
   identified and no unverified claim marked supported.
+- **FR-172**: Bind mounts MUST reject unsupported propagation modes explicitly,
+  MUST NOT automatically change host-path ownership or permissions, and MUST
+  report permission failures; managed volumes may initialise ownership only
+  within their own managed storage.
 
 ### 🗂️ Key Entities
 
@@ -627,9 +632,11 @@ exit report, while running the repository quality checks and documentation audit
 - **SC-030**: Every listing and inspection command produces parseable JSON and
   renders Go templates from the same model, with image `LABEL`/`MAINTAINER`
   metadata visible and invalid formats rejected before mutation.
-- **SC-031**: Named, anonymous and bind-mounted volumes persist and mount
-  correctly across jail removals, respect precedence and in-use protection and
-  leave no volume dataset or mount residue after eligible removal or prune.
+- **SC-031**: Named, anonymous and bind-mounted volumes and `--volumes-from`
+  inheritance persist and mount correctly across jail removals, respect
+  precedence and reference protection, reject unsupported propagation options
+  without changing host ownership and leave no volume or mount residue after
+  eligible removal or prune.
 - **SC-032**: Valid resource limits are enforced and reported, invalid or
   unsupported updates leave prior limits intact and removal clears all host
   limit state.
@@ -673,8 +680,9 @@ exit report, while running the repository quality checks and documentation audit
 - **No daemon:** all work occurs in the CLI process or through synchronous host
   commands; no background service, timer or remote API is assumed.
 - **Supported volume forms:** named volumes, anonymous volumes generated for
-  image `VOLUME` paths and explicit bind mounts are in scope; remote volume
-  drivers, propagation modes and `--volumes-from` are not.
+  image `VOLUME` paths, explicit bind mounts and `--volumes-from` inheritance
+  are in scope; remote volume drivers, propagation modes and automatic
+  host-path ownership changes are not.
 - **Supported limits:** CPU, CPU-set, memory, swap and process-count limits are
   accepted where the host exposes the required control; unsupported host
   capabilities fail explicitly rather than silently degrade.
@@ -710,15 +718,15 @@ exit report, while running the repository quality checks and documentation audit
 
 | ID | Decision | Status | Value or proposal | Why it matters |
 | :--- | :--- | :--- | :--- | :--- |
-| **OD-26** | No-daemon observability model | **Resolved** | Logs are captured per jail under the configured log directory; `stats`, `system df` and `system info` query host state synchronously; `system events` reads the append-only event log with filtering and follow; no background daemon or timer is created. | Satisfies FR-15 without compromising the no-daemon product constraint. |
-| **OD-27** | HEALTHCHECK no-daemon model | **Resolved** | `HEALTHCHECK` syntax and timings are validated, inherited or cleared with `NONE` and reported through inspection/history; Phase 3 does not schedule probes, keep live health status or auto-restart jails. | Defines the no-daemon boundary required by BRD FR-15 and the risk register. |
-| **OD-28** | Volume and mount model | **Resolved** | Named volumes use persistent host-backed storage managed below the configured data/dataset root; anonymous volumes are generated for `VOLUME` paths and explicit mounts override them; bind mounts use explicit host paths; in-use volumes are protected, `rm` preserves volumes unless `-v`, and mounted volumes are excluded from commit/export. | Gives safe persistent storage and clear ownership without a volume daemon. |
-| **OD-29** | Resource-limit model | **Resolved** | CPU, CPU-set, memory, swap and process-count limits are validated before mutation, applied through `rctl(8)` or jail parameters where supported, updated per jail and cleared on removal; unavailable host controls fail explicitly. | Makes limits enforceable and testable on supported FreeBSD hosts. |
-| **OD-30** | Structured output contract | **Resolved** | One shared formatter supplies table, JSON and Go-template output for every listing and inspection command; JSON field names/types and template lookup names are stable, image metadata includes `LABEL`/`MAINTAINER` with secrets redacted and invalid formats fail before mutation. | Makes automation consistent across old and new commands. |
-| **OD-31** | Jail-to-image identity model | **Resolved** | `commit` creates a new immutable layer from the jail root filesystem relative to its image snapshot and inherits the Phase 2 digest/history model; `diff` compares against that snapshot; `export`/`import` use safe local tar streams and a single-layer image identity; runtime mounts and virtual filesystems are excluded. | Preserves deterministic provenance while enabling state capture and transfer. |
-| **OD-32** | Lifecycle state and prune rules | **Resolved** | A created jail is stopped and runnable; lifecycle commands reject wrong states, `rename` is atomic, `restart` preserves configuration and applies stop/start rules, and prune/remove operations protect running jails, in-use volumes and active limits while reporting partial failures. | Prevents state corruption and resource loss during operational workflows. |
-| **OD-33** | Runtime-directive inheritance | **Resolved** | `VOLUME` is cumulative; `STOPSIGNAL` is last-definition-wins and validated; `HEALTHCHECK` supports full option validation and `NONE` clears inheritance; all participate in cache identity and replace Phase 2 warning/skip behaviour. | Completes Phase 2 deferrals with deterministic image semantics. |
-| **OD-34** | Deferred Phase 3 conveniences | **Resolved** | `--volumes-from`, remote URL import, bind propagation modes, live health scheduling and automatic health restarts are explicitly out of scope for Phase 3 and remain unclaimed in compatibility documentation. | Keeps Phase 3 deliverable and avoids hidden operational commitments. |
+| **OD-26** | No-daemon observability model | **Proposed — open for review** | Logs are captured per jail under the configured log directory; `stats`, `system df` and `system info` query host state synchronously; `system events` reads the append-only event log with filtering and follow; no background daemon or timer is created. | Satisfies FR-15 without compromising the no-daemon product constraint. |
+| **OD-27** | HEALTHCHECK no-daemon model | **Proposed — open for review** | `HEALTHCHECK` syntax and timings are validated, inherited or cleared with `NONE` and reported through inspection/history; Phase 3 does not schedule probes, keep live health status or auto-restart jails. | Defines the no-daemon boundary required by BRD FR-15 and the risk register. |
+| **OD-28** | Volume and mount model | **Proposed — open for review** | Named volumes use persistent host-backed storage managed below the configured data/dataset root; anonymous volumes are generated for `VOLUME` paths and explicit mounts override them; bind mounts use explicit host paths; in-use volumes are protected, `rm` preserves volumes unless `-v`, and mounted volumes are excluded from commit/export. | Gives safe persistent storage and clear ownership without a volume daemon. |
+| **OD-29** | Resource-limit model | **Proposed — open for review** | CPU, CPU-set, memory, swap and process-count limits are validated before mutation, applied through `rctl(8)` or jail parameters where supported, updated per jail and cleared on removal; unavailable host controls fail explicitly. | Makes limits enforceable and testable on supported FreeBSD hosts. |
+| **OD-30** | Structured output contract | **Proposed — open for review** | One shared formatter supplies table, JSON and Go-template output for every listing and inspection command; JSON field names/types and template lookup names are stable, image metadata includes `LABEL`/`MAINTAINER` with secrets redacted and invalid formats fail before mutation. | Makes automation consistent across old and new commands. |
+| **OD-31** | Jail-to-image identity model | **Proposed — open for review** | `commit` creates a new immutable layer from the jail root filesystem relative to its image snapshot and inherits the Phase 2 digest/history model; `diff` compares against that snapshot; `export`/`import` use safe local tar streams and a single-layer image identity; runtime mounts and virtual filesystems are excluded. | Preserves deterministic provenance while enabling state capture and transfer. |
+| **OD-32** | Lifecycle state and prune rules | **Proposed — open for review** | A created jail is stopped and runnable; lifecycle commands reject wrong states, `rename` is atomic, `restart` preserves configuration and applies stop/start rules, and prune/remove operations protect running jails, in-use volumes and active limits while reporting partial failures. | Prevents state corruption and resource loss during operational workflows. |
+| **OD-33** | Runtime-directive inheritance | **Proposed — open for review** | `VOLUME` is cumulative; `STOPSIGNAL` is last-definition-wins and validated; `HEALTHCHECK` supports full option validation and `NONE` clears inheritance; all participate in cache identity and replace Phase 2 warning/skip behaviour. | Completes Phase 2 deferrals with deterministic image semantics. |
+| **OD-34** | Scope and compatibility decisions | **Resolved by maintainer scope decision** | `--volumes-from` is in Phase 3; remote URL `import` is assigned to Phase 5; bind propagation modes and host-path ownership changes are documented FreeBSD/host-safety differences that fail explicitly rather than being silently promised; daemon/OCI/Linuxulator, compose-like orchestration and GUI are out of scope for the current product horizon, revisitable through a reviewed BRD change. | Records the maintainer scope decisions while OD-26 to OD-33 remain open for review. |
 
 ## 🔗 Traceability
 
@@ -727,7 +735,7 @@ exit report, while running the repository quality checks and documentation audit
 | FR-14 Full jail lifecycle | US-1; FR-122 to FR-134; SC-027, SC-028 |
 | FR-15 Observability | US-2, US-7; FR-135, FR-137, FR-140 to FR-147; SC-029, SC-034 |
 | FR-16 Structured output | US-3; FR-139, FR-163 to FR-167; SC-030 |
-| FR-17 Volumes | US-4; FR-135, FR-148 to FR-152; SC-031 |
+| FR-17 Volumes | US-4; FR-135, FR-148 to FR-152, FR-172; SC-031 |
 | FR-18 Resource limits | US-5; FR-153 to FR-156; SC-032 |
 | FR-19 Jail-to-image operations | US-6; FR-157 to FR-162; SC-033 |
 | Phase 3 exit, verification and documentation | US-9; FR-168 to FR-171; SC-036 |
