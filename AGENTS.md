@@ -34,6 +34,14 @@ relevant changes.
   epic before creating tickets, split a partition epic if it approaches the
   issue tracker's sub-issue limit, and keep a completed planning ticket a
   child, never the parent. Historical pre-adoption hierarchy stays unchanged.
+- Keep the phase house clean before declaring a phase exited: product delivery
+  is primary, but tracker, documentation and check health are a standing
+  non-functional requirement. Run `make audit-phase-exit PHASE=<n>` and record
+  its verdict and approved carry-overs in the phase exit report; details and
+  the approval comment format are in
+  [CONTRIBUTING.md](./CONTRIBUTING.md#-phase-exit-and-carry-overs). Agents MUST
+  NOT approve carry-overs, apply `carry-over/approved`, close incomplete
+  tickets, or relabel or move work to evade the exit audit.
 - Check the current phase in [BRD.md](./BRD.md) and implement only that phase's
   scope. Do not pull later-phase behaviour forward without a reviewed
   specification.

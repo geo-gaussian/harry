@@ -3,7 +3,7 @@ ALIASES    := hp harry potter
 MODULE     := github.com/geo-gaussian/harry-potter
 DESTDIR    ?= /usr/local/bin
 
-.PHONY: build clean docs install uninstall vet fmt check-fmt check-yaml-ext check-docs check-docker-compat check-file-length check-inline-programs check-pr-size check-windows check-spelling check-spike-assets test coverage coverage-gate coverage-report e2e audit-tickets tidy
+.PHONY: build clean docs install uninstall vet fmt check-fmt check-yaml-ext check-docs check-docker-compat check-file-length check-inline-programs check-pr-size check-windows check-spelling check-spike-assets test coverage coverage-gate coverage-report e2e audit-tickets audit-phase-exit tidy
 
 SPIKE_ASSETS ?= bin/spikes
 
@@ -78,5 +78,9 @@ e2e:
 
 audit-tickets:
 	@scripts/quality-checks/ticket-audit.sh
+
+audit-phase-exit:
+	@scripts/quality-checks/ticket-audit.sh
+	@scripts/quality-checks/phase-exit-audit.sh "$(PHASE)"
 
 .DEFAULT_GOAL := build
