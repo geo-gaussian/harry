@@ -27,7 +27,7 @@
 
 **Goal**: US1 creates, controls, copies, attaches, waits, stops, prunes and removes jails with STOPSIGNAL support.
 
-- [ ] T006 Implement create start and restart lifecycle operations — files: internal/lifecycle/create.go, internal/lifecycle/start.go, command/jail_lifecycle.go, command/jail.go, command/jail_shorthands.go and tests; requirements: FR-122, FR-123, FR-124, FR-134, US1; ticket: #344; depends on: T001
+- [ ] T006 Implement shared create/run provisioning and create start restart lifecycle operations — files: internal/lifecycle/create.go, internal/lifecycle/start.go, internal/lifecycle/run.go, command/jail_lifecycle.go, command/run.go, command/jail.go, command/jail_shorthands.go and tests; requirements: FR-122, FR-123, FR-124, FR-134, US1; ticket: #344; depends on: T001
 - [ ] T007 Implement rename pause unpause kill and wait operations — files: internal/lifecycle/rename.go, internal/lifecycle/pause.go, internal/lifecycle/kill.go, internal/lifecycle/wait.go, command/jail_lifecycle.go and tests; requirements: FR-125, FR-126, FR-127, FR-129, FR-134, US1; ticket: #345; depends on: T001, T006
 - [ ] T008 Implement cp attach and top jail operations — files: internal/lifecycle/copy.go, internal/lifecycle/attach.go, internal/lifecycle/top.go, internal/jail/ and command/jail_lifecycle.go with tests; requirements: FR-128, FR-130, FR-131, FR-134, US1; ticket: #346; depends on: T001, T006
 - [ ] T009 Implement stop signals timeouts and jail pruning — files: internal/lifecycle/stop.go, internal/lifecycle/prune.go, internal/jail/config.go, command/jail_lifecycle.go and tests; requirements: FR-132, FR-133, FR-134, FR-136, US1; ticket: #347; depends on: T001, T005, T006
@@ -46,7 +46,7 @@
 
 **Goal**: US3 integrates shared table/JSON/Go-template output and verifies image metadata exposure.
 
-- [ ] T015 Integrate structured output across listing and inspection commands — files: command/format.go, command/ps.go, command/images.go, command/image.go, command/system.go, command/volume.go and tests; requirements: FR-139, FR-163, FR-164, FR-165, FR-166, FR-167, US3; ticket: #353; depends on: T003
+- [ ] T015 Integrate structured output across listing, inspection and port-listing commands — files: command/format.go, command/jail.go, command/ps.go, command/images.go, command/image.go, command/system.go, command/system_shorthands.go, command/volume.go and tests; requirements: FR-139, FR-163, FR-164, FR-165, FR-166, FR-167, US3; ticket: #353; depends on: T003
 - [ ] T016 Add structured-output contract and E2E coverage — files: command/format_test.go, e2e/format_test.go and fixtures; requirements: FR-139, FR-163, FR-164, FR-165, FR-166, FR-167, FR-168, SC-030, US3; ticket: #354; depends on: T015
 
 ## Phase 6: User Story 4 — Use persistent volumes and VOLUME declarations (Priority: P1)
@@ -84,7 +84,7 @@
 
 **Goal**: US8 delivers image/system prune, filters, confirmation and in-use protection across resource types.
 
-- [ ] T028 Implement system image and combined prune commands — files: internal/observe/prune.go, internal/lifecycle/prune.go, command/prune.go, command/system.go and tests; requirements: FR-146, FR-147, FR-151, US8; ticket: #366; depends on: T009, T013, T018
+- [ ] T028 Implement image and system combined prune commands — files: internal/observe/prune.go, internal/lifecycle/prune.go, command/prune.go, command/image.go, command/system.go and tests; requirements: FR-146, FR-147, FR-151, US8; ticket: #366; depends on: T009, T013, T018
 - [ ] T029 Add prune E2E and protection failure coverage — files: e2e/prune_test.go and fixtures; requirements: FR-146, FR-147, FR-151, FR-168, SC-035, US8; ticket: #367; depends on: T028
 
 ## Phase 11: User Story 10 — Follow build progress live (Priority: P2)

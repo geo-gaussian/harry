@@ -14,10 +14,11 @@ created. Query failures degrade explicitly; missing data is never fabricated.
 
 ### Capture
 
-- Every jail redirects/captures workload standard output and standard error to
-  `<log_dir>/logs/<jail-id>.log` in arrival order with stream/timestamp
-  metadata where available; capture starts when the jail starts and stops on
-  exit. Logs survive `stop`/exited states until jail removal.
+- Every jail captures workload standard output and standard error to
+  `<log_dir>/logs/<jail-id>.log` in arrival order with stream/timestamp metadata
+  where available, while preserving attached terminal streams. Capture starts
+  when the jail starts and stops on exit. Logs survive `stop`/exited states
+  until jail removal.
 - Log metadata (path, byte size, truncation/rotation marker, timestamps) is
   recorded in jail/state and exposed by inspection; capture never exposes
   secrets beyond workload output and obeys existing redaction rules for CLI
@@ -27,14 +28,16 @@ created. Query failures degrade explicitly; missing data is never fabricated.
 
 ### `hp logs [OPTIONS] JAIL`
 
-- Default prints captured output from the beginning (or implementation-defined
-  default matching Phase 1 log expectations); `-f/--follow` streams new lines
-  until stream ends or the jail is removed, with cancellation exiting cleanly.
-- `-n/--tail N` selects the last N lines; `--since`/`--until` accept RFC3339 or
-  relative durations and select by event timestamp; `-t/--timestamps` prefixes
+- Default prints all available captured output from the beginning; `-f/--follow`
+  streams new lines until the stream ends or the jail is removed, with
+  cancellation exiting cleanly.
+- `-n/--tail N` selects the last N lines (default `all`, accepting a
+  non-negative integer or `all`); `--since`/`--until` accept RFC3339 or relative
+  durations and select by log-record timestamp; `-t/--timestamps` prefixes
   timestamps; `--details` includes allowed metadata. Invalid values fail before
-  reading; missing jail/log returns an explicit empty/not-found result; a
-  truncated or rotated file is reported explicitly.
+  reading; a missing jail fails explicitly, while an existing jail with no
+  captured output prints an empty result successfully; a truncated or rotated
+  file is reported explicitly.
 - Output is newline-oriented text on stdout; read/follow/write failures exit
   non-zero. Follow mode must not busy-loop or retain a process after exit.
 
@@ -59,8 +62,9 @@ created. Query failures degrade explicitly; missing data is never fabricated.
 
 - Reads `events.jsonl` append-only in order; supports `-f/--filter`, `--since`,
   `--until` and the shared format contract. Malformed or truncated trailing
-  records produce an explicit source error; valid prior records are not
-  invented or silently skipped.
+  records produce an explicit source error on stderr and a non-zero exit after
+  valid prior records are reported; valid prior records are not invented or
+  silently skipped.
 - Event records keep schema v1 (`schema_version`, `timestamp`, `action`,
   `subject`, `outcome`, bounded redacted `detail`). New Phase 3 actions are
   additive; no ENV/secrets/unbounded command output is stored.
@@ -85,8 +89,10 @@ sensitive host details/secrets and supports shared formatting.
 ### `hp system prune [OPTIONS]`
 
 - Removes eligible stopped jails, unused images and, with `--volumes`, unused
-  volumes; `--all`, `--filter` and `-f/--force` follow confirmation rules.
-  Running jails, in-use volumes and referenced images are always protected.
+  anonymous volumes; `--all`, `--filter` and `-f/--force` follow confirmation
+  rules. Running jails, in-use volumes, referenced images and unreferenced named
+  volumes are protected; named volumes require `hp volume prune -a` or
+  `hp volume rm`.
 - Each resource removal is reported individually with reclaimed totals and
   errors; partial failures leave unrelated resources intact and record events.
 

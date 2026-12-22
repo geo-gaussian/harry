@@ -15,7 +15,7 @@ mutating files; migration writes happen under the lock and record an event.
 | File | Phase 3 version | Previous versions | Migration and compatibility |
 | :--- | :--- | :--- | :--- |
 | `jails.json` | `schema_version: 2` | v1 | v1 records gain zero-valued stop signal/timeout, extended mount metadata and limit state; fields are persisted together atomically on write. |
-| `images.json` | `schema_version: 3` | v1, v2 | Preserve images, layers, tags, digests, config and encoding fields; add `stop_signal`, `healthcheck` and `volumes` to config. Layer arrays and Phase 2 metadata remain unchanged. |
+| `images.json` | `schema_version: 3` | v1, v2 | Preserve images, layers, tags, digests, config and encoding fields; add `stop_signal`, `healthcheck`, `healthcheck_cleared` and `volumes` to config. Layer arrays and Phase 2 metadata remain unchanged. |
 | `volumes.json` | `schema_version: 1` | absent | Missing file loads as an empty v1 document; invalid JSON/version is corrupt, not silently replaced. |
 | `builds.json` | `schema_version: 1` | v1 | Unchanged Phase 2 build transaction shape. |
 | `ports.json` | `schema_version: 1` | v1 | Unchanged address/port allocation shape. |
@@ -45,9 +45,10 @@ mutating files; migration writes happen under the lock and record an event.
 ```
 
 Required invariants: unique 10-hex IDs and names; valid state/runtime/network
-enums; valid image reference; `stop_timeout >= 0`; valid POSIX signal or empty;
-normalized absolute unique mount destinations; no mount destination escaping
-the jail root; volume names resolve to a recorded named volume; `origin` is
+enums and restart policy; valid image reference; `stop_timeout >= 0`; valid
+normalized POSIX signal or empty; normalized absolute unique mount destinations
+with type `volume` or `bind`; no mount destination escaping the jail root;
+volume names resolve to a recorded named or anonymous volume; `origin` is
 `explicit`, `volumes-from` or `image-volume`; limits use canonical valid values;
 applied values are only records confirmed on the host.
 
@@ -64,13 +65,14 @@ applied values are only records confirmed on the host.
         "stop_signal": "SIGTERM",
         "volumes": ["/var/lib/app"],
         "healthcheck": {
-          "command": ["CMD", "/usr/local/bin/check"],
-          "form": "exec",
+          "form": "shell",
+          "command": "/usr/local/bin/check",
           "interval": "30s",
           "timeout": "5s",
           "start_period": "0s",
           "retries": 3
-        }
+        },
+        "healthcheck_cleared": false
       }
     }
   ],
@@ -79,11 +81,14 @@ applied values are only records confirmed on the host.
 ```
 
 `healthcheck` is absent/null when unset or explicitly cleared by `NONE`;
-`volumes` are normalized absolute paths, unique, preserving first-declaration
-order; `stop_signal` is a validated signal or empty. Existing `env`, `expose`,
-`workdir`, `user`, `shell`, `entrypoint`, `cmd`, `labels` and `maintainer`
-fields retain their Phase 2 validation and redaction rules; secret values are
-never written to event detail, history summary or error text.
+`healthcheck_cleared` is true only when the last effective healthcheck
+definition was `NONE`, distinguishing explicit clearing from an inherited
+unset value; an active healthcheck has `healthcheck_cleared: false`. `volumes`
+are normalized absolute non-root paths, unique, preserving first-declaration
+order; `stop_signal` is a validated normalized signal or empty. Existing `env`,
+`expose`, `workdir`, `user`, `shell`, `entrypoint`, `cmd`, `labels` and
+`maintainer` fields retain their Phase 2 validation and redaction rules; secret
+values are never written to event detail, history summary or error text.
 
 ### `volumes.json` v1
 
@@ -116,7 +121,8 @@ document; no host bind path is represented as a managed volume.
 
 - New event actions cover create/start/restart/rename/pause/unpause/kill/stop/
   wait/prune, volume create/remove/prune, limit update, session attach/copy/top,
-  commit/diff/export/import, build progress warnings and prune outcomes.
+  commit/diff/export/import, build warnings and image/jail/volume prune
+  outcomes.
 - Event `detail` stays bounded and redacted; unlimited command output, ENV
   values, secrets and host-specific sensitive data are excluded. Event order is
   file append order; malformed or truncated trailing lines are reported by
@@ -124,6 +130,9 @@ document; no host bind path is represented as a managed volume.
 - Per-jail logs live at `<log_dir>/logs/<jail-id>.log`; log metadata (path,
   created/updated time, byte size/truncation marker) is derived or recorded in
   the jail state; removal deletes the log file only with the jail record.
+- Transient build progress records are emitted to the active output stream and
+  are not persisted in state; durable build warning outcomes remain bounded and
+  redacted in `events.jsonl`.
 
 ## 🔄 Mutation and Recovery Rules
 

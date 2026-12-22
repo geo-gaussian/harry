@@ -4,28 +4,32 @@
 
 ## 🎯 Scope and Stream Rules
 
-Every Phase 3 listing and inspection surface uses one shared formatter and
-supports `--format table` (default), `--format json` and
-`--format '<Go template>'`. Formatting is read-only: invalid formats, unknown
-fields or output write failures return non-zero before any mutation or report
-the output failure explicitly; they never corrupt state. Listing commands that
-document `-q/--quiet` return only the identity/name column.
+Every Phase 3 object listing, inspection and diff surface (`ps`, `images`,
+`image inspect`/`history`, `inspect`/`jail inspect`/`volume inspect`,
+`volume ls`, `port`, `stats`, `system events`/`df`/`info` and `diff`)
+uses one shared formatter and supports `--format table` (default), `--format
+json` and `--format '<Go template>'`. Plain stream/transfer products such as
+`logs`, `top`, `cp`, `attach` and `export` are not structured-output surfaces.
+Formatting is read-only: invalid formats, unknown fields or output write
+failures return non-zero before any mutation or report the output failure
+explicitly; they never corrupt state. Listing commands that document
+`-q/--quiet` return only the identity/name column.
 
 ## 📐 Shared Data Model
 
 - **Jail record**: `id`, `name`, `image`, `state`, `runtime_mode`, `hostname`,
   `address`, `command`, `entrypoint`, `user`, `workdir`, `env` (redacted),
-  `labels`, `mounts`, `volumes`, `ports`, `resources` (requested and applied
-  limits), `restart_policy`, `exit_code`, `created_at`, `started_at`,
-  `finished_at`.
+  `labels`, `mounts`, `volumes`, `ports`, `resources` (requested limits),
+  `applied_resources` (host-confirmed limits), `restart_policy`, `exit_code`,
+  `created_at`, `started_at`, `finished_at`.
 - **Image record**: `id`, `identity`, `repository`, `tag`, `digest`, `kind`,
   `base_image`, `layers`, `size_bytes`, `architecture`, `release`, `source_url`,
   `checksum`, `created_at`, `config` including `env` display, `expose`,
   `workdir`, `user`, `shell`, `entrypoint`, `cmd`, `labels`, `maintainer`,
-  `stop_signal`, `healthcheck` and `volumes`.
+  `stop_signal`, `healthcheck`, `healthcheck_cleared` and `volumes`.
 - **Volume record**: `name`, `id`, `driver`, `dataset`, `mountpoint`,
-  `size_bytes`, `anonymous`, `labels`, `scope`, `created_at`, and derived
-  `in_use`/reference jail IDs where the command exposes references.
+  `options`, `size_bytes`, `anonymous`, `labels`, `scope`, `created_at`, and
+  derived `in_use`/reference jail IDs where the command exposes references.
 - **History/diff/event/stats records**: image history entries expose layer
   identity, parent, created time, instruction summary and metadata flags; diff
   entries expose `path` and `kind` (`added`, `changed`, `deleted`); events
@@ -69,8 +73,11 @@ JSON listing shape:
     "image": "demo:latest",
     "resources": {
       "cpus": "1",
-      "memory": "256m",
-      "applied": {"cpus": "1", "memory": "256m"}
+      "memory": "256m"
+    },
+    "applied_resources": {
+      "cpus": "1",
+      "memory": "256m"
     }
   }
 ]
