@@ -24,7 +24,7 @@ The host preparation has eight parts:
 7. confirm serial, IPMI or physical console access;
 8. point the test configuration at `hp-test`, never production.
 
-`scripts/check-test-host.sh` verifies the automatable parts. Console access and
+`scripts/quality-checks/test-host.sh` verifies the automatable parts. Console access and
 a fresh SSH session after the `pf` reload remain manual checks.
 
 ## 🧰 Prerequisites
@@ -34,7 +34,7 @@ a fresh SSH session after the `pf` reload remain manual checks.
 - A backup of `/etc/pf.conf` and any host-specific configuration.
 - Enough free space for the file-backed test pool and the bhyve disk image.
 - The repository checked out on the host, or a copy of `scripts/test-env.sh`,
-  `scripts/check-test-host.sh` and `docs/test-host-config.yaml`.
+  `scripts/quality-checks/test-host.sh` and `docs/test-host-config.yaml`.
 - Network access to the official FreeBSD release mirror for the guest and the
   base image.
 
@@ -314,7 +314,7 @@ the box built with `accel=whpx` provenance, the FreeBSD 14.5-RELEASE arm64 guest
 booted, provisioned and reset cleanly, `scripts/test-env.sh` passed, and the
 full Phase 2 E2E suite passed on attempt 1 in 677.637s (894s wall time
 including setup and build). Because first-boot `freebsd-update` is disabled for
-WHPX boots, the guest reports `14.5-RELEASE` (p0), which `check-test-host.sh`
+WHPX boots, the guest reports `14.5-RELEASE` (p0), which `test-host.sh`
 accepts alongside `14.5-RELEASE-pN`; see the
 [HP-081 spike page](./spikes/hp-081.md).
 
@@ -461,7 +461,7 @@ Never copy the test configuration over the production
 Run the read-only host checker as root:
 
 ```sh
-HP_TEST_CONFIG=~/.harry-potter/test-host.yaml scripts/check-test-host.sh
+HP_TEST_CONFIG=~/.harry-potter/test-host.yaml scripts/quality-checks/test-host.sh
 ```
 
 The checker verifies:

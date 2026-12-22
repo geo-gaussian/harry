@@ -2,7 +2,7 @@
 
 # Audit ticket and board hygiene against the project's tracking rules.
 #
-# Usage: scripts/audit-tickets.sh
+# Usage: scripts/quality-checks/ticket-audit.sh
 #
 # Read-only. Requires an authenticated gh CLI with project scope. See
 # DEVELOPMENT.md for when to run it. Exits 0 when clean, 1 on findings and 2 on
@@ -20,7 +20,7 @@ set -eu
 
 usage() {
 	cat <<'EOF'
-usage: scripts/audit-tickets.sh
+usage: scripts/quality-checks/ticket-audit.sh
 
 Checks:
   - every issue is on the project board;
@@ -56,11 +56,11 @@ case "${1:-}" in
 esac
 
 command -v gh >/dev/null 2>&1 || {
-	echo "audit-tickets: gh is required" >&2
+	echo "ticket-audit: gh is required" >&2
 	exit 2
 }
 gh auth status >/dev/null 2>&1 || {
-	echo "audit-tickets: gh must be authenticated" >&2
+	echo "ticket-audit: gh must be authenticated" >&2
 	exit 2
 }
 
@@ -98,7 +98,7 @@ if ! gh project item-list "$project_number" --owner "$project_owner" \
 	--jq '.items[] | select(.content.type == "Issue")
 		| [.content.number, (.status // ""), ((.assignees // []) | join(","))]
 		| @tsv' >"$tmp/items" 2>/dev/null; then
-	echo "audit-tickets: cannot read the project; gh needs project scope" >&2
+	echo "ticket-audit: cannot read the project; gh needs project scope" >&2
 	exit 2
 fi
 cut -f1 "$tmp/items" | sort >"$tmp/board"

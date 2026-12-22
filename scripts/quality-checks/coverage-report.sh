@@ -2,7 +2,7 @@
 
 # Print the function-level coverage report and enforce the per-package gate.
 #
-# Usage: scripts/coverage-report.sh [profile]
+# Usage: scripts/quality-checks/coverage-report.sh [profile]
 #
 # The profile is produced by `make coverage`. The gate excludes main.go,
 # generated code and the osExecRunner wrapper; every other package must reach
@@ -10,7 +10,7 @@
 
 set -eu
 
-repo_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+repo_root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 cd "$repo_root"
 
 profile=${1:-coverage.out}
@@ -23,4 +23,4 @@ printf 'Coverage report from %s\n\n' "$profile"
 printf 'Excluded from the gate: main.go, generated code and the osExecRunner wrapper.\n\n'
 go tool cover -func="$profile"
 printf '\n'
-scripts/coverage-gate.sh "$profile"
+scripts/quality-checks/coverage-gate.sh "$profile"

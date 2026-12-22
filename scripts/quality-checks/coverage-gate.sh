@@ -2,7 +2,7 @@
 
 # Enforce 100% statement coverage for every included package.
 #
-# Usage: scripts/coverage-gate.sh [profile]
+# Usage: scripts/quality-checks/coverage-gate.sh [profile]
 #
 # The profile is produced by `go test -coverprofile`. The following are outside
 # the policy and never fail the gate:

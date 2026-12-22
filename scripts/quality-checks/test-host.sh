@@ -3,7 +3,7 @@
 # Verify the dedicated FreeBSD test host before privileged work.
 #
 # Read-only. Run as root on the host:
-#   HP_TEST_CONFIG=/root/.harry-potter/test-host.yaml scripts/check-test-host.sh
+#   HP_TEST_CONFIG=/root/.harry-potter/test-host.yaml scripts/quality-checks/test-host.sh
 #
 # The script checks the release, boot environments, file-backed test pool,
 # bhyve, the harry-potter pf anchor, the harry-potter devfs ruleset, sshd and
@@ -40,14 +40,14 @@ info() {
 
 require_freebsd() {
 	[ "$(uname -s)" = FreeBSD ] || {
-		printf 'check-test-host: this script runs only on FreeBSD\n' >&2
+		printf 'test-host: this script runs only on FreeBSD\n' >&2
 		exit 2
 	}
 }
 
 require_root() {
 	[ "$(id -u)" -eq 0 ] || {
-		printf 'check-test-host: run this script as root\n' >&2
+		printf 'test-host: run this script as root\n' >&2
 		exit 2
 	}
 }
@@ -56,14 +56,14 @@ require_test_names() {
 	case "$pool" in
 	hp-test | hp-test-*) ;;
 	*)
-		printf 'check-test-host: refusing pool %s; it must start with hp-test\n' "$pool" >&2
+		printf 'test-host: refusing pool %s; it must start with hp-test\n' "$pool" >&2
 		exit 2
 		;;
 	esac
 	case "$dataset" in
 	"$pool" | "$pool"/*) ;;
 	*)
-		printf 'check-test-host: refusing dataset %s; it must be inside %s\n' "$dataset" "$pool" >&2
+		printf 'test-host: refusing dataset %s; it must be inside %s\n' "$dataset" "$pool" >&2
 		exit 2
 		;;
 	esac

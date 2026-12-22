@@ -2,7 +2,7 @@
 
 # Check project-authored Markdown for broken relative links.
 #
-# Usage: scripts/check-docs.sh
+# Usage: scripts/quality-checks/documentation-links.sh
 #
 # Only relative file links are checked. External URLs, Markdown anchors and
 # links inside fenced code are outside this check and remain manual review
@@ -13,7 +13,7 @@
 set -eu
 
 root=$(git rev-parse --show-toplevel 2>/dev/null) || {
-	printf 'check-docs: not inside a Git repository\n' >&2
+	printf 'documentation-links: not inside a Git repository\n' >&2
 	exit 2
 }
 cd "$root"
@@ -22,18 +22,18 @@ files=$(git ls-files '*.md' |
 	grep -v -E '^(\.specify|\.opencode|\.github/skills|node_modules)/' || true)
 
 if [ -z "$files" ]; then
-	printf 'check-docs: no Markdown files found\n'
+	printf 'documentation-links: no Markdown files found\n'
 	exit 0
 fi
 
-tmp=$(mktemp -d "${TMPDIR:-/tmp}/hp-check-docs.XXXXXX")
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/hp-documentation-links.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT INT TERM
 : >"$tmp/links"
 : >"$tmp/findings"
 checked=0
 
 for file in $files; do
-	awk -v file="$file" -f "$root/scripts/awk/check-docs-links.awk" "$file" >>"$tmp/links"
+	awk -v file="$file" -f "$root/scripts/quality-checks/awk/documentation-links.awk" "$file" >>"$tmp/links"
 done
 
 while IFS="$(printf '\t')" read -r file line target; do

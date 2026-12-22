@@ -2,7 +2,7 @@
 
 # Validate a pull request description against the repository template rules.
 #
-# Usage: scripts/check-pr-description.sh
+# Usage: scripts/quality-checks/pull-request-description.sh
 #
 # Reads the pull request metadata from the environment provided by the pull
 # request metadata workflow. See DEVELOPMENT.md for the rules.
@@ -11,7 +11,7 @@ set -eu
 
 usage() {
 	cat <<'EOF'
-usage: scripts/check-pr-description.sh
+usage: scripts/quality-checks/pull-request-description.sh
 
 Environment:
   PR_BODY      pull request description from the template
@@ -42,7 +42,7 @@ esac
 
 case "${PR_AUTHOR:-}" in
 dependabot | 'dependabot[bot]' | app/dependabot)
-	printf 'check-pr-description: Dependabot pull request exempt\n'
+	printf 'pull-request-description: Dependabot pull request exempt\n'
 	exit 0
 	;;
 esac

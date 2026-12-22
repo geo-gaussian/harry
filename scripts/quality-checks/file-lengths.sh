@@ -2,21 +2,21 @@
 
 # Enforce reviewable source, script and test file sizes.
 #
-# Usage: scripts/check-file-length.sh
+# Usage: scripts/quality-checks/file-lengths.sh
 
 set -eu
 
 SOURCE_LIMIT=400
 TEST_LIMIT=800
-BASELINE=scripts/file-length-baseline.txt
+BASELINE=scripts/quality-checks/file-lengths-baseline.txt
 
 usage() {
 	cat <<'EOF'
-usage: scripts/check-file-length.sh
+usage: scripts/quality-checks/file-lengths.sh
 
 Checks tracked functional Go files and scripts/*.sh against 400 lines and
 tracked *_test.go files against 800 lines. Existing over-limit files are
-allowed up to their recorded maximum in scripts/file-length-baseline.txt but
+allowed up to their recorded maximum in scripts/quality-checks/file-lengths-baseline.txt but
 must not grow; stale baseline entries must be removed.
 EOF
 }
@@ -34,13 +34,13 @@ case "${1:-}" in
 esac
 
 root=$(git rev-parse --show-toplevel 2>/dev/null) || {
-	printf 'check-file-length: not inside a Git repository\n' >&2
+	printf 'file-lengths: not inside a Git repository\n' >&2
 	exit 2
 }
 cd "$root"
 
 [ -f "$BASELINE" ] || {
-	printf 'check-file-length: missing %s\n' "$BASELINE" >&2
+	printf 'file-lengths: missing %s\n' "$BASELINE" >&2
 	exit 2
 }
 

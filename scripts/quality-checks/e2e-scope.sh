@@ -2,7 +2,7 @@
 
 # Report whether a commit range can skip the FreeBSD E2E job.
 #
-# Usage: scripts/check-e2e-skip.sh [--base REF] [--head REF]
+# Usage: scripts/quality-checks/e2e-scope.sh [--base REF] [--head REF]
 #
 # Prints skip_e2e=true when every changed path is an explicitly allowlisted
 # non-runtime path and skip_e2e=false otherwise. The base defaults to BASE_REF,
@@ -14,7 +14,7 @@ set -eu
 
 usage() {
 	cat <<'EOF'
-usage: scripts/check-e2e-skip.sh [--base REF] [--head REF]
+usage: scripts/quality-checks/e2e-scope.sh [--base REF] [--head REF]
 
 Checks whether the diff from base...head changes only explicitly allowlisted
 non-runtime paths that cannot affect the FreeBSD E2E suite. Documentation,
@@ -47,7 +47,7 @@ while [ $# -gt 0 ]; do
 	case "$1" in
 	--base)
 		if [ $# -lt 2 ] || [ -z "$2" ]; then
-			printf 'check-e2e-skip: --base requires a ref\n' >&2
+			printf 'e2e-scope: --base requires a ref\n' >&2
 			exit 2
 		fi
 		base_arg=$2
@@ -56,14 +56,14 @@ while [ $# -gt 0 ]; do
 	--base=*)
 		base_arg=${1#*=}
 		if [ -z "$base_arg" ]; then
-			printf 'check-e2e-skip: --base requires a ref\n' >&2
+			printf 'e2e-scope: --base requires a ref\n' >&2
 			exit 2
 		fi
 		shift
 		;;
 	--head)
 		if [ $# -lt 2 ] || [ -z "$2" ]; then
-			printf 'check-e2e-skip: --head requires a ref\n' >&2
+			printf 'e2e-scope: --head requires a ref\n' >&2
 			exit 2
 		fi
 		head_arg=$2
@@ -72,7 +72,7 @@ while [ $# -gt 0 ]; do
 	--head=*)
 		head_arg=${1#*=}
 		if [ -z "$head_arg" ]; then
-			printf 'check-e2e-skip: --head requires a ref\n' >&2
+			printf 'e2e-scope: --head requires a ref\n' >&2
 			exit 2
 		fi
 		shift
@@ -89,13 +89,13 @@ while [ $# -gt 0 ]; do
 done
 
 root=$(git rev-parse --show-toplevel 2>/dev/null) || {
-	printf 'check-e2e-skip: not inside a Git repository\n' >&2
+	printf 'e2e-scope: not inside a Git repository\n' >&2
 	exit 2
 }
 cd "$root"
 
 fallback() {
-	printf 'check-e2e-skip: %s; treating the range as E2E-required\n' "$1" >&2
+	printf 'e2e-scope: %s; treating the range as E2E-required\n' "$1" >&2
 	printf 'skip_e2e=false\n'
 	exit 0
 }
@@ -156,15 +156,16 @@ while IFS= read -r path || [ -n "${path:-}" ]; do
 		.github/DISCUSSION_TEMPLATE/*.yaml | \
 		.specify/* | .cspell/* | cspell.config.yaml | .editorconfig | \
 		.npmrc | pnpm-lock.yaml | package.json | codecov.yaml | \
-		scripts/audit-tickets.sh | scripts/check-docs.sh | \
-		scripts/check-fmt.sh | scripts/check-yaml-ext.sh | \
-		scripts/check-docker-compat.sh | scripts/check-file-length.sh | \
-		scripts/check-inline-programs.sh | scripts/check-pr-description.sh | \
-		scripts/check-pr-size.sh | scripts/check-spike-assets.sh | \
-		scripts/check-windows.sh | scripts/coverage-*.sh)
+		scripts/quality-checks/ticket-audit.sh | scripts/quality-checks/documentation-links.sh | \
+		scripts/quality-checks/formatting.sh | scripts/quality-checks/file-extensions.sh | \
+		scripts/quality-checks/docker-compatibility.sh | scripts/quality-checks/file-lengths.sh | \
+		scripts/quality-checks/inline-programs.sh | scripts/quality-checks/pull-request-description.sh | \
+		scripts/quality-checks/pull-request-size.sh | scripts/quality-checks/sensitive-assets.sh | \
+		scripts/quality-checks/windows-build.sh | \
+		scripts/quality-checks/coverage-*.sh)
 		;;
 	*)
-		printf 'check-e2e-skip: E2E-required path changed: %s\n' "$path" >&2
+		printf 'e2e-scope: E2E-required path changed: %s\n' "$path" >&2
 		printf 'skip_e2e=false\n'
 		exit 0
 		;;
@@ -175,5 +176,5 @@ if [ "$files" -eq 0 ]; then
 	fallback "no changed paths"
 fi
 
-printf 'check-e2e-skip: %s changed path(s) are in the non-runtime list\n' "$files" >&2
+printf 'e2e-scope: %s changed path(s) are in the non-runtime list\n' "$files" >&2
 printf 'skip_e2e=true\n'

@@ -1,6 +1,6 @@
 # Codecov configuration for harry-potter.
 #
-# Reporting only. The binding coverage check is scripts/coverage-gate.sh,
+# Reporting only. The binding coverage check is scripts/quality-checks/coverage-gate.sh,
 # which enforces 100% statement coverage per package. Codecov posts
 # informational statuses and keeps the history, trends and badge; it does not
 # block a merge. main.go is the script's documented file exclusion. Codecov

@@ -2,7 +2,7 @@
 
 # Enforce reviewable pull-request size limits.
 #
-# Usage: scripts/check-pr-size.sh [--base REF] [--head REF]
+# Usage: scripts/quality-checks/pull-request-size.sh [--base REF] [--head REF]
 
 set -eu
 
@@ -11,7 +11,7 @@ LINE_LIMIT=800
 
 usage() {
 	cat <<'EOF'
-usage: scripts/check-pr-size.sh [--base REF] [--head REF]
+usage: scripts/quality-checks/pull-request-size.sh [--base REF] [--head REF]
 
 Checks the diff from base...head against 20 changed files and 800 added lines,
 excluding fixture files under testdata/ directories. The base defaults to
@@ -40,7 +40,7 @@ while [ $# -gt 0 ]; do
 	case "$1" in
 	--base)
 		if [ $# -lt 2 ] || [ -z "$2" ]; then
-			printf 'check-pr-size: --base requires a ref\n' >&2
+			printf 'pull-request-size: --base requires a ref\n' >&2
 			exit 2
 		fi
 		base_arg=$2
@@ -49,14 +49,14 @@ while [ $# -gt 0 ]; do
 	--base=*)
 		base_arg=${1#*=}
 		if [ -z "$base_arg" ]; then
-			printf 'check-pr-size: --base requires a ref\n' >&2
+			printf 'pull-request-size: --base requires a ref\n' >&2
 			exit 2
 		fi
 		shift
 		;;
 	--head)
 		if [ $# -lt 2 ] || [ -z "$2" ]; then
-			printf 'check-pr-size: --head requires a ref\n' >&2
+			printf 'pull-request-size: --head requires a ref\n' >&2
 			exit 2
 		fi
 		head_arg=$2
@@ -65,7 +65,7 @@ while [ $# -gt 0 ]; do
 	--head=*)
 		head_arg=${1#*=}
 		if [ -z "$head_arg" ]; then
-			printf 'check-pr-size: --head requires a ref\n' >&2
+			printf 'pull-request-size: --head requires a ref\n' >&2
 			exit 2
 		fi
 		shift
@@ -82,7 +82,7 @@ while [ $# -gt 0 ]; do
 done
 
 root=$(git rev-parse --show-toplevel 2>/dev/null) || {
-	printf 'check-pr-size: not inside a Git repository\n' >&2
+	printf 'pull-request-size: not inside a Git repository\n' >&2
 	exit 2
 }
 cd "$root"
@@ -116,17 +116,17 @@ if ! base_commit=$(resolve_commit "$base_ref"); then
 	if [ "$base_ref" = "origin/main" ] && base_commit=$(resolve_commit "main"); then
 		base_ref="main"
 	else
-		printf 'check-pr-size: cannot resolve base ref %s; fetch the base branch or pass --base\n' \
+		printf 'pull-request-size: cannot resolve base ref %s; fetch the base branch or pass --base\n' \
 			"$base_ref" >&2
 		exit 2
 	fi
 fi
 if ! head_commit=$(resolve_commit "$head_ref"); then
-	printf 'check-pr-size: cannot resolve head ref %s\n' "$head_ref" >&2
+	printf 'pull-request-size: cannot resolve head ref %s\n' "$head_ref" >&2
 	exit 2
 fi
 if ! git merge-base "$base_commit" "$head_commit" >/dev/null 2>&1; then
-	printf 'check-pr-size: base %s and head %s have no common history\n' \
+	printf 'pull-request-size: base %s and head %s have no common history\n' \
 		"$base_ref" "$head_ref" >&2
 	exit 2
 fi

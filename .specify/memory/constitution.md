@@ -271,7 +271,7 @@ commit MUST be stored in a durable evidence repository or other protected
 archive, with the Discussion linking it. A static Pages index MAY link the
 evidence but is never the record. A scratch branch is deleted only after the
 tag and evidence are recorded, and attachment files MUST pass
-`scripts/check-spike-assets.sh` before they are uploaded to a Discussion or
+`scripts/quality-checks/sensitive-assets.sh` before they are uploaded to a Discussion or
 Pages.
 
 Every human- or agent-authored pull request MUST be opened as a draft. Agents

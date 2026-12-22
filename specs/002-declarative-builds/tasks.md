@@ -456,7 +456,7 @@ the Phase 2 exit.
       `make audit-tickets`, and update issue/PR evidence before phase review
       (#178, #201, #202)
 - [ ] T080 Verify every Phase 2 milestone issue is under epic #179 in
-      `scripts/audit-tickets.sh`, all implementation tickets cite their tasks,
+      `scripts/quality-checks/ticket-audit.sh`, all implementation tickets cite their tasks,
       compatibility rows have evidence and the Phase 2 exit checklist in
       `specs/002-declarative-builds/tasks.md` is complete; hand remaining
       follow-ups to tickets rather than reopening closed ones (#179, #196)

@@ -290,7 +290,7 @@ both runs used `HP_EXIT_ROLLBACK_BE=rollback-14.5`.
   | Image dataset | `hp-test/azkaban/potions/freebsd_3A14.5-RELEASE_40sha256_3Ad16b68fe0e9e` | `hp-test/azkaban/potions/freebsd_3A14.5-RELEASE_40sha256_3A4b7a61ed4ddb` |
   | Listed image size | `154.7MB` | `145.7MB` |
 
-- `scripts/check-test-host.sh` passed on both guests: three `14.5-RELEASE`
+- `scripts/quality-checks/test-host.sh` passed on both guests: three `14.5-RELEASE`
   probes, two boot environments with `rollback-14.5`, md-backed `hp-test` and
   `hp-test/azkaban`, active `harry-potter` and `rdr-anchor` pf entries, the
   devfs ruleset, sshd and the test configuration. On amd64 the `vmm` module,

@@ -24,7 +24,7 @@ Ticking them records the scripted and documented work only: the tracking issues
 for the jail lifecycle suite wired in by T087.
 
 - [x] T001 [P] Add the per-package 100% coverage gate to `Makefile` as a target
-      that invokes the POSIX helper at `scripts/coverage-gate.sh` (#8)
+      that invokes the POSIX helper at `scripts/quality-checks/coverage-gate.sh` (#8)
 - [x] T002 [P] Document and script the isolated FreeBSD test environment,
       including the file-backed pool and test anchor, in `scripts/test-env.sh`
       (#3)

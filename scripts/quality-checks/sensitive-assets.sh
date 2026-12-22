@@ -4,7 +4,7 @@
 
 # Sanity-check spike attachments before uploading them to a Discussion or Pages.
 #
-# Usage: scripts/check-spike-assets.sh [directory]
+# Usage: scripts/quality-checks/sensitive-assets.sh [directory]
 #
 # The default directory is bin/spikes. The check reports common secret patterns
 # without printing the matching text. It skips binary files. A pass is not a
@@ -18,10 +18,10 @@ dir=${1:-bin/spikes}
 
 if [ ! -d "$dir" ]; then
 	if [ "$dir" = "bin/spikes" ]; then
-		printf 'check-spike-assets: no staged attachments in %s; nothing to check\n' "$dir"
+		printf 'sensitive-assets: no staged attachments in %s; nothing to check\n' "$dir"
 		exit 0
 	fi
-	printf 'check-spike-assets: %s is not a directory\n' "$dir" >&2
+	printf 'sensitive-assets: %s is not a directory\n' "$dir" >&2
 	exit 2
 fi
 
