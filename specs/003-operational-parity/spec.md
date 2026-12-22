@@ -377,65 +377,26 @@ exit report, while running the repository quality checks and documentation audit
 
 ### ⚠️ Edge Cases
 
-- A jail name is duplicated, missing, renamed to an existing name, or contains
-  characters that could be interpreted by host commands.
-- `start`, `stop`, `restart`, `pause`, `unpause`, `kill`, `attach`, `top` or
-  `wait` targets a jail in the wrong state or a jail that disappears between
-  reconciliation and the operation.
-- A stop signal is unknown, numeric but unsupported, or the process ignores the
-  signal until the stop timeout forces a kill.
-- `kill` or `restart` receives conflicting signal/time flags, or an operation
-  is interrupted after partial host mutation.
-- `cp` has a missing source or destination, malformed `jail:path` syntax,
-  symlink loops, special files, or a path that escapes the jail root.
-- `attach` cannot attach to a stopped or non-interactive jail, stdin is closed,
-  or a detach sequence arrives while signals are being proxied.
-- `top` receives invalid process-list options, runs against a stopped jail, or
-  a process exits while the list is being formatted.
-- `logs` has no captured output, a log file is truncated or rotated, follow mode
-  is interrupted, or the jail is removed while following.
-- `stats` observes a jail disappearing between samples, host queries fail, or
-  the host does not expose a requested statistic.
-- The event log is missing, malformed at a truncated line, or receives events
-  concurrently; filters and time bounds return no matches.
-- `system df` or `system info` encounters an unavailable ZFS, `pf`, jail or
-  resource controller query and must report partial data explicitly rather than
-  fabricate values.
-- A volume name is invalid or already exists; a mount target is relative,
-  escapes the jail root, duplicates another target, or collides with a mount
-  declared by the image.
-- A volume is in use, has dependent snapshots, is removed while a jail uses it,
-  or is orphaned by an interrupted create/remove operation.
-- An image `VOLUME` declaration is absolute or duplicates a path; an explicit
-  mount overrides it; `rm` with and without `-v` must apply the documented
-  ownership rule.
-- A bind mount source is missing, read-only or a symlink; a container path has
-  unsafe traversal; mount setup fails after the jail clone exists and must roll
-  back cleanly.
-- Resource limit values are malformed, zero, negative, exceed host capability or
-  conflict with another limit; `rctl` or equivalent host support is unavailable;
-  `update` changes one limit successfully and another fails.
-- `commit` targets a running jail during concurrent writes, a stopped jail, or
-  a jail whose base image was removed; pause or snapshot failure must not mutate
-  the source.
-- `diff` runs on a jail whose image layer is unavailable; large trees or
-  concurrent writes produce a stable, explicit error or snapshot view.
-- `export` hits a read error or stdout closes early; `import` receives an empty,
-  gzip/bzip2/unsupported, truncated, traversal, symlink-attack or special-file
-  archive; import fails without creating an image or tag.
-- `commit -c`/`import -c` receives a file-mutating or malformed instruction;
-  metadata changes must validate before publication and secrets must remain
-  redacted.
-- `HEALTHCHECK` receives invalid durations, retries, command syntax or `NONE`
-  with extra arguments; inherited metadata must clear correctly.
-- Structured output receives malformed templates, unknown fields, non-ASCII
-  values or write failures; commands must fail non-zero without corrupting
-  state.
-- Prune runs concurrently with jail creation, image builds or volume mounts; an
-  in-use resource must never be removed and partial failures must be reported.
-- The CLI is interrupted or crashes during any mutating operation; state,
-  ZFS clones, jails, mounts, limits, rules and event logs must reconcile or
-  report actionable recovery without orphan residue.
+- A jail name is duplicated, missing, invalid, renamed onto an existing name, or disappears between reconciliation and an operation.
+- `start`, `stop`, `restart`, `pause`, `unpause`, `kill`, `attach`, `top` or `wait` targets a jail in the wrong state, with conflicting flags, or with an unknown or unsupported signal; a process ignores the stop signal until the timeout kills it.
+- `cp` encounters missing paths, malformed `jail:path` syntax, symlink loops, special files, permission failures, or a path escaping the jail root.
+- `attach` targets a stopped or non-interactive jail, stdin closes, or a detach sequence arrives while signals are proxied.
+- `top` receives invalid process-list options or runs against a stopped jail; processes exit while the list is formatted.
+- `logs` has no captured output, meets a truncated or rotated file, is interrupted during follow mode, or the jail is removed while following.
+- `stats` observes a jail disappearing between samples, host queries fail, or a requested statistic is unavailable.
+- The event log is missing, malformed at a truncated line, or receives concurrent events; filters and time bounds return no matches.
+- `system df` or `system info` encounters unavailable ZFS, `pf`, jail or resource-controller queries and must report partial data explicitly rather than fabricating values.
+- A volume name is invalid or already exists; a mount target is relative, escapes the jail, duplicates another target, or collides with an image-declared mount.
+- A volume is in use, has dependent snapshots, is removed while used, or is orphaned by an interrupted create/remove operation; `rm` with and without `-v` must apply the documented ownership rule.
+- An image `VOLUME` path is absolute or duplicated; an explicit mount overrides it; a bind source is missing, read-only or a symlink; mount setup fails after the jail clone exists and must roll back cleanly.
+- Resource limits are malformed, zero, negative, exceed host capability, conflict, or the host controller is unavailable; `update` succeeds for one value and fails for another.
+- `commit` targets a running jail during concurrent writes, a stopped jail, a missing base image, or fails to pause or snapshot without mutating the source.
+- `diff` runs with an unavailable image layer, a large tree or concurrent writes; it must return a stable explicit result or error.
+- `export` encounters a read error or closed stdout; `import` receives an empty, compressed, truncated, traversal, symlink-attack, special-file or unsupported archive and must publish no image or tag.
+- `commit -c` or `import -c` receives file-mutating or malformed instructions; `HEALTHCHECK` receives invalid durations, retries, command syntax or `NONE` arguments; secrets remain redacted.
+- Structured output receives malformed templates, unknown fields, non-ASCII values or write failures; commands fail non-zero without corrupting state.
+- Prune runs concurrently with jail creation, builds or volume mounts; in-use resources are never removed and partial failures are reported.
+- The CLI is interrupted or crashes during any mutation; state, ZFS clones, jails, mounts, limits, rules and event logs reconcile or report actionable recovery without orphan residue.
 
 ## 📋 Requirements
 
