@@ -2,7 +2,7 @@
 
 # Check that the Go code and tests compile for Windows without a Windows runner.
 #
-# Usage: scripts/check-windows.sh
+# Usage: scripts/quality-checks/windows-build.sh
 #
 # The runtime remains FreeBSD-only. This check keeps the code and test files
 # buildable on a Windows development host; Windows contributors still run

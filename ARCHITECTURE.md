@@ -108,7 +108,7 @@ not-implemented error.
   non-runtime paths still report that required check as successful but skip the
   E2E build, FreeBSD guest, suite and log upload; runtime code, `Makefile`,
   `testdata`, E2E and host scripts, the builder workflows and
-  `scripts/check-e2e-skip.sh` always run E2E, as do push, tag and manual runs.
+  `scripts/quality-checks/e2e-scope.sh` always run E2E, as do push, tag and manual runs.
 
 The root command reads and validates configuration on startup. The settings
 drive `host-setup`, `pull`, `build`, `run`, `ps`, `exec`, `stop`, `rm`,

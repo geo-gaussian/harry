@@ -270,7 +270,7 @@ boot-environment names are omitted here.
 - `freebsd-version -kru` reported `14.5-RELEASE-p5` for the kernel, running
   kernel and userland on `amd64`; a 14.4 boot environment was retained for
   rollback.
-- `scripts/check-test-host.sh` passed with 0 warnings: boot environments and
+- `scripts/quality-checks/test-host.sh` passed with 0 warnings: boot environments and
   rollback environment present, `hp-test` backed by an `md(4)` file with
   `hp-test/azkaban`, `vmm`, `bhyve` and `hw.vmm.maxcpu` greater than zero,
   `harry-potter` and `rdr-anchor` present, `devfs` ruleset defined, `sshd`

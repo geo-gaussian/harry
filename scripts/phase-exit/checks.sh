@@ -45,7 +45,7 @@ reset_test_state() {
 run_host_checker() {
   say "== host checker =="
   run_ok env HP_TEST_ROLLBACK_BE="$rollback_be" HP_TEST_CONFIG="$config" \
-    "$repo_root/scripts/check-test-host.sh"
+    "$repo_root/scripts/quality-checks/test-host.sh"
   require_output "PASS: all automated checks passed"
 }
 

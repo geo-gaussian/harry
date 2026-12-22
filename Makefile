@@ -32,34 +32,34 @@ fmt:
 	gofmt -w .
 
 check-fmt:
-	@scripts/check-fmt.sh
+	@scripts/quality-checks/formatting.sh
 
 check-yaml-ext:
-	@scripts/check-yaml-ext.sh
+	@scripts/quality-checks/file-extensions.sh
 
 check-docs:
-	@scripts/check-docs.sh
+	@scripts/quality-checks/documentation-links.sh
 
 check-docker-compat:
-	@scripts/check-docker-compat.sh
+	@scripts/quality-checks/docker-compatibility.sh
 
 check-file-length:
-	@scripts/check-file-length.sh
+	@scripts/quality-checks/file-lengths.sh
 
 check-inline-programs:
-	@scripts/check-inline-programs.sh
+	@scripts/quality-checks/inline-programs.sh
 
 check-pr-size:
-	@BASE_REF="$(BASE)" HEAD_REF="$(HEAD)" scripts/check-pr-size.sh
+	@BASE_REF="$(BASE)" HEAD_REF="$(HEAD)" scripts/quality-checks/pull-request-size.sh
 
 check-windows:
-	@scripts/check-windows.sh
+	@scripts/quality-checks/windows-build.sh
 
 check-spelling:
 	pnpm run lint:spelling
 
 check-spike-assets:
-	@scripts/check-spike-assets.sh "$(SPIKE_ASSETS)"
+	@scripts/quality-checks/sensitive-assets.sh "$(SPIKE_ASSETS)"
 
 test:
 	go test -race -count=1 ./...
@@ -68,15 +68,15 @@ coverage:
 	go test -race -count=1 -coverprofile=coverage.out -covermode=atomic ./...
 
 coverage-gate: coverage
-	@scripts/coverage-gate.sh coverage.out
+	@scripts/quality-checks/coverage-gate.sh coverage.out
 
 coverage-report: coverage
-	@scripts/coverage-report.sh coverage.out
+	@scripts/quality-checks/coverage-report.sh coverage.out
 
 e2e:
 	@scripts/e2e.sh
 
 audit-tickets:
-	@scripts/audit-tickets.sh
+	@scripts/quality-checks/ticket-audit.sh
 
 .DEFAULT_GOAL := build

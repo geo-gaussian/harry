@@ -3,13 +3,13 @@
 # Verify that the README Docker-compatibility badge matches the documented
 # compatibility tables and that the licence badge links the licence.
 #
-# Usage: scripts/check-docker-compat.sh
+# Usage: scripts/quality-checks/docker-compatibility.sh
 
 set -eu
 
 usage() {
 	cat <<'EOF'
-usage: scripts/check-docker-compat.sh
+usage: scripts/quality-checks/docker-compatibility.sh
 
 Counts Supported, Partial and Planned rows in docs/docker-compatibility.md and
 checks the README Docker-compatible features badge and licence badge.
@@ -29,7 +29,7 @@ case "${1:-}" in
 esac
 
 root=$(git rev-parse --show-toplevel 2>/dev/null) || {
-	printf 'check-docker-compat: not inside a Git repository\n' >&2
+	printf 'docker-compatibility: not inside a Git repository\n' >&2
 	exit 2
 }
 cd "$root"
@@ -38,19 +38,19 @@ doc=docs/docker-compatibility.md
 readme=README.md
 for file in "$doc" "$readme"; do
 	[ -f "$file" ] || {
-		printf 'check-docker-compat: missing %s\n' "$file" >&2
+		printf 'docker-compatibility: missing %s\n' "$file" >&2
 		exit 2
 	}
 done
 
-counts=$(awk -F'|' -f "$root/scripts/awk/check-docker-compat-counts.awk" "$doc") || exit 2
+counts=$(awk -F'|' -f "$root/scripts/quality-checks/awk/docker-compatibility-counts.awk" "$doc") || exit 2
 set -- $counts
 supported=$1
 partial=$2
 planned=$3
 total=$((supported + partial + planned))
 if [ "$total" -le 0 ]; then
-	printf 'check-docker-compat: no compatibility rows found\n' >&2
+	printf 'docker-compatibility: no compatibility rows found\n' >&2
 	exit 2
 fi
 percent=$(awk -v supported="$supported" -v total="$total" \
