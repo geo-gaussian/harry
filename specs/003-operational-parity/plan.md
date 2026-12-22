@@ -89,6 +89,7 @@ specs/003-operational-parity/
 ├── data-model.md    # Entities, schemas, transitions and validation
 ├── contracts/
 │   ├── cli.md, format.md, progress.md   # Command, output and build-feedback contracts
+│   ├── jailfile.md                      # Runtime-directive grammar, metadata, inheritance and cache contract
 │   ├── state.md, internals.md           # Persistence and package seam contracts
 │   └── lifecycle.md, observability.md, volumes.md, limits.md, transfer.md
 ├── quickstart.md    # Runnable validation scenarios
