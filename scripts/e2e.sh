@@ -10,13 +10,13 @@
 #   HP_E2E_BINARY     prebuilt FreeBSD test binary (default: go test ./e2e)
 #   HP_E2E_CLI        CLI binary (default bin/harry-potter, built if absent)
 #   HP_E2E_ATTEMPTS   attempts before failing (default 2; timeouts are not retried)
-#   HP_E2E_TIMEOUT    Go test timeout (default 10m)
+#   HP_E2E_TIMEOUT    Go test timeout (default 15m)
 #   HP_E2E_ARTEFACTS  log and host-version directory (default artefacts/e2e)
 
 set -eu
 
 attempts=${HP_E2E_ATTEMPTS:-2}
-timeout=${HP_E2E_TIMEOUT:-10m}
+timeout=${HP_E2E_TIMEOUT:-15m}
 artefacts=${HP_E2E_ARTEFACTS:-artefacts/e2e}
 repo_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 

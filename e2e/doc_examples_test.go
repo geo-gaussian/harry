@@ -18,7 +18,7 @@ import (
 	"github.com/geo-gaussian/harry-potter/internal/docexamples"
 )
 
-const docExampleTimeout = 4 * time.Minute
+const docExampleTimeout = 3 * time.Minute
 
 func writeDocExampleContext(t *testing.T, dir string) {
 	t.Helper()

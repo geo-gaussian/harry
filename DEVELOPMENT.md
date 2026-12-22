@@ -250,10 +250,10 @@ dedicated test anchor and removes it on teardown. The anchor is not referenced
 by `pf.conf`, so it cannot change production filtering.
 
 The acceptance harness is a FreeBSD-only Go test. Run it as root inside the
-isolated guest through the wrapper, which defaults to a 10-minute timeout,
+isolated guest through the wrapper, which defaults to a 15-minute timeout,
 cleans stale E2E pools, `md` devices, anchors and loopback interfaces left by a
 timed-out attempt, and retries ordinary failures once but not timed-out suites.
-Documented shell examples each have a 4-minute timeout and kill their process
+Documented shell examples each have a 3-minute timeout and kill their process
 group on expiry:
 
 ```sh
@@ -287,7 +287,7 @@ failure. The E2E job runs the same script, uploads
 check for `main`; pull requests whose paths are all allowlisted non-runtime
 paths report the required check as successful while skipping the build, guest
 and upload. A failed attempt is
-retried once by default; a timed-out suite is not retried so the 10-minute
+retried once by default; a timed-out suite is not retried so the 15-minute
 timeout and the 30-minute job budget stay aligned. Each attempt streams live
 to the job log while still being written to its artefact log.
 

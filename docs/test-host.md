@@ -212,9 +212,9 @@ HP_E2E=1 scripts/e2e.sh
 
 A failed attempt is retried once by `scripts/e2e.sh`, except a timed-out suite
 is not retried; each attempt streams live and is still logged. Documented shell
-examples each have a 4-minute timeout and kill their process group on expiry.
+examples each have a 3-minute timeout and kill their process group on expiry.
 The harness pulls `base.txz` once per run and clones that seed image for the
-failure and crash-recovery subtests. `HP_E2E_TIMEOUT` overrides the 10-minute
+failure and crash-recovery subtests. `HP_E2E_TIMEOUT` overrides the 15-minute
 Go test timeout. The script also
 removes stale E2E pools, `md` devices, anchors, seed directories and loopback
 interfaces left by a timed-out attempt. `scripts/test-env.sh teardown` only manages the shared
