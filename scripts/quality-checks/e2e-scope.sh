@@ -5,10 +5,12 @@
 # Usage: scripts/quality-checks/e2e-scope.sh [--base REF] [--head REF]
 #
 # Prints skip_e2e=true when every changed path is an explicitly allowlisted
-# non-runtime path and skip_e2e=false otherwise. The base defaults to BASE_REF,
-# then origin/$GITHUB_BASE_REF for pull-request CI, then origin/main (falling
-# back to main); the head defaults to HEAD_REF, then HEAD. An unresolvable range
-# or failed diff prints skip_e2e=false so callers run the full E2E job.
+# non-runtime path and skip_e2e=false otherwise. Pull requests use their base
+# and head SHAs; branch pushes use EVENT_NAME=push with EVENT_REF=refs/heads/*
+# and the before..sha range. Tag pushes always require E2E. The base defaults
+# to BASE_REF, then origin/$GITHUB_BASE_REF, then origin/main (falling back to
+# main); the head defaults to HEAD_REF, then HEAD. An unresolvable range or
+# failed diff prints skip_e2e=false so callers run the full E2E job.
 
 set -eu
 
@@ -93,6 +95,17 @@ root=$(git rev-parse --show-toplevel 2>/dev/null) || {
 	exit 2
 }
 cd "$root"
+
+if [ "${EVENT_NAME:-}" = "push" ]; then
+	case "${EVENT_REF:-}" in
+	refs/heads/*) : ;;
+	*)
+		printf 'e2e-scope: non-branch push; treating the range as E2E-required\n' >&2
+		printf 'skip_e2e=false\n'
+		exit 0
+		;;
+	esac
+fi
 
 fallback() {
 	printf 'e2e-scope: %s; treating the range as E2E-required\n' "$1" >&2
