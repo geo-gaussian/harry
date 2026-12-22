@@ -250,9 +250,11 @@ dedicated test anchor and removes it on teardown. The anchor is not referenced
 by `pf.conf`, so it cannot change production filtering.
 
 The acceptance harness is a FreeBSD-only Go test. Run it as root inside the
-isolated guest through the wrapper, which defaults to a 25-minute timeout,
+isolated guest through the wrapper, which defaults to a 10-minute timeout,
 cleans stale E2E pools, `md` devices, anchors and loopback interfaces left by a
-timed-out attempt, and retries once:
+timed-out attempt, and retries ordinary failures once but not timed-out suites.
+Documented shell examples each have a 4-minute timeout and kill their process
+group on expiry:
 
 ```sh
 HP_E2E=1 scripts/e2e.sh
@@ -261,7 +263,7 @@ HP_E2E=1 scripts/e2e.sh
 Set `HP_E2E_TIMEOUT` to override the default:
 
 ```sh
-HP_E2E_TIMEOUT=30m HP_E2E=1 scripts/e2e.sh
+HP_E2E_TIMEOUT=8m HP_E2E=1 scripts/e2e.sh
 ```
 
 Set `HP_E2E_MIRROR` to select another official FreeBSD release mirror for an
@@ -285,8 +287,9 @@ failure. The E2E job runs the same script, uploads
 check for `main`; pull requests whose paths are all allowlisted non-runtime
 paths report the required check as successful while skipping the build, guest
 and upload. A failed attempt is
-retried once by default; each attempt streams live to the job log while still
-being written to its artefact log.
+retried once by default; a timed-out suite is not retried so the 10-minute
+timeout and the 30-minute job budget stay aligned. Each attempt streams live
+to the job log while still being written to its artefact log.
 
 On a host with bhyve, `scripts/bhyve-test-env.sh` provides the reproducible
 guest lifecycle:

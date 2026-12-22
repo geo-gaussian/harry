@@ -9,14 +9,14 @@
 # Environment:
 #   HP_E2E_BINARY     prebuilt FreeBSD test binary (default: go test ./e2e)
 #   HP_E2E_CLI        CLI binary (default bin/harry-potter, built if absent)
-#   HP_E2E_ATTEMPTS   attempts before failing (default 2)
-#   HP_E2E_TIMEOUT    Go test timeout (default 25m)
+#   HP_E2E_ATTEMPTS   attempts before failing (default 2; timeouts are not retried)
+#   HP_E2E_TIMEOUT    Go test timeout (default 10m)
 #   HP_E2E_ARTEFACTS  log and host-version directory (default artefacts/e2e)
 
 set -eu
 
 attempts=${HP_E2E_ATTEMPTS:-2}
-timeout=${HP_E2E_TIMEOUT:-25m}
+timeout=${HP_E2E_TIMEOUT:-10m}
 artefacts=${HP_E2E_ARTEFACTS:-artefacts/e2e}
 repo_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 
@@ -126,6 +126,10 @@ while [ "$attempt" -le "$attempts" ]; do
   fi
 
   printf 'e2e: attempt %s failed with status %s\n' "$attempt" "$status" >&2
+  if grep -q '^panic: test timed out after ' "$log"; then
+    printf 'e2e: attempt %s timed out after %s; not retrying a timed-out suite\n' "$attempt" "$timeout" >&2
+    exit 1
+  fi
   attempt=$((attempt + 1))
 done
 
