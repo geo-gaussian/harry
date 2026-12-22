@@ -6,7 +6,7 @@ permalink: /spikes/
 # 🧪 Spike Evidence
 
 Each spike is a timeboxed investigation. The protected
-`spike/HP-<issue number>` tag is the immutable record; the Discussion carries
+`spike/HP-<NNN>` tag is the immutable record; the Discussion carries
 the narrative and small attachments; this site is only a readable index. New
 spikes commit the patch, logs, commands and provenance in the tagged commit.
 The historical spikes keep their evidence in the protected tags and
@@ -17,11 +17,11 @@ Discussions.
 1. Open the Discussion with the provisional title `Spike: <title>` and only
    the question, context and impact. No experiments yet.
 2. Create a brief spike issue, edit its title to start with
-   `HP-<issue number>: `, retitle the Discussion to
-   `Spike HP-<issue number>: <title>`, link both ways, assign the issue and set
+   `HP-<NNN>: `, retitle the Discussion to
+   `Spike HP-<NNN>: <title>`, link both ways, assign the issue and set
    it In Progress.
 3. Put findings and the verdict in Discussion comments and the issue.
-4. Commit the evidence, tag the evidence commit `spike/HP-<issue number>`, and
+4. Commit the evidence, tag the evidence commit `spike/HP-<NNN>`, and
    delete the scratch branch.
 5. Run `make check-spike-assets`, attach convenience copies, then close and lock
    the Discussion. No product release.
@@ -39,7 +39,7 @@ because they were migrated after the fact; future spikes use comments.
 
 ## 📐 Format
 
-- Tag: `spike/HP-<issue number>`
-- Discussion and page title: `Spike HP-<issue number>: <title>`
-- Pages path: `/spikes/hp-<issue number>/`
+- Tag: `spike/HP-<NNN>`
+- Discussion and page title: `Spike HP-<NNN>: <title>`
+- Pages path: `/spikes/hp-<NNN>/`
 - Attachments: run `make check-spike-assets` before uploading them.

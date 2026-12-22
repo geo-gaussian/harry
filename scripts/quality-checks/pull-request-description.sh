@@ -9,6 +9,9 @@
 
 set -eu
 
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+. "$script_dir/ticket-key.sh"
+
 usage() {
 	cat <<'EOF'
 usage: scripts/quality-checks/pull-request-description.sh
@@ -47,6 +50,8 @@ dependabot | 'dependabot[bot]' | app/dependabot)
 	;;
 esac
 
+ticket_key_load
+
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/hp-pr-description.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT INT TERM
 : >"$tmp/summary"
@@ -62,30 +67,12 @@ fail() {
 }
 
 title_number=""
-case "${PR_TITLE:-}" in
-HP-[0-9]*)
-	title_prefix=${PR_TITLE%%:*}
-	title_number=${title_prefix#HP-}
-	case "$title_number" in
-	'' | *[!0-9]*)
-		title_number=""
-		fail "pull request title must start with 'HP-<issue number>: '"
-		;;
-	*)
-		case "${PR_TITLE:-}" in
-		"HP-$title_number: "*) : ;;
-		*)
-			title_number=""
-			fail "pull request title must start with 'HP-<issue number>: '"
-			;;
-		esac
-		;;
-	esac
-	;;
-*)
-	fail "pull request title must start with 'HP-<issue number>: '"
-	;;
-esac
+if title_number=$(ticket_key_title_number "${PR_TITLE:-}"); then
+	:
+else
+	title_number=""
+	fail "pull request title must start with '$ticket_key-<NNN>: '"
+fi
 
 summary_seen=0
 testing_seen=0

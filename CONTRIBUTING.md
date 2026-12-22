@@ -105,14 +105,24 @@ are still reviewed like any other change, as
 
 ### 🏷️ Ticket Identifiers
 
-New tickets use `HP-<issue number>`, the decimal GitHub issue number of the
-ticket with no leading zeroes (issue `#293` is `HP-293`). Create the issue
-first, then edit its title to start with `HP-<issue number>: ` before
-branching. `HP-N` always refers to GitHub issue `N`; gaps are expected because
-GitHub shares its numbering with pull requests and discussions, and numbers
-are never reused. Tickets, references and tags created before the rule's
-adoption keep their historical `HP-001`–`HP-133` identifiers and are not
-renumbered, mapped or rewritten.
+Each repository binds one ticket key in `.specify/project.yaml` as
+`ticket-key`. The key is uppercase ASCII, starts with a letter and is two to
+six characters long (for example `HP`). It names the repository's issue
+namespace, not a GitHub Project board; a board may show issues from several
+repositories, and a repository may appear on several boards.
+
+A ticket identifier takes the form `<ticket-key>-<NNN>`, where `<NNN>` is the
+repository's GitHub issue number padded to at least three digits with leading
+zeroes: `HP-001` through `HP-099`, `HP-100`, `HP-1000`. Do not add extra padding
+and do not use `HP-000`. Strip leading zeroes to find the repository issue;
+GitHub closing and reference keywords use the unpadded issue number, for
+example `Closes #42` for `HP-042`. Issue numbers are shared with pull requests
+and discussions, so gaps are expected and numbers are never reused.
+
+Create the issue first, then edit its title to start with
+`<ticket-key>-<NNN>: ` before branching. Tickets, references and tags created
+before this rule's adoption keep their historical `HP-001`–`HP-133`
+identifiers and are not renumbered, mapped or rewritten.
 
 ### 🧩 Tasks and Tickets
 
@@ -148,7 +158,7 @@ never leaves an open ticket that is already finished.
 Each phase has one milestone and one or more partition epics, such as
 `Phase 3 — Product` and `Phase 3 — Housekeeping`. Partition epics are top-level
 issues labelled `type/epic` and `phase/N`, titled
-`HP-<issue number>: Phase N — <Partition>`, on the board, with no parent and no
+`<ticket-key>-<NNN>: Phase N — <Partition>`, on the board, with no parent and no
 milestone.
 
 Every concrete ticket is a direct sub-issue of exactly one partition epic,
@@ -245,13 +255,22 @@ no operating system is a supported runtime or test platform.
 For vulnerabilities, follow [SECURITY.md](./SECURITY.md) rather than filing a
 public issue.
 
-### 🏷️ Commit and Pull Request Titles
+### 🏷️ Issue, Commit and Pull Request Titles
 
-Start the subject with the ticket number and a gerund phrase, for example
-`HP-293: Aligning HP ticket numbers with GitHub issue numbers`. Capitalise the
-first word after the colon, use British spelling, omit the trailing full stop
-and keep the subject within 72 characters. The number must match the GitHub
-issue cited by the change. Pull request titles use the same form because GitHub
-squash-merges with the pull request title. Dependabot-authored dependency
-updates use `HPDU: ` with the generated `Bump ...` subject instead; the ticket
-and gerund rules do not apply to those bot pull requests.
+Issue titles start with the ticket identifier followed by a simple
+present/imperative phrase, for example
+`HP-293: Align HP ticket numbers with GitHub issue numbers`. Pull request
+titles and commit subjects start with the ticket identifier followed by a
+gerund phrase, for example
+`HP-293: Aligning HP ticket numbers with GitHub issue numbers`. In all three,
+capitalise the first word after the colon, use British spelling, omit the
+trailing full stop and keep the title or subject within 72 characters. The
+identifier must match the GitHub issue cited by the change.
+
+Discussion titles have no grammatical rule; spike discussions keep the mandated
+`Spike HP-<NNN>: <title>` pattern. GitHub uses the pull request title as the
+squash-merge subject, so pull request and commit forms stay aligned. The
+convention applies to new work; earlier titles are left as they are.
+Dependabot-authored dependency updates use `HPDU: ` with Dependabot's
+generated `Bump ...` subject; the ticket, grammar and gerund rules do not apply
+to those
