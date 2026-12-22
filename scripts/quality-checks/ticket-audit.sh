@@ -311,7 +311,11 @@ while IFS= read -r number; do
 			finding "#$number references $task_id but has no phase label"
 		else
 			index=${phase#phase/}
-			tasks_file=$(find specs -maxdepth 2 -path "specs/0${index}-*/tasks.md" -type f 2>/dev/null | head -n 1)
+			phase_number=$index
+			while [ "${#phase_number}" -lt 3 ]; do
+				phase_number=0${phase_number}
+			done
+			tasks_file=$(find specs -maxdepth 2 -path "specs/${phase_number}-*/tasks.md" -type f 2>/dev/null | head -n 1)
 			if [ -z "$tasks_file" ]; then
 				finding "#$number references $task_id but no tasks.md exists for $phase"
 			elif ! grep -Eq "(^|[[:space:]])${task_id}([^A-Za-z0-9]|$)" "$tasks_file"; then
