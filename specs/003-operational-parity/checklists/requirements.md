@@ -11,7 +11,7 @@
 
 ## 📋 Requirement Completeness
 
-- [x] No `[NEEDS CLARIFICATION]` markers remain; open choices are explicitly proposed in the decisions table for maintainer review
+- [x] No `[NEEDS CLARIFICATION]` markers remain; all product decisions are recorded in the decisions table
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable and technology-agnostic apart from required platform constraints
 - [x] All acceptance scenarios are defined
@@ -30,5 +30,5 @@
 
 - Reviewed against [BRD.md](../../../BRD.md) FR-14 to FR-19, the Phase 3 outcome and README command surface on 22 December 2026.
 - Clarified the no-daemon `HEALTHCHECK` reporting model, volume persistence and commit/export exclusion, resource-limit support and partial-failure behaviour, structured-output consistency, lifecycle/prune rules and deferred scope.
-- OD-26 to OD-33 remain **Proposed — open for review** pending maintainer confirmation; OD-34 records confirmed scope decisions (`--volumes-from` in Phase 3, remote URL `import` in Phase 5, and FreeBSD/host-safety compatibility differences); OD-35 records the maintainer build-progress decisions.
+- OD-26 to OD-33 were approved by the maintainer on 22 December 2026; OD-34 records confirmed scope decisions (`--volumes-from` in Phase 3, remote URL `import` in Phase 5, and FreeBSD/host-safety compatibility differences); OD-35 records the maintainer build-progress decisions.
 - Incomplete items require spec updates before `/speckit.clarify` or `/speckit.plan`.
