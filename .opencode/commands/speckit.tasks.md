@@ -131,7 +131,7 @@ Output path to generated tasks.md and summary:
 - Parallel opportunities identified
 - Independent test criteria for each story
 - Suggested MVP scope (typically just User Story 1)
-- Format validation: Confirm ALL tasks follow the checklist format (checkbox, ID, labels, file paths)
+- Format validation: Confirm ALL tasks follow the checklist format (checkbox, ID, labels, file paths, requirements, ticket and dependency fields)
 
 Context for task generation: $ARGUMENTS
 
@@ -148,13 +148,13 @@ The tasks.md should be immediately executable - each task must be specific enoug
 Every task MUST strictly follow this format:
 
 ```text
-- [ ] [TaskID] [P?] [Story?] Description with file path
+- [ ] [TaskID] [P?] [Story?] Description with file path — files: ...; requirements: ...; ticket: #NNN; depends on: ...
 ```
 
 **Format Components**:
 
 1. **Checkbox**: ALWAYS start with `- [ ]` (markdown checkbox)
-2. **Task ID**: Sequential number (T001, T002, T003...) in execution order
+2. **Task ID**: Sequential stable identifier (T001, T002, T003...) in execution order; one task maps to exactly one ticket and one ticket to exactly one task
 3. **[P] marker**: Include ONLY if task is parallelizable (different files, no dependencies on incomplete tasks)
 4. **[Story] label**: REQUIRED for user story phase tasks only
    - Format: [US1], [US2], [US3], etc. (maps to user stories from spec.md)
@@ -162,18 +162,22 @@ Every task MUST strictly follow this format:
    - Foundational phase: NO story label
    - User Story phases: MUST have story label
    - Polish phase: NO story label
-5. **Description**: Clear action with exact file path
+5. **Description**: Clear, concrete action with exact file paths, sized for one pull request within the size guide unless a maintainer explicitly approves an exception before work starts
+6. **files**: Expected files or packages
+7. **requirements**: `FR-NN`/`USn`/`OD-N`/`SC-NN` references or `none (reason)`
+8. **ticket**: `#NNN` once the one-to-one ticket is created
+9. **depends on**: Task IDs or `none`
 
 **Examples**:
 
-- ✅ CORRECT: `- [ ] T001 Create project structure per implementation plan`
-- ✅ CORRECT: `- [ ] T005 [P] Implement authentication middleware in src/middleware/auth.py`
-- ✅ CORRECT: `- [ ] T012 [P] [US1] Create User model in src/models/user.py`
-- ✅ CORRECT: `- [ ] T014 [US1] Implement UserService in src/services/user_service.py`
+- ✅ CORRECT: `- [ ] T001 Create project structure per implementation plan — files: src/, tests/; requirements: none (setup); ticket: #101; depends on: none`
+- ✅ CORRECT: `- [ ] T005 [P] Implement authentication middleware in src/middleware/auth.py — files: src/middleware/auth.py, tests/middleware/test_auth.py; requirements: FR-003, US1; ticket: #105; depends on: T002`
+- ✅ CORRECT: `- [ ] T012 [P] [US1] Create User model in src/models/user.py — files: src/models/user.py, tests/models/test_user.py; requirements: FR-010, US1; ticket: #112; depends on: T004`
+- ✅ CORRECT: `- [ ] T014 [US1] Implement UserService in src/services/user_service.py — files: src/services/user_service.py, tests/services/test_user_service.py; requirements: FR-011, US1; ticket: #114; depends on: T012`
 - ❌ WRONG: `- [ ] Create User model` (missing ID and Story label)
 - ❌ WRONG: `T001 [US1] Create model` (missing checkbox)
 - ❌ WRONG: `- [ ] [US1] Create User model` (missing Task ID)
-- ❌ WRONG: `- [ ] T001 [US1] Create model` (missing file path)
+- ❌ WRONG: `- [ ] T001 [US1] Create model` (missing file path, requirements, ticket and dependency fields)
 
 ### Task Organization
 

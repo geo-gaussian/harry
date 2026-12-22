@@ -162,6 +162,26 @@ for behavioural changes hides real risk. A conservative, deterministic
 classification keeps the heavy evidence where operational risk lives and keeps
 required checks honest.
 
+### 🎯 X. Traceable Tasks and Tickets
+
+Each phase tasks list MUST give every task a stable `TNNN` identifier and one
+concrete, reviewable deliverable with expected files or packages, requirement
+references, dependencies and a size suitable for one pull request under the
+size guide unless a maintainer explicitly approves an exception before work
+starts. Each task MUST map to exactly one ticket, and each ticket MUST cite
+exactly one task; a task or ticket MUST NOT bundle multiple tasks. A task MAY
+need multiple pull requests, but the ticket stays open until the task's whole
+definition of done is complete. Every ticket MUST record its task, requirements
+(or an explicit `none (reason)`) and dependencies, and every pull request MUST
+record its task and requirements. The final pull request MUST tick the completed
+task, historical phases MUST NOT be retroactively remapped, and the ticket and
+pull request audits MUST enforce the one-to-one mapping and references.
+
+*Rationale*: task lists only work as a delivery plan when each task is a
+complete, reviewable unit and the board shows the same unit; bundling tasks
+hides progress, unchecked rows drift from closed tickets, and missing
+requirement links make scope and completion impossible to audit.
+
 ## ⚙️ Technology and Platform Constraints
 
 The deliverable is a single Go binary (Go 1.27 or later) that runs on a base
@@ -201,7 +221,22 @@ column width; the issue tracker wraps them when rendering and merging, while
 commit subjects and pull request titles keep their length limit. Reference
 lists in issues, pull requests, discussions and project documents MUST use
 itemised lists rather than comma-separated runs of links or prose. The pull
-request description check MUST enforce these rules in continuous integration. Project-authored prose is British English, and every heading at
+request description check MUST enforce these rules in continuous integration.
+Each phase tasks list MUST assign a stable `TNNN` identifier to each task and
+describe one concrete, reviewable deliverable with expected files or packages,
+requirement references and dependencies. Each task MUST map to exactly one
+ticket, and each ticket created from a tasks list MUST cite exactly one `TNNN`;
+a ticket or task MUST NOT bundle multiple tasks. Tasks MUST be sized for one
+pull request within the size guide unless a maintainer explicitly approves an
+exception before work starts; a task MAY use multiple pull requests while its
+ticket stays open until its definition of done is complete. Tickets MUST record
+`Spec task: TNNN` (or `none (reason)` for process or housekeeping work),
+`Requirements: FR-NN` or `none (reason)`, and `Depends on: TNNN` or `none`.
+Pull request descriptions MUST include `Task: TNNN` or `Task: none (reason)`
+and `Requirements: FR-NN` or `Requirements: none (reason)`. The final pull
+request for a task MUST tick the task and close the ticket, and the ticket and
+pull request audits MUST enforce these fields and task consistency. Historical
+phases are not retroactively remapped. Project-authored prose is British English, and every heading at
 levels 1 to 3 begins with a relevant emoji; headings and filenames a managed
 tool requires verbatim are preserved.
 `make check-spelling`, `check-fmt`, `check-yaml-ext`, `vet`, `test` and
@@ -277,4 +312,4 @@ MUST state its compliance with these principles and justify any deviation;
 unresolved violations block merge. This constitution takes effect for the version
 whose ratification date is recorded below.
 
-**Version**: 2.5.0 | **Ratified**: 2026-12-09 | **Last Amended**: 2026-12-21
+**Version**: 2.6.0 | **Ratified**: 2026-12-09 | **Last Amended**: 2026-12-22

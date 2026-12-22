@@ -25,6 +25,7 @@ relevant changes.
   before branching.
 - Hand leftover scope to a follow-up ticket; never tick an unfinished item or
   reopen a closed ticket. Strike the item and link the follow-up.
+- Map one task to one ticket: every `TNNN` task in a phase tasks list is owned by exactly one concrete ticket, and one ticket cannot bundle multiple tasks. Size each task for one pull request within the review limit unless a maintainer explicitly approves an exception before work starts; multiple PRs may complete one ticket. Tickets carry `Spec task: TNNN` (or `none (reason)`), `Requirements:` and `Depends on:`; PR descriptions carry `Task:` and `Requirements:`; tick the completed task and close the ticket in the final PR.
 - Track each phase with one phase milestone and one or more partition epics,
   such as `Phase 3 — Product` and `Phase 3 — Housekeeping`. Every concrete
   issue is a direct sub-issue of exactly one partition epic, carries the same
@@ -56,8 +57,9 @@ relevant changes.
   `Closes #<issue>` only when the merge completes the ticket or
   `Refs #<issue>`/`Part of #<issue>` otherwise, make every Testing item a tick
   box, keep Testing items high-level (for example `Lint checks passed`) instead
-  of enumerating individual lint commands, and tick all of them before marking
-  ready. Do not manually wrap issue
+  of enumerating individual lint commands, include the required `Task:` and
+  `Requirements:` tracking lines, and tick all of them before marking ready. Do
+  not manually wrap issue
   bodies, issue comments, pull request descriptions, discussion posts or review
   comments to a fixed width; GitHub wraps them. Use an itemised list for
   references instead of comma-separated runs of links. Run

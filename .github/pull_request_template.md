@@ -1,17 +1,15 @@
 ## 📝 Summary
 
-<!-- One short paragraph or at most three bullets on what changed and why. Link
-the ticket with Closes #N when the merge completes its definition of done, or
-Refs #N / Part of #N otherwise. Do not manually wrap lines; GitHub wraps
-descriptions when rendering and merging. -->
+<!-- One short paragraph or at most three bullets on what changed and why. Link the ticket with Closes #N when the merge completes its definition of done, or Refs #N / Part of #N otherwise. Do not manually wrap lines; GitHub wraps descriptions when rendering and merging. -->
+
+Task: TNNN
+Requirements: FR-NN
 
 Closes #<issue number>
 
 ## 🧪 Testing
 
-<!-- Every item in this section must be a tick box. Keep items high-level (for
-example "Lint checks passed") instead of enumerating individual lint commands,
-and tick all items before marking the pull request ready for review. -->
+<!-- Every item in this section must be a tick box. Keep items high-level (for example "Lint checks passed") instead of enumerating individual lint commands, and tick all items before marking the pull request ready for review. -->
 
 - [ ] Focused tests added or updated (or not needed; explain why)
 - [ ] Lint checks passed
@@ -19,6 +17,4 @@ and tick all items before marking the pull request ready for review. -->
 
 ## 📋 Impact and Documentation
 
-<!-- Brief note of behaviour, compatibility, operational impact and
-documentation changes. Use itemised lists for references, not comma-separated
-links. -->
+<!-- Brief note of behaviour, compatibility, operational impact and documentation changes. Use itemised lists for references, not comma-separated links. -->

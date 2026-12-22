@@ -60,6 +60,7 @@ Use `.github/pull_request_template.md` and keep the description concise:
   characters after comments are removed, saying what changed and why.
 - **Ticket:** link the ticket with `Closes #N` when the merge completes its
   definition of done, otherwise `Refs #N` or `Part of #N`.
+- **Task:** include `Task: TNNN` or `Task: none (reason)` and `Requirements: FR-NN` (or applicable IDs) or `Requirements: none (reason)` lines.
 - **Testing:** every item MUST be a tick box (`- [ ]` or `- [x]`), with no loose
   prose or bare bullets, keep items high-level (for example `Lint checks passed`)
   instead of enumerating individual lint commands, and tick all items before
@@ -112,6 +113,20 @@ GitHub shares its numbering with pull requests and discussions, and numbers
 are never reused. Tickets, references and tags created before the rule's
 adoption keep their historical `HP-001`–`HP-133` identifiers and are not
 renumbered, mapped or rewritten.
+
+### 🧩 Tasks and Tickets
+
+Every task `TNNN` in a phase tasks list is one concrete, reviewable deliverable with expected files or packages, requirement references, dependencies and a size suitable for one pull request under the size guide in this document. If a task is larger than the guide, split it during task planning before creating tickets; a maintainer-approved exception is recorded before work starts.
+
+Each task maps to exactly one concrete ticket, and each ticket maps to exactly one task. Never bundle several tasks into one ticket. A task may need several pull requests for stacking or review logistics, but every PR carries the same ticket and task references and the ticket closes only when the whole task definition of done is complete. Historical phases are not remapped.
+
+Tickets record these tracking fields:
+
+- `- Spec task: TNNN` or `- Spec task: none (process/tooling/housekeeping)`
+- `- Requirements: FR-NN, USn` (or the applicable OD/SC references) or `- Requirements: none (reason)`
+- `- Depends on: TNNN` or `- Depends on: none`
+
+Each task line in `tasks.md` names its expected files/packages, requirement references, dependencies and ticket number. The final PR ticks the completed task in `tasks.md`.
 
 ### 🚦 Definition of Ready
 

@@ -13,11 +13,16 @@ description: "Task list template for feature implementation"
 
 **Organization**: Tasks are grouped by user story to enable independent implementation and testing of each story.
 
-## Format: `[ID] [P?] [Story] Description`
+## Format: `[ID] [P?] [Story] Description — files: ...; requirements: ...; ticket: #NNN; depends on: ...`
 
+- **[ID]**: Stable `TNNN` identifier; one task maps to exactly one ticket and one ticket to exactly one task
 - **[P]**: Can run in parallel (different files, no dependencies)
 - **[Story]**: Which user story this task belongs to (e.g., US1, US2, US3)
-- Include exact file paths in descriptions
+- **Description**: One concrete, reviewable deliverable sized for one pull request (at most 20 files and 800 added lines unless a maintainer explicitly approves an exception before work starts)
+- **files**: Expected paths or packages
+- **requirements**: `FR-NN`, `USn`, `OD-N`, `SC-NN` or `none (reason)`
+- **ticket**: `#NNN` once created
+- **depends on**: Task IDs or `none`
 
 ## Path Conventions
 
@@ -49,9 +54,9 @@ description: "Task list template for feature implementation"
 
 **Purpose**: Project initialization and basic structure
 
-- [ ] T001 Create project structure per implementation plan
-- [ ] T002 Initialize [language] project with [framework] dependencies
-- [ ] T003 [P] Configure linting and formatting tools
+- [ ] T001 Create project structure per implementation plan — files: `src/`, `tests/`; requirements: none (setup); ticket: #NNN; depends on: none
+- [ ] T002 Initialize [language] project with [framework] dependencies — files: `go.mod`, `go.sum`; requirements: none (setup); ticket: #NNN; depends on: T001
+- [ ] T003 [P] Configure linting and formatting tools — files: `Makefile`, `.golangci.yml`; requirements: none (tooling); ticket: #NNN; depends on: none
 
 ---
 
