@@ -29,8 +29,10 @@ managed blocks. Those flows are unit-tested and verified by the FreeBSD 14.5
 E2E suite and the clean-host phase-exit checklist on `amd64` and `arm64`; the
 side-by-side evidence is recorded in the
 [Phase 2 exit report](specs/002-declarative-builds/quickstart.md#-phase-2-exit-report).
-Later-phase jail, network, volume, system and registry surface still returns a
-not-implemented error.
+Later-phase jail, network, volume, system and registry surface still returns
+a not-implemented error. Phase 3 — Operational parity is specified and planned
+in [specs/003-operational-parity](./specs/003-operational-parity/); its
+implementation is pending.
 
 ### 🧭 Phase 1 As Built
 
@@ -312,9 +314,11 @@ the pinned FreeBSD release changes.
 The Phase 1 decisions, including the kernel-versus-userland check and the
 dataset-name encoding, are resolved in
 [specs/001-mvp-core/spec.md](./specs/001-mvp-core/spec.md); Phase 2 decisions
-are resolved in [specs/002-declarative-builds/spec.md](./specs/002-declarative-builds/spec.md).
-Later phases settle their own decisions in their specifications rather than
-assuming them here.
+are resolved in [specs/002-declarative-builds/spec.md](./specs/002-declarative-builds/spec.md);
+Phase 3 decisions OD-26 to OD-35 and its contracts are recorded in
+[specs/003-operational-parity](./specs/003-operational-parity/). Later phases
+settle their own decisions in their specifications rather than assuming them
+here.
 
 ## 📚 Further Reading
 

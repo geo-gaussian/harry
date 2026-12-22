@@ -2,7 +2,7 @@
 
 [![CodeCov](https://codecov.io/gh/geo-gaussian/harry-potter/branch/main/graph/badge.svg)](https://codecov.io/gh/geo-gaussian/harry-potter)
 [![Release](https://img.shields.io/github/v/release/geo-gaussian/harry-potter)](https://github.com/geo-gaussian/harry-potter/releases)
-[![Docker-compatible features](https://img.shields.io/badge/Docker--compatible_features-33%2F70_%2847%25%29-blue)](docs/docker-compatibility.md)
+[![Docker-compatible features](https://img.shields.io/badge/Docker--compatible_features-33%2F74_%2845%25%29-blue)](docs/docker-compatibility.md)
 [![License: BSD 3-Clause](https://img.shields.io/badge/License-BSD_3--Clause-blue.svg)](LICENSE)
 
 **harry-potter** (`hp`, `harry`, `potter`) is a Go command-line tool for a FreeBSD jail manager. It aims to provide a unified interface for jail lifecycle, images, networks, volumes, and system monitoring.
@@ -34,10 +34,12 @@
 > publishing is E2E-verified on the host-local path and verified on the external
 > LAN path during the pinned hardware phase-exit run recorded in the
 > [Phase-Exit Report](specs/001-mvp-core/quickstart.md#-phase-exit-report).
-> Examples for Phase 3 and later describe the intended interface, not working
-> operations. [BRD.md](./BRD.md) records the phased plan; Phase 1 covers
-> `host-setup`, `pull`, `run`, `ps`, `exec`, `stop`, `rm`, `images`, `rmi` and
-> `run -p`, and Phase 2 adds `init`, `build`, `tag` and `history`.
+> Phase 3 — Operational parity is specified and planned in
+> [specs/003-operational-parity](specs/003-operational-parity/); implementation
+> is pending. Examples for Phase 3 and later describe the intended interface,
+> not working operations. [BRD.md](./BRD.md) records the phased plan; Phase 1
+> covers `host-setup`, `pull`, `run`, `ps`, `exec`, `stop`, `rm`, `images`, `rmi`
+> and `run -p`, and Phase 2 adds `init`, `build`, `tag` and `history`.
 
 📚 Documentation and spike evidence: <https://geo-gaussian.github.io/harry-potter/>
 
@@ -87,15 +89,17 @@ recorded as functional evidence rather than a performance claim.
 | --- | --- | --- |
 | **1 — MVP core** | `host-setup`, base image `pull`, `run`/`ps`/`exec`/`stop`/`rm`, `images`/`rmi`, dual runtime modes, `pf` port mapping, durable state. | Complete — hardware phase-exit run recorded; `--rm` remains a follow-up |
 | **2 — Builds** | `init` scaffolding, Docker-compatible Jailfile directives (`LABEL` and `MAINTAINER` included) and modifiers, Docker/BSD build modes, layer caching, tags/history, clean-host `host-setup` ownership and compatibility docs. | Complete — unit tests, FreeBSD 14.5 `amd64`/`arm64` E2E and the clean-host Phase 2 exit evidence are recorded in the [Phase 2 report](specs/002-declarative-builds/quickstart.md#-phase-2-exit-report) |
-| **3 — Operational parity** | Remaining jail commands, logs, statistics, events, structured output, volumes and `VOLUME`, `STOPSIGNAL`/`HEALTHCHECK`, `rctl` limits, system inspection. | Planned |
+| **3 — Operational parity** | Remaining jail commands, logs, statistics, events, structured output, volumes and `VOLUME`, `STOPSIGNAL`/`HEALTHCHECK`, `rctl` limits, system inspection, live build progress. | Specified and planned — implementation pending |
 | **4 — Virtual networking** | `epair(4)`/`bridge(4)` networks and VNET jails. | Planned |
 | **5 — Distribution** | Registry pull/push/login/logout/search, image save/load and metadata distribution. | Planned |
 | **6 — Advanced builds** | `ARG`, `ONBUILD`, heredocs, BuildKit modifiers, remote/Git `ADD`, `xz`/`zstd`, `--unpack`, wildcard/JSON forms, instruction substitution, multi-stage builds and remaining Dockerfile compatibility. | Planned — post-MVP, unscheduled |
 
-The MVP release is v0.1.0, covering Phases 1 and 2; the later phases remain
-planned and require their own reviewed specifications. See [BRD.md](./BRD.md)
-for requirements, acceptance criteria, and the rationale for this order. Work
-is tracked in GitHub issues and the `harry-potter CLI` project board.
+The MVP release is v0.1.0, covering Phases 1 and 2; Phase 3 is specified and
+planned under [specs/003-operational-parity](specs/003-operational-parity/), and
+later phases remain planned and require their own reviewed specifications. See
+[BRD.md](./BRD.md) for requirements, acceptance criteria, and the rationale for
+this order. Work is tracked in GitHub issues and the `harry-potter CLI` project
+board.
 
 ## 📦 Installation
 

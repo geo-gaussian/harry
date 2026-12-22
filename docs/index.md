@@ -4,8 +4,9 @@ title: harry-potter
 
 # 🧙 harry-potter
 
-FreeBSD jail lifecycle manager. Phase 1 is the MVP core: prepare a host, pull an
-official FreeBSD image and run a detached jail.
+FreeBSD jail lifecycle manager. Phases 1 and 2 are delivered in the MVP
+release: prepare a host, pull an official FreeBSD image, build cached images
+and run jails.
 
 > **Source of truth:** the repository. This site is a readable index; issues,
 > specifications, tags and releases remain authoritative.
@@ -27,8 +28,10 @@ See the
 [BRD](https://github.com/geo-gaussian/harry-potter/blob/main/BRD.md),
 [Phase 1 specification](https://github.com/geo-gaussian/harry-potter/tree/main/specs/001-mvp-core),
 [Phase 2 specification](https://github.com/geo-gaussian/harry-potter/tree/main/specs/002-declarative-builds),
+[Phase 3 specification and plan](https://github.com/geo-gaussian/harry-potter/tree/main/specs/003-operational-parity),
 [Phase 2 milestone](https://github.com/geo-gaussian/harry-potter/milestone/2) and
 the [releases page](https://github.com/geo-gaussian/harry-potter/releases).
+Phase 3 remains planned until its implementation and evidence are recorded.
 
 ## 🧪 Spike Evidence
 
@@ -52,6 +55,7 @@ attachments.
 - [Phase 2 quickstart](https://github.com/geo-gaussian/harry-potter/blob/main/specs/002-declarative-builds/quickstart.md)
 - [Phase 2 CLI contract](https://github.com/geo-gaussian/harry-potter/blob/main/specs/002-declarative-builds/contracts/cli.md)
 - [Phase 2 Jailfile syntax contract](https://github.com/geo-gaussian/harry-potter/blob/main/specs/002-declarative-builds/contracts/jailfile.md)
+- [Phase 3 quickstart](https://github.com/geo-gaussian/harry-potter/blob/main/specs/003-operational-parity/quickstart.md)
 - [Changelog](https://github.com/geo-gaussian/harry-potter/blob/main/CHANGELOG.md)
 - [CLI reference](https://github.com/geo-gaussian/harry-potter/blob/main/docs/cli-reference.md)
 - [Jailfile reference](https://github.com/geo-gaussian/harry-potter/blob/main/docs/jailfile-reference.md)

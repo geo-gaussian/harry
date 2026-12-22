@@ -5,7 +5,13 @@ source of truth for the README compatibility badge and is updated in the same
 change as every verified feature. Planned rows describe intent and are not
 evidence that a feature exists.
 
-**Last reviewed:** 18 December 2026.
+**Last reviewed:** 22 December 2026.
+
+Phase 3 rows below are planned under the approved
+[Phase 3 specification](../specs/003-operational-parity/spec.md) and contracts;
+they are not evidence that those features exist. Current behaviour remains the
+Phase 2 surface until implementation tasks update these rows with verified
+evidence.
 
 ## 📐 Status and Percentage
 
@@ -49,7 +55,9 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 - Unknown or malformed syntax always fails. Known deferred standalone
   directives (`VOLUME`, `STOPSIGNAL`, `HEALTHCHECK`) warn, skip and continue
   with a final warning that the image may differ; structural or modifier
-  Phase 6 syntax fails naming its owning phase.
+  Phase 6 syntax fails naming its owning phase. The approved Phase 3 Jailfile
+  contract replaces this warning/skip policy for those three directives when
+  implemented.
 - The discovery, mode-classification, profile-policy and deferred-classifier
   packages are implemented and unit-tested, and `hp build`/`hp image build`
   reject unsupported flags, require one tag, render the selected path, mode,
@@ -129,8 +137,10 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 | Interactive exec (`exec -i`, `-t`) | Partial | 1 | Inherited standard streams; raw mode and window resizing remain deferred (R-8). |
 | Stop a jail (`stop`) | Supported | 1 | Unit-tested and E2E-verified; idempotent for stopped jails. |
 | Remove a jail (`rm`) | Supported | 1 | Unit-tested and E2E-verified; refuses a running jail and tears down resources. |
-| Auto-remove on exit (`run --rm`) | Planned | 3 | Remaining follow-up from Phase 1. |
-| Environment variables at run time (`run -e`) | Planned | 3 | Part of operational parity. |
+| Auto-remove on exit (`run --rm`) | Planned | — | Outside the approved Phase 3 scope; remains a follow-up requiring reviewed scope. |
+| Environment variables at run time (`run -e`, `--env-file`) | Planned | 3 | Shared create/run runtime configuration; redacted in inspection and logs/events. |
+| Resource limits (`--cpus`, `--cpuset-cpus`, `--memory`, `--memory-swap`, `--pids-limit`) | Planned | 3 | Validated and applied through `rctl(8)` or jail parameters; removal clears host limits. |
+| Update limits (`update`) | Planned | 3 | Atomic validation and per-jail rollback of applied limits. |
 | Remaining lifecycle commands (`create`, `start`, `restart`, `rename`, `pause`, `unpause`, `kill`, `cp`, `wait`, `attach`, `top`, `prune`) | Planned | 3 | Phase 3 full jail lifecycle. |
 
 ## 🖼️ Images and Distribution
@@ -168,9 +178,9 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 | `COPY`/`ADD` `--exclude` | Supported | 2 | Repeated `filepath.Match` exclusion, deterministic content digest stability for omitted paths and build-engine cache integration are unit-tested and E2E-verified. |
 | `LABEL` | Supported | 2 | Key/value composition, inheritance, validation and build config registration are unit-tested and E2E-verified without runtime side effects; inspection and structured output remain Phase 3. |
 | `MAINTAINER` | Supported | 2 | Deprecated author metadata composition, inheritance, validation and build config registration are unit-tested and E2E-verified; inspection output remains Phase 3. |
-| `VOLUME` | Planned | 3 | Image-declared mount point with runtime volume support. |
-| `STOPSIGNAL` | Planned | 3 | Used by lifecycle stop behaviour. |
-| `HEALTHCHECK` | Planned | 3 | Requires the Phase 3 no-daemon execution model. |
+| `VOLUME` | Planned | 3 | Image-declared volume metadata and anonymous managed volumes. |
+| `STOPSIGNAL` | Planned | 3 | Validated image signal metadata used by lifecycle stop/restart. |
+| `HEALTHCHECK` | Planned | 3 | Validated metadata reported by inspection/history; no daemon or background probe in Phase 3. |
 
 ## 🏗️ Build Engine and Advanced Build Features
 
@@ -178,6 +188,7 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 | :--- | :--- | :--- | :--- |
 | Scaffold a starter `Jailfile` (`init`) | Supported | 2 | Unit-tested and E2E-verified CLI scaffolder with all Phase 2 directive and modifier examples; refuses case-insensitive variants without `--force`. |
 | Layer caching and `--no-cache` | Supported | 2 | Canonical layer hashing, positional invalidation planning, ZFS snapshot/record lookup, cache-hit reuse, working-clone publication/cleanup and `--no-cache` equal-snapshot/conflict semantics are unit-tested; cache hit, invalidation, excluded-file stability, `--no-cache` reuse and failure cleanup are E2E-verified on FreeBSD 14.5 `amd64` and `arm64`. |
+| Live build progress and output modes (`--quiet`, `--progress auto, plain, tty, rawjson`) | Planned | 3 | Docker-style live stdout progress, cache and warning decisions, quiet identity-only success output and raw JSON records. |
 | `ARG` and `--build-arg` | Planned | 6 | Build-time variables and cache-key semantics. |
 | `ONBUILD` | Planned | 6 | Triggers instructions when used as a base image. |
 | `RUN` heredocs | Planned | 6 | Multi-line shell and copy syntax. |
@@ -206,7 +217,8 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 | :--- | :--- | :--- | :--- |
 | Volume commands (`volume create`, `inspect`, `ls`, `rm`, `prune`) | Planned | 3 | Named storage through `nullfs` mounts or ZFS datasets. |
 | Bind and named volume mounts (`run -v`, `--volume`) | Planned | 3 | Runtime mount support. |
-| Volume mount flag (`run --mount`) | Planned | 3 | Runtime volume mount form; build-time `RUN --mount` is Phase 6. |
+| Inherited mounts (`--volumes-from`) | Planned | 3 | Copies mount references from existing jails and protects shared volume references. |
+| Volume mount flag (`run --mount`) | Planned | — | Outside the approved Phase 3 scope; Phase 3 uses `-v/--volume`. |
 | Nullfs and ZFS volume backends | Planned | 3 | Persistent storage backends. |
 
 ## 🧰 System, Observability and Output
@@ -214,7 +226,7 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 | Feature | Status | Phase | Notes |
 | :--- | :--- | :--- | :--- |
 | Show version information (`version`) | Supported | 1 | Unit-tested CLI command. |
-| Jail logs (`logs`) | Planned | 3 | Uses the event log and host queries without a daemon. |
+| Jail logs (`logs`) | Planned | 3 | Captured per-jail output with follow/tail/time filters and no daemon. |
 | Resource statistics (`stats`) | Planned | 3 | Host-query statistics. |
 | Events stream (`events`, `system events`) | Planned | 3 | Append-only event log. |
 | Host and storage overview (`system df`, `system info`) | Planned | 3 | System-wide inspection. |
