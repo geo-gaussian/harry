@@ -99,8 +99,10 @@ printf 'Project: %s/%s, pull requests since %s, ticket numbers since %s, hierarc
 gh api "repos/$repo/issues?state=all&per_page=100" --paginate \
 	--jq '.[] | select(.pull_request == null) | .number' | sort >"$tmp/issues"
 
+# Fetch the whole board rather than truncating at the gh default or an
+# arbitrary small cap; membership checks must cover every project item.
 if ! gh project item-list "$project_number" --owner "$project_owner" \
-	--format json --limit 200 \
+	--format json --limit 10000 \
 	--jq '.items[] | select(.content.type == "Issue")
 		| [.content.number, (.status // ""), ((.assignees // []) | join(","))]
 		| @tsv' >"$tmp/items" 2>/dev/null; then
