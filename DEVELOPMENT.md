@@ -36,6 +36,7 @@ running its workflow, but is not required for the checks.
 | `make coverage-gate` | Run the tests and fail when any included package is below 100% statement coverage. |
 | `make coverage-report` | Run the tests, print the function-level report and enforce the gate. |
 | `make audit-tickets` | Audit issue and board hygiene; needs `gh` authentication and is not a CI gate. |
+| `make audit-phase-exit` | Audit phase-exit house cleanliness and carry-overs for `PHASE=<n>`; runs the ticket audit, needs `gh` authentication and is not a CI gate. |
 | `make build` | Build the binary for the current host. |
 
 Project-owned shell programs and scripts live in standalone files, normally
@@ -55,8 +56,8 @@ current helpers are `scripts/build.sh`, `scripts/install.sh`,
 `formatting.sh`, `file-extensions.sh`, `documentation-links.sh`, `e2e-scope.sh`,
 `pull-request-description.sh`, `docker-compatibility.sh`, `file-lengths.sh`,
 `inline-programs.sh`, `pull-request-size.sh`, `windows-build.sh`,
-`ticket-audit.sh`, `sensitive-assets.sh`, `test-host.sh`, `coverage-gate.sh` and
-`coverage-report.sh`.
+`ticket-audit.sh`, `phase-exit-audit.sh`, `sensitive-assets.sh`,
+`test-host.sh`, `coverage-gate.sh` and `coverage-report.sh`.
 `make check-inline-programs` enforces the inline-program policy in
 workflows, `Makefile` and Go source. The isolated FreeBSD environment is
 managed by `scripts/test-env.sh`, verified by `scripts/quality-checks/test-host.sh`,
@@ -156,6 +157,20 @@ re-parented. Set `HP_AUDIT_SINCE`, `HP_AUDIT_NUMBER_SINCE`,
 `HP_AUDIT_PARENT_SINCE` or `HP_AUDIT_TASK_SINCE` to move the respective cutoff
 dates. Projects v2 is not readable with the default CI token, so the audit is a
 maintainer tool rather than a CI gate.
+
+Before declaring a phase exited, run `make audit-phase-exit PHASE=<n>`. In
+addition to the ticket audit, `scripts/quality-checks/phase-exit-audit.sh <n>`
+reads every open issue carrying the `phase/<n>` label or the `Phase <n> ...`
+milestone. Open partition epics are reported so they close with the exit; every
+other open ticket must be assigned, carry `carry-over/approved`, and have a
+maintainer approval comment (from a repository owner, member or collaborator)
+containing `Carry-over approved for phase <n> exit: ...`,
+`Receiving phase: ...`, `Risk: ...` and `Review trigger: ...`. The
+script is read-only, needs `gh` authentication and is not a CI gate; it fails
+with the unapproved tickets and prints approved carry-overs for the phase exit
+report. The strict default, permitted carry-over categories, transfer and
+no-loophole rules are in
+[CONTRIBUTING.md](./CONTRIBUTING.md#-phase-exit-and-carry-overs).
 
 Adapter tests replay golden fixtures under `testdata/`, captured from a real
 FreeBSD host. `scripts/capture-fixtures.sh` records a set into

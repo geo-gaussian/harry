@@ -167,6 +167,45 @@ partition epics are the issue-level rollups.
 `make audit-tickets` discovers epics from the `type/epic` label and reports any
 hierarchy drift.
 
+### 🧹 Phase Exit and Carry-overs
+
+Product delivery is the primary phase outcome, and keeping the product healthy
+is also a standing non-functional requirement. A phase does not exit until its
+product exit criteria are verified and its phase house is clean: `make
+audit-tickets` and `make audit-phase-exit PHASE=<n>` pass, active documentation
+and required checks are current, and every phase ticket is closed with its
+definition of done met or carries a maintainer-approved carry-over.
+
+Run `make audit-phase-exit PHASE=<n>` before declaring a phase exited. It runs
+the ticket audit and `scripts/quality-checks/phase-exit-audit.sh <n>`, which
+fails on any open phase ticket lacking `carry-over/approved`, an assignee and a
+matching maintainer approval comment (from a repository owner, member or
+collaborator), and prints the approved carry-overs and open phase partition
+epics. Record the verdict and carry-over list in the
+phase exit report, transfer approved carry-overs to their receiving phase,
+remove their `carry-over/approved` label, and close the phase partition epics
+and milestone with the exit.
+
+The default is zero open phase tickets. Only the maintainer may approve a
+carry-over, and only for a documented external blocker, an explicitly reviewed
+scope deferral or accepted low-risk polish. Correctness, safety, security,
+required checks, migration instructions and documentation links are never
+carried over. Post the approval as a comment on the ticket with these four
+non-empty lines, then apply `carry-over/approved`:
+
+```text
+Carry-over approved for phase <n> exit: <reason>
+Receiving phase: <phase or milestone>
+Risk: <residual risk>
+Review trigger: <date or condition>
+```
+
+The ticket stays open, unticked and assigned. Approval applies only to the named
+phase exit; a later phase exit requires a fresh comment after the receiving
+phase is set. Never close an incomplete ticket, silently relabel or move a
+ticket out of the phase to pass the audit, or turn missing work into an
+unapproved follow-up. Agents must not approve carry-overs or apply the label.
+
 ### 📬 Pull Request Lifecycle
 
 Every human- or agent-authored pull request starts as a draft and stays there

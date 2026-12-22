@@ -88,6 +88,8 @@ later phases are indicative and each requires its own reviewed specification.
 | **Phase 5 — Image distribution** | Registry `pull`/`push`/`login`/`logout`/`search`, image `save`/`load` and distribution of image metadata. | Images can be moved between hosts through a registry, including their metadata. |
 | **Phase 6 — Advanced builds** | `ARG`, `ONBUILD`, `RUN` heredocs, `RUN --mount`, `RUN --network` and similar BuildKit modifiers, `COPY --link`, remote/Git `ADD` sources, `xz`/`zstd` local tar formats, `ADD --unpack`, wildcard/JSON source forms, instruction environment substitution, multi-stage `FROM … AS`, `--target`, `COPY --from`, stage caching and cleanup, and remaining Dockerfile compatibility. | Advanced Dockerfile and BuildKit syntax is implemented with deterministic caching and clean failure semantics, and the compatibility matrix records the resulting coverage. |
 
+Every phase also requires a clean phase house at exit: the product exit criteria above are verified, `make audit-tickets` and `make audit-phase-exit PHASE=<n>` pass, active documentation and required checks are current, and every phase ticket is closed with its definition of done met or carries a narrow, phase-specific maintainer-approved carry-over. Product delivery is primary, but keeping the product healthy is a standing non-functional requirement; carry-over rules and the approval record are defined in [CONTRIBUTING.md](./CONTRIBUTING.md#-phase-exit-and-carry-overs).
+
 ## 📋 Functional Requirements
 
 ### 🧱 Phase 1 — Host Setup, Base Images and Jail Lifecycle

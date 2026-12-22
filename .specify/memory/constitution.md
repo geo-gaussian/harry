@@ -182,6 +182,42 @@ complete, reviewable unit and the board shows the same unit; bundling tasks
 hides progress, unchecked rows drift from closed tickets, and missing
 requirement links make scope and completion impossible to audit.
 
+### 🧹 XI. Leave the Phase House Clean
+
+Product delivery is the primary phase outcome, but keeping the product healthy
+is a standing non-functional requirement. A phase MUST NOT be declared exited
+until its product exit criteria are verified and its phase house is clean: the
+phase-exit audit and `make audit-tickets` pass, active documentation and
+required checks are current, and every phase ticket is either closed with its
+definition of done met or carries a maintainer-approved carry-over under this
+principle. The phase exit report MUST record the audit result and every
+approved carry-over, and the phase partition epics and milestone MUST close
+with the exit.
+
+A carry-over MUST be a narrow, explicit exception approved by the maintainer,
+not the author or an agent. It MUST be limited to a documented external
+blocker, an explicitly reviewed scope deferral or accepted low-risk polish;
+correctness, safety, security, required checks, migration instructions and
+documentation links MUST NOT be carried over. An approved carry-over ticket
+MUST remain open and unticked, remain assigned, carry the
+`carry-over/approved` label, and have a maintainer comment recording the
+exact phase being exited, the reason, the receiving phase, the residual risk
+and a review trigger. The approval MUST NOT be reused at a later phase exit
+without fresh approval and the `carry-over/approved` label MUST be removed when
+the ticket transfers to its receiving phase.
+
+An open phase ticket MUST NOT be closed incomplete, silently relabelled, moved
+out of the phase or milestone, or converted into an unapproved follow-up to
+make the phase exit audit pass. The phase-exit audit MUST fail on any open
+phase ticket without a valid carry-over and MUST report open phase partition
+epics.
+
+*Rationale*: product delivery can otherwise leave cleanup, migration and
+tracking debt to accumulate until it obscures what is complete and makes later
+work unsafe or unreliable. A strict default with explicit, expiring,
+maintainer-approved carry-overs keeps genuine blockers visible without turning
+flexibility into a routine escape hatch.
+
 ## ⚙️ Technology and Platform Constraints
 
 The deliverable is a single Go binary (Go 1.27 or later) that runs on a base
@@ -312,4 +348,4 @@ MUST state its compliance with these principles and justify any deviation;
 unresolved violations block merge. This constitution takes effect for the version
 whose ratification date is recorded below.
 
-**Version**: 2.6.0 | **Ratified**: 2026-12-09 | **Last Amended**: 2026-12-22
+**Version**: 2.7.0 | **Ratified**: 2026-12-09 | **Last Amended**: 2026-12-22

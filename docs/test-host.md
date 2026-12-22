@@ -853,6 +853,10 @@ into the phase's phase-exit report. The `14.4-RELEASE` refusal is covered by the
 unit tests with the synthetic fixture; repeat it on a real 14.4 host or guest
 only if one is available.
 
+With the host clean and the phase's tickets closed, complete the tracker
+phase-exit audit in [DEVELOPMENT.md](../DEVELOPMENT.md) before closing the phase
+epics and milestone.
+
 Then run the **Full Clean-Host Teardown** below so no test state, pool,
 configuration, anchor, `devfs` ruleset, loopback block, guest or installed
 binary remains for the next phase.

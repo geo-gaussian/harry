@@ -89,6 +89,9 @@ not-implemented error.
 - `.specify/` contains the Spec Kit templates, scripts, and workflow;
   `.github/skills/` contains the Copilot skills. Feature specifications will
   normally be created under `specs/`.
+- Maintainer-only tracker audits under `scripts/quality-checks/` include
+  `ticket-audit.sh` for board and hierarchy hygiene and `phase-exit-audit.sh`
+  for the clean-house phase-exit gate with maintainer-approved carry-overs.
 - `e2e/` holds the FreeBSD-only acceptance harness. It creates a unique
   file-backed pool, dataset, state file and test anchor per run, exercises real
   ZFS snapshot, clone and destroy operations plus jail start, exec and remove,
