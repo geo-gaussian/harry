@@ -2,6 +2,7 @@ package jail
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 )
@@ -148,6 +149,114 @@ func TestImageJSONRoundtrip(t *testing.T) {
 	}
 }
 
+func TestMountConstants(t *testing.T) {
+	cases := map[string]string{
+		"volume": MountTypeVolume, "bind": MountTypeBind,
+		"explicit": MountOriginExplicit, "volumes-from": MountOriginVolumesFrom,
+		"image-volume": MountOriginImageVolume,
+	}
+	got := map[string]string{
+		"volume": MountTypeVolume, "bind": MountTypeBind,
+		"explicit": MountOriginExplicit, "volumes-from": MountOriginVolumesFrom,
+		"image-volume": MountOriginImageVolume,
+	}
+	for want, value := range cases {
+		if got[want] != value {
+			t.Errorf("mount constant %q = %q, want %q", want, got[want], value)
+		}
+	}
+}
+
+func TestPhase3JSONRoundtrip(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	j := Jail{
+		ID: "a1b2c3d4e5", Name: "demo", State: StateRunning,
+		StopSignal: "SIGTERM", StopTimeout: 10,
+		AppliedResources: ResourceConfig{CPUs: "1", Memory: "256m", PidsLimit: 64},
+		Mounts: []Mount{{
+			Source: "dataset", Destination: "/data", Type: MountTypeVolume,
+			VolumeName: "data", Origin: MountOriginExplicit, ReadOnly: true,
+		}},
+		CreatedAt: now,
+	}
+	data, err := json.Marshal(j)
+	if err != nil {
+		t.Fatalf("Jail Marshal error: %v", err)
+	}
+	var decoded Jail
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		t.Fatalf("Jail Unmarshal error: %v", err)
+	}
+	if decoded.StopSignal != j.StopSignal || decoded.StopTimeout != j.StopTimeout ||
+		decoded.AppliedResources != j.AppliedResources || len(decoded.Mounts) != 1 ||
+		decoded.Mounts[0] != j.Mounts[0] {
+		t.Errorf("decoded Jail = %+v, want %+v", decoded, j)
+	}
+
+	image := Image{
+		Identity: "demo:latest@sha256:" + strings.Repeat("a", 64),
+		Config: ImageConfig{
+			StopSignal: "SIGQUIT",
+			Healthcheck: &Healthcheck{
+				Form: CommandShell, Command: "check", Interval: "30s",
+				Timeout: "5s", StartPeriod: "0s", Retries: 3,
+			},
+			HealthcheckCleared: false,
+			Volumes:            []string{"/data"},
+		},
+	}
+	data, err = json.Marshal(image)
+	if err != nil {
+		t.Fatalf("Image Marshal error: %v", err)
+	}
+	var decodedImage Image
+	if err := json.Unmarshal(data, &decodedImage); err != nil {
+		t.Fatalf("Image Unmarshal error: %v", err)
+	}
+	if decodedImage.Config.StopSignal != image.Config.StopSignal ||
+		decodedImage.Config.Healthcheck == nil ||
+		decodedImage.Config.Healthcheck.Form != image.Config.Healthcheck.Form ||
+		decodedImage.Config.Healthcheck.Command != image.Config.Healthcheck.Command ||
+		decodedImage.Config.Healthcheck.Interval != image.Config.Healthcheck.Interval ||
+		decodedImage.Config.Healthcheck.Timeout != image.Config.Healthcheck.Timeout ||
+		decodedImage.Config.Healthcheck.StartPeriod != image.Config.Healthcheck.StartPeriod ||
+		decodedImage.Config.Healthcheck.Retries != image.Config.Healthcheck.Retries ||
+		len(decodedImage.Config.Volumes) != 1 || decodedImage.Config.Volumes[0] != "/data" {
+		t.Errorf("decoded Image config = %+v", decodedImage.Config)
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		t.Fatalf("raw unmarshal: %v", err)
+	}
+	var config map[string]json.RawMessage
+	if err := json.Unmarshal(raw["config"], &config); err != nil {
+		t.Fatalf("config unmarshal: %v", err)
+	}
+	for _, field := range []string{"stop_signal", "healthcheck", "volumes"} {
+		if _, ok := config[field]; !ok {
+			t.Errorf("config JSON missing %q: %s", field, data)
+		}
+	}
+
+	volume := Volume{
+		ID: "d1e2f3a4b5", Name: "data", Driver: "zfs", Dataset: "zroot/volumes/data",
+		Mountpoint: "/zroot/volumes/data", SizeBytes: 1024, Anonymous: true,
+		CreatedAt: now,
+	}
+	data, err = json.Marshal(volume)
+	if err != nil {
+		t.Fatalf("Volume Marshal error: %v", err)
+	}
+	var decodedVolume Volume
+	if err := json.Unmarshal(data, &decodedVolume); err != nil {
+		t.Fatalf("Volume Unmarshal error: %v", err)
+	}
+	if decodedVolume.ID != volume.ID || decodedVolume.Dataset != volume.Dataset ||
+		decodedVolume.SizeBytes != volume.SizeBytes || decodedVolume.Anonymous != volume.Anonymous {
+		t.Errorf("decoded Volume = %+v", decodedVolume)
+	}
+}
+
 func TestJailOmitEmptyFields(t *testing.T) {
 	j := Jail{
 		ID:        "x",
@@ -170,7 +279,8 @@ func TestJailOmitEmptyFields(t *testing.T) {
 	}
 
 	for _, field := range []string{"jid", "exit_code", "entrypoint", "user", "work_dir",
-		"env", "labels", "mounts", "networks", "ports", "started_at", "finished_at"} {
+		"env", "labels", "mounts", "networks", "ports", "started_at", "finished_at",
+		"stop_signal", "stop_timeout"} {
 		if _, present := raw[field]; present {
 			t.Errorf("field %q should be omitted when zero, but it was present in JSON", field)
 		}

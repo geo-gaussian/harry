@@ -13,10 +13,13 @@ import (
 )
 
 const (
-	// SchemaVersion is the schema of jails, ports, builds and events.
+	// SchemaVersion is the legacy Phase 1/2 images schema accepted for reads
+	// and the unchanged schema of jails, ports and events.
 	SchemaVersion = 1
-	// ImagesSchemaVersion is the Phase 2 images and layers schema.
-	ImagesSchemaVersion = 2
+	// ImagesSchemaVersion is the Phase 3 images and layers schema.
+	ImagesSchemaVersion = 3
+	// imagesSchemaVersionV2 is the legacy Phase 2 images schema.
+	imagesSchemaVersionV2 = 2
 	// BuildsSchemaVersion is the builds.json schema.
 	BuildsSchemaVersion = 1
 )

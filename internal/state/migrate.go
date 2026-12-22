@@ -2,7 +2,10 @@ package state
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"os"
 	"path"
 	"strconv"
 
@@ -22,13 +25,87 @@ type imageSchemaMigrator interface {
 	MigrateImagesSchema(ctx context.Context) error
 }
 
-// MigrateImagesSchema migrates a v1 images.json to v2 when the store supports
-// it. Stores without on-disk schema metadata are left alone.
+// MigrateImagesSchema migrates a legacy v1 or v2 images.json to v3 when the
+// store supports it. Stores without on-disk schema metadata are left alone.
 func MigrateImagesSchema(ctx context.Context, store Store) error {
 	if migrator, ok := store.(imageSchemaMigrator); ok {
 		return migrator.MigrateImagesSchema(ctx)
 	}
 	return nil
+}
+
+// readImagesRaw reads images.json and returns its validated v3 view with the
+// legacy on-disk schema version (zero when already current).
+func (s *FileStore) readImagesRaw(ctx context.Context) (ImagesFile, bool, int, error) {
+	if err := ctx.Err(); err != nil {
+		return ImagesFile{}, false, 0, err
+	}
+	filePath := s.path(ImagesName)
+	data, err := os.ReadFile(filePath)
+	if errors.Is(err, os.ErrNotExist) {
+		return ImagesFile{}, false, 0, nil
+	}
+	if err != nil {
+		return ImagesFile{}, false, 0, fmt.Errorf("reading %s: %w", filePath, err)
+	}
+	var file ImagesFile
+	if err := json.Unmarshal(data, &file); err != nil {
+		return ImagesFile{}, true, 0, corrupt(filePath, "%v", err)
+	}
+	version := file.SchemaVersion
+	normalized, err := normalizeImagesFile(file, filePath)
+	if err != nil {
+		return ImagesFile{}, true, 0, err
+	}
+	if version == ImagesSchemaVersion {
+		version = 0
+	}
+	return normalized, true, version, nil
+}
+
+func (s *FileStore) imagesOnDiskVersion(ctx context.Context) (int, int, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, 0, err
+	}
+	filePath := s.path(ImagesName)
+	data, err := os.ReadFile(filePath)
+	if errors.Is(err, os.ErrNotExist) {
+		return 0, 0, nil
+	}
+	if err != nil {
+		return 0, 0, fmt.Errorf("reading %s: %w", filePath, err)
+	}
+	var header struct {
+		SchemaVersion int          `json:"schema_version"`
+		Images        []jail.Image `json:"images"`
+		Layers        []jail.Layer `json:"layers"`
+	}
+	if err := json.Unmarshal(data, &header); err != nil {
+		return 0, 0, corrupt(filePath, "%v", err)
+	}
+	if err := checkImagesSchema(header.SchemaVersion, filePath); err != nil {
+		return 0, 0, err
+	}
+	if header.SchemaVersion == SchemaVersion && len(header.Layers) != 0 {
+		return 0, 0, corrupt(filePath, "v1 images file cannot contain layer records")
+	}
+	if header.SchemaVersion == ImagesSchemaVersion {
+		return 0, 0, nil
+	}
+	return header.SchemaVersion, len(header.Images), nil
+}
+
+// MigrateImagesSchema rewrites a legacy v1 or v2 images.json as v3 and appends
+// state.migrate. Read-only callers use LoadImages without writing.
+func (s *FileStore) MigrateImagesSchema(ctx context.Context) error {
+	file, found, legacyVersion, err := s.readImagesRaw(ctx)
+	if err != nil || !found || legacyVersion == 0 {
+		return err
+	}
+	if err := file.validate(s.path(ImagesName)); err != nil {
+		return err
+	}
+	return s.SaveImages(ctx, file)
 }
 
 // ImageDatasets is the dataset subset the encoding migration needs. The ZFS

@@ -8,15 +8,100 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // ErrInvalidImageConfig reports image metadata that cannot be validated safely.
 var ErrInvalidImageConfig = errors.New("invalid image config")
 
+// ErrInvalidHealthcheck reports invalid healthcheck command or timing metadata.
+var ErrInvalidHealthcheck = errors.New("invalid healthcheck")
+
+// ErrInvalidSignal reports an unknown or non-canonical POSIX signal.
+var ErrInvalidSignal = errors.New("invalid signal")
+
 var (
 	configEnvKeyPattern   = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 	configLabelKeyPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]*$`)
 )
+
+// posixSignalNumbers lists the FreeBSD/POSIX signal names accepted by the
+// Phase 3 signal validators. Numeric signals use the same supported numbers.
+var posixSignalNumbers = map[string]int{
+	"SIGHUP": 1, "SIGINT": 2, "SIGQUIT": 3, "SIGILL": 4, "SIGTRAP": 5,
+	"SIGABRT": 6, "SIGIOT": 6, "SIGEMT": 7, "SIGFPE": 8, "SIGKILL": 9,
+	"SIGBUS": 10, "SIGSEGV": 11, "SIGSYS": 12, "SIGPIPE": 13, "SIGALRM": 14,
+	"SIGTERM": 15, "SIGURG": 16, "SIGSTOP": 17, "SIGTSTP": 18, "SIGCONT": 19,
+	"SIGCHLD": 20, "SIGCLD": 20, "SIGTTIN": 21, "SIGTTOU": 22, "SIGIO": 23,
+	"SIGPOLL": 23, "SIGXCPU": 24, "SIGXFSZ": 25, "SIGVTALRM": 26,
+	"SIGPROF": 27, "SIGWINCH": 28, "SIGINFO": 29, "SIGUSR1": 30,
+	"SIGUSR2": 31, "SIGTHR": 32,
+}
+
+// NormalizeSignal returns the canonical POSIX signal spelling: uppercase
+// SIG-prefixed names or canonical positive decimal numbers.
+func NormalizeSignal(value string) (string, error) {
+	if value == "" || strings.TrimSpace(value) != value || !validMetadataText(value) {
+		return "", fmt.Errorf("%w: %q is empty or contains whitespace or control characters", ErrInvalidSignal, value)
+	}
+	if value[0] >= '0' && value[0] <= '9' {
+		number, err := strconv.Atoi(value)
+		if err != nil || number < 1 || number > 32 || strconv.Itoa(number) != value {
+			return "", fmt.Errorf("%w: signal number %q is unsupported or not canonical", ErrInvalidSignal, value)
+		}
+		return value, nil
+	}
+	name := strings.ToUpper(value)
+	if !strings.HasPrefix(name, "SIG") {
+		name = "SIG" + name
+	}
+	if _, ok := posixSignalNumbers[name]; !ok {
+		return "", fmt.Errorf("%w: unknown signal %q", ErrInvalidSignal, value)
+	}
+	return name, nil
+}
+
+// ValidateHealthcheck checks normalized healthcheck metadata.
+func ValidateHealthcheck(hc *Healthcheck) error {
+	if hc == nil {
+		return nil
+	}
+	if err := ValidateCommandSpec("healthcheck", &CommandSpec{
+		Form: hc.Form, Args: hc.Args, Command: hc.Command,
+	}); err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalidHealthcheck, err)
+	}
+	if err := validateHealthDuration("interval", hc.Interval, true); err != nil {
+		return err
+	}
+	if err := validateHealthDuration("timeout", hc.Timeout, true); err != nil {
+		return err
+	}
+	if err := validateHealthDuration("start_period", hc.StartPeriod, false); err != nil {
+		return err
+	}
+	if hc.Retries < 0 {
+		return fmt.Errorf("%w: retries %d cannot be negative", ErrInvalidHealthcheck, hc.Retries)
+	}
+	return nil
+}
+
+func validateHealthDuration(name, value string, positive bool) error {
+	if name == "start_period" && value == "" {
+		return nil
+	}
+	duration, err := time.ParseDuration(value)
+	if err != nil {
+		return fmt.Errorf("%w: %s %q is not a duration: %v", ErrInvalidHealthcheck, name, value, err)
+	}
+	if positive && duration <= 0 {
+		return fmt.Errorf("%w: %s %q must be positive", ErrInvalidHealthcheck, name, value)
+	}
+	if !positive && duration < 0 {
+		return fmt.Errorf("%w: %s %q cannot be negative", ErrInvalidHealthcheck, name, value)
+	}
+	return nil
+}
 
 // Clone returns a deep copy of config so callers never share mutable metadata.
 func (c ImageConfig) Clone() ImageConfig {
@@ -29,6 +114,8 @@ func (c ImageConfig) Clone() ImageConfig {
 	out.Cmd = cloneCommandSpec(c.Cmd)
 	out.UserID = cloneInt(c.UserID)
 	out.GroupID = cloneInt(c.GroupID)
+	out.Healthcheck = cloneHealthcheck(c.Healthcheck)
+	out.Volumes = append([]string(nil), c.Volumes...)
 	return out
 }
 
@@ -89,6 +176,32 @@ func (c ImageConfig) Validate() error {
 	}
 	if !validMetadataText(c.Maintainer) {
 		return fmt.Errorf("%w: maintainer contains control characters", ErrInvalidImageConfig)
+	}
+	if c.StopSignal != "" {
+		normalized, err := NormalizeSignal(c.StopSignal)
+		if err != nil {
+			return fmt.Errorf("%w: stop_signal: %w", ErrInvalidImageConfig, err)
+		}
+		if normalized != c.StopSignal {
+			return fmt.Errorf("%w: stop_signal %q must be normalized as %q", ErrInvalidImageConfig, c.StopSignal, normalized)
+		}
+	}
+	if c.HealthcheckCleared && c.Healthcheck != nil {
+		return fmt.Errorf("%w: healthcheck cannot be active and explicitly cleared", ErrInvalidImageConfig)
+	}
+	if err := ValidateHealthcheck(c.Healthcheck); err != nil {
+		return fmt.Errorf("%w: %w", ErrInvalidImageConfig, err)
+	}
+	seenVolumes := make(map[string]bool, len(c.Volumes))
+	for _, volume := range c.Volumes {
+		if volume == "" || volume == "/" || !path.IsAbs(volume) || path.Clean(volume) != volume ||
+			!validMetadataText(volume) {
+			return fmt.Errorf("%w: volume path %q must be a normalized absolute non-root path", ErrInvalidImageConfig, volume)
+		}
+		if seenVolumes[volume] {
+			return fmt.Errorf("%w: volume path %q appears more than once", ErrInvalidImageConfig, volume)
+		}
+		seenVolumes[volume] = true
 	}
 	return nil
 }
@@ -200,5 +313,14 @@ func cloneInt(value *int) *int {
 		return nil
 	}
 	out := *value
+	return &out
+}
+
+func cloneHealthcheck(hc *Healthcheck) *Healthcheck {
+	if hc == nil {
+		return nil
+	}
+	out := *hc
+	out.Args = append([]string(nil), hc.Args...)
 	return &out
 }

@@ -55,39 +55,56 @@ const (
 
 // Jail is the runtime representation of a FreeBSD jail.
 type Jail struct {
-	ID            string            `json:"id"`
-	JID           int               `json:"jid,omitempty"`
-	Name          string            `json:"name"`
-	Image         ImageRef          `json:"image"`
-	Hostname      string            `json:"hostname"`
-	State         State             `json:"state"`
-	RuntimeMode   RuntimeMode       `json:"runtime_mode"`
-	NetworkMode   NetworkMode       `json:"network_mode"`
-	Address       string            `json:"address"`
-	ExitCode      *int              `json:"exit_code,omitempty"`
-	Command       []string          `json:"command"`
-	Entrypoint    []string          `json:"entrypoint,omitempty"`
-	User          string            `json:"user,omitempty"`
-	WorkDir       string            `json:"work_dir,omitempty"`
-	Env           map[string]string `json:"env,omitempty"`
-	Labels        map[string]string `json:"labels,omitempty"`
-	Mounts        []Mount           `json:"mounts,omitempty"`
-	Networks      []NetworkEndpoint `json:"networks,omitempty"`
-	Ports         []PortBinding     `json:"ports,omitempty"`
-	Resources     ResourceConfig    `json:"resources"`
-	RestartPolicy RestartPolicy     `json:"restart_policy"`
-	Dataset       string            `json:"dataset"`
-	ConfigPath    string            `json:"config_path"`
-	CreatedAt     time.Time         `json:"created_at"`
-	StartedAt     *time.Time        `json:"started_at,omitempty"`
-	FinishedAt    *time.Time        `json:"finished_at,omitempty"`
+	ID          string            `json:"id"`
+	JID         int               `json:"jid,omitempty"`
+	Name        string            `json:"name"`
+	Image       ImageRef          `json:"image"`
+	Hostname    string            `json:"hostname"`
+	State       State             `json:"state"`
+	RuntimeMode RuntimeMode       `json:"runtime_mode"`
+	NetworkMode NetworkMode       `json:"network_mode"`
+	Address     string            `json:"address"`
+	ExitCode    *int              `json:"exit_code,omitempty"`
+	Command     []string          `json:"command"`
+	Entrypoint  []string          `json:"entrypoint,omitempty"`
+	User        string            `json:"user,omitempty"`
+	WorkDir     string            `json:"work_dir,omitempty"`
+	Env         map[string]string `json:"env,omitempty"`
+	Labels      map[string]string `json:"labels,omitempty"`
+	Mounts      []Mount           `json:"mounts,omitempty"`
+	Networks    []NetworkEndpoint `json:"networks,omitempty"`
+	Ports       []PortBinding     `json:"ports,omitempty"`
+	Resources   ResourceConfig    `json:"resources"`
+	// AppliedResources records the values confirmed on the host.
+	AppliedResources ResourceConfig `json:"applied_resources,omitempty"`
+	StopSignal       string         `json:"stop_signal,omitempty"`
+	StopTimeout      int            `json:"stop_timeout,omitempty"`
+	RestartPolicy    RestartPolicy  `json:"restart_policy"`
+	Dataset          string         `json:"dataset"`
+	ConfigPath       string         `json:"config_path"`
+	CreatedAt        time.Time      `json:"created_at"`
+	StartedAt        *time.Time     `json:"started_at,omitempty"`
+	FinishedAt       *time.Time     `json:"finished_at,omitempty"`
 }
+
+// Mount types and origins recorded for Phase 3 volume inheritance.
+const (
+	MountTypeVolume = "volume"
+	MountTypeBind   = "bind"
+
+	MountOriginExplicit    = "explicit"
+	MountOriginVolumesFrom = "volumes-from"
+	MountOriginImageVolume = "image-volume"
+)
 
 // Mount represents a filesystem mount inside a jail (nullfs or ZFS).
 type Mount struct {
 	Source      string `json:"source"`
 	Destination string `json:"destination"`
 	Type        string `json:"type"`
+	VolumeName  string `json:"volume_name,omitempty"`
+	Anonymous   bool   `json:"anonymous,omitempty"`
+	Origin      string `json:"origin,omitempty"`
 	ReadOnly    bool   `json:"read_only"`
 }
 
@@ -135,6 +152,19 @@ type CommandSpec struct {
 	Command string      `json:"command,omitempty"`
 }
 
+// Healthcheck is validated image healthcheck metadata. Phase 3 records and
+// reports it without scheduling probes. Duration strings use Go duration
+// syntax and are canonicalised by validation.
+type Healthcheck struct {
+	Form        CommandForm `json:"form"`
+	Args        []string    `json:"args,omitempty"`
+	Command     string      `json:"command,omitempty"`
+	Interval    string      `json:"interval"`
+	Timeout     string      `json:"timeout"`
+	StartPeriod string      `json:"start_period"`
+	Retries     int         `json:"retries"`
+}
+
 // ImageConfig is the runtime and build metadata stored on an image.
 type ImageConfig struct {
 	Env        map[string]string `json:"env,omitempty"`
@@ -148,6 +178,12 @@ type ImageConfig struct {
 	Cmd        *CommandSpec      `json:"cmd,omitempty"`
 	Labels     map[string]string `json:"labels,omitempty"`
 	Maintainer string            `json:"maintainer,omitempty"`
+	StopSignal string            `json:"stop_signal,omitempty"`
+	// Healthcheck is nil when unset or explicitly cleared with NONE.
+	Healthcheck *Healthcheck `json:"healthcheck,omitempty"`
+	// HealthcheckCleared distinguishes NONE from an inherited unset value.
+	HealthcheckCleared bool     `json:"healthcheck_cleared,omitempty"`
+	Volumes            []string `json:"volumes,omitempty"`
 }
 
 // ImageKind distinguishes pulled base images from built images.
@@ -236,9 +272,13 @@ type Network struct {
 
 // Volume is a named storage resource (nullfs directory or ZFS dataset).
 type Volume struct {
+	ID         string            `json:"id,omitempty"`
 	Name       string            `json:"name"`
 	Driver     string            `json:"driver"`
+	Dataset    string            `json:"dataset,omitempty"`
 	Mountpoint string            `json:"mountpoint"`
+	SizeBytes  int64             `json:"size_bytes,omitempty"`
+	Anonymous  bool              `json:"anonymous,omitempty"`
 	Options    map[string]string `json:"options,omitempty"`
 	Labels     map[string]string `json:"labels,omitempty"`
 	Scope      string            `json:"scope"`

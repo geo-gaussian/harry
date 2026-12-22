@@ -256,7 +256,7 @@ func TestLoadRejectsCorruptJSON(t *testing.T) {
 
 func TestLoadRejectsANewerSchema(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, ImagesName), []byte(`{"schema_version":3}`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, ImagesName), []byte(`{"schema_version":4}`), 0o600); err != nil {
 		t.Fatalf("write file: %v", err)
 	}
 

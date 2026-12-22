@@ -115,6 +115,10 @@ func TestImageConfigCloneAndDefaults(t *testing.T) {
 		User:       "app",
 		UserID:     &uid,
 		GroupID:    &gid,
+		Healthcheck: &Healthcheck{
+			Form: CommandShell, Command: "check", Interval: "30s", Timeout: "5s",
+		},
+		Volumes: []string{"/data", "/var/lib/app"},
 	}
 	cloned := original.Clone()
 	cloned.Env["A"] = "changed"
@@ -125,16 +129,22 @@ func TestImageConfigCloneAndDefaults(t *testing.T) {
 	cloned.Cmd.Command = "other"
 	*cloned.UserID = 2000
 	*cloned.GroupID = 2001
+	cloned.Healthcheck.Command = "other-check"
+	cloned.Healthcheck.Args = []string{"extra"}
+	cloned.Volumes[0] = "/other"
 	if original.Env["A"] != "1" || original.Labels["role"] != "web" ||
 		original.Expose[0] != "80/tcp" || original.Shell[0] != "/bin/sh" ||
 		original.Entrypoint.Args[0] != "/init" || original.Cmd.Command != "run" ||
-		*original.UserID != 1000 || *original.GroupID != 1001 {
+		*original.UserID != 1000 || *original.GroupID != 1001 ||
+		original.Healthcheck.Command != "check" || len(original.Healthcheck.Args) != 0 ||
+		original.Volumes[0] != "/data" {
 		t.Errorf("Clone shared mutable metadata: %+v", original)
 	}
 	empty := ImageConfig{}
 	if clonedEmpty := empty.Clone(); clonedEmpty.Env != nil || clonedEmpty.Labels != nil ||
 		clonedEmpty.Entrypoint != nil || clonedEmpty.Cmd != nil ||
-		clonedEmpty.UserID != nil || clonedEmpty.GroupID != nil {
+		clonedEmpty.UserID != nil || clonedEmpty.GroupID != nil ||
+		clonedEmpty.Healthcheck != nil || clonedEmpty.Volumes != nil {
 		t.Errorf("empty Clone = %+v", clonedEmpty)
 	}
 
@@ -208,5 +218,104 @@ func TestImageExtensionJSONRoundtrip(t *testing.T) {
 	legacy.ApplyDefaults()
 	if legacy.Kind != ImagePulled || legacy.Config.Labels["old"] != "yes" {
 		t.Errorf("legacy decoded image = %+v", legacy)
+	}
+}
+
+func TestNormalizeSignal(t *testing.T) {
+	valid := map[string]string{
+		"TERM": "SIGTERM", "sigterm": "SIGTERM", "SIGINT": "SIGINT",
+		"KILL": "SIGKILL", "info": "SIGINFO", "15": "15", "32": "32",
+	}
+	for input, want := range valid {
+		got, err := NormalizeSignal(input)
+		if err != nil || got != want {
+			t.Errorf("NormalizeSignal(%q) = %q, %v; want %q", input, got, err, want)
+		}
+	}
+	for _, input := range []string{"", " TERM", "SIG", "SIGBOGUS", "0", "33", "015", "1a", "-9", "TERM\n"} {
+		if _, err := NormalizeSignal(input); !errors.Is(err, ErrInvalidSignal) {
+			t.Errorf("NormalizeSignal(%q) error = %v, want ErrInvalidSignal", input, err)
+		}
+	}
+}
+
+func TestValidateHealthcheck(t *testing.T) {
+	if err := ValidateHealthcheck(nil); err != nil {
+		t.Fatalf("nil healthcheck error: %v", err)
+	}
+	valid := map[string]*Healthcheck{
+		"shell": {Form: CommandShell, Command: "check", Interval: "30s", Timeout: "5s", StartPeriod: "0s"},
+		"exec":  {Form: CommandExec, Args: []string{"/check", "--quiet"}, Interval: "1m", Timeout: "1s"},
+	}
+	for name, healthcheck := range valid {
+		if err := ValidateHealthcheck(healthcheck); err != nil {
+			t.Errorf("%s healthcheck error: %v", name, err)
+		}
+	}
+	cases := []struct {
+		name string
+		hc   Healthcheck
+	}{
+		{name: "invalid command", hc: Healthcheck{Form: "other"}},
+		{name: "empty interval", hc: Healthcheck{Form: CommandShell, Command: "check", Timeout: "5s"}},
+		{name: "bad interval", hc: Healthcheck{Form: CommandShell, Command: "check", Interval: "soon", Timeout: "5s"}},
+		{name: "zero interval", hc: Healthcheck{Form: CommandShell, Command: "check", Interval: "0s", Timeout: "5s"}},
+		{name: "negative interval", hc: Healthcheck{Form: CommandShell, Command: "check", Interval: "-1s", Timeout: "5s"}},
+		{name: "zero timeout", hc: Healthcheck{Form: CommandShell, Command: "check", Interval: "30s", Timeout: "0s"}},
+		{name: "bad timeout", hc: Healthcheck{Form: CommandShell, Command: "check", Interval: "30s", Timeout: "bad"}},
+		{name: "bad start period", hc: Healthcheck{Form: CommandShell, Command: "check", Interval: "30s", Timeout: "5s", StartPeriod: "bad"}},
+		{name: "negative start period", hc: Healthcheck{Form: CommandShell, Command: "check", Interval: "30s", Timeout: "5s", StartPeriod: "-1s"}},
+		{name: "negative retries", hc: Healthcheck{Form: CommandShell, Command: "check", Interval: "30s", Timeout: "5s", Retries: -1}},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			if err := ValidateHealthcheck(&testCase.hc); !errors.Is(err, ErrInvalidHealthcheck) {
+				t.Fatalf("ValidateHealthcheck error = %v, want ErrInvalidHealthcheck", err)
+			}
+		})
+	}
+}
+
+func TestImageConfigPhase3Validation(t *testing.T) {
+	valid := ImageConfig{
+		StopSignal: "SIGTERM",
+		Healthcheck: &Healthcheck{
+			Form: CommandShell, Command: "check", Interval: "30s", Timeout: "5s",
+		},
+		Volumes: []string{"/data", "/var/lib/app"},
+	}
+	if err := valid.Validate(); err != nil {
+		t.Fatalf("valid Phase 3 config error: %v", err)
+	}
+	if err := (ImageConfig{HealthcheckCleared: true}).Validate(); err != nil {
+		t.Fatalf("cleared healthcheck config error: %v", err)
+	}
+	cases := []struct {
+		name   string
+		mutate func(*ImageConfig)
+	}{
+		{name: "noncanonical signal", mutate: func(c *ImageConfig) { c.StopSignal = "TERM" }},
+		{name: "unknown signal", mutate: func(c *ImageConfig) { c.StopSignal = "SIGBOGUS" }},
+		{name: "active and cleared", mutate: func(c *ImageConfig) { c.HealthcheckCleared = true }},
+		{name: "invalid healthcheck", mutate: func(c *ImageConfig) { c.Healthcheck.Interval = "0s" }},
+		{name: "empty volume", mutate: func(c *ImageConfig) { c.Volumes = []string{""} }},
+		{name: "relative volume", mutate: func(c *ImageConfig) { c.Volumes = []string{"data"} }},
+		{name: "root volume", mutate: func(c *ImageConfig) { c.Volumes = []string{"/"} }},
+		{name: "unclean volume", mutate: func(c *ImageConfig) { c.Volumes = []string{"/data/../x"} }},
+		{name: "control volume", mutate: func(c *ImageConfig) { c.Volumes = []string{"/data\nx"} }},
+		{name: "duplicate volume", mutate: func(c *ImageConfig) { c.Volumes = []string{"/data", "/data"} }},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			config := valid.Clone()
+			testCase.mutate(&config)
+			err := config.Validate()
+			if !errors.Is(err, ErrInvalidImageConfig) {
+				t.Fatalf("Validate error = %v, want ErrInvalidImageConfig", err)
+			}
+			if testCase.name == "invalid healthcheck" && !errors.Is(err, ErrInvalidHealthcheck) {
+				t.Fatalf("Validate error = %v, want ErrInvalidHealthcheck", err)
+			}
+		})
 	}
 }

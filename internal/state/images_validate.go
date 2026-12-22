@@ -13,30 +13,42 @@ var layerIdentityPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 
 func checkImagesSchema(version int, filePath string) error {
 	switch {
-	case version == ImagesSchemaVersion || version == SchemaVersion:
+	case version == ImagesSchemaVersion || version == imagesSchemaVersionV2 || version == SchemaVersion:
 		return nil
 	case version > ImagesSchemaVersion:
 		return fmt.Errorf("%w: %s: schema version %d", ErrSchemaTooNew, filePath, version)
 	default:
-		return corrupt(filePath, "schema version %d is not 1 or %d", version, ImagesSchemaVersion)
+		return corrupt(filePath, "schema version %d is not 1, %d or %d",
+			version, imagesSchemaVersionV2, ImagesSchemaVersion)
 	}
+}
+
+func normalizeImagesFile(f ImagesFile, filePath string) (ImagesFile, error) {
+	if err := checkImagesSchema(f.SchemaVersion, filePath); err != nil {
+		return ImagesFile{}, err
+	}
+	if f.SchemaVersion == SchemaVersion && len(f.Layers) != 0 {
+		return ImagesFile{}, corrupt(filePath, "v1 images file cannot contain layer records")
+	}
+	out := f
+	out.SchemaVersion = ImagesSchemaVersion
+	out.Images = append([]jail.Image(nil), f.Images...)
+	out.Layers = append([]jail.Layer(nil), f.Layers...)
+	for index := range out.Images {
+		out.Images[index].ApplyDefaults()
+	}
+	return out, nil
 }
 
 func (f ImagesFile) validate(filePath string) error {
-	if err := checkImagesSchema(f.SchemaVersion, filePath); err != nil {
+	normalized, err := normalizeImagesFile(f, filePath)
+	if err != nil {
 		return err
 	}
-	if f.SchemaVersion == SchemaVersion {
-		f.SchemaVersion = ImagesSchemaVersion
-		f.Images = append([]jail.Image(nil), f.Images...)
-		for index := range f.Images {
-			f.Images[index].ApplyDefaults()
-		}
-	}
-	return f.validateV2(filePath)
+	return normalized.validateV3(filePath)
 }
 
-func (f ImagesFile) validateV2(filePath string) error {
+func (f ImagesFile) validateV3(filePath string) error {
 	layers := make(map[string]jail.Layer, len(f.Layers))
 	for _, layer := range f.Layers {
 		if err := validateLayer(filePath, layer); err != nil {
