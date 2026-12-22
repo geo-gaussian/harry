@@ -3,7 +3,7 @@
 **Feature**: `003-operational-parity` |
 **Spec**: [spec.md](./spec.md) |
 **Plan**: [plan.md](./plan.md) |
-**State contract**: [contracts/state.md](./contracts/state.md)
+**Contracts**: [contracts/](./contracts/)
 
 ## 🎯 Purpose
 

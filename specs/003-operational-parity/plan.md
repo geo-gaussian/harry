@@ -88,9 +88,9 @@ specs/003-operational-parity/
 ├── research.md      # Phase 0 decisions R-26..R-35
 ├── data-model.md    # Entities, schemas, transitions and validation
 ├── contracts/
-│   ├── cli.md       # Commands, flags, output and exit contracts
-│   ├── state.md     # State/log/volume/event persistence contracts
-│   └── internals.md # Package seams and service interfaces
+│   ├── cli.md, format.md, progress.md   # Command, output and build-feedback contracts
+│   ├── state.md, internals.md           # Persistence and package seam contracts
+│   └── lifecycle.md, observability.md, volumes.md, limits.md, transfer.md
 ├── quickstart.md    # Runnable validation scenarios
 └── tasks.md         # Dependency-ordered implementation tasks
 ```
