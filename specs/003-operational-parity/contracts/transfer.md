@@ -54,13 +54,15 @@ partial artefact.
 
 ### `hp import [OPTIONS] FILE|- [REPOSITORY[:TAG]]`
 
-Accepts local file or stdin only; remote URL is explicitly rejected until
-Phase 5. Accepts `-c/--change` (same metadata subset as `commit`) and
-`-m/--message`. Before publication it validates archive container/compression,
-size/bounds, traversal paths, escaping/symlink policy, special files and
-truncation; invalid archives fail with no image/tag record or dataset residue.
-The imported image is a single immutable layer with deterministic digest,
-metadata configuration and history entry; duplicate tags follow Phase 2 rules.
+Accepts local uncompressed, gzip or bzip2 tar files or stdin only, detected by
+content; remote URLs are explicitly rejected until Phase 5 and other
+containers/compressions fail explicitly. Accepts `-c/--change` (same metadata
+subset as `commit`) and `-m/--message`. Before publication it validates archive
+container/compression, size/bounds, traversal paths, escaping/symlink policy,
+special files and truncation; invalid archives fail with no image/tag record or
+dataset residue. The imported image is a single immutable layer with
+deterministic digest, metadata configuration and history entry; duplicate tags
+follow Phase 2 rules.
 
 ## 🧯 Failure and Cleanup Rules
 
@@ -76,9 +78,10 @@ metadata configuration and history entry; duplicate tags follow Phase 2 rules.
 ## 🧪 Test Obligations
 
 Fixture trees cover added/changed/deleted diff kinds, modes, symlinks and
-excluded mounts/virtual filesystems. Commit tests cover parent/digest/history,
-metadata `--change` subset, pause/snapshot failures, duplicate tag semantics,
-cleanup and event logging. Export/import tests cover round trips, stdin,
-`-o`, gzip/bzip2/unsupported containers, traversal/escaping/special/truncated
-archives and no residue. E2E modifies a real jail, commits/runs, diffs,
-exports/imports and verifies failure injection and residue cleanup.
+excluded mounts/virtual filesystems. Commit tests cover
+parent/digest/history, metadata `--change` subset, pause/snapshot failures,
+duplicate tag semantics, cleanup and event logging. Export/import tests cover
+uncompressed/gzip/bzip2 tar round trips, stdin, `-o`, unsupported containers,
+traversal/escaping/special/truncated archives and no residue. E2E modifies a
+real jail, commits/runs, diffs, exports/imports and verifies failure injection
+and residue cleanup.

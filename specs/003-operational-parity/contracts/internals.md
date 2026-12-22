@@ -133,7 +133,9 @@ type LifecycleService interface {
 
 ```go
 type ProgressEvent struct {
-    Type        string // plan, step, cache, warning, result, error
+    Type        string // plan, step, cache, warning, result
+    Mode        string // optional plan mode: docker, bsd
+    Source      string // optional plan build-file path
     Step, Total int
     Instruction string
     Cache       string // hit, miss, rebuild
@@ -152,7 +154,8 @@ type ProgressEvent struct {
   redacted typed events at plan/decision/warning/step/result points. Output
   formatting belongs to the CLI/build renderer; service errors never depend on
   progress writer success, but a writer failure is reported explicitly and
-  cleanup still runs.
+  cleanup still runs. Fatal build errors stay on stderr rather than becoming
+  progress records.
 
 ## 🔐 Error and Cleanup Ownership
 

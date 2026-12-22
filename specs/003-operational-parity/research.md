@@ -12,11 +12,12 @@ OD-26 to OD-35. These are design decisions, not changes to the specification.
 ### R-26 — Versioned state and domain extension
 
 **Decision**: keep JSON storage and extend `jail.Jail` with stop signal/timeout,
-mounts and volume references, and `jail.ImageConfig` with `StopSignal`,
-`Healthcheck` and `Volumes`. Bump `jails.json` to v2 and `images.json` to v3;
-add `volumes.json` v1. Existing v1/v2 readers migrate on read/write through
-atomic replacement and schema validation; `ports.json`, `builds.json` and
-events remain v1. Every mutation uses the existing lock and reconcile hook.
+mounts, applied resource values and volume references, and
+`jail.ImageConfig` with `StopSignal`, `Healthcheck`, `HealthcheckCleared` and
+`Volumes`. Bump `jails.json` to v2 and `images.json` to v3; add `volumes.json`
+v1. Existing v1/v2 readers migrate on read/write through atomic replacement and
+schema validation; `ports.json`, `builds.json` and events remain v1. Every
+mutation uses the existing lock and reconcile hook.
 
 **Rationale**: preserves Phase 1/2 state and tooling, keeps recovery fields
 explicit and avoids a database/daemon.
@@ -61,8 +62,9 @@ and never change ownership/propagation. Mount precedence is explicit target
 mount > `--volumes-from` inherited mount > image `VOLUME`; duplicate inherited
 targets fail unless identical. `--volumes-from` copies mount references from
 existing source jails and keeps shared volumes protected while either jail
-references them. `rm -v` removes only unreferenced anonymous volumes; named
-volumes require `volume rm/prune`. Commit/export exclude mounted volumes.
+references them. `rm -v` and default `volume prune` remove only unreferenced
+anonymous volumes; named volumes require explicit `volume rm` or
+`volume prune -a`. Commit/export exclude mounted volumes.
 
 **Rationale**: uses existing ZFS backend, gives deterministic ownership and
 data safety, and implements Docker-like behaviour without host mutation.
@@ -148,11 +150,15 @@ import and residue checks.
 
 **Decision**: extend `internal/jailfile` parser/validator for `VOLUME`,
 `STOPSIGNAL` and `HEALTHCHECK` (`--interval`, `--timeout`, `--start-period`,
-`--retries`, `CMD`/`NONE`), remove Phase 3 from deferred warning policy, and
-include normalized directive values in metadata and canonical layer hashes.
-`VOLUME` is cumulative; `STOPSIGNAL` is last-value-wins and normalized to a
-valid signal; `HEALTHCHECK` last-definition-wins with `NONE` clearing inherited
-metadata. `hp inspect` and `history` expose normalized metadata without secrets.
+`--retries`, `CMD`/`NONE`), remove those three directives from the deferred
+warning/skip policy, and include normalized directive values with the persisted
+cleared marker in metadata and canonical layer hashes. `VOLUME` is cumulative;
+`STOPSIGNAL` is last-value-wins and normalized to a valid signal; `HEALTHCHECK`
+last-definition-wins with `NONE` clearing inherited metadata and recording
+`healthcheck_cleared`. `hp inspect` and `history` expose normalized metadata
+without secrets; no recognized standalone directive remains skipped after
+Phase 3, while the warning channel remains for future deferred syntax and
+existing modifier warnings.
 
 **Rationale**: deterministic builds require directive handling in cache
 identity; inherited metadata must be observable and testable.
@@ -213,9 +219,9 @@ closed stdout, raw JSON schema and secret redaction.
 **Decision**: wire every new command/flag in `command/` with shared validation
 and output helpers; update `docs/docker-compatibility.md`, README, CLI
 reference, quickstart and phase-exit runbook; record every compatibility claim
-with test/E2E evidence. Prune operations follow dry confirmation/`-f` rules and
-report failures per item. Phase 3 exit uses the identical clean-host checklist
-and E2E evidence on amd64/arm64, with no unverified gaps claimed.
+with test/E2E evidence. Prune operations follow interactive confirmation/`-f`
+rules and report failures per item. Phase 3 exit uses the identical clean-host
+checklist and E2E evidence on amd64/arm64, with no unverified gaps claimed.
 
 **Rationale**: keeps compatibility honest and ties implementation to the
 constitution's evidence and file rules.

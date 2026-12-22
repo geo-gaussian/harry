@@ -8,9 +8,9 @@
 (no record) --create--> created --start--> running --stop--> stopped/exited
                               |                |
                               |                +--pause--> paused --unpause--> running
-                              |                +--kill(signal)--> stopping/failed
-                              +--rename--> created (same resources)
-stopped/created --rm|prune--> removed
+                              |                +--kill(signal)--> exited/error
+                              +--restart--> running (also from stopped; preserves resources)
+created/stopped --rm|prune--> removed; running/paused --rm -f--> removed
 ```
 
 - `created`: root clone and persisted configuration exist; jail is not running.
@@ -18,6 +18,7 @@ stopped/created --rm|prune--> removed
 - `paused`: all jail processes suspended; resources/mounts remain intact.
 - `stopped`/`exited`: host jail not running; recorded exit code where known.
 - `error`/`partial`: interrupted/failed operation needing reconciliation.
+- `rename` preserves the current state and resources for any persisted jail.
 - All transitions run under the state lock after reconciling `jls`/ZFS host
   facts; every transition records an event. A command never reports success
   when host cleanup or state persistence failed.
@@ -32,13 +33,13 @@ stopped/created --rm|prune--> removed
 | `rename JAIL NEW_NAME` | any persisted jail | Atomic unique-name update across state and host jail name; failure preserves old name; no stale alias. |
 | `pause JAIL...` | running | Suspends processes; rejects stopped/paused/missing; mounts/limits untouched. |
 | `unpause JAIL...` | paused | Resumes processes; rejects other states; mounts/limits untouched. |
-| `kill [-s SIGNAL] JAIL...` | running | Validates signal; sends to active jail; reports per-target failures; no partial signal on invalid input. |
+| `kill [-s SIGNAL] JAIL...` | running | Validates signal (default `SIGKILL`); sends to active jail; reports per-target failures; no partial signal on invalid input. |
 | `stop [-s SIGNAL] [-t SECONDS] JAIL...` | running | Signal precedence explicit flag > image `STOPSIGNAL` > `SIGTERM`; waits timeout then force-kills; records state/event. |
-| `wait JAIL...` | any existing | Prints recorded exit codes in argument order; already stopped returns immediately; missing target fails before waiting. |
-| `attach JAIL` | running | Attaches stdin/stdout/stderr; supports detach keys/no-stdin/sig-proxy; non-attachable target fails before stream takeover. |
-| `cp SRC DST` | running or stopped | Validates `jail:path` form, path normalization/escape, special files and symlink policy; copies files/dirs with archive/follow-link/quiet options; reports per-path errors. |
-| `top JAIL [ps options]` | running | Runs process listing inside jail through adapter; validates forwarded options; never includes host processes. |
-| `rm [-f] [-v] JAIL...` | any existing | Running requires force; removes jail, clone, mounts, rules/address and limits; `-v` removes only unreferenced anonymous volumes; records events. |
+| `wait JAIL...` | running or stopped/exited with exit code | Prints recorded exit codes in argument order; already stopped returns immediately; created/never-run and missing targets fail explicitly. |
+| `attach JAIL` | running | Attaches stdin/stdout/stderr; supports detach keys/no-stdin/sig-proxy (default enabled); non-attachable target fails before stream takeover. |
+| `cp SRC DST` | running, paused or stopped/created | Validates `jail:path` form, path normalization/escape, special files and symlink policy; copies files/dirs with archive/follow-link/quiet options; reports per-path errors. |
+| `top JAIL [ps options]` | running | Runs a plain process table inside the jail through the adapter; validates forwarded options; never includes host processes and does not promise structured output. |
+| `rm [-f] [-v] JAIL...` | any existing | Running/paused requires force; removes jail, clone, mounts, rules/address and limits; `-v` removes only unreferenced anonymous volumes; records events. |
 | `jail prune [--filter] [-f]` | stopped/created | Removes selected eligible jails; confirmation in TTY unless force; in-use/running protected; reports per-item result. |
 
 Missing, duplicate, invalid-name, wrong-state and unsupported-option targets
@@ -50,8 +51,8 @@ malformed input.
 
 1. Resolve the effective stop signal: command `--signal`, then image metadata
    `STOPSIGNAL`, then `SIGTERM`; values must be supported POSIX names/numbers.
-2. Resolve timeout: command `--timeout`/`-t`, then configured default; value is
-   a non-negative integer in seconds.
+2. Resolve timeout: command `-t/--time`, then configured default; value is a
+   non-negative integer in seconds.
 3. Send the signal to the running jail, wait up to the timeout for exit, then
    force-kill if still running and record the final state/event.
 4. A missing/already-stopped target is not force-started; report it per target.
@@ -71,24 +72,26 @@ and timeout rules before starting again.
   progress only; failures leave no partial file claimed as complete. Stopped
   jails copy through their dataset mountpoint without starting the jail.
 - **attach**: requires a running jail and an interactive stream; `--detach-keys`
-  detaches without stopping; `--sig-proxy` forwards signals only when enabled;
-  closed stdin/EOF exits attachment cleanly without corrupting jail state.
+  detaches without stopping; `--sig-proxy` (enabled by default) forwards
+  signals when enabled; closed stdin/EOF exits attachment cleanly without
+  corrupting jail state.
 - **top**: validates `ps` arguments as allowed option/value tokens, runs the
-  jailed process list through the adapter, formats table output and never
-  executes through a host shell string.
+  jailed process list through the adapter, formats a plain table without a host
+  shell string, and does not accept structured-output formatting.
 
 ## 🧹 Prune and Cleanup Rules
 
-- `rm` and `jail prune` remove jails only from allowed states; running jails
-  need explicit force and eligible stopped jails are selected by filters
-  (`until=<time>`, name/state/label where documented).
-- Cleanup order: release/mount unmount -> destroy clone -> release address/port
-  rules -> clear limit records -> remove log/config/state -> append event.
-  Failures are joined and reported; partial resources stay recoverable by the
-  next reconcile/preflight.
+- `rm` and `jail prune` remove jails only from allowed states; running or paused
+  jails need explicit force, while prune selects only eligible stopped/created
+  jails by filters (`until=<time>`, name/state/label where documented).
+- Cleanup order: unmount mounts -> destroy clone -> release address/port rules
+  -> clear limit records -> remove log/config/state -> append event. Failures
+  are joined and reported; partial resources stay recoverable by the next
+  reconcile/preflight.
 - Volumes referenced by any remaining jail (including `--volumes-from`) are
-  protected; only `rm -v` removes unreferenced anonymous volumes; named volume
-  removal belongs to the volume contract's explicit `rm`/`prune`.
+  protected; only `rm -v` and default `volume prune` remove unreferenced
+  anonymous volumes; named volume removal belongs to `volume rm`/`volume prune
+  -a`.
 
 ## 🧪 Test Obligations
 

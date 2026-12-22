@@ -41,15 +41,35 @@ runtime configuration, mounts, limits and labels; it does not start the jail.
 
 - Accepted creation options: `--name`, `--hostname`, `--runtime`,
   `--entrypoint`, `-e/--env`, `--env-file`, `-u/--user`, `-w/--workdir`,
-  `-l/--label`, `--label-file`, `-m/--memory`, `--memory-swap`, `--cpus`,
-  `--cpuset-cpus`, `--pids-limit`, `-v/--volume`, `--volumes-from`,
-  `-p/--publish`, `-P/--publish-all`, `--restart`, `--pull` and image command
-  arguments.
+  `-l/--label`, `--label-file`, `--ip`, `-m/--memory`, `--memory-swap`,
+  `--cpus`, `--cpuset-cpus`, `--pids-limit`, `-v/--volume`,
+  `--volumes-from`, `-p/--publish`, `-P/--publish-all`, `--restart`, `--pull`
+  and image command arguments. `--pull` validates `always`, `missing` or
+  `never` and uses only the existing official FreeBSD base-image pull path;
+  registry pulls remain Phase 5. `--restart` validates and persists the policy
+  in jail state; automatic restart on process exit is not part of Phase 3.
+  `-P/--publish-all` maps declared image `EXPOSE` ports to random host ports
+  with the same validation and cleanup as `-p`.
 - Attach/detach/stdio-only flags are rejected for `create`; invalid names,
   duplicate ports, unresolved images, conflicting mounts or invalid limits fail
-  before clone creation.
+  before clone creation. Docker convenience and out-of-scope flags (`--rm`,
+  `--mount`, `--cidfile`, `--cap-add`, `--cap-drop`, `--privileged`,
+  `--read-only`, `--sysctl`, `--ip6`, `--network`, `--network-alias` and
+  `--quiet`) fail explicitly before mutation.
 - Success prints the created jail ID and name; `ps -a` and `inspect` show the
   stopped/created state and persisted configuration.
+
+### `hp run [OPTIONS] IMAGE [COMMAND] [ARG...]`
+
+Creates and starts a jail in one invocation using the same creation options and
+validation as `create`, plus the existing Phase 1 `-d/--detach`,
+`-i/--interactive` and `-t/--tty` streaming controls; `--rm`, `--mount` and the
+other unsupported creation flags fail before mutation.
+
+Detached success prints the jail ID and returns once the jail starts; attached
+mode forwards standard streams and exits with the workload status. Attached
+mode remains limited to the entry-point runtime, malformed options fail before
+clone/state creation and interrupted runs reconcile their created resources.
 
 ### `hp start [OPTIONS] JAIL...`
 
@@ -89,9 +109,10 @@ untouched.
 
 ### `hp kill [-s|--signal SIGNAL] JAIL...`
 
-Sends a validated POSIX signal name or number to running jails. Invalid or
-unsupported signals fail before any signal is sent; missing/stopped targets fail
-without affecting valid targets unless the whole invocation fails preflight.
+Sends a validated POSIX signal name or number to running jails (default
+`SIGKILL`). Invalid or unsupported signals fail before any signal is sent;
+missing/stopped targets fail without affecting valid targets unless the whole
+invocation fails preflight.
 
 ### `hp stop [OPTIONS] JAIL...`
 
@@ -124,21 +145,22 @@ profile safety rules.
 ### `hp attach [OPTIONS] JAIL`
 
 Attaches local standard input/output/error to a running jail. Supports
-`--detach-keys`, `--no-stdin` and `--sig-proxy`. A missing or non-running jail
-fails before stream takeover; detach keys stop attachment without killing the
-jail; closed stdin/signals propagate as documented.
+`--detach-keys`, `--no-stdin` and `--sig-proxy` (enabled by default). A missing
+or non-running jail fails before stream takeover; detach keys stop attachment
+without killing the jail; closed stdin/signals propagate as documented.
 
 ### `hp top JAIL [ps OPTIONS]`
 
 Runs process listing inside the jail through the adapter and forwards only
-validated process-list options. A stopped/missing jail fails; host processes
-never appear; output follows the command's table/format rules.
+validated process-list options as a plain table. A stopped/missing jail fails;
+host processes never appear; this command is not a structured-output surface.
 
 ### `hp wait JAIL...`
 
 Blocks until each jail exits and prints recorded exit codes in argument order.
-An already stopped/exited jail returns its recorded code immediately; missing
-jails fail before waiting; interruption exits non-zero without dropping state.
+An already stopped/exited jail returns its recorded code immediately; a created
+jail that never ran has no exit code and fails explicitly; missing jails fail
+before waiting; interruption exits non-zero without dropping state.
 
 ## 👁️ Observability and Structured Commands
 
@@ -146,8 +168,9 @@ jails fail before waiting; interruption exits non-zero without dropping state.
 
 Reads captured jail output. Options: `-f/--follow`, `-n/--tail`, `--since`,
 `--until`, `-t/--timestamps`, `--details`. Invalid time bounds/options fail
-before streaming; missing logs return an explicit empty/missing result; follow
-terminates on jail removal/stream end.
+before streaming; a missing jail fails explicitly, an existing jail with no
+captured output returns an empty success result, and follow terminates on jail
+removal/stream end.
 
 ### `hp stats [OPTIONS] [JAIL...]`
 
@@ -171,17 +194,40 @@ and explicit unavailable sections when optional host facts cannot be queried.
 ### `hp system prune [OPTIONS]`
 
 Removes eligible unused images, stopped jails and with `--volumes` unused
-volumes; `-a/--all`, `--filter`, `-f/--force` follow confirmation and selection
-rules. Running jails and in-use resources are protected; reclaimed and failed
-items are reported per item.
+anonymous volumes; `-a/--all`, `--filter`, `-f/--force` follow confirmation
+and selection rules. Running jails, in-use resources and unreferenced named
+volumes are protected; reclaimed and failed items are reported per item.
 
 ### `hp volume create|inspect|ls|rm|prune`
 
 - `create [OPTIONS] [VOLUME]` creates a named volume; duplicate/invalid names
   fail before mutation.
 - `inspect` and `ls` use the shared format contract and expose usage/reference
-  state where available; `rm` rejects in-use volumes; `prune` removes only
-  unused eligible volumes with confirmation/force rules.
+  state where available; `rm` rejects in-use volumes; `prune` removes unused
+  anonymous volumes by default and unused named volumes with `-a/--all`, with
+  confirmation/force rules and in-use protection.
+
+### `hp inspect [OPTIONS] NAME|ID [NAME|ID...]`
+
+Resolves jail, image or volume targets in argument order and reports the shared
+structured record: `-f/--format` selects table, JSON or Go template and
+`-s/--size` adds jail filesystem sizes. `hp jail inspect` and
+`hp image inspect` are grouped equivalents with the same validation, ordering
+and redaction rules; missing or ambiguous targets fail explicitly.
+
+### `hp port [OPTIONS] JAIL [PRIVATE_PORT[/PROTO]]`
+
+Lists persisted port mappings for a jail (optionally filtered by private port
+and protocol) through the shared formatter, including host address/port,
+private port and protocol. A missing jail or unknown private port fails
+explicitly; the command is read-only and never changes `pf(4)` state.
+
+### `hp image prune [OPTIONS]`
+
+Removes unused local images; `-a/--all` includes unused images that are not
+just dangling, `--filter` and `-f/--force` follow shared filter/confirmation
+rules. Images referenced by a jail or dependent layer are protected; reclaimed
+capacity and per-item failures are reported.
 
 ## 🖼️ Jail-to-Image and Limit Commands
 
@@ -193,11 +239,11 @@ the Phase 2 identity/history model. Supports `-a/--author`, repeatable
 Invalid/file-mutating change instructions fail before publication; failure
 leaves the source jail and existing tags unchanged.
 
-### `hp diff JAIL`
+### `hp diff [OPTIONS] JAIL`
 
 Reports added, changed and deleted paths relative to the jail's image snapshot
-without mutating the jail; output follows table/structured format and handles
-unavailable parent/layer snapshots explicitly.
+without mutating the jail; `--format` selects table, JSON or Go template and
+unavailable parent/layer snapshots are reported explicitly.
 
 ### `hp export [-o|--output FILE] JAIL`
 
@@ -214,10 +260,12 @@ fail before image/tag publication.
 
 ### `hp update [OPTIONS] JAIL...`
 
-Updates limits on running jails with `--cpus`, `--cpuset-cpus`, `-m/--memory`,
-`--memory-swap`, `--pids-limit`, `--restart`. All supplied values validate
-before any mutation; failure preserves prior applied values and records the
-failure; removed/changed limits are reconciled on removal.
+Updates limits and stored configuration on running jails with `--cpus`,
+`--cpuset-cpus`, `-m/--memory`, `--memory-swap`, `--pids-limit`, `--restart`.
+All supplied values validate before any mutation; failure preserves prior
+applied values and records the failure; removed/changed limits are reconciled
+on removal. `--restart` updates the persisted validated restart policy; it does
+not create an automatic restart process in Phase 3.
 
 ### `hp build` additions
 

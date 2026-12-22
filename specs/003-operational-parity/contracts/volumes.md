@@ -17,9 +17,10 @@
   permissions and propagation behaviour; harry-potter never changes host ownership or permissions or
   recursively creates host directories to satisfy a request.
 - **Mount record**: destination absolute normalized path within the jail,
-  source type (`named`, `anonymous`, `bind`), volume name/source, read-only
-  flag, origin (`explicit`, `volumes-from`, `image-volume`) and reference jail.
-  Destinations and volume references are unique and validated before mutation.
+  source kind (`volume` or `bind`), volume name/source, anonymous flag,
+  read-only flag, origin (`explicit`, `volumes-from`, `image-volume`) and
+  reference jail. Destinations and volume references are unique and validated
+  before mutation.
 
 ## 🧾 Command Semantics
 
@@ -45,25 +46,25 @@ format contract; `-q/--quiet` prints names only; ordering is deterministic.
 
 ### `hp volume rm [-f] VOLUME...`
 
-Removes eligible named volumes and their managed storage. Any volume referenced
-by a jail, inherited through `--volumes-from`, or currently mounted is refused
-unless it is an eligible anonymous volume covered by the explicit rules below;
-`-f/--force` still never deletes live/in-use data. Missing targets are reported
-per item without deleting other valid targets silently.
+Removes selected unreferenced volumes and their managed storage. Any volume
+referenced by a jail, inherited through `--volumes-from`, or currently mounted is
+refused; `-f/--force` still never deletes live/in-use data. Missing targets are
+reported per item without deleting other valid targets silently.
 
 ### `hp volume prune [-a|--all] [--filter] [-f|--force]`
 
-Removes unused volumes selected by the filter (`all` includes non-anonymous
-unused volumes where documented). TTY prompts unless force; non-TTY without
-force refuses. Reports reclaimed volumes and per-item errors; in-use volumes
-are always protected. Records prune events.
+Removes unused volumes selected by the filter. By default only unreferenced
+anonymous volumes are eligible; `-a/--all` includes unreferenced named volumes.
+TTY prompts unless force; non-TTY without force refuses. Reports reclaimed
+volumes and per-item errors; in-use volumes are always protected. Records prune
+events.
 
 ## 🔗 Mounting and Precedence
 
 ### Image `VOLUME`
 
-`VOLUME` metadata is cumulative and normalized unique absolute jail paths.
-When a jail is created/run, each declared path that is not covered by an
+`VOLUME` metadata is cumulative and normalized unique absolute non-root jail
+paths. When a jail is created/run, each declared path that is not covered by an
 explicit mount gets an anonymous volume at that target with `image-volume`
 origin. `VOLUME` never mounts host paths by itself.
 
@@ -77,9 +78,10 @@ jail paths, unknown volume names and duplicate targets fail preflight.
 
 ### `--volumes-from SOURCE`
 
-`run`/`create` accept repeatable `--volumes-from SOURCE` for existing source
-jails (running or stopped). The target inherits the source's mount set
-(volume name/source, destination, type, read-only and origin where applicable):
+`run`/`create` accept repeatable `--volumes-from SOURCE` for existing recorded
+source jails (created, stopped/exited, running or paused; partial/removing
+targets fail preflight). The target inherits the source's mount set (volume
+name/source, destination, type, read-only and origin where applicable):
 
 - explicit target mounts override inherited mounts at the same destination;
 - two inherited mounts at the same destination with different sources fail
@@ -100,9 +102,10 @@ Precedence at a destination: **explicit target mount > inherited
   volumes (named and anonymous) for later reuse/inspection; `rm -v` removes
   only anonymous volumes with no remaining jail reference.
 - Named volumes are never deleted by `rm`; they require explicit `volume rm` or
-  `volume prune` after becoming unused.
-- `system prune --volumes` removes only unused volumes selected by prune rules;
-  without `--volumes` it leaves volumes intact.
+  `volume prune -a` after becoming unused.
+- `system prune --volumes` removes only unused anonymous volumes selected by
+  prune rules; without `--volumes` it leaves volumes intact, and unreferenced
+  named volumes remain until `hp volume rm` or `hp volume prune -a`.
 - Mount setup failure after clone creation unmounts partial mounts and destroys
   the clone; no partial jail is marked created/running. Unsupported host
   ownership changes remain an explicit error, never an implicit recursive

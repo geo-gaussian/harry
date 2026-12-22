@@ -10,8 +10,7 @@ memory (`-m/--memory`), swap (`--memory-swap`) and process count
 provides the capability. Values use Docker-compatible forms: positive decimal
 CPU count, CPU-set list/ranges accepted by the host, memory/swap quantities
 with binary/decimal suffix forms (`b`, `k`, `m`, `g`, etc.), and positive
-integer process counts. Zero or negative values are rejected except where a
-documented flag uses zero to clear an optional limit.
+integer process counts. Zero and negative values are rejected before mutation.
 
 ## 🔎 Validation and Normalization
 
@@ -35,8 +34,9 @@ Validation is pure and runs before clone creation/start/update mutation:
   first, then updates running/eligible jails through the controller adapter.
   On a per-jail failure, previously applied limits are restored where possible
   and the error reports the failed field/target; successful fields/targets are
-  reported. `--restart` is validated as a restart policy and applied under the
-  same validation contract.
+  reported. `--restart` is validated and persisted as a restart policy under the
+  same validation contract; it does not create an automatic restart process in
+  Phase 3.
 - `restart`/`start` preserve configured limits and reapply them when a jail is
   recreated/started from persisted state; host reconciliation compares applied
   versus requested state and reports/fixes drift without fabricating success.

@@ -19,7 +19,8 @@
 
 A progress record has:
 
-- `type`: `plan`, `step`, `cache`, `warning`, `result` or `error`;
+- `type`: `plan`, `step`, `cache`, `warning` or `result`;
+- optional plan `mode` and `source`;
 - optional `step` and `total` integers;
 - optional `instruction` safe summary;
 - optional `cache`: `hit`, `miss` or `rebuild`;
@@ -39,12 +40,11 @@ A progress record has:
   when stdout is not a terminal it falls back to the same plain line output
   without ANSI control sequences.
 - `--progress rawjson`: emits one JSON object per line (newline-delimited JSON)
-  for every progress, warning, step, result and non-fatal error record; stdout
-  contains no human preamble or trailing prose and each line is independently
-  parseable JSON.
+  for every progress, warning, step and result record; stdout contains no human
+  preamble or trailing prose and each line is independently parseable JSON.
 - `--quiet`/`-q` suppresses progress, selection and warning output; on success
-  stdout contains only the final image identity/digest line; errors remain on
-  stderr. `--quiet` takes precedence if combined with `--progress`.
+  stdout contains only the final image identity/digest result line; errors
+  remain on stderr. `--quiet` takes precedence if combined with `--progress`.
 - Any `--progress` value outside `auto|plain|tty|rawjson` fails non-zero before
   any host/state mutation. Closed stdout or write failure is reported
   explicitly; build cleanup and reconciliation still run.
@@ -54,10 +54,14 @@ A progress record has:
 ```json
 {"type":"plan","mode":"docker","source":"Jailfile"}
 {"type":"cache","step":1,"total":3,"instruction":"ENV <redacted>","cache":"hit"}
-{"type":"warning","line":7,"directive":"VOLUME","phase":3,"message":"deferred directive skipped"}
 {"type":"step","step":2,"total":3,"instruction":"COPY app.conf","cache":"miss","outcome":"success"}
 {"type":"result","identity":"demo:latest@sha256:...","digest":"sha256:..."}
 ```
 
-Errors remain diagnostic text on stderr and make the process exit non-zero;
-raw JSON on stdout is never mixed with human progress prose.
+Warning records use the same shape with `type: "warning"` and optional `line`,
+`directive`, `phase` and `message`. After Phase 3 supports the formerly deferred
+`VOLUME`, `STOPSIGNAL` and `HEALTHCHECK` directives, no recognized standalone
+directive emits a skip warning; existing modifier warnings and any future
+deferred directive use this record. Errors remain diagnostic text on stderr and
+make the process exit non-zero; raw JSON on stdout is never mixed with human
+progress prose.

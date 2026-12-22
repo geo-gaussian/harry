@@ -23,7 +23,9 @@ versioned; no database or daemon is added.
 ├── events.jsonl     # schema_version 1 append-only events
 ├── state.lock
 ├── jails/<id>.conf  # per-jail rendered config (0600)
-├── build/<id>.conf  # ephemeral build config
+└── build/<id>.conf  # ephemeral build config
+
+<log_dir>/
 └── logs/<jail-id>.log  # captured combined stdout/stderr
 
 <datasetRoot>/
@@ -43,15 +45,15 @@ mountpoints. Host bind paths are never rewritten.
 
 | Entity | Fields and constraints |
 | :--- | :--- |
-| `JailExtension` (embedded in `jail.Jail`) | `StopSignal string` (empty means `SIGTERM`, otherwise validated POSIX signal), `StopTimeout int` (seconds, ≥0; default configured), `Mounts []Mount` extended with `VolumeName string`, `Anonymous bool`, `Origin string` (`explicit`, `volumes-from`, `image-volume`), `ReadOnly bool`; existing fields retained. |
-| `ImageConfigExtension` (embedded in `jail.ImageConfig`) | `StopSignal string` (validated signal), `Healthcheck *Healthcheck` (`nil` means none; `NONE` stores nil with explicit cleared state), `Volumes []string` (normalized absolute jail paths, unique, order preserved). Existing metadata fields retained. |
-| `Healthcheck` | `Command []string` or `Command string` with `Form` (`exec`/`shell`), `Interval`, `Timeout`, `StartPeriod` durations (positive, bounded), `Retries int` (≥0). Secrets never stored beyond existing image config redaction rules. |
-| `Volume` | Existing `Name`, `Driver`, `Mountpoint`, `Options`, `Labels`, `Scope`, `CreatedAt`, plus `ID string` (10-hex), `Dataset string` (ZFS dataset), `SizeBytes int64`, `Anonymous bool`, `Labels map[string]string`; name unique, valid non-empty; managed mountpoint absolute. |
-| `VolumeMount` / `Mount` | `VolumeName` or bind `Source`, `Destination` absolute normalized jail path, `Type` (`named`, `anonymous`, `bind`, `image-volume`), `ReadOnly bool`, `Origin`, reference jail ID; no destination duplicates. |
+| `JailExtension` (embedded in `jail.Jail`) | `StopSignal string` (empty defaults to `SIGTERM`, otherwise validated POSIX signal; stores the effective image signal unless a stop/restart flag overrides it), `StopTimeout int` (seconds, ≥0; default configured), `AppliedResources ResourceConfig` (host-confirmed applied limit values), `Mounts []Mount` extended with `VolumeName string`, `Anonymous bool`, `Origin string` (`explicit`, `volumes-from`, `image-volume`), `ReadOnly bool`; existing fields retained. |
+| `ImageConfigExtension` (embedded in `jail.ImageConfig`) | `StopSignal string` (validated signal), `Healthcheck *Healthcheck` (`nil` when unset or cleared), `HealthcheckCleared bool` (true only when the last effective healthcheck definition was `NONE`), `Volumes []string` (normalized absolute jail paths, unique, order preserved). Existing metadata fields retained. |
+| `Healthcheck` | `CommandSpec` form (`exec`/`shell`) with `Args []string` or `Command string`, `Interval`, `Timeout` positive Go durations, `StartPeriod` non-negative Go duration, `Retries int` ≥0; all durations use supported unit syntax without overflow and are bounded by parser limits. Secrets never stored beyond existing image config redaction rules. |
+| `Volume` | Existing `Name`, `Driver`, `Mountpoint`, `Options`, `Labels`, `Scope`, `CreatedAt`, plus `ID string` (10-hex), `Dataset string` (ZFS dataset), `SizeBytes int64`, `Anonymous bool`; existing `Labels map[string]string` records metadata; name unique, valid non-empty; managed mountpoint absolute. |
+| `VolumeMount` / `Mount` | `VolumeName` or bind `Source`, `Destination` absolute normalized jail path, `Type` (`volume`, `bind`), `ReadOnly bool`, `Anonymous bool`, `Origin` (`explicit`, `volumes-from`, `image-volume`), reference jail ID; no destination duplicates. |
 | `LimitSet` | `CPUs string`, `CPUSetCPUs string`, `Memory string`, `MemorySwap string`, `PidsLimit int64`; canonical normalized values; requested/applied distinction recorded in jail records; unsupported values fail validation. |
 | `LogRecord` | jail ID, combined log file path, created/updated timestamps, byte length/truncation marker; logs remain until jail removal; no secrets intentionally logged beyond workload output. |
-| `EventRecord` | existing schema 1: timestamp, action, subject, outcome, bounded redacted detail; append-only `events.jsonl`; new actions for lifecycle, volume, limit, commit/diff/export/import, prune and build progress warnings/steps. |
-| `ProgressRecord` | transient build event: `kind` (`plan`, `step`, `cache`, `warning`, `result`, `error`), step index/total, safe summary, cache decision, outcome, optional bounded detail; never persisted with secrets. |
+| `EventRecord` | existing schema 1: timestamp, action, subject, outcome, bounded redacted detail; append-only `events.jsonl`; new actions for lifecycle, volume, limit, commit/diff/export/import, prune and build warnings. |
+| `ProgressRecord` | transient build-output record: `kind` (`plan`, `step`, `cache`, `warning`, `result`), optional mode/source, step index/total, safe instruction summary, cache decision, outcome, optional bounded detail; never persisted in durable state and never contains secrets. |
 
 Existing `Layer`, `BuildRecord`, `Image` and `Port` shapes remain compatible;
 only the new runtime metadata and schema versions above are added. State
@@ -61,15 +63,19 @@ fsync and atomic rename.
 ## ✅ Validation Rules
 
 - Jail names are unique, validated by the existing name pattern; stop timeout
-  cannot be negative; signals must parse to supported host signals.
+  cannot be negative; signals must normalize to supported host signals; restart
+  policies use the existing validated enum.
 - Mount destinations are absolute, normalized, unique per jail and cannot
-  escape the jail root; volume names resolve to live records; inherited mounts
-  cannot collide with different explicit mounts; explicit mounts win.
-- `VOLUME` paths are absolute, normalized and deduplicated; `HEALTHCHECK`
-  durations/retries cannot be negative; `NONE` clears inherited healthcheck.
+  escape the jail root; volume names resolve to live records; mount type is
+  `volume` or `bind`; inherited mounts cannot collide with different explicit
+  mounts; explicit mounts win.
+- `VOLUME` paths are absolute, normalized, non-root and deduplicated;
+  `HEALTHCHECK` interval/timeout are positive and start-period/retries are
+  non-negative with supported units and bounds; `NONE` takes no options/command
+  and clears inherited healthcheck state.
 - Limits accept documented decimal/unit forms, normalize to canonical values,
-  reject negative/overflow/malformed values before mutation and record only
-  successfully applied values.
+  reject zero, negative, overflow/malformed values before mutation and record
+  only successfully applied values.
 - Logs/events reject invalid jail IDs and malformed time bounds; `--since`,
   `--until`, `--tail` are validated before opening streams.
 - Image commit/import paths reject traversal, escaping symlinks, special files,
@@ -80,13 +86,16 @@ fsync and atomic rename.
 
 ## 🔄 State Transitions
 
-- **Jail**: `created → running → stopped/exited`; `running ↔ paused`; `running`
-  can be restarted, killed or stopped; `created/stopped` can start/rename/remove;
-  remove/prune only eligible non-running states; every transition records an
+- **Jail**: `created → running → stopped/exited`; `running ↔ paused`; `running`,
+  `created` and `stopped` can be restarted; created/stopped jails can start;
+  running jails can be killed or stopped; any persisted jail can be renamed or
+  removed, with explicit force required while running or paused, while prune
+  selects only eligible stopped/created states; every transition records an
   event and reconciles host facts.
 - **Volume**: `created → mounted/referenced → unmounted → removed/pruned`; in-use
-  references block `rm`/prune; `rm -v` removes only unreferenced anonymous
-  volumes; shared `--volumes-from` references remain protected.
+  references block `rm`/prune; `rm -v` and default `volume prune` remove only
+  unreferenced anonymous volumes; `volume prune -a` or `volume rm` may remove an
+  unreferenced named volume; shared `--volumes-from` references remain protected.
 - **Limits**: absent → validated → applied → updated/cleared; failed validation
   or host application preserves prior applied values and records failure.
 - **Image transfer**: jail snapshot → diff/commit layer → image/tag; export

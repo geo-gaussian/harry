@@ -26,8 +26,8 @@ VOLUME ["/data", "/var/lib/app"]
 ```
 
 - Paths are absolute, normalized slash-separated jail paths; relative paths,
-  empty paths, root `/` escape expressions and traversals are rejected with
-  line, directive and reason.
+  empty paths, the root `/` target, escape expressions and traversals are
+  rejected with line, directive and reason.
 - Multiple paths and JSON array forms are equivalent; normalized paths are
   de-duplicated while preserving first-declaration order.
 - `VOLUME` adds to inherited image volume metadata (cumulative); it does not
@@ -40,9 +40,10 @@ STOPSIGNAL SIGTERM
 STOPSIGNAL 15
 ```
 
-- Accepts a valid POSIX signal name (with or without `SIG` prefix where the
-  parser accepts the canonical form) or a supported positive signal number.
-- Stores the canonical signal string; unknown names, zero/negative/out-of-range
+- Accepts a valid POSIX signal name, case-insensitive with optional `SIG`
+  prefix, or a supported positive signal number.
+- Canonical output stores names as uppercase `SIG`-prefixed names and numbers
+  as canonical decimal strings; unknown names, zero/negative/out-of-range
   numbers, shell fragments and extra tokens fail before host mutation.
 - Last definition wins for the image and child images; an invalid later
   instruction fails the whole build/parse rather than retaining an earlier
@@ -58,15 +59,17 @@ HEALTHCHECK NONE
 
 - Options use `--name=value` or `--name value`: `--interval` (default `30s`),
   `--timeout` (default `30s`), `--start-period` (default `0s`) and `--retries`
-  (default `3`). Durations are positive/bounded Go duration forms supported by
-  the parser (`ns`, `us`, `ms`, `s`, `m`, `h`); retries is a non-negative
-  integer. Unknown options, duplicate conflicting options and missing values
-  fail with line/directive/reason.
+  (default `3`). Durations use Go duration syntax (`ns`, `us`, `ms`, `s`, `m`,
+  `h`), must parse without overflow, and are bounded by parser limits:
+  `--interval` and `--timeout` must be positive, `--start-period` non-negative
+  and `--retries` a non-negative integer. Unknown options, duplicate conflicting
+  options and missing values fail with line/directive/reason.
 - `CMD` accepts shell form (command string executed through image shell rules)
   or a non-empty JSON argv array (exec form); both normalize into stored
   command form/arguments. Empty commands or malformed JSON fail.
-- `NONE` takes no options or command and clears inherited healthcheck metadata;
-  a later valid `HEALTHCHECK` replaces the cleared/previous definition.
+- `NONE` takes no options or command, clears inherited healthcheck metadata and
+  records `healthcheck_cleared: true`; a later valid `HEALTHCHECK` replaces the
+  cleared/previous definition with `healthcheck_cleared: false`.
 
 ## 🔁 Metadata, Inheritance and Inspection
 
@@ -77,9 +80,10 @@ HEALTHCHECK NONE
   clearing inherited metadata. Child image inspection and `history` expose the
   normalized values; secrets/ENV values remain redacted.
 - Image state persists these fields in `ImageConfig` (`volumes`, `stop_signal`,
-  `healthcheck`) per [state.md](./state.md); `hp inspect`, `hp volume`, jail
-  creation and `hp stop`/`restart` consume the normalized values as defined in
-  the volumes/lifecycle contracts.
+  `healthcheck`, `healthcheck_cleared`) per [state.md](./state.md); `hp inspect`,
+  `hp volume`, jail creation and `hp stop`/`restart` consume the normalized
+  values as defined in the volumes/lifecycle contracts. Inspection exposes the
+  active healthcheck or its explicit cleared state.
 - `VOLUME` application to jails follows explicit mount > `--volumes-from` >
   image-volume precedence; declared paths without explicit mounts receive
   anonymous managed volumes. No host bind path or host ownership change is
@@ -102,8 +106,9 @@ HEALTHCHECK NONE
   distinguish supported metadata from the historical skipped state.
 - `history`/build output uses safe, redacted directive summaries; no literal
   secret or raw ENV value is exposed. Build progress warnings for these three
-  Phase 3 directives are removed once supported; warnings continue for any
-  remaining deferred standalone directive.
+  Phase 3 directives are removed once supported; after Phase 3 no recognized
+  standalone directive remains skipped, so the warning channel is retained for
+  future deferred syntax and existing build/modifier warnings.
 
 ## 🔒 Profile Compatibility
 

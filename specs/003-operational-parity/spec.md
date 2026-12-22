@@ -3,7 +3,7 @@
 
 **Created:** 22 December 2026
 
-**Status:** Draft for review
+**Status:** Approved — decisions OD-26 to OD-35 resolved
 
 **Input:** HP-336 (#336); Phase 3 — Product epic (#335); Phase 3 of
 [BRD.md](../../BRD.md)
@@ -20,9 +20,9 @@ convert jail state to and from images without a background daemon.
 The Phase 1 lifecycle and Phase 2 build engine established state, ZFS snapshots,
 jails, images, events and the base adapter contracts. This specification defines
 the required Phase 3 user-visible behaviour and acceptance criteria. Package
-layout, state schema extensions and exact command-to-package structure are
-settled in the plan that follows this review. Choices that need a Phase 3
-decision are recorded under **❓ Decisions** rather than assumed.
+layout, state schema extensions and command-to-package structure are settled in
+the Phase 3 plan and interface contracts, and all Phase 3 product decisions are
+recorded as resolved under **❓ Decisions**.
 
 ### 📐 Scope Boundary
 **In scope — BRD FR-14 to FR-19 and the Phase 3 carried items:**
@@ -61,6 +61,7 @@ decision are recorded under **❓ Decisions** rather than assumed.
 - bind propagation modes (`shared`, `slave`, `private` and recursive forms) — a FreeBSD `nullfs` platform difference, rejected explicitly rather than silently ignored.
 - automatic ownership or permission changes to host bind paths — a host-safety difference; host paths retain their ownership and permissions.
 - automatic host firewall and devfs management by commands other than `host-setup`.
+- Docker `--mount` volume syntax and automatic `--rm` jail removal remain follow-up conventions outside the approved Phase 3 scope; Phase 3 uses `-v/--volume` and explicit removal.
 - the clean-break `harry` rename and documentation migration — Phase 3 housekeeping scope (#295), not product scope.
 
 ### 📖 Terminology
@@ -686,7 +687,7 @@ An operator runs `hp build` and sees Docker-style build output on stdout while t
 - **Structured output compatibility:** existing table output stays readable and
   stable unless a field is documented as new; JSON and Go-template modes follow
   the shared output contract.
-- **Build feedback stream:** normal progress and warnings go to stdout while errors stay on stderr; `--quiet` prints only the final image identity/digest on success; `rawjson` is newline-delimited JSON; no daemon or terminal-only dependency is required.
+- **Build feedback stream:** normal progress and warnings go to stdout while errors stay on stderr; `--quiet` prints only the final image identity/digest on success; `rawjson` is newline-delimited JSON; no daemon or terminal-only dependency is required. After Phase 3 supports all three formerly deferred standalone directives, no recognized directive in a valid Jailfile remains skipped; the warning channel stays available for future deferred syntax and existing build/modifier warnings.
 - **FreeBSD tools and host facts:** `jls`, `jexec`, `jail`, `mount`, `umount`,
   `nullfs`, `zfs`, `rctl`, `ps`, `df` and related supported host commands are
   available as appropriate; missing optional capabilities are reported.
@@ -720,7 +721,7 @@ An operator runs `hp build` and sees Docker-style build output on stdout while t
 | **OD-31** | Jail-to-image identity model | **Resolved** | `commit` creates a new immutable layer from the jail root filesystem relative to its image snapshot and inherits the Phase 2 digest/history model; `diff` compares against that snapshot; `export`/`import` use safe local tar streams and a single-layer image identity; runtime mounts and virtual filesystems are excluded. | Preserves deterministic provenance while enabling state capture and transfer. |
 | **OD-32** | Lifecycle state and prune rules | **Resolved** | A created jail is stopped and runnable; lifecycle commands reject wrong states, `rename` is atomic, `restart` preserves configuration and applies stop/start rules, and prune/remove operations protect running jails, in-use volumes and active limits while reporting partial failures. | Prevents state corruption and resource loss during operational workflows. |
 | **OD-33** | Runtime-directive inheritance | **Resolved** | `VOLUME` is cumulative; `STOPSIGNAL` is last-definition-wins and validated; `HEALTHCHECK` supports full option validation and `NONE` clears inheritance; all participate in cache identity and replace Phase 2 warning/skip behaviour. | Completes Phase 2 deferrals with deterministic image semantics. |
-| **OD-34** | Scope and compatibility decisions | **Resolved by maintainer scope decision** | `--volumes-from` is in Phase 3; remote URL `import` is assigned to Phase 5; bind propagation modes and host-path ownership changes are documented FreeBSD/host-safety differences that fail explicitly rather than being silently promised; daemon/OCI/Linuxulator, compose-like orchestration and GUI are out of scope for the current product horizon, revisitable through a reviewed BRD change. | Records the maintainer scope decisions alongside the approved OD-26 to OD-33 proposals and build-progress OD-35. |
+| **OD-34** | Scope and compatibility decisions | **Resolved by maintainer scope decision** | `--volumes-from` is in Phase 3; remote URL `import` is assigned to Phase 5; bind propagation modes and host-path ownership changes are documented FreeBSD/host-safety differences that fail explicitly rather than being silently promised; daemon/OCI/Linuxulator, compose-like orchestration and GUI are out of scope for the current product horizon, revisitable through a reviewed BRD change. | Records the maintainer scope decisions alongside the approved OD-26 to OD-33 and OD-35 decisions. |
 | **OD-35** | Build progress feedback | **Resolved by maintainer decision** | Docker-style live build progress and warnings go to stdout, with cache decisions and skipped/deferred directive warnings streamed before completion; `--quiet`/`-q` prints only the final image identity/digest on success; `--progress` supports `auto`, `plain`, `tty` and `rawjson` in Phase 3; errors remain on stderr. | Operator feedback decision for Phase 3; exact wire glyphs and raw JSON field names remain plan details. |
 
 ## 🔗 Traceability
@@ -746,7 +747,9 @@ An operator runs `hp build` and sees Docker-style build output on stdout while t
 - [README.md](../../README.md) — target Phase 3 command surface.
 - [docs/docker-compatibility.md](../../docs/docker-compatibility.md) — Phase 3
   compatibility rows.
-- [docs/jailfile-reference.md](../../docs/jailfile-reference.md) — runtime
-  directive syntax and deferred warning policy.
+- [docs/jailfile-reference.md](../../docs/jailfile-reference.md) — current
+  Jailfile syntax, profiles and Phase 2 deferral boundary; Phase 3 directive
+  semantics are fixed in
+  [contracts/jailfile.md](./contracts/jailfile.md).
 - #335 — Phase 3 — Product epic.
 - #336 — Phase 3 specification ticket.
