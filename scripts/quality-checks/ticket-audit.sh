@@ -18,6 +18,9 @@
 
 set -eu
 
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+. "$script_dir/ticket-key.sh"
+
 usage() {
 	cat <<'EOF'
 usage: scripts/quality-checks/ticket-audit.sh
@@ -32,9 +35,10 @@ Checks:
   - closed tickets have no unresolved unchecked items;
   - pull requests since the cutoff link an issue, unless Dependabot authored
     them with the HPDU prefix;
-  - issues created since the ticket-number cutoff are titled HP-<issue number>;
-  - human pull requests created since that cutoff are titled HP-<issue number>
-    and cite an existing issue;
+  - issues created since the ticket-number cutoff are titled
+    <ticket-key>-<NNN>: <imperative phrase>;
+  - human pull requests created since that cutoff are titled
+    <ticket-key>-<NNN>: <gerund phrase> and cite an existing issue;
   - concrete tickets created since the hierarchy cutoff are children of a
     same-phase partition epic;
   - issues created since the task-traceability cutoff have one valid
@@ -63,6 +67,8 @@ gh auth status >/dev/null 2>&1 || {
 	echo "ticket-audit: gh must be authenticated" >&2
 	exit 2
 }
+
+ticket_key_load
 
 repo=$(gh repo view --json nameWithOwner -q .nameWithOwner)
 project_owner=${HP_AUDIT_PROJECT_OWNER:-${repo%%/*}}
@@ -221,7 +227,8 @@ while IFS= read -r number; do
 	[ -n "$number" ] && finding "#$number is closed with an unresolved unchecked item"
 done <"$tmp/boxes"
 
-# Issues created since the ticket-number cutoff must use their own HP number.
+# Issues created since the ticket-number cutoff must use their own padded
+# ticket-key identifier.
 gh api "repos/$repo/issues?state=all&per_page=100" --paginate \
 	--jq '.[] | select(.pull_request == null)
 		| select(.created_at >= "'"$number_since"'")
@@ -229,11 +236,10 @@ gh api "repos/$repo/issues?state=all&per_page=100" --paginate \
 
 while IFS="$(printf '\t')" read -r number title; do
 	[ -n "$number" ] || continue
-	prefix="HP-$number: "
-	case "$title" in
-	"$prefix"*) : ;;
-	*) finding "#$number title must start with '$prefix' (found '$title')" ;;
-	esac
+	if ! ticket_number=$(ticket_key_title_number "$title") ||
+		[ "$ticket_number" != "$number" ]; then
+		finding "#$number title must start with '$(ticket_key_identifier "$number"): ' (found '$title')"
+	fi
 done <"$tmp/issue-titles"
 
 # Concrete tickets created since the hierarchy cutoff must be direct children
@@ -337,7 +343,7 @@ done <"$tmp/task-issues"
 gh pr list --state all --limit 200 --json number,state,title,body,createdAt,author \
 	--jq '.[] | select(.createdAt >= "'"$since"'")
 		| select(.state != "CLOSED")
-		| select(((.title + " " + (.body // "")) | test("#[0-9]+|HP-[0-9]+")) | not)
+		| select(((.title + " " + (.body // "")) | test("#[0-9]+|'"$ticket_key"'-[0-9]+")) | not)
 		| select(
 			(((.author.login // "") | test("^(app/)?dependabot(\\[bot\\])?$"))
 				and (.title | startswith("HPDU: "))) | not)
@@ -347,9 +353,9 @@ while IFS="$(printf '\t')" read -r number title; do
 	[ -n "$number" ] && finding "PR #$number does not link an issue: $title"
 done <"$tmp/prs"
 
-# Human pull requests created since the ticket-number cutoff must use
-# HP-<issue number> and cite an existing issue. Historical pull requests and
-# Dependabot-authored HPDU updates are exempt.
+# Human pull requests created since the ticket-number cutoff must use the
+# configured padded ticket-key identifier and cite an existing issue. Historical
+# pull requests and Dependabot-authored HPDU updates are exempt.
 gh pr list --state all --limit 200 --json number,state,title,createdAt,author \
 	--jq '.[] | select(.createdAt >= "'"$number_since"'")
 		| select(.state != "CLOSED")
@@ -360,31 +366,13 @@ gh pr list --state all --limit 200 --json number,state,title,createdAt,author \
 
 while IFS="$(printf '\t')" read -r number title; do
 	[ -n "$number" ] || continue
-	case "$title" in
-	HP-[0-9]*)
-		prefix=${title%%:*}
-		digits=${prefix#HP-}
-		case "$digits" in
-		'' | *[!0-9]*)
-			finding "PR #$number title must start with 'HP-<issue number>: ' (found '$title')"
-			continue
-			;;
-		esac
-		case "$title" in
-		"HP-$digits: "*) : ;;
-		*)
-			finding "PR #$number title must start with 'HP-<issue number>: ' (found '$title')"
-			continue
-			;;
-		esac
-		if ! grep -qx "$digits" "$tmp/issues"; then
-			finding "PR #$number cites HP-$digits but issue #$digits does not exist"
-		fi
-		;;
-	*)
-		finding "PR #$number title must start with 'HP-<issue number>: ' (found '$title')"
-		;;
-	esac
+	if ! pr_number=$(ticket_key_title_number "$title"); then
+		finding "PR #$number title must start with '$ticket_key-<NNN>: ' (found '$title')"
+		continue
+	fi
+	if ! grep -qx "$pr_number" "$tmp/issues"; then
+		finding "PR #$number cites $(ticket_key_identifier "$pr_number") but issue #$pr_number does not exist"
+	fi
 done <"$tmp/pr-titles"
 
 findings=$(wc -l <"$tmp/findings" | tr -d ' ')

@@ -232,17 +232,23 @@ host-specific data MUST NOT appear in source, logs, examples, fixtures or state.
 
 ## 🔄 Workflow and Quality Gates
 
-Ticket identifiers take the form `HP-<issue number>`, where `<issue number>`
-is the decimal GitHub issue number of the ticket with no leading zeroes (for
-example issue `#293` is `HP-293`). `HP-N` refers to GitHub issue `N`; gaps in
-the sequence are expected because GitHub shares numbering with pull requests
-and discussions, and numbers are never reused. Create the issue first, then
-add `HP-<issue number>` to its title before branching. Commit subjects and pull
-request titles take the form `HP-<issue number>: <Gerund phrase>`, in British
-spelling, within 72 characters and without a trailing full stop. Tickets,
-references, tags and releases created before this rule's adoption keep their
-historical `HP-001`–`HP-133` identifiers unchanged; they are not renumbered,
-mapped to issue numbers or rewritten. Pull requests and issues MUST use the
+Ticket identifiers take the form `<ticket-key>-<NNN>`, where `ticket-key` is
+the repository-bound key configured in `.specify/project.yaml` (currently `HP`)
+and `<NNN>` is the decimal GitHub issue number padded to at least three digits
+with leading zeroes (`HP-001` through `HP-099`, `HP-100`, `HP-1000`). No extra
+padding is permitted and `HP-000` is invalid. The unpadded number refers to
+the repository issue `N`; gaps in the sequence are expected because GitHub
+shares numbering with pull requests and discussions, and numbers are never
+reused. The key is uppercase ASCII, starts with a letter and is two to six
+characters long; it names the repository issue namespace and does not bind a
+GitHub Project board. Create the issue first, then edit its title to
+`<ticket-key>-<NNN>: <Simple present phrase>` before branching. Issue titles use
+the simple present/imperative phrase, while pull request titles and commit
+subjects use a gerund phrase, in British spelling, within 72 characters and
+without a trailing full stop. Discussion titles have no grammatical rule except
+the spike pattern below. Tickets, references, tags and releases created before
+this rule's adoption keep their historical `HP-001`–`HP-133` identifiers
+unchanged; they are not renumbered, mapped to issue numbers or rewritten. Pull requests and issues MUST use the
 matching `.github/` template with its sections and checklists intact. Pull
 request descriptions MUST keep the Summary brief and meaningful: one short
 paragraph or at most three bullets, at most 600 characters after comments are
@@ -290,12 +296,12 @@ closes with an unfinished item, the item stays unticked and is struck through, a
 follow-up cites the original. A follow-up that already exists is cited instead
 of being duplicated. Errors MUST surface explicitly, and documentation MUST be
 updated whenever verified behaviour changes. Spike and investigation work MUST
-be preserved as a protected, annotated `spike/HP-<issue number>` tag whose
+be preserved as a protected, annotated `spike/<ticket-key>-<NNN>` tag whose
 commit contains the evidence: a README with the question, environment,
 commands, verdict and follow-ups, the exact `git diff --binary` patch against
 the recorded base commit, and the sanitised logs or other output. The spike
 issue records the timebox and outcome, and a closed, locked Discussion titled
-`Spike HP-<issue number>: <title>` links the tag and the issue. A Discussion
+`Spike <ticket-key>-<NNN>: <title>` links the tag and the issue. A Discussion
 MAY be opened
 first to frame the question and its context, but no spike work starts until the
 issue is assigned and In Progress. The initial Discussion post carries the
@@ -348,4 +354,4 @@ MUST state its compliance with these principles and justify any deviation;
 unresolved violations block merge. This constitution takes effect for the version
 whose ratification date is recorded below.
 
-**Version**: 2.7.0 | **Ratified**: 2026-12-09 | **Last Amended**: 2026-12-22
+**Version**: 2.8.0 | **Ratified**: 2026-12-09 | **Last Amended**: 2026-12-22

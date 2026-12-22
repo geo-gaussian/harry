@@ -5,7 +5,7 @@ body:
       value: |
         A spike starts with the question and context only. Create the spike
         issue after this discussion. Once the issue exists, retitle this
-        discussion to `Spike HP-<issue number>: <title>` using the issue's
+        discussion to `Spike HP-<NNN>: <title>` using the zero-padded issue
         number, link both ways, and do not start any implementation work until
         the issue is assigned and In Progress.
 
