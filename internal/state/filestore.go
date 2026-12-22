@@ -84,7 +84,8 @@ func (s *FileStore) Lock(ctx context.Context) (Unlock, error) {
 	}, nil
 }
 
-// LoadJails reads jails.json and validates its schema and records.
+// LoadJails reads jails.json, accepting v1 and v2, and returns a validated v2
+// view. A v1 file is converted in memory and is not written.
 func (s *FileStore) LoadJails(ctx context.Context) (JailsFile, error) {
 	file := JailsFile{}
 	found, err := s.load(ctx, JailsName, &file)
@@ -92,22 +93,56 @@ func (s *FileStore) LoadJails(ctx context.Context) (JailsFile, error) {
 		return JailsFile{}, err
 	}
 	if !found {
-		return JailsFile{SchemaVersion: SchemaVersion}, nil
+		return JailsFile{SchemaVersion: JailsSchemaVersion}, nil
 	}
 	if err := file.validate(s.path(JailsName)); err != nil {
 		return JailsFile{}, err
 	}
-	return file, nil
+	return file.migrateLegacy(), nil
 }
 
-// SaveJails replaces jails.json atomically.
+// SaveJails replaces jails.json atomically as schema v2. When the previous
+// on-disk document was v1, it appends one state.migrate event after the write.
 func (s *FileStore) SaveJails(ctx context.Context, file JailsFile) error {
-	file.SchemaVersion = SchemaVersion
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if file.SchemaVersion == SchemaVersion {
+		file = file.migrateLegacy()
+	}
+	file.SchemaVersion = JailsSchemaVersion
+	file.Jails = append([]jail.Jail(nil), file.Jails...)
+	for index := range file.Jails {
+		if file.Jails[index].RestartPolicy == "" {
+			file.Jails[index].RestartPolicy = jail.RestartNo
+		}
+	}
 	path := s.path(JailsName)
 	if err := file.validate(path); err != nil {
 		return err
 	}
-	return s.write(ctx, JailsName, file)
+	legacyVersion, legacyJails, err := s.jailsOnDiskVersion(ctx)
+	if err != nil {
+		return err
+	}
+	if err := s.write(ctx, JailsName, file); err != nil {
+		return err
+	}
+	if legacyVersion != 0 {
+		if err := s.AppendEvent(ctx, Event{
+			Action:  ActionStateMigrate,
+			Subject: JailsName,
+			Outcome: OutcomeSuccess,
+			Detail: SafeDetail(map[string]any{
+				"from_version": legacyVersion,
+				"to_version":   JailsSchemaVersion,
+				"jails":        legacyJails,
+			}),
+		}); err != nil {
+			return fmt.Errorf("recording jail state migration: %w", err)
+		}
+	}
+	return nil
 }
 
 // LoadImages reads images.json, accepting v1, v2 and v3, and returns a

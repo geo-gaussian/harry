@@ -26,10 +26,12 @@ func (f *fakeBuildAddresses) RemoveAddress(_ context.Context, ifName, cidr strin
 
 type failingSchemaStore struct {
 	*fakeRunStore
-	err error
+	err     error
+	jailErr error
 }
 
 func (f *failingSchemaStore) MigrateImagesSchema(context.Context) error { return f.err }
+func (f *failingSchemaStore) MigrateJailsSchema(context.Context) error  { return f.jailErr }
 
 func staleBuildRecord(t *testing.T, dataDir string) jail.BuildRecord {
 	t.Helper()
@@ -326,6 +328,19 @@ func TestReconcileReportsSchemaMigrationFailures(t *testing.T) {
 	if _, err := reconciler.Reconcile(context.Background()); !errors.Is(err, boom) ||
 		!strings.Contains(err.Error(), "migrating image state schema") {
 		t.Fatalf("Reconcile schema error = %v", err)
+	}
+}
+
+func TestReconcileReportsJailSchemaMigrationFailure(t *testing.T) {
+	boom := errors.New("jail schema migration")
+	store := &failingSchemaStore{
+		fakeRunStore: &fakeRunStore{jails: state.JailsFile{SchemaVersion: 1}, ports: state.PortsFile{SchemaVersion: 1}},
+		jailErr:      boom,
+	}
+	reconciler := NewReconciler(&fakeRunJail{}, &fakeRunZFS{}, store)
+	if _, err := reconciler.Reconcile(context.Background()); !errors.Is(err, boom) ||
+		!strings.Contains(err.Error(), "migrating jail state schema") {
+		t.Fatalf("Reconcile jail schema error = %v", err)
 	}
 }
 
