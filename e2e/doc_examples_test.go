@@ -11,10 +11,14 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/geo-gaussian/harry-potter/internal/docexamples"
 )
+
+const docExampleTimeout = 3 * time.Minute
 
 func writeDocExampleContext(t *testing.T, dir string) {
 	t.Helper()
@@ -75,13 +79,31 @@ func runDocumentedShellExample(ctx context.Context, t *testing.T, block docexamp
 	if strict {
 		script = "set -e\n" + script
 	}
-	command := exec.CommandContext(ctx, "/bin/sh", "-c", script)
+	t.Logf("running documented example %s:%d from %q: %s", block.File, block.Line+1, block.Heading, script)
+	exampleCtx, cancel := context.WithTimeout(ctx, docExampleTimeout)
+	defer cancel()
+	command := exec.CommandContext(exampleCtx, "/bin/sh", "-c", script)
 	command.Dir = dir
 	command.Env = append(os.Environ(), "PATH="+binDir+":"+os.Getenv("PATH"))
+	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	command.Cancel = func() error {
+		if command.Process == nil {
+			return nil
+		}
+		if err := syscall.Kill(-command.Process.Pid, syscall.SIGKILL); err != nil && err != syscall.ESRCH {
+			return err
+		}
+		return nil
+	}
+	command.WaitDelay = 5 * time.Second
 	output, err := command.CombinedOutput()
 	if err != nil {
-		t.Fatalf("%s:%d: documented example in %q failed: %v\n%s",
-			block.File, block.Line+1, block.Heading, err, output)
+		reason := err.Error()
+		if exampleCtx.Err() == context.DeadlineExceeded {
+			reason = fmt.Sprintf("timed out after %s", docExampleTimeout)
+		}
+		t.Fatalf("%s:%d: documented example in %q failed: %s\n%s",
+			block.File, block.Line+1, block.Heading, reason, output)
 	}
 	return string(output)
 }
