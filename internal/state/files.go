@@ -51,6 +51,12 @@ type ImagesFile struct {
 	Layers        []jail.Layer `json:"layers,omitempty"`
 }
 
+// VolumesFile is volumes.json.
+type VolumesFile struct {
+	SchemaVersion int           `json:"schema_version"`
+	Volumes       []jail.Volume `json:"volumes"`
+}
+
 // BuildsFile is builds.json.
 type BuildsFile struct {
 	SchemaVersion int                `json:"schema_version"`

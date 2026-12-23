@@ -1,5 +1,5 @@
-// Package state persists jail, image and port metadata as versioned JSON
-// documents and an append-only event log.
+// Package state persists jail, image, volume and port metadata as versioned
+// JSON documents and an append-only event log.
 //
 // Writes replace a whole document through a temporary file, fsync and rename,
 // so a crash leaves either the old file or the new one. A reader never mutates
@@ -20,6 +20,8 @@ const (
 	JailsSchemaVersion = 2
 	// ImagesSchemaVersion is the Phase 3 images and layers schema.
 	ImagesSchemaVersion = 3
+	// VolumesSchemaVersion is the volumes.json schema.
+	VolumesSchemaVersion = 1
 	// BuildsSchemaVersion is the builds.json schema.
 	BuildsSchemaVersion = 1
 	// imagesSchemaVersionV2 is the legacy Phase 2 images schema.
@@ -28,12 +30,13 @@ const (
 
 // File names below the data directory.
 const (
-	JailsName  = "jails.json"
-	ImagesName = "images.json"
-	BuildsName = "builds.json"
-	PortsName  = "ports.json"
-	EventsName = "events.jsonl"
-	LockName   = "state.lock"
+	JailsName   = "jails.json"
+	ImagesName  = "images.json"
+	VolumesName = "volumes.json"
+	BuildsName  = "builds.json"
+	PortsName   = "ports.json"
+	EventsName  = "events.jsonl"
+	LockName    = "state.lock"
 )
 
 // Error classes reported by the store.
@@ -81,6 +84,8 @@ type Store interface {
 	SaveJails(ctx context.Context, file JailsFile) error
 	LoadImages(ctx context.Context) (ImagesFile, error)
 	SaveImages(ctx context.Context, file ImagesFile) error
+	LoadVolumes(ctx context.Context) (VolumesFile, error)
+	SaveVolumes(ctx context.Context, file VolumesFile) error
 	LoadBuilds(ctx context.Context) (BuildsFile, error)
 	SaveBuilds(ctx context.Context, file BuildsFile) error
 	LoadPorts(ctx context.Context) (PortsFile, error)

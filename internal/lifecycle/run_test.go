@@ -16,6 +16,7 @@ import (
 )
 
 type fakeRunStore struct {
+	state.Store
 	images        state.ImagesFile
 	jails         state.JailsFile
 	builds        state.BuildsFile
