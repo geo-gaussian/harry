@@ -403,6 +403,31 @@ func TestWorkdirAndUserInstructionValidation(t *testing.T) {
 	}
 }
 
+func TestLegacySkippedInstructionBranches(t *testing.T) {
+	h := newEngineHarness(t)
+	session := h.directSession(plannedBuild{})
+	if err := session.start(); err != nil {
+		t.Fatalf("start error: %v", err)
+	}
+	skipped := jailfile.Instruction{Kind: "VOLUME", Args: []string{"/legacy"}, Skipped: true, SkipPhase: 3}
+	if err := session.applyInstruction(skipped, jail.ImageConfig{}, t.TempDir()); err != nil {
+		t.Errorf("skipped applyInstruction error = %v", err)
+	}
+	layer := jail.Layer{Identity: "layer", Dataset: "zroot/azkaban/layers/layer", Snapshot: "layer"}
+	if err := session.reuseStep(0, PlannedLayer{Skipped: true}, layer, false); err != nil {
+		t.Fatalf("reuseStep error: %v", err)
+	}
+	identity := "sha256:" + strings.Repeat("a", 64)
+	step := PlannedLayer{Identity: identity, Parent: h.base.Digest, Mode: jailfile.ModeBSD,
+		Skipped: true, SkipPhase: "6", Summary: "legacy skipped"}
+	if err := session.publishNew(1, step); err != nil {
+		t.Fatalf("publishNew error: %v", err)
+	}
+	if !hasEventAction(h.store.events, state.ActionBuildSkip) {
+		t.Errorf("events = %v", eventActions(h.store.events))
+	}
+}
+
 func TestBoundedOutputTruncates(t *testing.T) {
 	output := boundedOutput([]byte(strings.Repeat("x", maxBoundedOutput+5)), nil)
 	if !strings.HasSuffix(output, "...[truncated]") || len(output) != maxBoundedOutput+len("...[truncated]") {

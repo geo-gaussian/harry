@@ -168,7 +168,8 @@ func (s *buildSession) applyInstruction(instruction jailfile.Instruction,
 			return fmt.Errorf("resolving USER %s: %w", instruction.Args[0], err)
 		}
 		return nil
-	case "ENV", "EXPOSE", "SHELL", "LABEL", "MAINTAINER", "ENTRYPOINT", "CMD":
+	case "ENV", "EXPOSE", "SHELL", "LABEL", "MAINTAINER", "ENTRYPOINT", "CMD",
+		"VOLUME", "STOPSIGNAL", "HEALTHCHECK":
 		return nil
 	default:
 		return fmt.Errorf("unsupported instruction %s", instruction.Kind)

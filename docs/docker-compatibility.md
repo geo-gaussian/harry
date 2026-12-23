@@ -179,9 +179,9 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 | `COPY`/`ADD` `--exclude` | Supported | 2 | Repeated `filepath.Match` exclusion, deterministic content digest stability for omitted paths and build-engine cache integration are unit-tested and E2E-verified. |
 | `LABEL` | Supported | 2 | Key/value composition, inheritance, validation and build config registration are unit-tested and E2E-verified without runtime side effects; inspection and structured output remain Phase 3. |
 | `MAINTAINER` | Supported | 2 | Deprecated author metadata composition, inheritance, validation and build config registration are unit-tested and E2E-verified; inspection output remains Phase 3. |
-| `VOLUME` | Planned | 3 | Image-declared volume metadata and anonymous managed volumes. |
-| `STOPSIGNAL` | Planned | 3 | Validated image signal metadata used by lifecycle stop/restart. |
-| `HEALTHCHECK` | Planned | 3 | Validated metadata reported by inspection/history; no daemon or background probe in Phase 3. |
+| `VOLUME` | Planned | 3 | Parser, cumulative metadata inheritance and layer/cache identity are unit-tested; managed anonymous volumes and E2E remain pending. |
+| `STOPSIGNAL` | Planned | 3 | Parser normalisation, last-wins metadata inheritance and layer/cache identity are unit-tested; lifecycle stop/restart integration and E2E remain pending. |
+| `HEALTHCHECK` | Planned | 3 | Parser defaults/options, `NONE` clearing, metadata inheritance and layer/cache identity are unit-tested; inspection/reporting integration and E2E remain pending. |
 
 ## 🏗️ Build Engine and Advanced Build Features
 

@@ -79,14 +79,17 @@ func TestParseAllSupportedInstructions(t *testing.T) {
 	if instructions[15].Form != CommandShell || instructions[15].Command != "echo hi" {
 		t.Errorf("CMD = %+v", instructions[15])
 	}
-	for _, index := range []int{16, 17, 18} {
-		instruction := instructions[index]
-		if !instruction.Skipped || instruction.SkipPhase != 3 || len(instruction.Args) != 1 {
-			t.Errorf("deferred instruction %d = %+v", index, instruction)
-		}
+	if instructions[16].Kind != "VOLUME" || strings.Join(instructions[16].Args, "|") != "/data" || instructions[16].Skipped {
+		t.Errorf("VOLUME = %+v", instructions[16])
 	}
-	warnings := Warnings(instructions)
-	if len(warnings) != 3 || warnings[0].Directive != "VOLUME" || warnings[2].Directive != "HEALTHCHECK" {
+	if instructions[17].Kind != "STOPSIGNAL" || instructions[17].Args[0] != "SIGTERM" || instructions[17].Skipped {
+		t.Errorf("STOPSIGNAL = %+v", instructions[17])
+	}
+	if instructions[18].Kind != "HEALTHCHECK" || !instructions[18].HealthcheckCleared ||
+		instructions[18].Healthcheck != nil || instructions[18].Skipped {
+		t.Errorf("HEALTHCHECK = %+v", instructions[18])
+	}
+	if warnings := Warnings(instructions); len(warnings) != 0 {
 		t.Errorf("warnings = %+v", warnings)
 	}
 }

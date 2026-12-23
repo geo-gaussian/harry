@@ -45,8 +45,9 @@ func TestComposeAllInstructions(t *testing.T) {
 	if config.Cmd == nil || config.Cmd.Form != jail.CommandShell || config.Cmd.Command != "echo hi" {
 		t.Errorf("Cmd = %+v", config.Cmd)
 	}
-	if strings.Join(config.Expose, ",") != "80/tcp,53/udp" {
-		t.Errorf("skipped directives affected metadata: %+v", config)
+	if !reflect.DeepEqual(config.Volumes, []string{"/data"}) || config.StopSignal != "SIGTERM" ||
+		!config.HealthcheckCleared || config.Healthcheck != nil {
+		t.Errorf("runtime directives = %+v", config)
 	}
 }
 
@@ -179,7 +180,12 @@ func TestComposeInstructionErrors(t *testing.T) {
 		{name: "ENTRYPOINT no form", instructions: []Instruction{{Kind: "ENTRYPOINT", Line: 2}}, want: "exec or shell"},
 		{name: "ENTRYPOINT empty exec", instructions: []Instruction{{Kind: "ENTRYPOINT", Line: 2, Form: CommandExec}}, want: "exec form"},
 		{name: "CMD empty shell", instructions: []Instruction{{Kind: "CMD", Line: 2, Form: CommandShell}}, want: "shell form"},
-		{name: "unknown", instructions: []Instruction{{Kind: "VOLUME", Line: 2}}, want: "unknown metadata"},
+		{name: "STOPSIGNAL args", instructions: []Instruction{{Kind: "STOPSIGNAL", Line: 2}}, want: "one normalized signal"},
+		{name: "HEALTHCHECK missing", instructions: []Instruction{{Kind: "HEALTHCHECK", Line: 2}}, want: "normalized active or cleared"},
+		{name: "HEALTHCHECK both", instructions: []Instruction{{Kind: "HEALTHCHECK", Line: 2,
+			Healthcheck:        &jail.Healthcheck{Form: jail.CommandShell, Command: "check", Interval: "30s", Timeout: "30s"},
+			HealthcheckCleared: true}}, want: "normalized active or cleared"},
+		{name: "unknown", instructions: []Instruction{{Kind: "MYSTERY", Line: 2}}, want: "unknown metadata"},
 		{name: "invalid env key", instructions: []Instruction{{Kind: "ENV", Line: 2, Args: []string{"1BAD=x"}}}, want: "invalid environment"},
 		{name: "invalid workdir", instructions: []Instruction{{Kind: "WORKDIR", Line: 2, Args: []string{"relative"}}}, want: "workdir"},
 		{name: "invalid shell", instructions: []Instruction{{Kind: "SHELL", Line: 2, Args: []string{""}}}, want: "shell"},

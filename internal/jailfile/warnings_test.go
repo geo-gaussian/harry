@@ -8,17 +8,17 @@ import (
 func TestWarningsForDeferredDirectives(t *testing.T) {
 	instructions := []Instruction{
 		{Kind: "FROM", Line: 1, Args: []string{"freebsd:14.5-RELEASE"}},
-		{Kind: "VOLUME", Line: 2, Skipped: true, SkipPhase: 3},
-		{Kind: "STOPSIGNAL", Line: 3, Skipped: true, SkipPhase: 3},
-		{Kind: "HEALTHCHECK", Line: 4, Skipped: true, SkipPhase: 3},
+		{Kind: "FIRST", Line: 2, Skipped: true, SkipPhase: 6},
+		{Kind: "SECOND", Line: 3, Skipped: true, SkipPhase: 6},
+		{Kind: "THIRD", Line: 4, Skipped: true, SkipPhase: 6},
 	}
 	warnings := Warnings(instructions)
 	if len(warnings) != 3 {
 		t.Fatalf("warnings = %+v, want 3", warnings)
 	}
-	for index, want := range []string{"VOLUME", "STOPSIGNAL", "HEALTHCHECK"} {
+	for index, want := range []string{"FIRST", "SECOND", "THIRD"} {
 		if warnings[index].Directive != want || warnings[index].Line != index+2 ||
-			warnings[index].Phase != 3 || !strings.Contains(warnings[index].Message, "skipped") {
+			warnings[index].Phase != 6 || !strings.Contains(warnings[index].Message, "skipped") {
 			t.Errorf("warning %d = %+v", index, warnings[index])
 		}
 	}

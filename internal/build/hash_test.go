@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/geo-gaussian/harry-potter/internal/jail"
 	"github.com/geo-gaussian/harry-potter/internal/jailfile"
 )
 
@@ -58,6 +59,42 @@ func TestLayerIdentityFixedVectors(t *testing.T) {
 				Instruction: jailfile.Instruction{Kind: "CMD", Form: jailfile.CommandExec, Args: []string{"echo", "hi"}},
 			},
 			wanted: "sha256:c1cccea4f2d8a34a2e9ea107ab42ae83bfc8307274466bfb0ba610695002489d",
+		},
+		{
+			name: "runtime volume",
+			input: LayerInput{
+				Parent: parent, Mode: jailfile.ModeDocker,
+				Instruction: jailfile.Instruction{Kind: "VOLUME", Args: []string{"/data", "/var"}},
+			},
+			wanted: "sha256:124baf74b830c782b8cfaea6814a2ab78eda566a8e36657d9be1c5c7ba4a11ef",
+		},
+		{
+			name: "runtime stopsignal",
+			input: LayerInput{
+				Parent: parent, Mode: jailfile.ModeDocker,
+				Instruction: jailfile.Instruction{Kind: "STOPSIGNAL", Args: []string{"SIGTERM"}},
+			},
+			wanted: "sha256:ddba3a1684d91e98b65a697fc9439ce5a6f6f76cce3cbea4ffae84f2b9bf56a3",
+		},
+		{
+			name: "runtime healthcheck",
+			input: LayerInput{
+				Parent: parent, Mode: jailfile.ModeDocker,
+				Instruction: jailfile.Instruction{
+					Kind: "HEALTHCHECK", Form: jailfile.CommandExec, Args: []string{"check"},
+					Healthcheck: &jail.Healthcheck{Form: jail.CommandExec, Args: []string{"check"},
+						Interval: "30s", Timeout: "5s", StartPeriod: "0s", Retries: 3},
+				},
+			},
+			wanted: "sha256:bb50b1f385c3c02040e02bae1e837235c84c15c2db89641b303322a9b35ef965",
+		},
+		{
+			name: "runtime healthcheck clear",
+			input: LayerInput{
+				Parent: parent, Mode: jailfile.ModeDocker,
+				Instruction: jailfile.Instruction{Kind: "HEALTHCHECK", HealthcheckCleared: true},
+			},
+			wanted: "sha256:fa75571a472cea1f4ddd41dac1415340051b98c02cd8e74d0c061262b21ac025",
 		},
 	}
 	for _, testCase := range cases {
@@ -154,6 +191,57 @@ func TestLayerIdentitySensitivity(t *testing.T) {
 	}
 }
 
+func TestLayerIdentityRuntimeDirectives(t *testing.T) {
+	parent := "sha256:" + strings.Repeat("a", 64)
+	identity := func(instruction jailfile.Instruction) string {
+		t.Helper()
+		got, err := LayerIdentity(LayerInput{Parent: parent, Mode: jailfile.ModeDocker, Instruction: instruction})
+		if err != nil {
+			t.Fatalf("LayerIdentity error: %v", err)
+		}
+		return got
+	}
+	volume := identity(jailfile.Instruction{Kind: "VOLUME", Args: []string{"/data", "/var"}})
+	if volume != identity(jailfile.Instruction{Kind: "VOLUME", Args: []string{"/data", "/var"}}) ||
+		volume == identity(jailfile.Instruction{Kind: "VOLUME", Args: []string{"/other"}}) ||
+		volume == identity(jailfile.Instruction{Kind: "VOLUME", Args: []string{"/var", "/data"}}) {
+		t.Error("VOLUME identity is not deterministic or order-sensitive")
+	}
+	signal := identity(jailfile.Instruction{Kind: "STOPSIGNAL", Args: []string{"SIGTERM"}})
+	if signal == identity(jailfile.Instruction{Kind: "STOPSIGNAL", Args: []string{"SIGQUIT"}}) {
+		t.Error("STOPSIGNAL change did not change identity")
+	}
+	healthcheck := func(health *jail.Healthcheck) string {
+		return identity(jailfile.Instruction{
+			Kind: "HEALTHCHECK", Form: jailfile.CommandForm(health.Form),
+			Args: append([]string(nil), health.Args...), Command: health.Command, Healthcheck: health,
+		})
+	}
+	active := &jail.Healthcheck{Form: jail.CommandExec, Args: []string{"check"}, Interval: "30s",
+		Timeout: "5s", StartPeriod: "0s", Retries: 3}
+	activeID := healthcheck(active)
+	mutations := map[string]*jail.Healthcheck{
+		"interval":     {Form: jail.CommandExec, Args: []string{"check"}, Interval: "31s", Timeout: "5s", StartPeriod: "0s", Retries: 3},
+		"timeout":      {Form: jail.CommandExec, Args: []string{"check"}, Interval: "30s", Timeout: "6s", StartPeriod: "0s", Retries: 3},
+		"start-period": {Form: jail.CommandExec, Args: []string{"check"}, Interval: "30s", Timeout: "5s", StartPeriod: "1s", Retries: 3},
+		"retries":      {Form: jail.CommandExec, Args: []string{"check"}, Interval: "30s", Timeout: "5s", StartPeriod: "0s", Retries: 4},
+		"command":      {Form: jail.CommandShell, Command: "check", Interval: "30s", Timeout: "5s", StartPeriod: "0s", Retries: 3},
+	}
+	for name, mutated := range mutations {
+		if activeID == healthcheck(mutated) {
+			t.Errorf("%s change did not change HEALTHCHECK identity", name)
+		}
+	}
+	cleared := identity(jailfile.Instruction{Kind: "HEALTHCHECK", HealthcheckCleared: true})
+	if cleared == activeID || cleared != identity(jailfile.Instruction{Kind: "HEALTHCHECK", HealthcheckCleared: true}) {
+		t.Error("HEALTHCHECK NONE identity is not distinct and deterministic")
+	}
+	if volume == identity(jailfile.Instruction{Kind: "VOLUME", Args: []string{"/data", "/var"}, Skipped: true, SkipPhase: 3}) ||
+		activeID == identity(jailfile.Instruction{Kind: "HEALTHCHECK", Healthcheck: active, Skipped: true, SkipPhase: 3}) {
+		t.Error("historical skipped directive reused supported identity")
+	}
+}
+
 func TestLayerIdentityErrors(t *testing.T) {
 	parent := "sha256:" + strings.Repeat("a", 64)
 	cases := []struct {
@@ -168,6 +256,15 @@ func TestLayerIdentityErrors(t *testing.T) {
 		{name: "add content", input: LayerInput{Parent: parent, Mode: jailfile.ModeDocker, Instruction: jailfile.Instruction{Kind: "ADD"}}, want: "content digest"},
 		{name: "skipped phase", input: LayerInput{Parent: parent, Mode: jailfile.ModeDocker,
 			Instruction: jailfile.Instruction{Kind: "VOLUME", Skipped: true}}, want: "phase"},
+		{name: "healthcheck active and cleared", input: LayerInput{Parent: parent, Mode: jailfile.ModeDocker,
+			Instruction: jailfile.Instruction{Kind: "HEALTHCHECK", HealthcheckCleared: true,
+				Healthcheck: &jail.Healthcheck{Form: jail.CommandShell, Command: "check", Interval: "30s", Timeout: "5s"}}},
+			want: "active and explicitly cleared"},
+		{name: "healthcheck missing", input: LayerInput{Parent: parent, Mode: jailfile.ModeDocker,
+			Instruction: jailfile.Instruction{Kind: "HEALTHCHECK"}}, want: "normalized metadata"},
+		{name: "healthcheck invalid", input: LayerInput{Parent: parent, Mode: jailfile.ModeDocker,
+			Instruction: jailfile.Instruction{Kind: "HEALTHCHECK", Healthcheck: &jail.Healthcheck{
+				Form: jail.CommandShell, Command: "check", Interval: "0s", Timeout: "5s"}}}, want: "HEALTHCHECK layer"},
 		{name: "empty env", input: LayerInput{Parent: parent, Mode: jailfile.ModeDocker,
 			Instruction: jailfile.Instruction{Kind: "ENV"}}, want: "assignment"},
 		{name: "bad env", input: LayerInput{Parent: parent, Mode: jailfile.ModeDocker,

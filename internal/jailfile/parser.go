@@ -76,8 +76,12 @@ func (p *parser) parseLine(line logicalLine) (Instruction, error) {
 		return parseMaintainer(instruction, rest)
 	case "ENTRYPOINT", "CMD":
 		return parseEntrypointCmd(instruction, rest)
-	case "VOLUME", "STOPSIGNAL", "HEALTHCHECK":
-		return parseDeferred(instruction, rest)
+	case "VOLUME":
+		return parseVolume(instruction, rest)
+	case "STOPSIGNAL":
+		return parseStopSignal(instruction, rest)
+	case "HEALTHCHECK":
+		return parseHealthcheck(instruction, rest)
 	case "ARG", "ONBUILD":
 		return instruction, phaseErrorf(line.line, kind, 6, "%s is deferred", kind)
 	default:

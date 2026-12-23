@@ -22,11 +22,8 @@ func TestBuildCopiesRunsAndRegistersImage(t *testing.T) {
 		t.Fatalf("Build error: %v", err)
 	}
 	if result.Selection.Mode != "bsd" || result.Identity == "" ||
-		result.Image.Identity != result.Identity || len(result.Warnings) != 1 {
+		result.Image.Identity != result.Identity || len(result.Warnings) != 0 {
 		t.Errorf("result = %+v", result)
-	}
-	if result.Warnings[0].Directive != "VOLUME" || result.Warnings[0].Phase != 3 {
-		t.Errorf("warnings = %+v", result.Warnings)
 	}
 	images := h.loadsImages(t)
 	if len(images.Layers) != 5 {
@@ -40,11 +37,11 @@ func TestBuildCopiesRunsAndRegistersImage(t *testing.T) {
 		built.Digest != built.Layers[len(built.Layers)-1] ||
 		built.Dataset != images.Layers[len(images.Layers)-1].Dataset ||
 		built.Snapshot != LayerSnapshotName || built.Config.WorkDir != "/work" ||
-		built.Config.Env["SECRET"] != "hidden" {
+		built.Config.Env["SECRET"] != "hidden" || strings.Join(built.Config.Volumes, ",") != "/data" {
 		t.Errorf("built image = %+v", built)
 	}
 	lastLayer := images.Layers[len(images.Layers)-1]
-	if !lastLayer.Skipped || lastLayer.SkipPhase != "3" ||
+	if lastLayer.Skipped || lastLayer.Instruction != "VOLUME /data" ||
 		images.Layers[1].Instruction != "ENV <redacted>" {
 		t.Errorf("layers = %+v", images.Layers)
 	}
@@ -73,8 +70,8 @@ func TestBuildCopiesRunsAndRegistersImage(t *testing.T) {
 		t.Errorf("publish calls = %v", h.publisher.publishCalls)
 	}
 	events := h.events()
-	if !hasEventAction(events, state.ActionBuildStart) || !hasEventAction(events, state.ActionBuildWarn) ||
-		!hasEventAction(events, state.ActionBuildStep) || !hasEventAction(events, state.ActionBuildSkip) ||
+	if !hasEventAction(events, state.ActionBuildStart) || hasEventAction(events, state.ActionBuildWarn) ||
+		!hasEventAction(events, state.ActionBuildStep) || hasEventAction(events, state.ActionBuildSkip) ||
 		!hasEventAction(events, state.ActionBuildDone) || hasEventAction(events, state.ActionBuildFail) {
 		t.Errorf("events = %v", eventActions(events))
 	}
@@ -127,8 +124,7 @@ func TestBuildCacheHitReusesEveryLayer(t *testing.T) {
 		t.Errorf("cache hit appended layers: %d != %d", len(imagesAfter.Layers), len(imagesBefore.Layers))
 	}
 	newEvents := h.store.events[eventsBefore:]
-	if !hasEventAction(newEvents, state.ActionBuildHit) ||
-		!hasEventAction(newEvents, state.ActionBuildSkip) {
+	if !hasEventAction(newEvents, state.ActionBuildHit) {
 		t.Errorf("cache hit events = %v", eventActions(newEvents))
 	}
 	for _, event := range newEvents {

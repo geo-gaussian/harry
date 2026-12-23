@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/geo-gaussian/harry-potter/internal/jail"
 	"github.com/geo-gaussian/harry-potter/internal/jailfile"
 )
 
@@ -85,6 +86,18 @@ func LayerIdentity(input LayerInput) (string, error) {
 	if input.Instruction.Skipped && input.Instruction.SkipPhase <= 0 {
 		return "", fmt.Errorf("skipped layer must name its phase")
 	}
+	if kind == "HEALTHCHECK" && !input.Instruction.Skipped {
+		switch {
+		case input.Instruction.HealthcheckCleared && input.Instruction.Healthcheck != nil:
+			return "", fmt.Errorf("HEALTHCHECK layer cannot be active and explicitly cleared")
+		case input.Instruction.Healthcheck == nil && !input.Instruction.HealthcheckCleared:
+			return "", fmt.Errorf("HEALTHCHECK layer requires normalized metadata")
+		case input.Instruction.Healthcheck != nil:
+			if err := jail.ValidateHealthcheck(input.Instruction.Healthcheck); err != nil {
+				return "", fmt.Errorf("HEALTHCHECK layer: %w", err)
+			}
+		}
+	}
 	digest := sha256.New()
 	writeField(digest, []byte("harry-potter-layer-v1"))
 	writeField(digest, []byte(input.Parent))
@@ -122,6 +135,25 @@ func LayerIdentity(input LayerInput) (string, error) {
 	}
 	writeField(digest, []byte(skipped))
 	writeField(digest, []byte(content))
+	if kind == "HEALTHCHECK" && !input.Instruction.Skipped {
+		cleared := "false"
+		if input.Instruction.HealthcheckCleared {
+			cleared = "true"
+		}
+		writeField(digest, []byte(cleared))
+		if health := input.Instruction.Healthcheck; health != nil {
+			writeField(digest, []byte(string(health.Form)))
+			writeCount(digest, len(health.Args))
+			for _, argument := range health.Args {
+				writeField(digest, []byte(argument))
+			}
+			writeField(digest, []byte(health.Command))
+			writeField(digest, []byte(health.Interval))
+			writeField(digest, []byte(health.Timeout))
+			writeField(digest, []byte(health.StartPeriod))
+			writeUint64(digest, uint64(health.Retries))
+		}
+	}
 	return "sha256:" + hex.EncodeToString(digest.Sum(nil)), nil
 }
 
