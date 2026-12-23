@@ -139,7 +139,8 @@ func TestRunAttached(t *testing.T) {
 	if fixture.store.savedJails.Jails[0].ExitCode == nil || *fixture.store.savedJails.Jails[0].ExitCode != 7 {
 		t.Errorf("saved exit code = %v", fixture.store.savedJails.Jails[0].ExitCode)
 	}
-	if len(fixture.store.events) != 1 || fixture.store.events[0].Action != "jail.exit" {
+	if len(fixture.store.events) != 3 || fixture.store.events[0].Action != "jail.create" ||
+		fixture.store.events[1].Action != "jail.start" || fixture.store.events[2].Action != "jail.exit" {
 		t.Errorf("events = %+v", fixture.store.events)
 	}
 	script, err := os.ReadFile(filepath.Join(fixture.datasets.mountpoint, ".harry-potter-start"))
