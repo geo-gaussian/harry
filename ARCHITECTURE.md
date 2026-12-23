@@ -89,8 +89,9 @@ implementation is pending.
   publication/cleanup and the build engine; `internal/state/` and
   `internal/encode/` hold the JSON store, event log and dataset-name codec.
   `hp host-setup`, `hp pull`, `hp init`, `hp build`, `hp tag`, `hp history`,
-  `hp run -d`, `hp ps`, `hp exec`, `hp stop`, `hp rm`, `hp images` and `hp rmi`
-  are wired; the remaining operations still return not-implemented.
+  `hp create`, `hp run -d`, `hp start`, `hp restart`, `hp ps`, `hp exec`,
+  `hp stop`, `hp rm`, `hp images` and `hp rmi` are wired; the remaining
+  operations still return not-implemented.
 - `.specify/` contains the Spec Kit templates, scripts, and workflow;
   `.github/skills/` contains the Copilot skills. Feature specifications will
   normally be created under `specs/`.

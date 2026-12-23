@@ -29,7 +29,7 @@ var createCommand = &cobra.Command{
 	Use:   "create [OPTIONS] IMAGE [COMMAND] [ARG...]",
 	Short: jailCreateCommand.Short,
 	Args:  cobra.MinimumNArgs(1),
-	RunE:  notImplemented,
+	RunE:  runCreate,
 }
 
 var diffCommand = &cobra.Command{
@@ -105,7 +105,7 @@ var restartCommand = &cobra.Command{
 	Use:   "restart [OPTIONS] JAIL [JAIL...]",
 	Short: jailRestartCommand.Short,
 	Args:  cobra.MinimumNArgs(1),
-	RunE:  notImplemented,
+	RunE:  runRestart,
 }
 
 var removeCommand = &cobra.Command{
@@ -126,7 +126,7 @@ var startCommand = &cobra.Command{
 	Use:   "start [OPTIONS] JAIL [JAIL...]",
 	Short: jailStartCommand.Short,
 	Args:  cobra.MinimumNArgs(1),
-	RunE:  notImplemented,
+	RunE:  runStart,
 }
 
 var statsCommand = &cobra.Command{
