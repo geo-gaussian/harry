@@ -13,6 +13,7 @@ type fileOps struct {
 	readDir   func(string) ([]os.DirEntry, error)
 	readLink  func(string) (string, error)
 	open      func(string) (io.ReadCloser, error)
+	ownership func(os.FileInfo) (uint32, uint32)
 	create    func(string, os.FileMode) (io.WriteCloser, error)
 	chown     func(string, int, int) error
 	lchown    func(string, int, int) error
@@ -30,6 +31,7 @@ func defaultFileOps() *fileOps {
 		readDir:   os.ReadDir,
 		readLink:  os.Readlink,
 		open:      openOSFile,
+		ownership: treeOwnership,
 		create:    createOSFile,
 		chown:     os.Chown,
 		lchown:    os.Lchown,

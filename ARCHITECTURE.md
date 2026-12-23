@@ -232,9 +232,12 @@ reused without creating a working clone or build jail. On a miss the engine
 clones the parent snapshot to `<dataset>/build/<build-id>`, mounts and applies
 the instruction, snapshots `@layer`, renames the dataset to
 `<dataset>/layers/<layer-hex>`, sets its properties and destroys working clones
-with bounded busy retries on failure. `--no-cache` executes every step,
-compares rebuilt trees, reuses equal immutable snapshots and fails with
-`ErrLayerConflict` on divergence. Active transactions are persisted in
+with bounded busy retries on failure. `--no-cache` executes every step and
+compares only `zfs diff` paths against the shared parent snapshot, reusing
+equal immutable snapshots or failing with `ErrLayerConflict` on divergence. If
+`zfs diff` is unavailable, a paired byte-for-byte comparison verifies content,
+modes, ownership, entry types, symlinks and special entries without hashing.
+Active transactions are persisted in
 `builds.json` under the state lock. Cache-miss `RUN` steps execute in an
 ephemeral `hp-build-<build-id>` jail with temporary resolver handling and an
 ephemeral loopback address lease, both removed before snapshots or cleanup.
