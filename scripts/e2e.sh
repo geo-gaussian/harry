@@ -26,7 +26,8 @@ die() {
 }
 
 emit_diagnostic() {
-  value=$(printf '%s' "${2:-}" | tr '\r\n\t' '   ' | tr -cd '[:print:]' | cut -c1-160)
+  value=$(printf '%s' "${2:-}" | tr '\r\n\t' '   ' | tr -cd '[:print:]' |
+    sed 's/^ *//; s/ *$//' | cut -c1-160)
   [ -n "$value" ] || value=unavailable
   printf '%s=%s\n' "$1" "$value"
 }
