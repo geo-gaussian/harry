@@ -54,11 +54,11 @@ func (r *Runner) attach(ctx context.Context, plan runPlan, running jail.Jail) (j
 	defer stop()
 	execCommand, err := plan.attachCommand(plan.record.Command)
 	if err != nil {
-		return jail.Jail{}, r.rollback(ctx, plan, true, true, true, err)
+		return jail.Jail{}, r.attachFailure(ctx, plan, err)
 	}
 	result, err := r.jails.Exec(ctx, running.Name, execCommand, true)
 	if err != nil {
-		return jail.Jail{}, r.rollback(ctx, plan, true, true, true,
+		return jail.Jail{}, r.attachFailure(ctx, plan,
 			fmt.Errorf("running the command: %w", err))
 	}
 
@@ -84,6 +84,13 @@ func (r *Runner) attach(ctx context.Context, plan runPlan, running jail.Jail) (j
 		return jail.Jail{}, errors.Join(failures...)
 	}
 	return record, nil
+}
+
+func (r *Runner) attachFailure(ctx context.Context, plan runPlan, cause error) error {
+	if plan.startOnly {
+		return r.rollbackStart(ctx, plan, true, true, cause)
+	}
+	return r.rollback(ctx, plan, true, true, true, cause)
 }
 
 func (r *Runner) writeExitStatus(plan runPlan, code int) error {
