@@ -81,13 +81,14 @@ implementation is pending.
   dataset, pf anchor, loopback and address adapters; `internal/host/` adds the
   version policy, host setup and managed host blocks; `internal/jailfile/`
   holds build-file discovery, parsing, composition, profile and warning rules;
-  `internal/build/` holds context/archive handling, copy/modifiers, canonical
-  layer hashing, cache decisions, layer publication/cleanup and the build
-  engine; `internal/state/` and `internal/encode/` hold the JSON store, event
-  log and dataset-name codec. `hp host-setup`, `hp pull`, `hp init`, `hp build`,
-  `hp tag`, `hp history`, `hp run -d`, `hp ps`, `hp exec`, `hp stop`, `hp rm`,
-  `hp images` and `hp rmi` are wired; the remaining operations still return
-  not-implemented.
+  `internal/format/` holds the read-only shared table, JSON and Go-template
+  formatter for Phase 3 records; `internal/build/` holds context/archive
+  handling, copy/modifiers, canonical layer hashing, cache decisions, layer
+  publication/cleanup and the build engine; `internal/state/` and
+  `internal/encode/` hold the JSON store, event log and dataset-name codec.
+  `hp host-setup`, `hp pull`, `hp init`, `hp build`, `hp tag`, `hp history`,
+  `hp run -d`, `hp ps`, `hp exec`, `hp stop`, `hp rm`, `hp images` and `hp rmi`
+  are wired; the remaining operations still return not-implemented.
 - `.specify/` contains the Spec Kit templates, scripts, and workflow;
   `.github/skills/` contains the Copilot skills. Feature specifications will
   normally be created under `specs/`.
