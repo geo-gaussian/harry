@@ -16,51 +16,30 @@ import (
 
 func (r *Runner) start(ctx context.Context, plan runPlan) (jail.Jail, error) {
 	record := plan.record
-	snapshot := plan.image.Dataset + "@" + plan.image.Snapshot
 
 	if err := r.addresses.AddAddress(ctx, plan.interfaceName, plan.addressCIDR); err != nil {
 		return jail.Jail{}, r.rollback(ctx, plan, false, false, false,
 			fmt.Errorf("adding %s to %s: %w", plan.addressCIDR, plan.interfaceName, err))
 	}
-	if err := r.datasets.Clone(ctx, snapshot, record.Dataset); err != nil {
-		return jail.Jail{}, r.rollback(ctx, plan, true, false, false,
-			fmt.Errorf("cloning %s: %w", snapshot, err))
-	}
-	if err := r.checkMounted(ctx, record.Dataset); err != nil {
-		return jail.Jail{}, r.rollback(ctx, plan, true, true, false, err)
-	}
-	mountpoint, err := r.datasets.GetProperty(ctx, record.Dataset, "mountpoint")
+	cloned, err := r.provision(ctx, &plan)
 	if err != nil {
-		return jail.Jail{}, r.rollback(ctx, plan, true, true, false,
-			fmt.Errorf("reading the mountpoint of %s: %w", record.Dataset, err))
-	}
-	if mountpoint == "" || mountpoint == "none" || mountpoint == "legacy" || !filepath.IsAbs(mountpoint) {
-		return jail.Jail{}, r.rollback(ctx, plan, true, true, false,
-			fmt.Errorf("dataset %s has an unusable mountpoint %q", record.Dataset, mountpoint))
-	}
-	plan.mountpoint = mountpoint
-	if len(plan.startScript) > 0 {
-		path := filepath.Join(mountpoint, strings.TrimPrefix(jail.DefaultStartScript, "/"))
-		if err := r.writeFile(path, plan.startScript, 0o700); err != nil {
-			return jail.Jail{}, r.rollback(ctx, plan, true, true, false,
-				fmt.Errorf("writing the start script: %w", err))
-		}
+		return jail.Jail{}, r.rollback(ctx, plan, true, cloned, false, err)
 	}
 
-	params := plan.jailParams(mountpoint)
+	params := plan.jailParams(plan.mountpoint)
 	jid, err := r.jails.Start(ctx, params)
 	if err != nil {
-		return jail.Jail{}, r.rollback(ctx, plan, true, true, false,
+		return jail.Jail{}, r.rollback(ctx, plan, true, cloned, false,
 			fmt.Errorf("starting jail %s: %w", record.Name, err))
 	}
 
-	running, err := r.markRunning(ctx, record.ID, jid)
+	running, err := r.markRunning(ctx, record.ID, jid, "jail.create", "jail.start")
 	if err != nil {
-		return jail.Jail{}, r.rollback(ctx, plan, true, true, true, err)
+		return jail.Jail{}, r.rollback(ctx, plan, true, cloned, true, err)
 	}
 	if len(plan.redirects) > 0 {
 		if _, err := r.redirects.ApplyRedirects(ctx, record.ID, plan.redirects); err != nil {
-			return jail.Jail{}, r.rollback(ctx, plan, true, true, true,
+			return jail.Jail{}, r.rollback(ctx, plan, true, cloned, true,
 				fmt.Errorf("publishing ports: %w", err))
 		}
 	}
@@ -73,7 +52,7 @@ func (r *Runner) start(ctx context.Context, plan runPlan) (jail.Jail, error) {
 func (r *Runner) attach(ctx context.Context, plan runPlan, running jail.Jail) (jail.Jail, error) {
 	stop := holdInterrupts()
 	defer stop()
-	execCommand, err := plan.attachCommand(running.Command)
+	execCommand, err := plan.attachCommand(plan.record.Command)
 	if err != nil {
 		return jail.Jail{}, r.rollback(ctx, plan, true, true, true, err)
 	}
@@ -227,7 +206,7 @@ func (r *Runner) checkMounted(ctx context.Context, dataset string) error {
 	return nil
 }
 
-func (r *Runner) markRunning(ctx context.Context, id string, jid int) (jail.Jail, error) {
+func (r *Runner) markRunning(ctx context.Context, id string, jid int, actions ...string) (jail.Jail, error) {
 	unlock, err := r.store.Lock(ctx)
 	if err != nil {
 		return jail.Jail{}, fmt.Errorf("locking state: %w", err)
@@ -241,17 +220,27 @@ func (r *Runner) markRunning(ctx context.Context, id string, jid int) (jail.Jail
 		return jail.Jail{}, fmt.Errorf("loading jails: %w", err)
 	}
 	for i := range jails.Jails {
-		if jails.Jails[i].ID != id {
+		record := &jails.Jails[i]
+		if record.ID != id {
 			continue
 		}
 		started := r.now().UTC()
-		jails.Jails[i].State = jail.StateRunning
-		jails.Jails[i].JID = jid
-		jails.Jails[i].StartedAt = &started
+		record.State = jail.StateRunning
+		record.JID = jid
+		record.StartedAt = &started
+		record.FinishedAt = nil
+		record.ExitCode = nil
 		if err := r.store.SaveJails(ctx, jails); err != nil {
 			return jail.Jail{}, fmt.Errorf("marking jail %s running: %w", id, err)
 		}
-		return jails.Jails[i], nil
+		for _, action := range actions {
+			if err := r.store.AppendEvent(ctx, state.Event{
+				Action: action, Subject: record.ID, Outcome: state.OutcomeSuccess,
+			}); err != nil {
+				return jail.Jail{}, fmt.Errorf("recording %s for %s: %w", action, record.ID, err)
+			}
+		}
+		return *record, nil
 	}
 	return jail.Jail{}, fmt.Errorf("jail %s disappeared from state", id)
 }

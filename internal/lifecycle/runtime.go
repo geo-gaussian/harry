@@ -2,6 +2,7 @@ package lifecycle
 
 import (
 	"fmt"
+	"path/filepath"
 
 	"github.com/geo-gaussian/harry-potter/internal/jail"
 	"github.com/geo-gaussian/harry-potter/internal/jailfile"
@@ -64,6 +65,77 @@ func resolveEntryPointRuntime(options RunOptions, image jail.Image) (runRuntime,
 	return runRuntime{command: command, launch: launch, startScript: startScript}, nil
 }
 
+// resolveStartRuntime reconstructs the saved runtime configuration for start.
+func resolveStartRuntime(record jail.Jail, mountpoint string, attach bool,
+	readFile func(string) ([]byte, error)) (runRuntime, error) {
+	switch record.RuntimeMode {
+	case jail.RuntimeEntryPoint:
+		command := append([]string(nil), record.Command...)
+		if len(command) == 0 {
+			command = []string{"/bin/sh"}
+		}
+		launch, err := resolveRecordLaunch(record, mountpoint, readFile)
+		if err != nil {
+			return runRuntime{}, err
+		}
+		if attach {
+			if _, err := jail.WrapCommand(command, launch); err != nil {
+				return runRuntime{}, fmt.Errorf("%w: %w", ErrInvalidOptions, err)
+			}
+			return runRuntime{command: command, launch: launch, startScript: jail.RenderAttachedScript()}, nil
+		}
+		script, err := jail.RenderStartScriptWith(command, launch)
+		if err != nil {
+			return runRuntime{}, fmt.Errorf("%w: %w", ErrInvalidOptions, err)
+		}
+		return runRuntime{command: command, launch: launch, startScript: script}, nil
+	case jail.RuntimeRunControl:
+		if len(record.Command) != 0 {
+			return runRuntime{}, fmt.Errorf("%w: run-control does not accept a command", ErrInvalidOptions)
+		}
+		return runRuntime{}, nil
+	default:
+		return runRuntime{}, fmt.Errorf("%w: unknown runtime mode %q", ErrInvalidOptions, record.RuntimeMode)
+	}
+}
+
+func resolveRecordLaunch(record jail.Jail, mountpoint string,
+	readFile func(string) ([]byte, error)) (jail.LaunchOptions, error) {
+	launch := jail.LaunchOptions{Env: cloneEnv(record.Env), WorkDir: record.WorkDir}
+	if record.User == "" {
+		return launch, nil
+	}
+	passwdFile := filepath.Join(mountpoint, "etc", "passwd")
+	passwd, err := readFile(passwdFile)
+	if err != nil {
+		return jail.LaunchOptions{}, fmt.Errorf("reading %s for %s: %w", passwdFile, record.Name, err)
+	}
+	groupFile := filepath.Join(mountpoint, "etc", "group")
+	group, err := readFile(groupFile)
+	if err != nil {
+		return jail.LaunchOptions{}, fmt.Errorf("reading %s for %s: %w", groupFile, record.Name, err)
+	}
+	config := jail.ImageConfig{User: record.User}
+	if err := jail.ResolveUserIDs(&config, passwd, group); err != nil {
+		return jail.LaunchOptions{}, fmt.Errorf("%w: resolving user %q for %s: %v",
+			ErrInvalidOptions, record.User, record.Name, err)
+	}
+	launch.UserID = config.UserID
+	launch.GroupID = config.GroupID
+	return launch, nil
+}
+
+func cloneEnv(input map[string]string) map[string]string {
+	if len(input) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(input))
+	for key, value := range input {
+		out[key] = value
+	}
+	return out
+}
+
 func applyImageMetadata(record *jail.Jail, image jail.Image) {
 	if image.Kind != jail.ImageBuilt {
 		return
@@ -73,6 +145,7 @@ func applyImageMetadata(record *jail.Jail, image jail.Image) {
 	record.WorkDir = config.WorkDir
 	record.Env = config.Env
 	record.Labels = config.Labels
+	record.StopSignal = config.StopSignal
 }
 
 func (plan runPlan) jailParams(mountpoint string) jail.Params {
