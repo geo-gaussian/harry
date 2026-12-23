@@ -252,17 +252,17 @@ is independent of the addressing mode.
 State lives as `jails.json`, `images.json`, `builds.json`, `ports.json` and an
 append-only `events.jsonl` under the configured data directory
 (`/var/db/harry-potter` by default), avoiding a database or cgo dependency.
-`jails.json`, `builds.json`, `ports.json` and `events.jsonl` carry
-`schema_version: 1`; `images.json` uses `schema_version: 2` for tag image
-records and top-level layer records. Readers accept `images.json` v1 and v2,
-convert v1 in memory and rewrite it atomically as v2 with a `state.migrate`
-event on the first mutating operation; corrupt or newer versions are refused
-without being overwritten. State documents are written with mode `0600`, an
-exclusive `state.lock` lock serialises writers, and every JSON document is
-replaced atomically through a temporary file, `fsync` and rename while the
-event log is appended and `fsync`ed. Event records carry an action, subject,
-outcome and optional detail, but never ENV values, image contents or secrets. On
-startup the store reconciles with `jls` and `zfs list`,
+Phase 3 uses `jails.json` `schema_version: 2` and `images.json`
+`schema_version: 3`, while `builds.json`, `ports.json` and `events.jsonl` remain
+`schema_version: 1`. Readers accept legacy `jails.json` v1 and `images.json`
+v1/v2, convert them in memory and rewrite them atomically with a `state.migrate`
+event on the first mutation or reconciliation; corrupt or newer versions are
+refused without being overwritten. State documents are written with mode
+`0600`, an exclusive `state.lock` lock serialises writers, and every JSON
+document is replaced atomically through a temporary file, `fsync` and rename
+while the event log is appended and `fsync`ed. Event records carry an action,
+subject, outcome and optional detail, but never ENV values, image contents or
+secrets. On startup the store reconciles with `jls` and `zfs list`,
 correcting jails that were stopped, removed or partially created while the CLI
 was not running, validating referenced layer datasets and snapshots, cleaning
 stale build jails, configs, working clones and ephemeral address leases, and

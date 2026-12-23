@@ -565,7 +565,7 @@ func TestImagesSchemaMigrationFromV1(t *testing.T) {
 	}
 	events := readMigrationEvents(t, dir)
 	if len(events) != 1 || events[0].Action != ActionStateMigrate || events[0].Subject != ImagesName ||
-		events[0].Detail["from_version"] != float64(1) || events[0].Detail["to_version"] != float64(2) ||
+		events[0].Detail["from_version"] != float64(1) || events[0].Detail["to_version"] != float64(3) ||
 		events[0].Detail["images"] != float64(1) || events[0].Detail["layers"] != float64(0) {
 		t.Errorf("migration events = %+v", events)
 	}

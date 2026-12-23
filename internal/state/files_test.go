@@ -85,7 +85,7 @@ func TestImagesFileValidate(t *testing.T) {
 			file: ImagesFile{SchemaVersion: 1, Images: []jail.Image{{Identity: "freebsd:14.5-RELEASE@sha256:0000"}}},
 		},
 		{name: "empty", file: ImagesFile{SchemaVersion: 1}},
-		{name: "newer schema", file: ImagesFile{SchemaVersion: 3}, want: ErrSchemaTooNew},
+		{name: "newer schema", file: ImagesFile{SchemaVersion: 4}, want: ErrSchemaTooNew},
 		{
 			name: "missing identity",
 			file: ImagesFile{SchemaVersion: 1, Images: []jail.Image{{}}},

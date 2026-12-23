@@ -104,7 +104,7 @@ func TestImagesFileValidationV2(t *testing.T) {
 		file ImagesFile
 	}{
 		{name: "missing schema", file: ImagesFile{}},
-		{name: "newer schema", file: ImagesFile{SchemaVersion: 3}},
+		{name: "newer schema", file: ImagesFile{SchemaVersion: 4}},
 		{name: "v1 with layers", file: ImagesFile{SchemaVersion: 1, Layers: []jail.Layer{valid.Layers[0]}}},
 		{name: "duplicate layer", file: func() ImagesFile {
 			f := valid
