@@ -41,6 +41,12 @@ pflag
 pnpm
 pypi
 rctl
+cpuset
+pcpu
+memoryuse
+swapuse
+maxproc
+racct
 rmp
 roff
 sass
