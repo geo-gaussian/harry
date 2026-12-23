@@ -355,7 +355,7 @@ func TestRunRejectsUnsupportedFlags(t *testing.T) {
 		value string
 	}{
 		{flag: "rm", value: "true"},
-		{flag: "hostname", value: "demo"},
+		{flag: "restart", value: "always"},
 		{flag: "env", value: "A=B"},
 		{flag: "volume", value: "/tmp:/data"},
 	}
@@ -520,5 +520,25 @@ func TestRunReportsReconcileFactoryFailure(t *testing.T) {
 	}
 	if service.calls != 0 {
 		t.Errorf("run calls = %d, want 0", service.calls)
+	}
+}
+
+func TestRunPassesHostnameFlag(t *testing.T) {
+	resetRun(t)
+	service := &stubRunService{record: jail.Jail{ID: "a1b2c3d4e5"}, err: nil}
+	runFactory = func() (runService, lifecycle.RunOptions, error) {
+		return service, lifecycle.RunOptions{}, nil
+	}
+	if err := runCommand.Flags().Set("detach", "true"); err != nil {
+		t.Fatalf("set detach: %v", err)
+	}
+	if err := runCommand.Flags().Set("hostname", "demo.example"); err != nil {
+		t.Fatalf("set hostname: %v", err)
+	}
+	if err := runJail(runCommand, []string{"freebsd:14.5-RELEASE"}); err != nil {
+		t.Fatalf("runJail error: %v", err)
+	}
+	if service.options.Hostname != "demo.example" {
+		t.Errorf("Hostname = %q, want demo.example", service.options.Hostname)
 	}
 }

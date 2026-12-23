@@ -27,7 +27,7 @@
 
 **Goal**: US1 creates, controls, copies, attaches, waits, stops, prunes and removes jails with STOPSIGNAL support.
 
-- [ ] T006 Implement shared create/run provisioning and create start restart lifecycle operations — files: internal/lifecycle/create.go, internal/lifecycle/start.go, internal/lifecycle/run.go, command/jail_lifecycle.go, command/run.go, command/jail.go, command/jail_shorthands.go and tests; requirements: FR-122, FR-123, FR-124, FR-134, US1; ticket: #344; depends on: T001
+- [x] T006 Implement shared create/run provisioning and create start restart lifecycle operations — files: internal/lifecycle/create.go, internal/lifecycle/start.go, internal/lifecycle/run.go, command/jail_lifecycle.go, command/run.go, command/jail.go, command/jail_shorthands.go and tests; requirements: FR-122, FR-123, FR-124, FR-134, US1; ticket: #344; depends on: T001
 - [ ] T007 Implement rename pause unpause kill and wait operations — files: internal/lifecycle/rename.go, internal/lifecycle/pause.go, internal/lifecycle/kill.go, internal/lifecycle/wait.go, command/jail_lifecycle.go and tests; requirements: FR-125, FR-126, FR-127, FR-129, FR-134, US1; ticket: #345; depends on: T001, T006
 - [ ] T008 Implement cp attach and top jail operations — files: internal/lifecycle/copy.go, internal/lifecycle/attach.go, internal/lifecycle/top.go, internal/jail/ and command/jail_lifecycle.go with tests; requirements: FR-128, FR-130, FR-131, FR-134, US1; ticket: #346; depends on: T001, T006
 - [ ] T009 Implement stop signals timeouts and jail pruning — files: internal/lifecycle/stop.go, internal/lifecycle/prune.go, internal/jail/config.go, command/jail_lifecycle.go and tests; requirements: FR-132, FR-133, FR-134, FR-136, US1; ticket: #347; depends on: T001, T005, T006

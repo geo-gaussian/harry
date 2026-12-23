@@ -35,7 +35,7 @@ var jailCreateCommand = &cobra.Command{
 	Use:   "create [OPTIONS] IMAGE [COMMAND] [ARG...]",
 	Short: "Create a new jail without starting it",
 	Args:  cobra.MinimumNArgs(1),
-	RunE:  notImplemented,
+	RunE:  runCreate,
 }
 
 var jailDiffCommand = &cobra.Command{
@@ -119,7 +119,7 @@ var jailRestartCommand = &cobra.Command{
 	Use:   "restart [OPTIONS] JAIL [JAIL...]",
 	Short: "Restart one or more jails",
 	Args:  cobra.MinimumNArgs(1),
-	RunE:  notImplemented,
+	RunE:  runRestart,
 }
 
 var jailRemoveCommand = &cobra.Command{
@@ -140,7 +140,7 @@ var jailStartCommand = &cobra.Command{
 	Use:   "start [OPTIONS] JAIL [JAIL...]",
 	Short: "Start one or more stopped jails",
 	Args:  cobra.MinimumNArgs(1),
-	RunE:  notImplemented,
+	RunE:  runStart,
 }
 
 var jailStatsCommand = &cobra.Command{

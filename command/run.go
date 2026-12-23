@@ -30,6 +30,10 @@ var devfsRulesetFactory = func() (string, error) {
 
 // runFactory is a seam so command tests never touch the host.
 var runFactory = func() (runService, lifecycle.RunOptions, error) {
+	return lifecycleRunner(false)
+}
+
+func lifecycleRunner(withReconciler bool) (*lifecycle.Runner, lifecycle.RunOptions, error) {
 	cfg, err := config.Load(viper.GetViper())
 	if err != nil {
 		return nil, lifecycle.RunOptions{}, err
@@ -54,14 +58,23 @@ var runFactory = func() (runService, lifecycle.RunOptions, error) {
 			cfg.Network.LoopbackInterface,
 			cfg.Network.LoopbackSubnet,
 		))
-	return service, lifecycle.RunOptions{
+	if withReconciler {
+		reconciler, err := reconcileFactory()
+		if err != nil {
+			return nil, lifecycle.RunOptions{}, err
+		}
+		service.WithReconciler(reconciler)
+	}
+	options := lifecycle.RunOptions{
 		DatasetRoot:       cfg.ZFS.Dataset,
 		DataDir:           cfg.DataDir,
 		Subnet:            cfg.Network.LoopbackSubnet,
 		Interface:         cfg.Network.LoopbackInterface,
 		ExternalInterface: cfg.Network.ExternalInterface,
 		DevfsRuleset:      ruleset,
-	}, nil
+	}
+	service.WithDefaults(options)
+	return service, options, nil
 }
 
 func runJail(invoked *cobra.Command, args []string) error {
@@ -86,6 +99,7 @@ func runJail(invoked *cobra.Command, args []string) error {
 		return fmt.Errorf("run: attached mode requires the entry-point runtime")
 	}
 	name, _ := invoked.Flags().GetString("name")
+	hostname, _ := invoked.Flags().GetString("hostname")
 	ip, _ := invoked.Flags().GetString("ip")
 	publish, _ := invoked.Flags().GetStringSlice("publish")
 
@@ -102,6 +116,7 @@ func runJail(invoked *cobra.Command, args []string) error {
 		return err
 	}
 	options.Name = name
+	options.Hostname = hostname
 	options.IP = ip
 	options.Publish = publish
 	options.Attach = !detach
@@ -131,6 +146,7 @@ func rejectRunFlags(invoked *cobra.Command) error {
 	supported := map[string]bool{
 		"detach":      true,
 		"interactive": true,
+		"hostname":    true,
 		"name":        true,
 		"ip":          true,
 		"publish":     true,
@@ -144,7 +160,7 @@ func rejectRunFlags(invoked *cobra.Command) error {
 		}
 	})
 	if unsupported != "" {
-		return fmt.Errorf("run: --%s is not supported in Phase 1", unsupported)
+		return fmt.Errorf("run: --%s is not supported", unsupported)
 	}
 	return nil
 }
