@@ -23,6 +23,7 @@ import (
 )
 
 type fakePullStore struct {
+	state.Store
 	images        state.ImagesFile
 	jails         state.JailsFile
 	lockCalls     int
