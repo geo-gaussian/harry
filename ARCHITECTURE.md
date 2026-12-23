@@ -82,7 +82,9 @@ implementation is pending.
   version policy, host setup and managed host blocks; `internal/jailfile/`
   holds build-file discovery, parsing, composition, profile and warning rules;
   `internal/format/` holds the read-only shared table, JSON and Go-template
-  formatter for Phase 3 records; `internal/build/` holds context/archive
+  formatter for Phase 3 records; `internal/limits/` validates and applies CPU,
+  memory, swap and process limits through `rctl(8)` and `cpuset(1)`;
+  `internal/build/` holds context/archive
   handling, copy/modifiers, canonical layer hashing, cache decisions, layer
   publication/cleanup and the build engine; `internal/state/` and
   `internal/encode/` hold the JSON store, event log and dataset-name codec.

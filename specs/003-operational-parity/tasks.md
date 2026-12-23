@@ -15,7 +15,7 @@
 - [x] T001 Extend Phase 3 domain types and state schema migrations — files: internal/jail/types.go, internal/state/files.go, internal/state/store.go, internal/state/migrate.go and package tests; requirements: FR-133, FR-135, FR-136, FR-137, FR-138, FR-139, FR-153, FR-156; ticket: #339; depends on: none
 - [x] T002 [P] Add the volumes state schema and validation wiring — files: internal/state/volumes.go, internal/state/store.go, internal/state/files.go and package tests; requirements: FR-148, FR-149, FR-151, FR-172; ticket: #340; depends on: T001
 - [x] T003 [P] Add the shared structured-output formatter — files: internal/format/ and package tests; requirements: FR-163, FR-164, FR-165, FR-166, FR-167; ticket: #341; depends on: none
-- [ ] T004 [P] Add the resource-limit validation and controller adapter — files: internal/limits/ and package tests; requirements: FR-153, FR-154, FR-155, FR-156; ticket: #342; depends on: T001
+- [x] T004 [P] Add the resource-limit validation and controller adapter — files: internal/limits/ and package tests; requirements: FR-153, FR-154, FR-155, FR-156; ticket: #342; depends on: T001
 
 ## Phase 2: Foundational (Blocking Prerequisites)
 
