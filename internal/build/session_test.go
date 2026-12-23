@@ -9,8 +9,32 @@ import (
 	"testing"
 
 	"github.com/geo-gaussian/harry-potter/internal/jail"
+	"github.com/geo-gaussian/harry-potter/internal/jailfile"
 	"github.com/geo-gaussian/harry-potter/internal/state"
 )
+
+func TestSessionRecordsInitialWarnings(t *testing.T) {
+	h := newEngineHarness(t)
+	session := h.directSession(plannedBuild{})
+	session.warnings = []jailfile.Warning{{Line: 2, Directive: "TEST", Phase: 6, Message: "future warning"}}
+	if err := session.start(); err != nil {
+		t.Fatalf("start error: %v", err)
+	}
+	if !hasEventAction(h.store.events, state.ActionBuildWarn) {
+		t.Errorf("events = %v", eventActions(h.store.events))
+	}
+	h.store.onAppendEvent = func(event state.Event) error {
+		if event.Action == state.ActionBuildWarn {
+			return errors.New("warn")
+		}
+		return nil
+	}
+	session = h.directSession(plannedBuild{})
+	session.warnings = []jailfile.Warning{{Line: 2, Directive: "TEST", Message: "future warning"}}
+	if err := session.start(); err == nil || !strings.Contains(err.Error(), "recording build.warn") {
+		t.Errorf("warning event error = %v", err)
+	}
+}
 
 func TestSessionStartAndPersistFailures(t *testing.T) {
 	boom := errors.New("store")
@@ -50,7 +74,11 @@ func TestSessionStartAndPersistFailures(t *testing.T) {
 	})
 	t.Run("warning event", func(t *testing.T) {
 		h := newEngineHarness(t)
-		h.useFixture(t, "volume.jailfile")
+		tarData := makeTar(t, tarSpec{name: "script", body: "x", mode: 0o4755})
+		if err := os.WriteFile(filepath.Join(h.contextDir, "archive.tar"), tarData, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		h.useFixture(t, "add-archive.jailfile")
 		h.store.onAppendEvent = func(event state.Event) error {
 			if event.Action == state.ActionBuildWarn {
 				return boom

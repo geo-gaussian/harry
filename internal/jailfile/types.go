@@ -2,6 +2,8 @@
 // lexer, parser and validation. It performs no host execution or mutation.
 package jailfile
 
+import "github.com/geo-gaussian/harry-potter/internal/jail"
+
 // Mode is the resolved build profile for a build file.
 type Mode string
 
@@ -48,15 +50,19 @@ type Selection struct {
 // Command; exec forms keep argv in Args.
 type Instruction struct {
 	Kind string // FROM, RUN, COPY, ADD, ENV, EXPOSE, WORKDIR, USER, SHELL,
-	// LABEL, MAINTAINER, ENTRYPOINT or CMD
+	// LABEL, MAINTAINER, ENTRYPOINT, CMD, VOLUME, STOPSIGNAL or HEALTHCHECK
 	Line      int
 	Raw       string
 	Args      []string
 	Command   string
 	Form      CommandForm
 	Modifiers Modifiers
-	Skipped   bool
-	SkipPhase int
+	// Healthcheck is the normalized active definition for HEALTHCHECK CMD.
+	Healthcheck *jail.Healthcheck
+	// HealthcheckCleared records HEALTHCHECK NONE.
+	HealthcheckCleared bool
+	Skipped            bool
+	SkipPhase          int
 }
 
 // SafeSummary returns an instruction summary that never includes ENV values.

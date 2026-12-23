@@ -110,6 +110,30 @@ func compose(base jail.ImageConfig, instructions []Instruction, passwd, group []
 			if !cmdInChild {
 				config.Cmd = nil
 			}
+		case "VOLUME":
+			for _, volume := range instruction.Args {
+				if !containsString(config.Volumes, volume) {
+					config.Volumes = append(config.Volumes, volume)
+				}
+			}
+		case "STOPSIGNAL":
+			if len(instruction.Args) != 1 || instruction.Args[0] == "" {
+				return jail.ImageConfig{}, errorAt(instruction.Line, "STOPSIGNAL", "requires one normalized signal")
+			}
+			config.StopSignal = instruction.Args[0]
+		case "HEALTHCHECK":
+			switch {
+			case instruction.HealthcheckCleared && instruction.Healthcheck == nil:
+				config.Healthcheck = nil
+				config.HealthcheckCleared = true
+			case instruction.Healthcheck != nil && !instruction.HealthcheckCleared:
+				health := *instruction.Healthcheck
+				health.Args = append([]string(nil), instruction.Healthcheck.Args...)
+				config.Healthcheck = &health
+				config.HealthcheckCleared = false
+			default:
+				return jail.ImageConfig{}, errorAt(instruction.Line, "HEALTHCHECK", "requires normalized active or cleared metadata")
+			}
 		case "CMD":
 			spec, err := composeCommandSpec(instruction)
 			if err != nil {

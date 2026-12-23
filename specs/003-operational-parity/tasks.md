@@ -21,7 +21,7 @@
 
 **Goal**: Runtime-directive parser/hash support that blocks volume and directive stories.
 
-- [ ] T005 [P] Extend Jailfile parsing metadata and hashing for runtime directives — files: internal/jailfile/, internal/build/hash.go, internal/build/cache.go and package tests; requirements: FR-135, FR-136, FR-137, FR-138, FR-139; ticket: #343; depends on: T001
+- [x] T005 [P] Extend Jailfile parsing metadata and hashing for runtime directives — files: internal/jailfile/, internal/build/hash.go, internal/build/cache.go and package tests; requirements: FR-135, FR-136, FR-137, FR-138, FR-139; ticket: #343; depends on: T001
 
 ## Phase 3: User Story 1 — Manage the complete jail lifecycle (Priority: P1)
 

@@ -244,3 +244,78 @@ func TestPlanLayersAndPositionalInvalidation(t *testing.T) {
 		t.Errorf("invalid plan error = %v", err)
 	}
 }
+
+func TestPlanRuntimeDirectiveInvalidationAndLegacySkippedReuse(t *testing.T) {
+	base := "sha256:" + strings.Repeat("a", 64)
+	health := &jail.Healthcheck{Form: jail.CommandExec, Args: []string{"check"}, Interval: "30s",
+		Timeout: "5s", StartPeriod: "0s", Retries: 3}
+	steps := []StepInput{
+		{Instruction: jailfile.Instruction{Kind: "VOLUME", Args: []string{"/data", "/var"}}},
+		{Instruction: jailfile.Instruction{Kind: "STOPSIGNAL", Args: []string{"SIGTERM"}}},
+		{Instruction: jailfile.Instruction{Kind: "HEALTHCHECK", Form: jailfile.CommandExec,
+			Args: []string{"check"}, Healthcheck: health}},
+	}
+	planned, err := PlanLayers(base, jailfile.ModeDocker, steps)
+	if err != nil {
+		t.Fatalf("PlanLayers error: %v", err)
+	}
+	if planned[0].Skipped || planned[1].Skipped || planned[2].Skipped || planned[2].SkipPhase != "" ||
+		!strings.Contains(planned[2].Summary, "HEALTHCHECK --interval=30s") {
+		t.Fatalf("runtime planned layers = %+v", planned)
+	}
+	mutations := []struct {
+		index int
+		apply func(*jailfile.Instruction)
+	}{
+		{0, func(i *jailfile.Instruction) { i.Args = []string{"/var", "/data"} }},
+		{1, func(i *jailfile.Instruction) { i.Args = []string{"SIGQUIT"} }},
+		{2, func(i *jailfile.Instruction) {
+			copied := *i.Healthcheck
+			copied.Interval = "31s"
+			i.Healthcheck = &copied
+		}},
+		{2, func(i *jailfile.Instruction) {
+			i.Healthcheck = nil
+			i.HealthcheckCleared = true
+			i.Form, i.Args, i.Command = "", nil, ""
+		}},
+	}
+	for caseIndex, mutation := range mutations {
+		changedSteps := []StepInput{steps[0], steps[1], steps[2]}
+		if mutation.index == 2 {
+			changedSteps[2].Instruction.Healthcheck = &jail.Healthcheck{
+				Form: health.Form, Args: append([]string(nil), health.Args...), Command: health.Command,
+				Interval: health.Interval, Timeout: health.Timeout, StartPeriod: health.StartPeriod, Retries: health.Retries,
+			}
+		}
+		mutation.apply(&changedSteps[mutation.index].Instruction)
+		changed, err := PlanLayers(base, jailfile.ModeDocker, changedSteps)
+		if err != nil {
+			t.Fatalf("changed PlanLayers error: %v", err)
+		}
+		if changed[mutation.index].Identity == planned[mutation.index].Identity ||
+			(mutation.index > 0 && changed[mutation.index-1].Identity != planned[mutation.index-1].Identity) {
+			t.Errorf("mutation %d identity invalidation = %+v, planned = %+v", caseIndex, changed, planned)
+		}
+	}
+	legacyID, err := LayerIdentity(LayerInput{Parent: base, Mode: jailfile.ModeDocker,
+		Instruction: jailfile.Instruction{Kind: "VOLUME", Args: []string{"/data", "/var"}, Skipped: true, SkipPhase: 3}})
+	if err != nil || legacyID == planned[0].Identity {
+		t.Fatalf("legacy skipped identity = %q, %v; supported = %q", legacyID, err, planned[0].Identity)
+	}
+	dataset, err := LayerDataset("zroot/azkaban", legacyID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := &cacheStore{images: state.ImagesFile{SchemaVersion: state.ImagesSchemaVersion, Layers: []jail.Layer{{
+		Identity: legacyID, Parent: base, Mode: "docker", Dataset: dataset, Snapshot: "layer",
+	}}}}
+	datasets := &cacheZFS{exists: true, properties: map[string]string{
+		"harry-potter:layer": legacyID, "harry-potter:parent": base, "harry-potter:mode": "docker",
+	}}
+	decision, err := NewCache(store, datasets, "zroot/azkaban").Decide(context.Background(),
+		PlannedLayer{Identity: planned[0].Identity}, false)
+	if err != nil || decision.Action != CacheExecute || decision.Existing != nil {
+		t.Errorf("legacy skipped layer decision = %+v, %v", decision, err)
+	}
+}

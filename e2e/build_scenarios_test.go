@@ -147,18 +147,21 @@ func TestPhase2BuildSelectionAndPolicy(t *testing.T) {
 		phase2RequireNoBuildResidue(ctx, t, env)
 	})
 
-	t.Run("deferred warnings and phase 6 failures", func(t *testing.T) {
-		deferred := phase2Build(ctx, t, cli, env.config, "phase2-select:deferred", phase2Fixture(h, "deferred"))
-		requireQuickstartExit(t, deferred, "deferred build")
-		requireQuickstartOutput(t, deferred.stdout,
-			"warning: line 2: VOLUME is deferred to Phase 3 and was skipped",
-			"warning: line 3: STOPSIGNAL is deferred to Phase 3 and was skipped",
-			"warning: line 4: HEALTHCHECK is deferred to Phase 3 and was skipped",
-			"warning: 3 deferred directive(s) were skipped; the resulting image may differ from a Docker build",
-			"built phase2-select:deferred@sha256:",
-		)
-		if image := phase2LoadImage(ctx, t, env, "phase2-select:deferred"); image.Config.Labels["role"] != "web" {
-			t.Errorf("deferred image labels = %v, want role=web", image.Config.Labels)
+	t.Run("runtime directives and phase 6 failures", func(t *testing.T) {
+		built := phase2Build(ctx, t, cli, env.config, "phase2-select:deferred", phase2Fixture(h, "deferred"))
+		requireQuickstartExit(t, built, "runtime directive build")
+		requireQuickstartOutput(t, built.stdout, "built phase2-select:deferred@sha256:")
+		if strings.Contains(built.stdout, "deferred to Phase 3") || strings.Contains(built.stderr, "deferred") {
+			t.Errorf("runtime directives still deferred: stdout=%q stderr=%q", built.stdout, built.stderr)
+		}
+		image := phase2LoadImage(ctx, t, env, "phase2-select:deferred")
+		if image.Config.Labels["role"] != "web" || strings.Join(image.Config.Volumes, ",") != "/data" ||
+			image.Config.StopSignal != "SIGTERM" || image.Config.Healthcheck == nil ||
+			image.Config.Healthcheck.Form != jail.CommandShell ||
+			image.Config.Healthcheck.Command != "/bin/true" ||
+			image.Config.Healthcheck.Interval != "30s" || image.Config.Healthcheck.Retries != 3 ||
+			image.Config.HealthcheckCleared {
+			t.Errorf("runtime directive metadata = %+v", image.Config)
 		}
 
 		before := phase2Images(ctx, t, env)

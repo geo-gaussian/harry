@@ -300,8 +300,8 @@ func TestRunBuildRendersStableOutputAndPassesOptions(t *testing.T) {
 		Selection: jailfile.Selection{Path: "ctx/Jailfile", Mode: jailfile.ModeBSD},
 		Warnings: []jailfile.Warning{
 			{Directive: "Jailfile", Message: "multiple case variants found: Jailfile, jailfile; using Jailfile"},
-			{Line: 4, Directive: "VOLUME", Phase: 3,
-				Message: "VOLUME is deferred to Phase 3 and was skipped"},
+			{Line: 4, Directive: "ARG", Phase: 6,
+				Message: "ARG is deferred to Phase 6 and was skipped"},
 			{Line: 5, Directive: "ADD", Message: "BSD mode stripped implicit setuid/setgid bits"},
 		},
 		Identity: identity,
@@ -338,7 +338,7 @@ func TestRunBuildRendersStableOutputAndPassesOptions(t *testing.T) {
 	}
 	want := "using ctx/Jailfile (bsd mode)\n" +
 		"warning: multiple case variants found: Jailfile, jailfile; using Jailfile\n" +
-		"warning: line 4: VOLUME is deferred to Phase 3 and was skipped\n" +
+		"warning: line 4: ARG is deferred to Phase 6 and was skipped\n" +
 		"warning: line 5: BSD mode stripped implicit setuid/setgid bits\n" +
 		"warning: 1 deferred directive(s) were skipped; the resulting image may differ from a Docker build\n" +
 		"built " + identity + "\n"

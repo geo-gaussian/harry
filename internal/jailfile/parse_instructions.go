@@ -359,18 +359,20 @@ func parseEntrypointCmd(instruction Instruction, rest string) (Instruction, erro
 	return instruction, nil
 }
 
-func parseDeferred(instruction Instruction, rest string) (Instruction, error) {
-	trimmed := strings.TrimSpace(rest)
-	if trimmed == "" {
-		return instruction, errorf(instruction.Line, instruction.Kind, "requires an argument")
-	}
-	instruction.Args = []string{trimmed}
-	instruction.Skipped = true
-	instruction.SkipPhase = 3
-	return instruction, nil
-}
-
 func (i Instruction) String() string {
+	if i.Kind == "HEALTHCHECK" {
+		if i.HealthcheckCleared {
+			return "HEALTHCHECK NONE"
+		}
+		if health := i.Healthcheck; health != nil {
+			command := health.Command
+			if string(health.Form) == string(CommandExec) {
+				command = strings.Join(health.Args, " ")
+			}
+			return fmt.Sprintf("HEALTHCHECK --interval=%s --timeout=%s --start-period=%s --retries=%d CMD %s",
+				health.Interval, health.Timeout, health.StartPeriod, health.Retries, command)
+		}
+	}
 	if i.Form == CommandShell && i.Command != "" {
 		return fmt.Sprintf("%s %s", i.Kind, i.Command)
 	}
