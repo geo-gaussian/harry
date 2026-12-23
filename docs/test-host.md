@@ -211,8 +211,24 @@ HP_E2E=1 scripts/e2e.sh
 ```
 
 A failed attempt is retried once by `scripts/e2e.sh`, except a timed-out suite
-is not retried; each attempt streams live and is still logged. Documented shell
-examples each have a 3-minute timeout and kill their process group on expiry.
+is not retried; each attempt streams live, logs its elapsed duration in seconds
+and is still retained under `artefacts/e2e/`. Documented shell examples each
+have a 3-minute timeout, kill their process group on expiry and log their
+elapsed time alongside file, line, heading and command context.
+
+The wrapper records bounded guest diagnostics to
+`artefacts/e2e/guest-diagnostics.txt` and the start of every attempt log:
+`freebsd_version`, `uname`, `cpu_model`, `cpu_count`, `memory_bytes` and
+`vm_guest` (`kvm` means accelerated; `qemu`, `generic` or `unavailable`
+indicates emulation or an unreadable probe). CI records
+`artefacts/e2e/runner-diagnostics.txt` before booting the guest with
+`runner_os`, `runner_arch`, `runner_cpu_model`, `runner_cpu_count`,
+`runner_memory_bytes`, `runner_kvm_device` (`present_read_write`,
+`present_unusable` or `absent`), `runner_hypervisor` and
+`runner_qemu_version`; when available those lines are echoed into each attempt
+log. Values are bounded to 160 printable characters and omit hostnames,
+addresses and secrets.
+
 The harness pulls `base.txz` once per run and clones that seed image for the
 failure and crash-recovery subtests. `HP_E2E_TIMEOUT` overrides the 15-minute
 Go test timeout. The script also

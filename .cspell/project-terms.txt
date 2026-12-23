@@ -83,5 +83,9 @@ changelog
 SHA256SUMS
 SIGCLD
 SIGTHR
+getconf
+NPROCESSORS
+ONLN
+ncpu
 
 TNNN

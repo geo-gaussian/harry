@@ -280,7 +280,24 @@ isolated guest through the wrapper, which defaults to a 15-minute timeout,
 cleans stale E2E pools, `md` devices, anchors and loopback interfaces left by a
 timed-out attempt, and retries ordinary failures once but not timed-out suites.
 Documented shell examples each have a 3-minute timeout and kill their process
-group on expiry:
+group on expiry; on completion or failure they log their elapsed time with the
+existing file, line, heading and command context.
+
+Each run writes bounded guest diagnostics to
+`artefacts/e2e/guest-diagnostics.txt` and the start of every
+`e2e-attempt-N.log`: `freebsd_version`, `uname`, `cpu_model`, `cpu_count`,
+`memory_bytes` and `vm_guest`. `vm_guest=kvm` identifies accelerated KVM;
+`qemu`, `generic` or `unavailable` points to emulation or an unreadable probe.
+CI also writes `artefacts/e2e/runner-diagnostics.txt` with `runner_os`,
+`runner_arch`, `runner_cpu_model`, `runner_cpu_count`, `runner_memory_bytes`,
+`runner_kvm_device` (`present_read_write`, `present_unusable` or `absent`),
+`runner_hypervisor` and `runner_qemu_version`; when present, the wrapper echoes
+those lines into each attempt log. Diagnostic values are trimmed to 160
+printable characters and never contain hostnames, addresses or secrets. Each
+attempt log records its elapsed duration in seconds without changing timeout,
+retry, cleanup or result behaviour. Run
+`scripts/e2e-runner-diagnostics.sh` with an optional `OUTPUT_FILE` to capture
+the same runner fields.
 
 ```sh
 HP_E2E=1 scripts/e2e.sh
@@ -306,16 +323,16 @@ built-image lifecycle and network RUN scenarios, injects pull, clone, start,
 exec, stop, destroy, working-clone, apply, snapshot, rename, publish,
 build-jail start/resolver/network, host-setup rollback and interrupted-build
 failures (including stale build and orphan recovery) and asserts no orphaned
-dataset, jail, address or rule, reports the
-FreeBSD version and always tears the environment down, including after a
-failure. The E2E job runs the same script, uploads
-`artefacts/e2e/` with the host version and per-attempt logs, and is a required
-check for `main`; pull requests whose paths are all allowlisted non-runtime
-paths report the required check as successful while skipping the build, guest
-and upload. A failed attempt is
-retried once by default; a timed-out suite is not retried so the 15-minute
-timeout and the 30-minute job budget stay aligned. Each attempt streams live
-to the job log while still being written to its artefact log.
+dataset, jail, address or rule, reports bounded guest diagnostics and always
+tears the environment down, including after a failure. The E2E job runs the
+same script, uploads `artefacts/e2e/` with `runner-diagnostics.txt`,
+`guest-diagnostics.txt` and per-attempt logs with per-example timings, and is
+a required check for `main`; pull requests whose paths are
+all allowlisted non-runtime paths report the required check as successful while
+skipping the build, guest and upload. A failed attempt is retried once by
+default; a timed-out suite is not retried so the 15-minute timeout and the
+30-minute job budget stay aligned. Each attempt streams live to the job log
+while still being written to its artefact log.
 
 On a host with bhyve, `scripts/bhyve-test-env.sh` provides the reproducible
 guest lifecycle:
