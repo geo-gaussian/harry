@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/geo-gaussian/harry-potter/internal/jail"
 	"github.com/geo-gaussian/harry-potter/internal/runner"
@@ -172,7 +173,48 @@ func (h *harness) reportVersion(ctx context.Context) error {
 		return fmt.Errorf("uname -K -U -m: %s", strings.TrimSpace(string(uname.Stderr)))
 	}
 	fmt.Printf("e2e: uname -K -U -m: %s", uname.Stdout)
+	h.reportDiagnostics(ctx)
 	return nil
+}
+
+const diagnosticValueLimit = 160
+
+func (h *harness) reportDiagnostics(ctx context.Context) {
+	fields := []struct {
+		name   string
+		binary string
+		args   []string
+	}{
+		{name: "cpu_model", binary: "sysctl", args: []string{"-n", "hw.model"}},
+		{name: "cpu_count", binary: "sysctl", args: []string{"-n", "hw.ncpu"}},
+		{name: "memory_bytes", binary: "sysctl", args: []string{"-n", "hw.physmem"}},
+		{name: "vm_guest", binary: "sysctl", args: []string{"-n", "kern.vm_guest"}},
+	}
+	for _, field := range fields {
+		value := "unavailable"
+		if result, err := h.host.Run(ctx, field.binary, field.args...); err == nil && result.ExitCode == 0 {
+			if bounded := boundedDiagnostic(string(result.Stdout)); bounded != "" {
+				value = bounded
+			}
+		}
+		fmt.Printf("e2e: guest %s=%s\n", field.name, value)
+	}
+}
+
+func boundedDiagnostic(raw string) string {
+	var out strings.Builder
+	for _, char := range strings.TrimSpace(raw) {
+		size := utf8.RuneLen(char)
+		if out.Len()+size > diagnosticValueLimit {
+			break
+		}
+		if char < 0x20 || char == 0x7f {
+			out.WriteByte(' ')
+			continue
+		}
+		out.WriteRune(char)
+	}
+	return strings.TrimSpace(out.String())
 }
 
 func (h *harness) setup(ctx context.Context) error {

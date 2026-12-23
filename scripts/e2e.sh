@@ -11,7 +11,7 @@
 #   HP_E2E_CLI        CLI binary (default bin/harry-potter, built if absent)
 #   HP_E2E_ATTEMPTS   attempts before failing (default 2; timeouts are not retried)
 #   HP_E2E_TIMEOUT    Go test timeout (default 15m)
-#   HP_E2E_ARTEFACTS  log and host-version directory (default artefacts/e2e)
+#   HP_E2E_ARTEFACTS  log and diagnostics directory (default artefacts/e2e)
 
 set -eu
 
@@ -23,6 +23,22 @@ repo_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 die() {
   printf 'e2e: %s\n' "$*" >&2
   exit 1
+}
+
+emit_diagnostic() {
+  value=$(printf '%s' "${2:-}" | tr '\r\n\t' '   ' | tr -cd '[:print:]' |
+    sed 's/^ *//; s/ *$//' | cut -c1-160)
+  [ -n "$value" ] || value=unavailable
+  printf '%s=%s\n' "$1" "$value"
+}
+
+guest_diagnostics() {
+  emit_diagnostic freebsd_version "$(freebsd-version -kru 2>/dev/null | tr '\n' ' ' || true)"
+  emit_diagnostic uname "$(uname -K -U -m 2>/dev/null || true)"
+  emit_diagnostic cpu_model "$(sysctl -n hw.model 2>/dev/null || true)"
+  emit_diagnostic cpu_count "$(sysctl -n hw.ncpu 2>/dev/null || true)"
+  emit_diagnostic memory_bytes "$(sysctl -n hw.physmem 2>/dev/null || true)"
+  emit_diagnostic vm_guest "$(sysctl -n kern.vm_guest 2>/dev/null || true)"
 }
 
 [ "$(uname -s)" = FreeBSD ] || die "this script runs only on FreeBSD"
@@ -87,13 +103,7 @@ fi
 
 mkdir -p "$artefacts"
 
-{
-  printf 'freebsd-version -kru:\n'
-  freebsd-version -kru 2>&1 || true
-  printf 'uname -K -U -m:\n'
-  uname -K -U -m 2>&1 || true
-} >"$artefacts/host-version.txt"
-cat "$artefacts/host-version.txt"
+guest_diagnostics >"$artefacts/guest-diagnostics.txt"
 
 attempt=1
 while [ "$attempt" -le "$attempts" ]; do
@@ -101,8 +111,15 @@ while [ "$attempt" -le "$attempts" ]; do
   status_file="$artefacts/e2e-attempt-$attempt.status"
   cleanup_stale
   rm -f "$status_file"
-  printf 'e2e: attempt %s of %s\n' "$attempt" "$attempts" | tee "$log"
+  {
+    printf 'e2e: attempt %s of %s\n' "$attempt" "$attempts"
+    guest_diagnostics | sed 's/^/e2e: guest /'
+    if [ -f "$artefacts/runner-diagnostics.txt" ]; then
+      sed 's/^/e2e: runner /' "$artefacts/runner-diagnostics.txt"
+    fi
+  } | tee "$log"
 
+  started=$(date +%s)
   set +e
   if [ -n "${HP_E2E_BINARY:-}" ]; then
     {
@@ -118,16 +135,18 @@ while [ "$attempt" -le "$attempts" ]; do
   status=$(cat "$status_file" 2>/dev/null || printf '1')
   rm -f "$status_file"
   set -e
+  ended=$(date +%s)
+  elapsed=$((ended - started))
 
   cleanup_stale
   if [ "$status" -eq 0 ]; then
-    printf 'e2e: attempt %s passed\n' "$attempt"
+    printf 'e2e: attempt %s passed in %ss\n' "$attempt" "$elapsed" | tee -a "$log"
     exit 0
   fi
 
-  printf 'e2e: attempt %s failed with status %s\n' "$attempt" "$status" >&2
+  printf 'e2e: attempt %s failed with status %s after %ss\n' "$attempt" "$status" "$elapsed" | tee -a "$log" >&2
   if grep -q '^panic: test timed out after ' "$log"; then
-    printf 'e2e: attempt %s timed out after %s; not retrying a timed-out suite\n' "$attempt" "$timeout" >&2
+    printf 'e2e: attempt %s timed out after %s; not retrying a timed-out suite (elapsed %ss)\n' "$attempt" "$timeout" "$elapsed" | tee -a "$log" >&2
     exit 1
   fi
   attempt=$((attempt + 1))

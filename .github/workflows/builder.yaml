@@ -129,6 +129,10 @@ jobs:
         if: steps.changes.outputs.skip_e2e != 'true'
         run: GOOS=freebsd GOARCH=amd64 CGO_ENABLED=0 go test -c -o bin/e2e.test ./e2e
 
+      - name: Record runner diagnostics
+        if: steps.changes.outputs.skip_e2e != 'true'
+        run: sh ./scripts/e2e-runner-diagnostics.sh artefacts/e2e/runner-diagnostics.txt
+
       - name: Start FreeBSD 14.5
         if: steps.changes.outputs.skip_e2e != 'true'
         uses: vmactions/freebsd-vm@v1

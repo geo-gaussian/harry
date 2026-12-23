@@ -80,6 +80,7 @@ func runDocumentedShellExample(ctx context.Context, t *testing.T, block docexamp
 		script = "set -e\n" + script
 	}
 	t.Logf("running documented example %s:%d from %q: %s", block.File, block.Line+1, block.Heading, script)
+	started := time.Now()
 	exampleCtx, cancel := context.WithTimeout(ctx, docExampleTimeout)
 	defer cancel()
 	command := exec.CommandContext(exampleCtx, "/bin/sh", "-c", script)
@@ -97,14 +98,17 @@ func runDocumentedShellExample(ctx context.Context, t *testing.T, block docexamp
 	}
 	command.WaitDelay = 5 * time.Second
 	output, err := command.CombinedOutput()
+	elapsed := time.Since(started).Round(time.Millisecond)
 	if err != nil {
 		reason := err.Error()
 		if exampleCtx.Err() == context.DeadlineExceeded {
 			reason = fmt.Sprintf("timed out after %s", docExampleTimeout)
 		}
-		t.Fatalf("%s:%d: documented example in %q failed: %s\n%s",
-			block.File, block.Line+1, block.Heading, reason, output)
+		t.Fatalf("%s:%d: documented example in %q failed after %s: %s\n%s",
+			block.File, block.Line+1, block.Heading, elapsed, reason, output)
 	}
+	t.Logf("documented example %s:%d from %q completed in %s: %s",
+		block.File, block.Line+1, block.Heading, elapsed, script)
 	return string(output)
 }
 
