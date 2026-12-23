@@ -120,6 +120,7 @@ type fakeEngineZFS struct {
 	onUnmount     func(ctx context.Context, dataset string) error
 	onSetProperty func(ctx context.Context, dataset, key, value string) error
 	onGetProperty func(ctx context.Context, dataset, key string) (string, error)
+	onDiff        func(ctx context.Context, snapshot, dataset string) ([]string, error)
 }
 
 func newFakeEngineZFS() *fakeEngineZFS {
@@ -238,6 +239,14 @@ func (z *fakeEngineZFS) Clone(ctx context.Context, snapshot, target string) erro
 	}
 	z.datasets[target] = true
 	return nil
+}
+
+func (z *fakeEngineZFS) Diff(ctx context.Context, snapshot, dataset string) ([]string, error) {
+	z.record("diff:" + snapshot + ":" + dataset)
+	if z.onDiff != nil {
+		return z.onDiff(ctx, snapshot, dataset)
+	}
+	return nil, errors.New("dataset diff unavailable")
 }
 
 func (z *fakeEngineZFS) Mount(_ context.Context, dataset string) error {

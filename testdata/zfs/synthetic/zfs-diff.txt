@@ -1,0 +1,6 @@
++	/mnt/layer/created
+-	/mnt/layer/deleted
+M	/mnt/layer/modified
+M	/mnt/layer/file\0040name
+R	/mnt/layer/old	/mnt/layer/new
+M	/mnt/layer/linked	(+1)

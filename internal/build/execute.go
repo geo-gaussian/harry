@@ -249,7 +249,7 @@ func (s *buildSession) compareRebuild(index int, step PlannedLayer, existing jai
 	if !usableMountpoint(existingMountpoint) {
 		return fmt.Errorf("existing layer %s has unusable mountpoint %q", existing.Identity, existingMountpoint)
 	}
-	equal, err := s.e.compareTrees(s.ctx, mountpoint, existingMountpoint)
+	equal, err := s.compareTrees(mountpoint, existingMountpoint, existing)
 	if err != nil {
 		return fmt.Errorf("comparing rebuilt layer %s: %w", step.Identity, err)
 	}
@@ -261,6 +261,19 @@ func (s *buildSession) compareRebuild(index int, step PlannedLayer, existing jai
 	}
 	s.workingCreated = false
 	return s.reuseStep(index, step, existing, false)
+}
+
+func (s *buildSession) compareTrees(left, right string, existing jail.Layer) (bool, error) {
+	leftChanges, leftErr := s.e.datasets.Diff(s.ctx, s.parentSnapshot, s.workingDataset)
+	rightChanges, rightErr := s.e.datasets.Diff(s.ctx, s.parentSnapshot, existing.Dataset)
+	if leftErr == nil && rightErr == nil {
+		paths, err := mergeChangedPaths(left, right, leftChanges, rightChanges)
+		if err != nil {
+			return false, err
+		}
+		return compareTreePaths(s.ctx, left, right, paths, defaultFileOps())
+	}
+	return s.e.compareTrees(s.ctx, left, right)
 }
 
 func (s *buildSession) publishNew(index int, step PlannedLayer) error {

@@ -34,6 +34,7 @@ type Manager interface {
 	SnapshotExists(ctx context.Context, dataset, snapshot string) (bool, error)
 	ListSnapshots(ctx context.Context, dataset string) ([]string, error)
 	Clone(ctx context.Context, snapshot, target string) error
+	Diff(ctx context.Context, snapshot, dataset string) ([]string, error)
 	Mount(ctx context.Context, dataset string) error
 	Unmount(ctx context.Context, dataset string, force bool) error
 	Destroy(ctx context.Context, dataset string, recursive bool) error

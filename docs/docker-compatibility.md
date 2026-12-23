@@ -90,12 +90,13 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
   clones or build jails, creates cache-miss working clones under `<build-id>`,
   snapshots `@layer` and publishes immutable layer datasets with
   `harry-potter:layer`/`parent`/`mode` properties. `--no-cache` executes every
-  step, compares equal rebuilt trees and reuses the immutable snapshot, or
-  removes the working clone and fails with `ErrLayerConflict` naming the
-  identity while leaving image/tag state unchanged. Cache hits, excluded-file
-  stability, positional invalidation, `--no-cache` reuse and failed-build
-  cleanup are E2E-verified on FreeBSD 14.5 `amd64` and `arm64`; the
-  `--no-cache` conflict path is unit-tested.
+  step and compares only `zfs diff` paths against the shared parent snapshot,
+  with an exact paired byte-for-byte fallback for content, modes, ownership,
+  directories, symlinks and special entries. Equal rebuilt trees reuse the
+  immutable snapshot; divergent trees remove the working clone and fail with
+  `ErrLayerConflict` without changing image/tag state. Cache, invalidation,
+  `--no-cache` reuse and cleanup remain E2E-verified on FreeBSD 14.5 `amd64`
+  and `arm64`; the `--no-cache` conflict path is unit-tested.
 - Build-context reading, safe copy and bounded local `ADD` handling are
   implemented and unit-tested: relative sources are validated, escaping
   symlinks and special files are rejected, Docker source normalisation and BSD
