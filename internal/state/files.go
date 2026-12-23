@@ -3,7 +3,9 @@ package state
 import (
 	"fmt"
 	"net"
+	"path"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/geo-gaussian/harry-potter/internal/jail"
@@ -27,6 +29,12 @@ var (
 	}
 	networkModes = map[jail.NetworkMode]bool{
 		jail.NetworkLoopbackAlias: true,
+	}
+	restartPolicies = map[jail.RestartPolicy]bool{
+		jail.RestartNo:            true,
+		jail.RestartAlways:        true,
+		jail.RestartOnFailure:     true,
+		jail.RestartUnlessStopped: true,
 	}
 )
 
@@ -88,13 +96,66 @@ func corrupt(path string, format string, args ...any) error {
 	return fmt.Errorf("%w: %s: %s", ErrStateCorrupt, path, fmt.Sprintf(format, args...))
 }
 
-// validate checks the schema version and the record invariants that must hold
-// before a document is trusted.
+func checkJailsSchema(version int, path string) error {
+	switch {
+	case version == JailsSchemaVersion:
+		return nil
+	case version == SchemaVersion:
+		return nil
+	case version > JailsSchemaVersion:
+		return fmt.Errorf("%w: %s: schema version %d", ErrSchemaTooNew, path, version)
+	default:
+		return corrupt(path, "schema version %d is not 1 or %d", version, JailsSchemaVersion)
+	}
+}
+
+func (f JailsFile) migrateLegacy() JailsFile {
+	if f.SchemaVersion != SchemaVersion {
+		return f
+	}
+	out := f
+	out.SchemaVersion = JailsSchemaVersion
+	out.Jails = append([]jail.Jail(nil), f.Jails...)
+	for index := range out.Jails {
+		record := &out.Jails[index]
+		if record.RestartPolicy == "" {
+			record.RestartPolicy = jail.RestartNo
+		}
+		if len(record.Mounts) == 0 {
+			continue
+		}
+		mounts := append([]jail.Mount(nil), record.Mounts...)
+		for mountIndex := range mounts {
+			mount := &mounts[mountIndex]
+			switch mount.Type {
+			case "":
+				if mount.VolumeName != "" {
+					mount.Type = jail.MountTypeVolume
+				} else {
+					mount.Type = jail.MountTypeBind
+				}
+			case "nullfs":
+				mount.Type = jail.MountTypeBind
+			case "zfs":
+				mount.Type = jail.MountTypeVolume
+			}
+			if mount.Origin == "" {
+				mount.Origin = jail.MountOriginExplicit
+			}
+		}
+		record.Mounts = mounts
+	}
+	return out
+}
+
 func (f JailsFile) validate(path string) error {
-	if err := checkSchema(f.SchemaVersion, path); err != nil {
+	if err := checkJailsSchema(f.SchemaVersion, path); err != nil {
 		return err
 	}
+	return f.migrateLegacy().validateV2(path)
+}
 
+func (f JailsFile) validateV2(path string) error {
 	ids := make(map[string]bool, len(f.Jails))
 	names := make(map[string]bool, len(f.Jails))
 	for _, record := range f.Jails {
@@ -119,8 +180,103 @@ func (f JailsFile) validate(path string) error {
 		if !networkModes[record.NetworkMode] {
 			return corrupt(path, "jail %q has an unknown network mode %q", record.ID, record.NetworkMode)
 		}
+		if !restartPolicies[record.RestartPolicy] {
+			return corrupt(path, "jail %q has an unknown restart policy %q", record.ID, record.RestartPolicy)
+		}
+		if record.StopTimeout < 0 {
+			return corrupt(path, "jail %q has a negative stop timeout", record.ID)
+		}
+		if record.StopSignal != "" {
+			normalized, err := jail.NormalizeSignal(record.StopSignal)
+			if err != nil || normalized != record.StopSignal {
+				return corrupt(path, "jail %q has an invalid or non-canonical stop signal %q", record.ID, record.StopSignal)
+			}
+		}
+		if err := validateJailMounts(path, record); err != nil {
+			return err
+		}
+		if err := validateResourceConfig(path, record.ID, "resources", record.Resources); err != nil {
+			return err
+		}
+		if err := validateResourceConfig(path, record.ID, "applied_resources", record.AppliedResources); err != nil {
+			return err
+		}
 		ids[record.ID] = true
 		names[record.Name] = true
+	}
+	return nil
+}
+
+func validateJailMounts(filePath string, record jail.Jail) error {
+	destinations := make(map[string]bool, len(record.Mounts))
+	for _, mount := range record.Mounts {
+		destination := mount.Destination
+		if destination == "" || destination == "/" || !path.IsAbs(destination) ||
+			path.Clean(destination) != destination || hasControl(destination) {
+			return corrupt(filePath, "jail %q mount destination %q must be a normalized absolute non-root path", record.ID, destination)
+		}
+		if destinations[destination] {
+			return corrupt(filePath, "jail %q mount destination %q appears more than once", record.ID, destination)
+		}
+		destinations[destination] = true
+		switch mount.Type {
+		case jail.MountTypeVolume:
+			if strings.TrimSpace(mount.VolumeName) == "" || strings.TrimSpace(mount.VolumeName) != mount.VolumeName ||
+				hasControl(mount.VolumeName) {
+				return corrupt(filePath, "jail %q volume mount %q requires a volume name", record.ID, destination)
+			}
+			if mount.Origin == jail.MountOriginImageVolume && !mount.Anonymous {
+				return corrupt(filePath, "jail %q image-volume mount %q must be anonymous", record.ID, destination)
+			}
+			if mount.Source != "" && hasControl(mount.Source) {
+				return corrupt(filePath, "jail %q mount %q has an invalid source", record.ID, destination)
+			}
+		case jail.MountTypeBind:
+			if mount.VolumeName != "" || mount.Anonymous {
+				return corrupt(filePath, "jail %q bind mount %q cannot reference a volume", record.ID, destination)
+			}
+			if mount.Source == "" || mount.Source == "/" || !path.IsAbs(mount.Source) ||
+				path.Clean(mount.Source) != mount.Source || hasControl(mount.Source) {
+				return corrupt(filePath, "jail %q bind mount %q requires a normalized absolute host source", record.ID, destination)
+			}
+			if mount.Origin == jail.MountOriginImageVolume {
+				return corrupt(filePath, "jail %q bind mount %q cannot have image-volume origin", record.ID, destination)
+			}
+		default:
+			return corrupt(filePath, "jail %q mount %q has unknown type %q", record.ID, destination, mount.Type)
+		}
+		switch mount.Origin {
+		case jail.MountOriginExplicit, jail.MountOriginVolumesFrom, jail.MountOriginImageVolume:
+		default:
+			return corrupt(filePath, "jail %q mount %q has unknown origin %q", record.ID, destination, mount.Origin)
+		}
+	}
+	return nil
+}
+
+func validateResourceConfig(filePath, jailID, field string, config jail.ResourceConfig) error {
+	if config.PidsLimit < 0 {
+		return corrupt(filePath, "jail %q %s pids_limit cannot be negative", jailID, field)
+	}
+	values := []struct {
+		name  string
+		value string
+	}{
+		{"cpus", config.CPUs},
+		{"cpuset_cpus", config.CPUSetCPUs},
+		{"memory", config.Memory},
+		{"memory_swap", config.MemorySwap},
+	}
+	for _, entry := range values {
+		if entry.value == "" {
+			continue
+		}
+		if hasControl(entry.value) || strings.TrimSpace(entry.value) != entry.value {
+			return corrupt(filePath, "jail %q %s %s has invalid characters", jailID, field, entry.name)
+		}
+		if entry.name != "cpuset_cpus" && (strings.HasPrefix(entry.value, "-") || strings.HasPrefix(entry.value, "+")) {
+			return corrupt(filePath, "jail %q %s %s must be positive", jailID, field, entry.name)
+		}
 	}
 	return nil
 }

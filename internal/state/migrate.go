@@ -25,6 +25,19 @@ type imageSchemaMigrator interface {
 	MigrateImagesSchema(ctx context.Context) error
 }
 
+type jailSchemaMigrator interface {
+	MigrateJailsSchema(ctx context.Context) error
+}
+
+// MigrateJailsSchema migrates a legacy v1 jails.json to v2 when the store
+// supports it. Stores without on-disk schema metadata are left alone.
+func MigrateJailsSchema(ctx context.Context, store Store) error {
+	if migrator, ok := store.(jailSchemaMigrator); ok {
+		return migrator.MigrateJailsSchema(ctx)
+	}
+	return nil
+}
+
 // MigrateImagesSchema migrates a legacy v1 or v2 images.json to v3 when the
 // store supports it. Stores without on-disk schema metadata are left alone.
 func MigrateImagesSchema(ctx context.Context, store Store) error {
@@ -106,6 +119,54 @@ func (s *FileStore) MigrateImagesSchema(ctx context.Context) error {
 		return err
 	}
 	return s.SaveImages(ctx, file)
+}
+
+func (s *FileStore) jailsOnDiskVersion(ctx context.Context) (int, int, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, 0, err
+	}
+	filePath := s.path(JailsName)
+	data, err := os.ReadFile(filePath)
+	if errors.Is(err, os.ErrNotExist) {
+		return 0, 0, nil
+	}
+	if err != nil {
+		return 0, 0, fmt.Errorf("reading %s: %w", filePath, err)
+	}
+	var header struct {
+		SchemaVersion int         `json:"schema_version"`
+		Jails         []jail.Jail `json:"jails"`
+	}
+	if err := json.Unmarshal(data, &header); err != nil {
+		return 0, 0, corrupt(filePath, "%v", err)
+	}
+	if err := checkJailsSchema(header.SchemaVersion, filePath); err != nil {
+		return 0, 0, err
+	}
+	if header.SchemaVersion == JailsSchemaVersion {
+		return 0, 0, nil
+	}
+	return header.SchemaVersion, len(header.Jails), nil
+}
+
+// MigrateJailsSchema rewrites a legacy v1 jails.json as v2 and appends
+// state.migrate. Read-only callers use LoadJails without writing.
+func (s *FileStore) MigrateJailsSchema(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	file := JailsFile{}
+	found, err := s.load(ctx, JailsName, &file)
+	if err != nil || !found {
+		return err
+	}
+	if err := file.validate(s.path(JailsName)); err != nil {
+		return err
+	}
+	if file.SchemaVersion == JailsSchemaVersion {
+		return nil
+	}
+	return s.SaveJails(ctx, file)
 }
 
 // ImageDatasets is the dataset subset the encoding migration needs. The ZFS

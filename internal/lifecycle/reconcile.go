@@ -76,6 +76,9 @@ func (r *Reconciler) Reconcile(ctx context.Context) ([]jail.Jail, error) {
 		_ = unlock()
 	}()
 
+	if err := state.MigrateJailsSchema(ctx, r.store); err != nil {
+		return nil, fmt.Errorf("migrating jail state schema: %w", err)
+	}
 	if err := state.MigrateImagesSchema(ctx, r.store); err != nil {
 		return nil, fmt.Errorf("migrating image state schema: %w", err)
 	}

@@ -15,12 +15,13 @@ import (
 
 func validJail() jail.Jail {
 	return jail.Jail{
-		ID:          "a1b2c3d4e5",
-		Name:        "demo",
-		State:       jail.StateStopped,
-		RuntimeMode: jail.RuntimeEntryPoint,
-		NetworkMode: jail.NetworkLoopbackAlias,
-		CreatedAt:   time.Date(2026, 12, 8, 3, 0, 0, 0, time.UTC),
+		ID:            "a1b2c3d4e5",
+		Name:          "demo",
+		State:         jail.StateStopped,
+		RuntimeMode:   jail.RuntimeEntryPoint,
+		NetworkMode:   jail.NetworkLoopbackAlias,
+		RestartPolicy: jail.RestartNo,
+		CreatedAt:     time.Date(2026, 12, 8, 3, 0, 0, 0, time.UTC),
 	}
 }
 
@@ -130,8 +131,8 @@ func TestSaveAndLoadJails(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadJails error: %v", err)
 	}
-	if got.SchemaVersion != SchemaVersion {
-		t.Errorf("SchemaVersion = %d, want %d", got.SchemaVersion, SchemaVersion)
+	if got.SchemaVersion != JailsSchemaVersion {
+		t.Errorf("SchemaVersion = %d, want %d", got.SchemaVersion, JailsSchemaVersion)
 	}
 	if len(got.Jails) != 1 || got.Jails[0].ID != validJail().ID {
 		t.Errorf("Jails = %+v, want the saved record", got.Jails)
@@ -200,8 +201,8 @@ func TestLoadReturnsEmptyDocumentsWhenMissing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadJails error: %v", err)
 	}
-	if jails.SchemaVersion != SchemaVersion || len(jails.Jails) != 0 {
-		t.Errorf("JailsFile = %+v, want an empty schema-1 document", jails)
+	if jails.SchemaVersion != JailsSchemaVersion || len(jails.Jails) != 0 {
+		t.Errorf("JailsFile = %+v, want an empty schema-2 document", jails)
 	}
 
 	images, err := store.LoadImages(ctx)
@@ -209,7 +210,7 @@ func TestLoadReturnsEmptyDocumentsWhenMissing(t *testing.T) {
 		t.Fatalf("LoadImages error: %v", err)
 	}
 	if images.SchemaVersion != ImagesSchemaVersion || len(images.Images) != 0 {
-		t.Errorf("ImagesFile = %+v, want an empty schema-2 document", images)
+		t.Errorf("ImagesFile = %+v, want an empty schema-3 document", images)
 	}
 
 	ports, err := store.LoadPorts(ctx)
