@@ -1,6 +1,8 @@
 ---
 name: freebsd-e2e
 description: Use when preparing isolated FreeBSD guests or dedicated test hosts, running the E2E suite, injecting failures, verifying residue, capturing golden fixtures, reading E2E diagnostics or cleaning up test environments.
+license: BSD-3-Clause
+compatibility: Requires a harry-potter checkout; privileged E2E and fixture capture require root in an isolated FreeBSD 14.5 guest or dedicated test host.
 ---
 
 # 🧪 FreeBSD E2E Acceptance Workflow
