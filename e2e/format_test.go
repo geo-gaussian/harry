@@ -12,6 +12,7 @@ import (
 
 	"github.com/geo-gaussian/harry-potter/internal/jail"
 	"github.com/geo-gaussian/harry-potter/internal/state"
+	"github.com/geo-gaussian/harry-potter/internal/zfs"
 )
 
 func decodeFormatJSON[T any](t *testing.T, output string) T {
@@ -78,6 +79,13 @@ func TestStructuredOutputContractE2E(t *testing.T) {
 	phase2BuildAndLoad(ctx, t, cli, env, "phase3-format:latest", filepath.Join(h.root, "e2e", "testdata", "format"))
 	volumeID := "f0f0f0f0f0"
 	volumeDataset := env.datasetRoot + "/volumes/" + volumeID
+	datasets := zfs.New(h.host)
+	if _, err := datasets.EnsureDataset(ctx, volumeDataset); err != nil {
+		t.Fatalf("creating format test volume dataset: %v", err)
+	}
+	if err := datasets.SetProperty(ctx, volumeDataset, "mountpoint", "/"+volumeDataset); err != nil {
+		t.Fatalf("setting format test volume mountpoint: %v", err)
+	}
 	volume := jail.Volume{
 		ID: volumeID, Name: "fmt-vol", Driver: "zfs", Dataset: volumeDataset,
 		Mountpoint: "/" + volumeDataset, SizeBytes: 1024, Labels: map[string]string{"env": "test"},
