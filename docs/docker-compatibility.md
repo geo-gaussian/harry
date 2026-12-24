@@ -142,7 +142,7 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 | Environment variables at run time (`run -e`, `--env-file`) | Planned | 3 | Shared create/run runtime configuration; redacted in inspection and logs/events. |
 | Resource limits (`--cpus`, `--cpuset-cpus`, `--memory`, `--memory-swap`, `--pids-limit`) | Planned | 3 | Validated and applied through `rctl(8)` or jail parameters; removal clears host limits. |
 | Update limits (`update`) | Planned | 3 | Atomic validation and per-jail rollback of applied limits. |
-| Remaining lifecycle commands (`create`, `start`, `restart`, `rename`, `pause`, `unpause`, `kill`, `cp`, `wait`, `attach`, `top`, `prune`) | Planned | 3 | Shared create/run provisioning and `create`, `start`, `restart`, `rename`, `pause`, `unpause`, `kill`, `wait`, `cp`, `attach`, `top` and `prune` validation, state transitions, events and rollback are unit-tested; E2E remains pending. |
+| Remaining lifecycle commands (`create`, `start`, `restart`, `rename`, `pause`, `unpause`, `kill`, `cp`, `wait`, `attach`, `top`, `prune`) | Planned | 3 | Shared create/run provisioning and `create`, `start`, `restart`, `rename`, `pause`, `unpause`, `kill`, `wait`, `cp`, `attach`, `top` and `prune` validation, state transitions, events, rollback, failure injection and zero-residue cleanup are unit-tested and E2E-verified. |
 
 ## 🖼️ Images and Distribution
 
@@ -180,7 +180,7 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 | `LABEL` | Supported | 2 | Key/value composition, inheritance, validation and build config registration are unit-tested and E2E-verified without runtime side effects; inspection and structured output remain Phase 3. |
 | `MAINTAINER` | Supported | 2 | Deprecated author metadata composition, inheritance, validation and build config registration are unit-tested and E2E-verified; inspection output remains Phase 3. |
 | `VOLUME` | Planned | 3 | Parser, cumulative metadata inheritance and layer/cache identity are unit-tested; managed anonymous volumes and E2E remain pending. |
-| `STOPSIGNAL` | Planned | 3 | Parser normalisation, last-wins metadata inheritance, layer/cache identity and lifecycle stop/restart signal precedence are unit-tested; E2E remains pending. |
+| `STOPSIGNAL` | Planned | 3 | Parser normalisation, last-wins metadata inheritance, layer/cache identity and lifecycle stop/restart signal precedence with explicit override and timeout escalation are unit-tested and E2E-verified. |
 | `HEALTHCHECK` | Planned | 3 | Parser defaults/options, `NONE` clearing, metadata inheritance and layer/cache identity are unit-tested; inspection/reporting integration and E2E remain pending. |
 
 ## 🏗️ Build Engine and Advanced Build Features
