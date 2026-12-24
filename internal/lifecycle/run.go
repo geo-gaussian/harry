@@ -45,6 +45,7 @@ type RunOptions struct {
 	Attach            bool
 	DatasetRoot       string
 	DataDir           string
+	LogDir            string
 	Subnet            string
 	Interface         string
 	ExternalInterface string

@@ -68,6 +68,7 @@ func lifecycleRunner(withReconciler bool) (*lifecycle.Runner, lifecycle.RunOptio
 	options := lifecycle.RunOptions{
 		DatasetRoot:       cfg.ZFS.Dataset,
 		DataDir:           cfg.DataDir,
+		LogDir:            cfg.LogDir,
 		Subnet:            cfg.Network.LoopbackSubnet,
 		Interface:         cfg.Network.LoopbackInterface,
 		ExternalInterface: cfg.Network.ExternalInterface,

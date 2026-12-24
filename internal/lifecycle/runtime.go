@@ -164,6 +164,7 @@ func (plan runPlan) jailParams(mountpoint string) jail.Params {
 		GroupID:      plan.launch.GroupID,
 		Allow:        plan.allow,
 		ConfigPath:   plan.record.ConfigPath,
+		LogPath:      plan.record.LogPath,
 	}
 }
 

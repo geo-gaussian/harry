@@ -22,6 +22,7 @@ type Params struct {
 	UserID       *int
 	GroupID      *int
 	ConfigPath   string
+	LogPath      string
 	// Allow lists jail allow.* parameters without the "allow." prefix.
 	Allow []string
 }

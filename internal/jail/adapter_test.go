@@ -390,6 +390,11 @@ func (blockingRunner) Stream(ctx context.Context, _ io.Writer, _ string, _ ...st
 	return runner.Result{}, ctx.Err()
 }
 
+func (blockingRunner) RunOutput(ctx context.Context, _, _ io.Writer, _ string, _ ...string) (runner.Result, error) {
+	<-ctx.Done()
+	return runner.Result{}, ctx.Err()
+}
+
 func TestStopHonoursTheTimeout(t *testing.T) {
 	adapter := New(blockingRunner{})
 	err := adapter.Stop(context.Background(), "demo", "SIGTERM", 10*time.Millisecond)
@@ -605,6 +610,10 @@ func (r *recordingRunner) RunAttached(_ context.Context, name string, args ...st
 
 func (r *recordingRunner) Stream(_ context.Context, _ io.Writer, name string, args ...string) (runner.Result, error) {
 	return r.record("Stream", name, args...)
+}
+
+func (r *recordingRunner) RunOutput(_ context.Context, _, _ io.Writer, name string, args ...string) (runner.Result, error) {
+	return r.record("RunOutput", name, args...)
 }
 
 func TestAdapterBuildsJailCommands(t *testing.T) {

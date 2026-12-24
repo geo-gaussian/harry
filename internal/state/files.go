@@ -193,6 +193,9 @@ func (f JailsFile) validateV2(path string) error {
 		if record.StopTimeout < 0 {
 			return corrupt(path, "jail %q has a negative stop timeout", record.ID)
 		}
+		if !validJailLogPath(record.ID, record.LogPath) {
+			return corrupt(path, "jail %q has an invalid log path %q", record.ID, record.LogPath)
+		}
 		if record.StopSignal != "" {
 			normalized, err := jail.NormalizeSignal(record.StopSignal)
 			if err != nil || normalized != record.StopSignal {

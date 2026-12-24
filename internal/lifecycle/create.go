@@ -86,6 +86,13 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 
 	dataset := strings.TrimRight(options.DatasetRoot, "/") + "/jails/" + id
 	configPath := filepath.Join(options.DataDir, "jails", id+".conf")
+	logPath := ""
+	if options.LogDir != "" {
+		logPath, err = state.LogPath(options.LogDir, id)
+		if err != nil {
+			return runPlan{}, fmt.Errorf("%w: %v", ErrInvalidOptions, err)
+		}
+	}
 
 	unlock, err := r.store.Lock(ctx)
 	if err != nil {
@@ -166,6 +173,7 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 		RestartPolicy: jail.RestartNo,
 		Dataset:       dataset,
 		ConfigPath:    configPath,
+		LogPath:       logPath,
 		CreatedAt:     r.now().UTC(),
 	}
 	applyImageMetadata(&record, recordImage)

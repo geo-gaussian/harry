@@ -14,8 +14,20 @@ import (
 	"github.com/geo-gaussian/harry-potter/internal/state"
 )
 
+func TestRunRejectsInvalidLogDirectory(t *testing.T) {
+	fixture := newRunFixture(t)
+	fixture.options.LogDir = "relative/log"
+	if _, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options); !errors.Is(err, ErrInvalidOptions) {
+		t.Fatalf("Run error = %v, want ErrInvalidOptions", err)
+	}
+	if fixture.jails.starts != 0 {
+		t.Error("invalid log directory started a jail")
+	}
+}
+
 func TestRunStartsAJail(t *testing.T) {
 	fixture := newRunFixture(t)
+	fixture.options.LogDir = filepath.Join(t.TempDir(), "logs")
 
 	record, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options)
 	if err != nil {
@@ -36,6 +48,9 @@ func TestRunStartsAJail(t *testing.T) {
 	}
 	if record.ConfigPath != filepath.Join(fixture.options.DataDir, "jails", "a1b2c3d4e5.conf") {
 		t.Errorf("config path = %q", record.ConfigPath)
+	}
+	if record.LogPath != filepath.Join(fixture.options.LogDir, "logs", "a1b2c3d4e5.log") {
+		t.Errorf("log path = %q", record.LogPath)
 	}
 	if record.Image.Identity != testRunImage().Identity || record.Image.Repository != "freebsd" {
 		t.Errorf("image ref = %+v", record.Image)
@@ -69,8 +84,8 @@ func TestRunStartsAJail(t *testing.T) {
 	if fixture.jails.params.IP4Addr != "10.0.0.2" || fixture.jails.params.DevfsRuleset != "10" {
 		t.Errorf("params = %+v", fixture.jails.params)
 	}
-	if fixture.jails.params.ConfigPath != record.ConfigPath {
-		t.Errorf("params config path = %q", fixture.jails.params.ConfigPath)
+	if fixture.jails.params.ConfigPath != record.ConfigPath || fixture.jails.params.LogPath != record.LogPath {
+		t.Errorf("params config/log paths = %q/%q", fixture.jails.params.ConfigPath, fixture.jails.params.LogPath)
 	}
 	if _, err := os.Stat(record.ConfigPath); err != nil {
 		t.Errorf("config file was not written: %v", err)
@@ -79,7 +94,7 @@ func TestRunStartsAJail(t *testing.T) {
 	if err != nil {
 		t.Fatalf("start script was not written: %v", err)
 	}
-	if !strings.Contains(string(script), "daemon -f") || !strings.Contains(string(script), "sleep 60") {
+	if !strings.Contains(string(script), "daemon /bin/sh -c") || !strings.Contains(string(script), "sleep 60") {
 		t.Errorf("start script = %q", script)
 	}
 	if !strings.Contains(string(script), `echo "$status" > /.harry-potter-exit`) {

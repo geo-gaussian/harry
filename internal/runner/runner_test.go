@@ -2,6 +2,7 @@ package runner
 
 import (
 	"context"
+	"errors"
 	"runtime"
 	"strings"
 	"testing"
@@ -150,5 +151,76 @@ func TestRunCancelledContextReturnsError(t *testing.T) {
 	}
 	if result.ExitCode != 0 {
 		t.Errorf("ExitCode = %d, want 0", result.ExitCode)
+	}
+}
+
+func TestRunOutputWritesStreams(t *testing.T) {
+	skipPOSIXShell(t)
+	var stdout, stderr strings.Builder
+	result, err := New().RunOutput(context.Background(), &stdout, &stderr, "/bin/sh", "-c", "printf out; printf err >&2")
+	if err != nil {
+		t.Fatalf("RunOutput error: %v", err)
+	}
+	if stdout.String() != "out" || stderr.String() != "err" {
+		t.Errorf("output = %q / %q", stdout.String(), stderr.String())
+	}
+	if result.Stdout != nil || result.Stderr != nil {
+		t.Errorf("Result streams = %q / %q, want nil", result.Stdout, result.Stderr)
+	}
+	if result.ExitCode != 0 {
+		t.Errorf("ExitCode = %d", result.ExitCode)
+	}
+}
+
+func TestRunOutputCapturesNilWriters(t *testing.T) {
+	skipPOSIXShell(t)
+	result, err := New().RunOutput(context.Background(), nil, nil, "/bin/sh", "-c", "printf out; printf err >&2")
+	if err != nil {
+		t.Fatalf("RunOutput error: %v", err)
+	}
+	if string(result.Stdout) != "out" || string(result.Stderr) != "err" {
+		t.Errorf("Result = %q / %q", result.Stdout, result.Stderr)
+	}
+}
+
+type runnerFailingWriter struct{}
+
+func (runnerFailingWriter) Write([]byte) (int, error) { return 0, errors.New("write failed") }
+
+func TestFakeRunnerRunOutputWritesBothStreams(t *testing.T) {
+	fake := NewFake(Response{Stdout: []byte("out"), Stderr: []byte("err")})
+	var stdout, stderr strings.Builder
+	result, err := fake.RunOutput(context.Background(), &stdout, &stderr, "/usr/sbin/jail", "-c")
+	if err != nil {
+		t.Fatalf("RunOutput error: %v", err)
+	}
+	if stdout.String() != "out" || stderr.String() != "err" {
+		t.Errorf("output = %q / %q", stdout.String(), stderr.String())
+	}
+	if result.Stdout != nil || result.Stderr != nil {
+		t.Errorf("Result streams = %q / %q, want nil", result.Stdout, result.Stderr)
+	}
+}
+
+func TestFakeRunnerRunOutputRequiresWritersAndReportsWriteFailures(t *testing.T) {
+	fake := NewFake(Response{Stdout: []byte("out")})
+	if _, err := fake.RunOutput(context.Background(), nil, nil, "/bin/x"); err == nil {
+		t.Fatal("RunOutput with nil stdout writer returned no error")
+	}
+	fake = NewFake(Response{Stderr: []byte("err")})
+	if _, err := fake.RunOutput(context.Background(), &strings.Builder{}, nil, "/bin/x"); err == nil {
+		t.Fatal("RunOutput with nil stderr writer returned no error")
+	}
+	fake = NewFake(Response{Stdout: []byte("out")})
+	if _, err := fake.RunOutput(context.Background(), runnerFailingWriter{}, &strings.Builder{}, "/bin/x"); err == nil {
+		t.Fatal("RunOutput ignored stdout write failure")
+	}
+	fake = NewFake(Response{Stderr: []byte("err")})
+	if _, err := fake.RunOutput(context.Background(), &strings.Builder{}, runnerFailingWriter{}, "/bin/x"); err == nil {
+		t.Fatal("RunOutput ignored stderr write failure")
+	}
+	fake = NewFake(Response{Stdout: []byte("out"), Err: errors.New("run")})
+	if _, err := fake.RunOutput(context.Background(), runnerFailingWriter{}, &strings.Builder{}, "/bin/x"); err == nil {
+		t.Fatal("RunOutput ignored run error")
 	}
 }
