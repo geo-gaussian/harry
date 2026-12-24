@@ -1,6 +1,9 @@
 package jail
 
-import _ "embed"
+import (
+	_ "embed"
+	"strings"
+)
 
 const (
 	// DefaultStartScript is the entry-point launcher inside the jail root.
@@ -19,7 +22,8 @@ var startScriptTemplate string
 // command runs through jexec. It keeps the jail alive without writing the
 // workload's exit-status file.
 func RenderAttachedScript() []byte {
-	return append([]byte(nil), attachedScriptTemplate...)
+	script := strings.Replace(string(attachedScriptTemplate), "{{EXIT_FILE}}", DefaultExitFile, 1)
+	return []byte(script)
 }
 
 // RenderStartScript returns the shell script that runs an entry-point command

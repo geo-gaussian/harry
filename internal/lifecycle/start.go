@@ -127,6 +127,7 @@ func (r *Runner) prepareStartPlan(ctx context.Context, record jail.Jail, attach 
 	if !usableMountpoint(mountpoint) {
 		return runPlan{}, fmt.Errorf("dataset %s has an unusable mountpoint %q", record.Dataset, mountpoint)
 	}
+	unmountDevfs(ctx, r.jails, mountpoint)
 	allocations, err := r.ensureAllocations(ctx, record)
 	if err != nil {
 		return runPlan{}, err

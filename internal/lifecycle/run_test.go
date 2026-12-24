@@ -227,6 +227,7 @@ type fakeRunJail struct {
 	stopTimeout  time.Duration
 	stopCalls    int
 	unmountErr   error
+	unmountCalls map[string]int
 	unmounted    []string
 	removeCalls  int
 	listFunc     func(context.Context) ([]jail.Runtime, error)
@@ -282,7 +283,17 @@ func (f *fakeRunJail) Stop(ctx context.Context, ref, signal string, timeout time
 
 func (f *fakeRunJail) Unmount(_ context.Context, path string) error {
 	f.unmounted = append(f.unmounted, path)
-	return f.unmountErr
+	if f.unmountErr != nil {
+		return f.unmountErr
+	}
+	if f.unmountCalls == nil {
+		f.unmountCalls = make(map[string]int)
+	}
+	f.unmountCalls[path]++
+	if f.unmountCalls[path] > 1 {
+		return errors.New("not mounted")
+	}
+	return nil
 }
 
 type fakeRunAddresses struct {

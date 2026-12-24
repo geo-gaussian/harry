@@ -142,6 +142,9 @@ func (r *Reconciler) Reconcile(ctx context.Context) ([]jail.Jail, error) {
 		}
 
 		previous := record.State
+		if next != jail.StateRunning && next != jail.StatePaused {
+			unmountDatasetDevfs(ctx, r.jails, r.datasets, record.Dataset)
+		}
 		record.State = next
 		switch next {
 		case jail.StateRunning:
