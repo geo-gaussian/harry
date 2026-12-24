@@ -77,7 +77,7 @@ var jailLogsCommand = &cobra.Command{
 	Use:   "logs [OPTIONS] JAIL",
 	Short: "Fetch the logs of a jail",
 	Args:  cobra.ExactArgs(1),
-	RunE:  notImplemented,
+	RunE:  runLogs,
 }
 
 var jailListCommand = &cobra.Command{

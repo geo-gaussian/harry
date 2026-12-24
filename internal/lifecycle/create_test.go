@@ -23,6 +23,9 @@ func TestCreateStopsAndPersistsCloneAndConfig(t *testing.T) {
 	if record.State != jail.StateStopped || record.JID != 0 || record.Name != "demo" {
 		t.Errorf("record = %+v", record)
 	}
+	if record.LogPath != filepath.Join(fixture.options.LogDir, "logs", record.ID+".log") {
+		t.Errorf("LogPath = %q", record.LogPath)
+	}
 	if len(fixture.addresses.adds) != 0 || fixture.jails.starts != 0 {
 		t.Errorf("create started host work: adds=%v starts=%d", fixture.addresses.adds, fixture.jails.starts)
 	}

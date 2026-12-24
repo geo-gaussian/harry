@@ -289,6 +289,11 @@ func (r *Runner) rollback(ctx context.Context, plan runPlan, aliasAdded, cloned,
 	if err := r.remove(record.ConfigPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 		failures = append(failures, fmt.Errorf("removing config %s: %w", record.ConfigPath, err))
 	}
+	if record.LogPath != "" {
+		if err := r.remove(record.LogPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+			failures = append(failures, fmt.Errorf("removing log %s: %w", record.LogPath, err))
+		}
+	}
 	if err := r.removeState(ctx, record.ID); err != nil {
 		failures = append(failures, err)
 	}

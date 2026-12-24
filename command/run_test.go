@@ -419,7 +419,8 @@ func TestRunFactoryUsesTheConfiguration(t *testing.T) {
 	if service == nil {
 		t.Fatal("runFactory returned no service")
 	}
-	if options.DatasetRoot != "zroot/azkaban" || options.DataDir != "/var/db/harry-potter" {
+	if options.DatasetRoot != "zroot/azkaban" || options.DataDir != "/var/db/harry-potter" ||
+		options.LogDir != "/var/log/harry-potter" {
 		t.Errorf("options = %+v", options)
 	}
 	if options.Subnet != "10.0.0.0/24" || options.DevfsRuleset != "10" {
