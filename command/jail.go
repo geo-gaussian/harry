@@ -275,6 +275,7 @@ func init() {
 	addJailRunFlags(jailRunCommand)
 	addJailRunFlags(jailCreateCommand)
 	jailRunCommand.Flags().SetInterspersed(false)
+	jailCreateCommand.Flags().SetInterspersed(false)
 
 	addJailListFlags(jailListCommand)
 
