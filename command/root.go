@@ -22,6 +22,8 @@ var mutatingCommands = map[string]bool{
 	"create":     true,
 	"host-setup": true,
 	"start":      true,
+	"cp":         true,
+	"attach":     true,
 	"restart":    true,
 	"rename":     true,
 	"pause":      true,

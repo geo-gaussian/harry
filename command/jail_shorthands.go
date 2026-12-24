@@ -8,7 +8,7 @@ var attachCommand = &cobra.Command{
 	Use:   "attach [OPTIONS] JAIL",
 	Short: jailAttachCommand.Short,
 	Args:  cobra.ExactArgs(1),
-	RunE:  notImplemented,
+	RunE:  runAttach,
 }
 
 var commitCommand = &cobra.Command{
@@ -22,7 +22,7 @@ var copyCommand = &cobra.Command{
 	Use:   "cp [OPTIONS] JAIL:SRC_PATH DEST_PATH|-\tcp [OPTIONS] SRC_PATH|- JAIL:DEST_PATH",
 	Short: jailCopyCommand.Short,
 	Args:  cobra.ExactArgs(2),
-	RunE:  notImplemented,
+	RunE:  runCopy,
 }
 
 var createCommand = &cobra.Command{
@@ -146,7 +146,7 @@ var topCommand = &cobra.Command{
 	Use:   "top JAIL [ps OPTIONS]",
 	Short: jailTopCommand.Short,
 	Args:  cobra.MinimumNArgs(1),
-	RunE:  notImplemented,
+	RunE:  runTop,
 }
 
 var unpauseCommand = &cobra.Command{
@@ -181,6 +181,7 @@ func configureJailShorthands() {
 	execCommand.Flags().SetInterspersed(false)
 	addJailStopFlags(stopCommand)
 	addJailStopFlags(restartCommand)
+	topCommand.Flags().SetInterspersed(false)
 	addJailRemoveFlags(removeCommand)
 
 	attachCommand.Flags().String("detach-keys", "", "Override the key sequence for detaching")
