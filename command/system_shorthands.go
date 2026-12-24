@@ -15,7 +15,7 @@ var inspectCommand = &cobra.Command{
 	Use:   "inspect [OPTIONS] NAME|ID [NAME|ID...]",
 	Short: "Return low-level information on a jail, image, volume or network",
 	Args:  cobra.MinimumNArgs(1),
-	RunE:  notImplemented,
+	RunE:  runInspect,
 }
 
 var searchCommand = &cobra.Command{

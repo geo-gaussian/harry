@@ -63,7 +63,7 @@ var jailInspectCommand = &cobra.Command{
 	Use:   "inspect [OPTIONS] JAIL [JAIL...]",
 	Short: "Display detailed information on one or more jails",
 	Args:  cobra.MinimumNArgs(1),
-	RunE:  notImplemented,
+	RunE:  runJailInspect,
 }
 
 var jailKillCommand = &cobra.Command{
