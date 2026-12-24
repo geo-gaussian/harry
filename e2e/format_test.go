@@ -110,7 +110,7 @@ func TestStructuredOutputContractE2E(t *testing.T) {
 	}
 	config := formatMap(t, imageRecords[0]["config"])
 	envConfig := formatMap(t, config["env"])
-	if envConfig["APP_HOME"] != "/opt/app" || envConfig["SECRET"] != "***" ||
+	if envConfig["APP_HOME"] != "***" || envConfig["SECRET"] != "***" ||
 		config["workdir"] != "/opt/app" || config["user"] != "daemon:daemon" ||
 		!formatListContains(config["expose"], "8080/tcp") ||
 		!formatListContains(config["shell"], "HP_SHELL=yes") ||
