@@ -142,7 +142,7 @@ func TestStopFactoryBuildsAService(t *testing.T) {
 	if service == nil {
 		t.Fatal("stopFactory returned nil")
 	}
-	if options.Signal == "" || options.Timeout <= 0 {
+	if options.Timeout <= 0 {
 		t.Errorf("options = %+v", options)
 	}
 }
@@ -154,5 +154,34 @@ func TestStopFactoryReportsConfigFailure(t *testing.T) {
 
 	if _, _, err := stopFactory(); err == nil {
 		t.Fatal("stopFactory returned no error")
+	}
+}
+
+func TestStopValidatesArgumentsAndSignalBeforeFactory(t *testing.T) {
+	resetStop(t)
+	boom := errors.New("factory")
+	stopFactory = func() (stopService, lifecycle.StopOptions, error) { return nil, lifecycle.StopOptions{}, boom }
+	if err := runStop(stopCommand, nil); err == nil {
+		t.Fatal("runStop accepted no jail")
+	}
+	if err := stopCommand.Flags().Set("signal", "bogus"); err != nil {
+		t.Fatal(err)
+	}
+	if err := runStop(stopCommand, []string{"demo"}); !errors.Is(err, lifecycle.ErrInvalidOptions) {
+		t.Fatalf("invalid signal error = %v", err)
+	}
+	resetStop(t)
+	service := &stubStopService{}
+	stopFactory = func() (stopService, lifecycle.StopOptions, error) {
+		return service, lifecycle.StopOptions{Timeout: 10 * time.Second}, nil
+	}
+	if err := stopCommand.Flags().Set("signal", "quit"); err != nil {
+		t.Fatal(err)
+	}
+	if err := runStop(stopCommand, []string{"demo"}); err != nil {
+		t.Fatalf("runStop normalized error: %v", err)
+	}
+	if service.options.Signal != "SIGQUIT" || service.options.Timeout != 10*time.Second {
+		t.Errorf("stop options = %+v", service.options)
 	}
 }

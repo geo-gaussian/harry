@@ -180,7 +180,7 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 | `LABEL` | Supported | 2 | Key/value composition, inheritance, validation and build config registration are unit-tested and E2E-verified without runtime side effects; inspection and structured output remain Phase 3. |
 | `MAINTAINER` | Supported | 2 | Deprecated author metadata composition, inheritance, validation and build config registration are unit-tested and E2E-verified; inspection output remains Phase 3. |
 | `VOLUME` | Planned | 3 | Parser, cumulative metadata inheritance and layer/cache identity are unit-tested; managed anonymous volumes and E2E remain pending. |
-| `STOPSIGNAL` | Planned | 3 | Parser normalisation, last-wins metadata inheritance and layer/cache identity are unit-tested; lifecycle stop/restart integration and E2E remain pending. |
+| `STOPSIGNAL` | Planned | 3 | Parser normalisation, last-wins metadata inheritance, layer/cache identity and lifecycle stop/restart signal precedence are unit-tested; E2E remains pending. |
 | `HEALTHCHECK` | Planned | 3 | Parser defaults/options, `NONE` clearing, metadata inheritance and layer/cache identity are unit-tested; inspection/reporting integration and E2E remain pending. |
 
 ## 🏗️ Build Engine and Advanced Build Features
