@@ -6,7 +6,7 @@ on:
     tags: ['v*']
   pull_request:
     branches: [main]
-    types: [opened, edited, synchronize, reopened, ready_for_review]
+    types: [opened, edited, synchronize, reopened, ready_for_review, converted_to_draft]
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
@@ -190,36 +190,50 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
 
-  build:
-    name: Build (${{ matrix.operating-system }}/${{ matrix.architecture }})
+  build-amd64:
+    name: Build (freebsd/amd64)
     runs-on: geo-gaussian
     needs: [lint, test]
-    strategy:
-      matrix:
-        include:
-          - operating-system: freebsd
-            architecture: amd64
-          - operating-system: freebsd
-            architecture: arm64
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
-
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
           cache: true
-
       - name: Build
         env:
-          GOOS: ${{ matrix.operating-system }}
-          GOARCH: ${{ matrix.architecture }}
-        run: make build BINARY=harry-potter-${{ matrix.operating-system }}-${{ matrix.architecture }}
-
+          GOOS: freebsd
+          GOARCH: amd64
+        run: make build BINARY=harry-potter-freebsd-amd64
       - name: Upload artefact
         uses: actions/upload-artifact@v7
         with:
-          name: harry-potter-${{ matrix.operating-system }}-${{ matrix.architecture }}
-          path: bin/harry-potter-${{ matrix.operating-system }}-${{ matrix.architecture }}
+          name: harry-potter-freebsd-amd64
+          path: bin/harry-potter-freebsd-amd64
+          retention-days: 7
+
+  build-arm64:
+    name: Build (freebsd/arm64)
+    runs-on: geo-gaussian
+    needs: [lint, test]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Build
+        env:
+          GOOS: freebsd
+          GOARCH: arm64
+        run: make build BINARY=harry-potter-freebsd-arm64
+      - name: Upload artefact
+        uses: actions/upload-artifact@v7
+        with:
+          name: harry-potter-freebsd-arm64
+          path: bin/harry-potter-freebsd-arm64
           retention-days: 7
