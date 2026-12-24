@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/geo-gaussian/harry-potter/internal/image"
 	"github.com/geo-gaussian/harry-potter/internal/jail"
@@ -150,5 +151,45 @@ func TestRenderHistory(t *testing.T) {
 	}
 	if got := historyInstruction("RUN echo hi"); got != "RUN echo hi" {
 		t.Errorf("historyInstruction RUN = %q", got)
+	}
+}
+
+func TestImagesHistoryExposesLayerMetadata(t *testing.T) {
+	baseDigest := "sha256:" + testDigestA
+	layerDigest := "sha256:" + strings.Repeat("b", 64)
+	created := time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC)
+	base := jail.Image{
+		Identity: "freebsd:14.5-RELEASE@" + baseDigest, Repository: "freebsd",
+		Tag: "14.5-RELEASE", Digest: baseDigest, Kind: jail.ImagePulled,
+		Dataset: "zroot/azkaban/potions/base", Snapshot: "base", CreatedAt: created.Add(-time.Hour),
+	}
+	built := jail.Image{
+		Identity: "demo:latest@" + layerDigest, Repository: "demo", Tag: "latest",
+		Digest: layerDigest, Kind: jail.ImageBuilt, BaseImage: baseDigest,
+		Layers: []string{layerDigest}, Dataset: "zroot/azkaban/layers/b", Snapshot: "layer",
+	}
+	store := &fakeRunStore{images: state.ImagesFile{
+		Images: []jail.Image{base, built},
+		Layers: []jail.Layer{{
+			Identity: layerDigest, Parent: baseDigest, Mode: "docker", Instruction: "ENV SECRET=value",
+			Dataset: "zroot/azkaban/layers/b", Snapshot: "layer", CreatedAt: created,
+			Skipped: true, SkipPhase: "3",
+		}},
+	}}
+	service := NewImages(store, &fakeRunZFS{}, nil)
+
+	pulled, err := service.History(context.Background(), "freebsd:14.5-RELEASE")
+	if err != nil || len(pulled) != 1 || pulled[0].CreatedAt == nil ||
+		!pulled[0].CreatedAt.Equal(base.CreatedAt) {
+		t.Fatalf("pulled history = %+v, %v", pulled, err)
+	}
+	entries, err := service.History(context.Background(), "demo")
+	if err != nil || len(entries) != 2 {
+		t.Fatalf("built history = %+v, %v", entries, err)
+	}
+	layer := entries[1]
+	if layer.Parent != baseDigest || layer.CreatedAt == nil || !layer.CreatedAt.Equal(created) ||
+		!layer.Skipped || layer.SkipPhase != "3" || !layer.Redacted || layer.Instruction != "ENV <redacted>" {
+		t.Fatalf("layer entry = %+v", layer)
 	}
 }
