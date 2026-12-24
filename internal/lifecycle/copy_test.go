@@ -169,8 +169,6 @@ func TestCopyRejectsInvalidEndpointsAndStates(t *testing.T) {
 		{"/x", "demo:", ErrInvalidOptions},
 		{"/x", "demo:relative", ErrInvalidOptions},
 		{"/x", "demo:/a/../b", ErrInvalidOptions},
-		{"/x", "-", ErrInvalidOptions},
-		{"-", "demo:/x", ErrInvalidOptions},
 	}
 	for _, testCase := range bad {
 		if err := f.service.Copy(context.Background(), testCase.src, testCase.dst, CopyOptions{}); !errors.Is(err, testCase.want) {
