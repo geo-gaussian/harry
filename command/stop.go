@@ -45,25 +45,40 @@ var stopFactory = func() (stopService, lifecycle.StopOptions, error) {
 	)
 	service := lifecycle.NewStop(reconciler, jail.New(hostRunner), store, release)
 	return service, lifecycle.StopOptions{
-		Signal:  cfg.Stop.Signal,
 		Timeout: time.Duration(cfg.Stop.TimeoutSeconds) * time.Second,
 	}, nil
 }
 
 func runStop(invoked *cobra.Command, args []string) error {
-	service, options, err := stopFactory()
-	if err != nil {
-		return err
+	if len(args) == 0 {
+		return fmt.Errorf("stop: a jail is required")
 	}
+	signal := ""
 	if invoked.Flags().Changed("signal") {
-		options.Signal, _ = invoked.Flags().GetString("signal")
+		raw, _ := invoked.Flags().GetString("signal")
+		normalized, err := jail.NormalizeSignal(raw)
+		if err != nil {
+			return fmt.Errorf("%w: invalid stop signal %q: %v", lifecycle.ErrInvalidOptions, raw, err)
+		}
+		signal = normalized
 	}
+	timeoutOverride := time.Duration(0)
 	if invoked.Flags().Changed("time") {
 		seconds, _ := invoked.Flags().GetInt("time")
 		if seconds <= 0 {
 			return fmt.Errorf("stop: --time must be positive")
 		}
-		options.Timeout = time.Duration(seconds) * time.Second
+		timeoutOverride = time.Duration(seconds) * time.Second
+	}
+	service, options, err := stopFactory()
+	if err != nil {
+		return err
+	}
+	if signal != "" {
+		options.Signal = signal
+	}
+	if timeoutOverride > 0 {
+		options.Timeout = timeoutOverride
 	}
 	return service.StopAll(invoked.Context(), args, options)
 }

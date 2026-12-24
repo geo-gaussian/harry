@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/geo-gaussian/harry-potter/internal/image"
 	"github.com/geo-gaussian/harry-potter/internal/jail"
 	"github.com/geo-gaussian/harry-potter/internal/state"
 )
@@ -46,13 +47,16 @@ func NewStop(reconciler ReconcileService, jails jail.Manager, store state.Store,
 
 // Stop stops one jail. A stopped or exited record is a successful no-op.
 func (s *StopService) Stop(ctx context.Context, ref string, options StopOptions) (jail.Jail, error) {
-	signal := options.Signal
-	if signal == "" {
-		signal = "SIGTERM"
+	explicit := ""
+	if options.Signal != "" {
+		normalized, err := jail.NormalizeSignal(options.Signal)
+		if err != nil {
+			return jail.Jail{}, fmt.Errorf("%w: invalid stop signal %q: %v", ErrInvalidOptions, options.Signal, err)
+		}
+		explicit = normalized
 	}
-	timeout := options.Timeout
-	if timeout <= 0 {
-		timeout = 10 * time.Second
+	if options.Timeout < 0 {
+		return jail.Jail{}, fmt.Errorf("%w: stop timeout cannot be negative", ErrInvalidOptions)
 	}
 
 	records, err := s.reconciler.Reconcile(ctx)
@@ -70,6 +74,17 @@ func (s *StopService) Stop(ctx context.Context, ref string, options StopOptions)
 	default:
 		return jail.Jail{}, fmt.Errorf("%w: %s is %s", ErrJailNotRunning, ref, target.State)
 	}
+	signal, err := s.effectiveSignal(ctx, target, explicit)
+	if err != nil {
+		return jail.Jail{}, err
+	}
+	timeout := options.Timeout
+	if timeout == 0 {
+		timeout = defaultStopTimeout
+		if target.StopTimeout > 0 {
+			timeout = time.Duration(target.StopTimeout) * time.Second
+		}
+	}
 
 	var stopErr error
 	remaining := timeout
@@ -81,7 +96,16 @@ func (s *StopService) Stop(ctx context.Context, ref string, options StopOptions)
 			remaining = 0
 		}
 	} else {
-		_, _ = s.jails.Exec(ctx, target.Name, []string{"/bin/kill", "-" + signalName(signal), "-1"}, false)
+		result, execErr := s.jails.Exec(ctx, target.Name, []string{"/bin/kill", "-" + signalName(signal), "-1"}, false)
+		if execErr != nil {
+			stopErr = fmt.Errorf("signalling jail %s: %w", target.Name, execErr)
+		} else if result.ExitCode != 0 {
+			message := strings.TrimSpace(string(result.Stderr))
+			if message == "" {
+				message = fmt.Sprintf("exit status %d", result.ExitCode)
+			}
+			stopErr = fmt.Errorf("signalling jail %s: %s", target.Name, message)
+		}
 	}
 	gone, err := s.waitGone(ctx, target.Name, remaining)
 	if err != nil {
@@ -90,14 +114,14 @@ func (s *StopService) Stop(ctx context.Context, ref string, options StopOptions)
 	forced := false
 	if !gone {
 		forced = true
-		_, _ = s.jails.Exec(ctx, target.Name, []string{"/bin/kill", "-KILL", "-1"}, false)
+		_, forceExecErr := s.jails.Exec(ctx, target.Name, []string{"/bin/kill", "-KILL", "-1"}, false)
 		forceErr := s.jails.Stop(ctx, target.Name, "SIGKILL", timeout)
 		gone, err = s.waitGone(ctx, target.Name, timeout)
 		if err != nil {
 			return jail.Jail{}, err
 		}
 		if !gone {
-			return jail.Jail{}, errors.Join(stopErr, forceErr,
+			return jail.Jail{}, errors.Join(stopErr, forceExecErr, forceErr,
 				fmt.Errorf("%w: %s", ErrStopTimeout, ref))
 		}
 	}
@@ -107,7 +131,54 @@ func (s *StopService) Stop(ctx context.Context, ref string, options StopOptions)
 			return jail.Jail{}, err
 		}
 	}
-	return s.markStopped(ctx, target, forced)
+	return s.markStopped(ctx, target, forced, signal)
+}
+
+const defaultStopTimeout = 10 * time.Second
+
+func (s *StopService) effectiveSignal(ctx context.Context, target jail.Jail, explicit string) (string, error) {
+	if explicit != "" {
+		return explicit, nil
+	}
+	signal := target.StopSignal
+	if signal == "" {
+		if ref, ok := stopImageRef(target.Image); ok {
+			images, err := s.store.LoadImages(ctx)
+			if err != nil {
+				return "", fmt.Errorf("loading images: %w", err)
+			}
+			recordImage, err := image.Lookup(images.Images, ref)
+			switch {
+			case err == nil:
+				signal = recordImage.Config.StopSignal
+			case errors.Is(err, image.ErrImageNotFound):
+			default:
+				return "", fmt.Errorf("resolving image stop signal: %w", err)
+			}
+		}
+	}
+	if signal == "" {
+		signal = "SIGTERM"
+	}
+	normalized, err := jail.NormalizeSignal(signal)
+	if err != nil {
+		return "", fmt.Errorf("%w: invalid stop signal %q: %v", ErrInvalidOptions, signal, err)
+	}
+	return normalized, nil
+}
+
+func stopImageRef(ref jail.ImageRef) (string, bool) {
+	if ref.Identity != "" {
+		return ref.Identity, true
+	}
+	if ref.Repository == "" || ref.Tag == "" {
+		return "", false
+	}
+	value := ref.Repository + ":" + ref.Tag
+	if ref.Digest != "" {
+		value += "@" + ref.Digest
+	}
+	return value, true
 }
 
 // StopAll attempts every reference and joins the failures.
@@ -156,7 +227,7 @@ func signalName(signal string) string {
 	return name
 }
 
-func (s *StopService) markStopped(ctx context.Context, target jail.Jail, forced bool) (jail.Jail, error) {
+func (s *StopService) markStopped(ctx context.Context, target jail.Jail, forced bool, signal string) (jail.Jail, error) {
 	unlock, err := s.store.Lock(ctx)
 	if err != nil {
 		return jail.Jail{}, fmt.Errorf("locking state: %w", err)
@@ -189,7 +260,7 @@ func (s *StopService) markStopped(ctx context.Context, target jail.Jail, forced 
 			Action:  "jail.stop",
 			Subject: record.ID,
 			Outcome: outcome,
-			Detail:  map[string]any{"forced": forced},
+			Detail:  map[string]any{"forced": forced, "signal": signal},
 		}); err != nil {
 			return jail.Jail{}, fmt.Errorf("recording stop for %s: %w", record.ID, err)
 		}
