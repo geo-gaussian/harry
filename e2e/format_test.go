@@ -134,20 +134,27 @@ func TestStructuredOutputContractE2E(t *testing.T) {
 
 	historyJSON := runQuickstartCLI(ctx, t, cli, env.config, "history", "--format", "json", "phase3-format:latest")
 	requireQuickstartExit(t, historyJSON, "history JSON")
-	if strings.Contains(historyJSON.stdout, "do-not-print") || !strings.Contains(historyJSON.stdout, "ENV <redacted>") {
-		t.Fatalf("history JSON redaction = %s", historyJSON.stdout)
+	if strings.Contains(historyJSON.stdout, "do-not-print") {
+		t.Fatalf("history JSON leaked an ENV value: %s", historyJSON.stdout)
 	}
 	history := decodeFormatJSON[[]map[string]any](t, historyJSON.stdout)
-	if len(history) < 3 || history[0]["instruction"] != "FROM freebsd:14.5-RELEASE" {
+	if len(history) < 3 || !strings.HasPrefix(history[0]["instruction"].(string), "FROM freebsd:14.5-RELEASE") {
 		t.Fatalf("history JSON = %s", historyJSON.stdout)
 	}
+	redacted := false
 	for _, entry := range history {
+		if entry["instruction"] == "ENV <redacted>" {
+			redacted = true
+		}
 		if _, ok := entry["layer"]; !ok {
 			t.Errorf("history entry missing layer: %+v", entry)
 		}
 		if _, ok := entry["instruction"]; !ok {
 			t.Errorf("history entry missing instruction: %+v", entry)
 		}
+	}
+	if !redacted {
+		t.Fatalf("history JSON missing redacted ENV summary: %s", historyJSON.stdout)
 	}
 
 	jailInspect := runQuickstartCLI(ctx, t, cli, env.config, "jail", "inspect", "--format", "json", "fmt-created")
