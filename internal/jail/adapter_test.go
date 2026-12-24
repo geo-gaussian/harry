@@ -60,6 +60,9 @@ func TestStartWritesTheConfigAndReturnsTheJID(t *testing.T) {
 	if !strings.Contains(string(config), "demo {") {
 		t.Errorf("config = %q", config)
 	}
+	if strings.Contains(string(config), "\tpersist;\n") {
+		t.Errorf("entry-point start config must not persist after the workload exits:\n%s", config)
+	}
 	info, err := os.Stat(params.ConfigPath)
 	if err != nil {
 		t.Fatalf("stat config: %v", err)
