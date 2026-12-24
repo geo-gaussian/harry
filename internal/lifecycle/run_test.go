@@ -367,6 +367,7 @@ func newRunFixture(t *testing.T) *runFixture {
 		options: RunOptions{
 			DatasetRoot:       "zroot/azkaban",
 			DataDir:           t.TempDir(),
+			LogDir:            t.TempDir(),
 			Subnet:            "10.0.0.0/24",
 			Interface:         "lo1",
 			ExternalInterface: "em0",
@@ -479,6 +480,7 @@ func TestRunReportsInvalidOptions(t *testing.T) {
 		{name: "subnet", mutate: func(f *runFixture) { f.options.Subnet = "10.0.0.0/31" }},
 		{name: "dataset root", mutate: func(f *runFixture) { f.options.DatasetRoot = "" }},
 		{name: "data dir", mutate: func(f *runFixture) { f.options.DataDir = "" }},
+		{name: "log dir", mutate: func(f *runFixture) { f.options.LogDir = "" }},
 		{name: "interface", mutate: func(f *runFixture) { f.options.Interface = "" }},
 		{name: "devfs", mutate: func(f *runFixture) { f.options.DevfsRuleset = "ten" }},
 		{name: "runtime", mutate: func(f *runFixture) { f.options.RuntimeMode = "other" }},

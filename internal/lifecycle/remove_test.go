@@ -278,11 +278,34 @@ func TestRemoveReportsConfigFileError(t *testing.T) {
 
 func TestRemoveIgnoresMissingConfigFile(t *testing.T) {
 	record := removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
+	record.LogPath = "/var/log/harry-potter/logs/a1b2c3d4e5.log"
 	service, _, _, _ := newRemoveFixture(record)
-	service.removeFile = func(string) error { return os.ErrNotExist }
+	service.removeFile = func(path string) error {
+		if strings.HasSuffix(path, ".log") {
+			return os.ErrNotExist
+		}
+		return nil
+	}
 
 	if _, err := service.Remove(context.Background(), "demo"); err != nil {
 		t.Fatalf("Remove error: %v", err)
+	}
+}
+
+func TestRemoveReportsLogFileError(t *testing.T) {
+	record := removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
+	record.LogPath = "/var/log/harry-potter/logs/a1b2c3d4e5.log"
+	service, _, _, _ := newRemoveFixture(record)
+	boom := errors.New("log")
+	service.removeFile = func(path string) error {
+		if strings.HasSuffix(path, ".log") {
+			return boom
+		}
+		return nil
+	}
+
+	if _, err := service.Remove(context.Background(), "demo"); !errors.Is(err, boom) {
+		t.Fatalf("Remove error = %v, want boom", err)
 	}
 }
 

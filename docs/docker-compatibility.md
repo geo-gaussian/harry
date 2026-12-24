@@ -227,7 +227,7 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 | Feature | Status | Phase | Notes |
 | :--- | :--- | :--- | :--- |
 | Show version information (`version`) | Supported | 1 | Unit-tested CLI command. |
-| Jail logs (`logs`) | Planned | 3 | Captured per-jail output with follow/tail/time filters and no daemon. |
+| Jail logs (`logs`) | Planned | 3 | Per-jail capture under the configured log directory, follow/tail/time/detail filters and no daemon are implemented and unit-tested; E2E remains pending. |
 | Resource statistics (`stats`) | Planned | 3 | Host-query statistics. |
 | Events stream (`events`, `system events`) | Planned | 3 | Append-only event log. |
 | Host and storage overview (`system df`, `system info`) | Planned | 3 | System-wide inspection. |

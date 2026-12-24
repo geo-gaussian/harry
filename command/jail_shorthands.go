@@ -70,7 +70,7 @@ var logsCommand = &cobra.Command{
 	Use:   "logs [OPTIONS] JAIL",
 	Short: jailLogsCommand.Short,
 	Args:  cobra.ExactArgs(1),
-	RunE:  notImplemented,
+	RunE:  runLogs,
 }
 
 var pauseCommand = &cobra.Command{

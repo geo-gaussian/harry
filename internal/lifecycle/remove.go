@@ -75,6 +75,11 @@ func (s *RemoveService) removeWithAction(ctx context.Context, ref, action string
 			return jail.Jail{}, fmt.Errorf("removing %s: %w", target.ConfigPath, err)
 		}
 	}
+	if target.LogPath != "" {
+		if err := s.removeFile(target.LogPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return jail.Jail{}, fmt.Errorf("removing %s: %w", target.LogPath, err)
+		}
+	}
 	if s.release != nil {
 		if err := s.release.Release(ctx, target); err != nil {
 			return jail.Jail{}, err
