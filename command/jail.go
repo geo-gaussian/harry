@@ -99,7 +99,7 @@ var jailPortCommand = &cobra.Command{
 	Use:   "port JAIL [PRIVATE_PORT[/PROTO]]",
 	Short: "List port mappings or a specific mapping for the jail",
 	Args:  cobra.RangeArgs(1, 2),
-	RunE:  notImplemented,
+	RunE:  runPort,
 }
 
 var jailPruneCommand = &cobra.Command{
@@ -278,6 +278,7 @@ func init() {
 	jailCreateCommand.Flags().SetInterspersed(false)
 
 	addJailListFlags(jailListCommand)
+	jailPortCommand.Flags().String("format", "", "Format output using a custom template")
 
 	addJailLogsFlags(jailLogsCommand)
 
