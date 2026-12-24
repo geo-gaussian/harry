@@ -117,7 +117,18 @@ func (s *CopyService) Copy(ctx context.Context, src, dst string, options CopyOpt
 
 	detail := map[string]any{"jail_path": jailPath, "archive": options.Archive, "follow_link": options.FollowLink}
 	if source.stream || dest.stream {
-		return fmt.Errorf("%w: stream copy is not supported yet", ErrInvalidOptions)
+		var streamErr error
+		if source.stream {
+			detail["stream"] = "in"
+			streamErr = s.copyStreamIn(jailAbs, root, options)
+		} else {
+			detail["stream"] = "out"
+			streamErr = s.copyStreamOut(jailAbs, jailPath, root, options)
+		}
+		if streamErr != nil {
+			return errors.Join(streamErr, s.recordCopy(ctx, target.ID, state.OutcomeFailure, detail))
+		}
+		return s.recordCopy(ctx, target.ID, state.OutcomeSuccess, detail)
 	}
 	var copyErr error
 	if source.isJail {
