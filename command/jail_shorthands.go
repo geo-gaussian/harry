@@ -63,7 +63,7 @@ var killCommand = &cobra.Command{
 	Use:   "kill [OPTIONS] JAIL [JAIL...]",
 	Short: jailKillCommand.Short,
 	Args:  cobra.MinimumNArgs(1),
-	RunE:  notImplemented,
+	RunE:  runKill,
 }
 
 var logsCommand = &cobra.Command{
@@ -77,7 +77,7 @@ var pauseCommand = &cobra.Command{
 	Use:   "pause JAIL [JAIL...]",
 	Short: jailPauseCommand.Short,
 	Args:  cobra.MinimumNArgs(1),
-	RunE:  notImplemented,
+	RunE:  runPause,
 }
 
 var portCommand = &cobra.Command{
@@ -98,7 +98,7 @@ var renameCommand = &cobra.Command{
 	Use:   "rename JAIL NEW_NAME",
 	Short: jailRenameCommand.Short,
 	Args:  cobra.ExactArgs(2),
-	RunE:  notImplemented,
+	RunE:  runRename,
 }
 
 var restartCommand = &cobra.Command{
@@ -153,7 +153,7 @@ var unpauseCommand = &cobra.Command{
 	Use:   "unpause JAIL [JAIL...]",
 	Short: jailUnpauseCommand.Short,
 	Args:  cobra.MinimumNArgs(1),
-	RunE:  notImplemented,
+	RunE:  runUnpause,
 }
 
 var updateCommand = &cobra.Command{
@@ -167,7 +167,7 @@ var waitCommand = &cobra.Command{
 	Use:   "wait JAIL [JAIL...]",
 	Short: jailWaitCommand.Short,
 	Args:  cobra.MinimumNArgs(1),
-	RunE:  notImplemented,
+	RunE:  runWait,
 }
 
 func configureJailShorthands() {
@@ -203,7 +203,7 @@ func configureJailShorthands() {
 
 	exportCommand.Flags().StringP("output", "o", "", "Write to a file, instead of STDOUT")
 
-	killCommand.Flags().StringP("signal", "s", "KILL", "Signal to send to the jail")
+	killCommand.Flags().StringP("signal", "s", "SIGKILL", "Signal to send to the jail")
 
 	startCommand.Flags().BoolP("attach", "a", false, "Attach STDOUT/STDERR and forward signals")
 	startCommand.Flags().String("detach-keys", "", "Override the key sequence for detaching")

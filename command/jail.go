@@ -70,7 +70,7 @@ var jailKillCommand = &cobra.Command{
 	Use:   "kill [OPTIONS] JAIL [JAIL...]",
 	Short: "Kill one or more running jails",
 	Args:  cobra.MinimumNArgs(1),
-	RunE:  notImplemented,
+	RunE:  runKill,
 }
 
 var jailLogsCommand = &cobra.Command{
@@ -92,7 +92,7 @@ var jailPauseCommand = &cobra.Command{
 	Use:   "pause JAIL [JAIL...]",
 	Short: "Pause all processes within one or more jails",
 	Args:  cobra.MinimumNArgs(1),
-	RunE:  notImplemented,
+	RunE:  runPause,
 }
 
 var jailPortCommand = &cobra.Command{
@@ -112,7 +112,7 @@ var jailRenameCommand = &cobra.Command{
 	Use:   "rename JAIL NEW_NAME",
 	Short: "Rename a jail",
 	Args:  cobra.ExactArgs(2),
-	RunE:  notImplemented,
+	RunE:  runRename,
 }
 
 var jailRestartCommand = &cobra.Command{
@@ -167,7 +167,7 @@ var jailUnpauseCommand = &cobra.Command{
 	Use:   "unpause JAIL [JAIL...]",
 	Short: "Unpause all processes within one or more jails",
 	Args:  cobra.MinimumNArgs(1),
-	RunE:  notImplemented,
+	RunE:  runUnpause,
 }
 
 var jailUpdateCommand = &cobra.Command{
@@ -181,7 +181,7 @@ var jailWaitCommand = &cobra.Command{
 	Use:   "wait JAIL [JAIL...]",
 	Short: "Block until one or more jails stop, then print their exit codes",
 	Args:  cobra.MinimumNArgs(1),
-	RunE:  notImplemented,
+	RunE:  runWait,
 }
 
 // ── flag helpers (shared with top-level shorthands) ──────────────────────────
@@ -304,7 +304,7 @@ func init() {
 	jailInspectCommand.Flags().StringP("format", "f", "", "Format output using a custom template")
 	jailInspectCommand.Flags().BoolP("size", "s", false, "Display total file sizes")
 
-	jailKillCommand.Flags().StringP("signal", "s", "KILL", "Signal to send to the jail")
+	jailKillCommand.Flags().StringP("signal", "s", "SIGKILL", "Signal to send to the jail")
 
 	jailPruneCommand.Flags().BoolP("force", "f", false, "Do not prompt for confirmation")
 	jailPruneCommand.Flags().String("filter", "", "Provide filter values (e.g. 'until=<timestamp>')")
