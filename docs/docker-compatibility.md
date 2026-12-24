@@ -230,7 +230,7 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 | Jail logs (`logs`) | Planned | 3 | Per-jail capture under the configured log directory, follow/tail/time/detail filters and no daemon are implemented and unit-tested; E2E remains pending. |
 | Resource statistics (`stats`) | Planned | 3 | Synchronous host sampling with running/all target selection, streamed snapshots, unavailable markers and shared formatting is implemented and unit-tested; E2E remains pending. |
 | Events stream (`events`, `system events`) | Planned | 3 | Append-only event log reading with filters, time bounds, malformed/truncated reporting and shared formatting is implemented and unit-tested; E2E remains pending. |
-| Host and storage overview (`system df`, `system info`) | Planned | 3 | System-wide inspection. |
+| Host and storage overview (`system df`, `system info`) | Planned | 3 | Synchronous host and dataset inspection with typed usage sections, unavailable markers and shared formatting is implemented and unit-tested; E2E remains pending. |
 | Prune unused resources (`system prune`) | Planned | 3 | Removes unused images and jails safely. |
 | Inspect objects (`inspect`) | Planned | 3 | Includes image metadata. |
 | List jail ports (`port`) | Planned | 3 | Port mapping inspection. |
