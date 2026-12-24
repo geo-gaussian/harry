@@ -142,7 +142,7 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 | Environment variables at run time (`run -e`, `--env-file`) | Planned | 3 | Shared create/run runtime configuration; redacted in inspection and logs/events. |
 | Resource limits (`--cpus`, `--cpuset-cpus`, `--memory`, `--memory-swap`, `--pids-limit`) | Planned | 3 | Validated and applied through `rctl(8)` or jail parameters; removal clears host limits. |
 | Update limits (`update`) | Planned | 3 | Atomic validation and per-jail rollback of applied limits. |
-| Remaining lifecycle commands (`create`, `start`, `restart`, `rename`, `pause`, `unpause`, `kill`, `cp`, `wait`, `attach`, `top`, `prune`) | Planned | 3 | Shared create/run provisioning and `create`, `start`, `restart`, `rename`, `pause`, `unpause`, `kill`, `wait`, `cp`, `attach` and `top` validation, state transitions, events and rollback are unit-tested; prune and E2E remain pending. |
+| Remaining lifecycle commands (`create`, `start`, `restart`, `rename`, `pause`, `unpause`, `kill`, `cp`, `wait`, `attach`, `top`, `prune`) | Planned | 3 | Shared create/run provisioning and `create`, `start`, `restart`, `rename`, `pause`, `unpause`, `kill`, `wait`, `cp`, `attach`, `top` and `prune` validation, state transitions, events and rollback are unit-tested; E2E remains pending. |
 
 ## 🖼️ Images and Distribution
 
