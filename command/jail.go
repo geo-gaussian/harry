@@ -105,7 +105,8 @@ var jailPortCommand = &cobra.Command{
 var jailPruneCommand = &cobra.Command{
 	Use:   "prune [OPTIONS]",
 	Short: "Remove all stopped jails",
-	RunE:  notImplemented,
+	Args:  cobra.NoArgs,
+	RunE:  runJailPrune,
 }
 
 var jailRenameCommand = &cobra.Command{

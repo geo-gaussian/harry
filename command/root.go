@@ -33,6 +33,7 @@ var mutatingCommands = map[string]bool{
 	"run":        true,
 	"exec":       true,
 	"stop":       true,
+	"prune":      true,
 	"rm":         true,
 	"rmi":        true,
 	"tag":        true,
