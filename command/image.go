@@ -3,7 +3,6 @@ package command
 import (
 	"fmt"
 
-	"github.com/geo-gaussian/harry-potter/internal/lifecycle"
 	"github.com/spf13/cobra"
 )
 
@@ -106,6 +105,11 @@ func runHistory(invoked *cobra.Command, args []string) error {
 	if len(args) != 1 {
 		return fmt.Errorf("history requires one image reference")
 	}
+	formatValue, _ := invoked.Flags().GetString("format")
+	if err := validateFormatValue(invoked.Name(), formatValue); err != nil {
+		return err
+	}
+	quiet, _ := invoked.Flags().GetBool("quiet")
 	service, err := imagesFactory()
 	if err != nil {
 		return err
@@ -114,13 +118,22 @@ func runHistory(invoked *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	return lifecycle.RenderHistory(invoked.OutOrStdout(), entries)
+	if quiet {
+		layers := make([]layerOutput, 0, len(entries))
+		values := make([]string, 0, len(entries))
+		for _, entry := range entries {
+			layers = append(layers, layerOutput{Layer: entry.Layer})
+			values = append(values, entry.Layer)
+		}
+		return renderQuiet(invoked.OutOrStdout(), invoked.Name(), formatValue, values, layerColumns(), layers)
+	}
+	return renderStructured(invoked.OutOrStdout(), invoked.Name(), formatValue, historyColumns(), entries)
 }
 
 func rejectHistoryFlags(invoked *cobra.Command) error {
-	for _, name := range []string{"format", "human", "no-trunc", "quiet"} {
+	for _, name := range []string{"human", "no-trunc"} {
 		if invoked.Flags().Changed(name) {
-			return fmt.Errorf("%s: --%s is not supported in Phase 2", invoked.Name(), name)
+			return fmt.Errorf("%s: --%s is not supported", invoked.Name(), name)
 		}
 	}
 	return nil

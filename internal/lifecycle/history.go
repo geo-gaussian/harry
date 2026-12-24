@@ -6,16 +6,23 @@ import (
 	"io"
 	"strings"
 	"text/tabwriter"
+	"time"
 
 	"github.com/geo-gaussian/harry-potter/internal/image"
 	"github.com/geo-gaussian/harry-potter/internal/jail"
 	"github.com/geo-gaussian/harry-potter/internal/state"
 )
 
-// HistoryEntry is one row of the ordered image layer history table.
+// HistoryEntry is one row of the ordered image layer history table and
+// structured history output.
 type HistoryEntry struct {
-	Layer       string
-	Instruction string
+	Layer       string     `json:"layer"`
+	Parent      string     `json:"parent,omitempty"`
+	CreatedAt   *time.Time `json:"created_at,omitempty"`
+	Instruction string     `json:"instruction"`
+	Skipped     bool       `json:"skipped,omitempty"`
+	SkipPhase   string     `json:"skip_phase,omitempty"`
+	Redacted    bool       `json:"redacted,omitempty"`
 }
 
 // History returns the ordered base-to-top layer chain for an image reference.
@@ -34,10 +41,12 @@ func (s *ImagesService) History(ctx context.Context, ref string) ([]HistoryEntry
 		if layer == "" {
 			layer = target.Identity
 		}
-		return []HistoryEntry{{
-			Layer:       layer,
-			Instruction: "FROM " + target.Identity,
-		}}, nil
+		entry := HistoryEntry{Layer: layer, Instruction: "FROM " + target.Identity}
+		if !target.CreatedAt.IsZero() {
+			created := target.CreatedAt
+			entry.CreatedAt = &created
+		}
+		return []HistoryEntry{entry}, nil
 	}
 
 	baseLayer := target.BaseImage
@@ -63,10 +72,19 @@ func (s *ImagesService) History(ctx context.Context, ref string) ([]HistoryEntry
 			return nil, fmt.Errorf("%w: built image %s references missing layer %s",
 				state.ErrStateCorrupt, target.Identity, identity)
 		}
-		entries = append(entries, HistoryEntry{
+		entry := HistoryEntry{
 			Layer:       identity,
+			Parent:      layer.Parent,
 			Instruction: historyInstruction(layer.Instruction),
-		})
+			Skipped:     layer.Skipped,
+			SkipPhase:   layer.SkipPhase,
+			Redacted:    isRedactedInstruction(layer.Instruction),
+		}
+		if !layer.CreatedAt.IsZero() {
+			created := layer.CreatedAt
+			entry.CreatedAt = &created
+		}
+		entries = append(entries, entry)
 	}
 	return entries, nil
 }
@@ -82,8 +100,12 @@ func RenderHistory(w io.Writer, entries []HistoryEntry) error {
 }
 
 func historyInstruction(summary string) string {
-	if strings.HasPrefix(strings.ToUpper(strings.TrimSpace(summary)), "ENV ") {
+	if isRedactedInstruction(summary) {
 		return "ENV <redacted>"
 	}
 	return summary
+}
+
+func isRedactedInstruction(summary string) bool {
+	return strings.HasPrefix(strings.ToUpper(strings.TrimSpace(summary)), "ENV ")
 }

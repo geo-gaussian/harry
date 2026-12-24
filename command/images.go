@@ -50,6 +50,12 @@ func runImages(invoked *cobra.Command, args []string) error {
 		return fmt.Errorf("images does not accept arguments in Phase 1")
 	}
 
+	formatValue, _ := invoked.Flags().GetString("format")
+	if err := validateFormatValue(invoked.Name(), formatValue); err != nil {
+		return err
+	}
+	quiet, _ := invoked.Flags().GetBool("quiet")
+
 	service, err := imagesFactory()
 	if err != nil {
 		return err
@@ -58,7 +64,18 @@ func runImages(invoked *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	return lifecycle.RenderImages(invoked.OutOrStdout(), records, time.Now())
+	outputs := imageOutputs(records)
+	if quiet {
+		identities := make([]identityOutput, 0, len(outputs))
+		values := make([]string, 0, len(outputs))
+		for _, output := range outputs {
+			identity := imageIdentityValue(output)
+			identities = append(identities, identityOutput{Identity: identity})
+			values = append(values, identity)
+		}
+		return renderQuiet(invoked.OutOrStdout(), invoked.Name(), formatValue, values, identityColumns(), identities)
+	}
+	return renderStructured(invoked.OutOrStdout(), invoked.Name(), formatValue, imageListColumns(time.Now()), outputs)
 }
 
 func runRmi(invoked *cobra.Command, args []string) error {
@@ -82,9 +99,9 @@ func runRmi(invoked *cobra.Command, args []string) error {
 }
 
 func rejectImagesFlags(invoked *cobra.Command) error {
-	for _, name := range []string{"all", "digests", "filter", "format", "no-trunc", "quiet"} {
+	for _, name := range []string{"all", "digests", "filter", "no-trunc"} {
 		if invoked.Flags().Changed(name) {
-			return fmt.Errorf("%s: --%s is not supported in Phase 1", invoked.Name(), name)
+			return fmt.Errorf("%s: --%s is not supported", invoked.Name(), name)
 		}
 	}
 	return nil

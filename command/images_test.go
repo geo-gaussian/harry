@@ -3,9 +3,11 @@ package command
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/geo-gaussian/harry-potter/internal/jail"
 	"github.com/geo-gaussian/harry-potter/internal/lifecycle"
@@ -125,13 +127,128 @@ func TestImagesPrintsTheTable(t *testing.T) {
 	}
 }
 
-func TestImagesRejectsFlags(t *testing.T) {
+func TestImagesRejectsUnsupportedFlags(t *testing.T) {
 	resetImages(t)
-	if err := imagesCommand.Flags().Set("format", "{{.ID}}"); err != nil {
-		t.Fatalf("set format: %v", err)
+	if err := imagesCommand.Flags().Set("no-trunc", "true"); err != nil {
+		t.Fatalf("set no-trunc: %v", err)
 	}
 	if err := runImages(imagesCommand, nil); err == nil {
-		t.Fatal("runImages returned no error")
+		t.Fatal("runImages accepted --no-trunc")
+	}
+	for _, name := range []string{"all", "digests", "filter"} {
+		resetImages(t)
+		if name == "filter" {
+			if err := imagesCommand.Flags().Set(name, "x"); err != nil {
+				t.Fatal(err)
+			}
+		} else if err := imagesCommand.Flags().Set(name, "true"); err != nil {
+			t.Fatal(err)
+		}
+		if err := runImages(imagesCommand, nil); err == nil {
+			t.Fatalf("runImages accepted --%s", name)
+		}
+	}
+}
+
+func TestImagesStructuredFormatsQuietAndRedaction(t *testing.T) {
+	resetImages(t)
+	record := jail.Image{
+		Identity: "demo:latest@sha256:" + strings.Repeat("a", 64), Repository: "demo", Tag: "latest",
+		Digest: "sha256:" + strings.Repeat("a", 64), Kind: jail.ImageBuilt, BaseImage: "base:latest",
+		Layers: []string{"sha256:" + strings.Repeat("b", 64)}, SizeBytes: 2048,
+		Architecture: "amd64", Release: "14.5-RELEASE", SourceURL: "https://example.invalid/base",
+		Checksum: "sha256:" + strings.Repeat("c", 64), CreatedAt: time.Now().UTC().Add(-time.Hour),
+		Config: jail.ImageConfig{
+			Env: map[string]string{"SECRET": "do-not-print"}, Expose: []string{"80/tcp"},
+			WorkDir: "/app", User: "app", Shell: []string{"/bin/sh"},
+			Entrypoint: &jail.CommandSpec{Form: jail.CommandExec, Args: []string{"/app"}},
+			Cmd:        &jail.CommandSpec{Form: jail.CommandShell, Command: "serve"},
+			Labels:     map[string]string{"role": "web"}, Maintainer: "Ops <ops@example.invalid>",
+			StopSignal: "SIGTERM", Healthcheck: &jail.Healthcheck{Form: jail.CommandShell, Command: "true",
+				Interval: "30s", Timeout: "5s", StartPeriod: "0s", Retries: 3},
+			Volumes: []string{"/data"},
+		},
+		Labels: map[string]string{"legacy": "yes"},
+	}
+	service := &stubImagesService{records: []jail.Image{record}}
+	imagesFactory = func() (imagesService, error) { return service, nil }
+	newCommand := func() *cobra.Command {
+		command := &cobra.Command{Use: "images"}
+		addImageListFlags(command)
+		return command
+	}
+
+	formats := []struct {
+		flag  string
+		check func(t *testing.T, output string)
+	}{
+		{flag: "json", check: func(t *testing.T, output string) {
+			if strings.Contains(output, "do-not-print") {
+				t.Fatalf("image JSON leaked secret: %s", output)
+			}
+			var decoded []map[string]any
+			if err := json.Unmarshal([]byte(output), &decoded); err != nil {
+				t.Fatalf("decode image JSON: %v\n%s", err, output)
+			}
+			config := decoded[0]["config"].(map[string]any)
+			if decoded[0]["identity"] != record.Identity || decoded[0]["kind"] != "built" ||
+				config["env"].(map[string]any)["SECRET"] != "***" ||
+				config["labels"].(map[string]any)["role"] != "web" ||
+				config["maintainer"] != "Ops <ops@example.invalid>" ||
+				config["healthcheck"].(map[string]any)["interval"] != "30s" ||
+				config["volumes"].([]any)[0] != "/data" {
+				t.Fatalf("image JSON = %s", output)
+			}
+			if len(decoded[0]["layers"].([]any)) != 1 || len(config["expose"].([]any)) != 1 ||
+				len(config["shell"].([]any)) != 1 {
+				t.Fatalf("image JSON lists = %s", output)
+			}
+		}},
+		{flag: "{{.identity}} {{.config.workdir}} {{.config.env.SECRET}}", check: func(t *testing.T, output string) {
+			want := record.Identity + " /app ***\n"
+			if output != want {
+				t.Fatalf("image template = %q, want %q", output, want)
+			}
+		}},
+	}
+	for _, testCase := range formats {
+		command := newCommand()
+		out := &bytes.Buffer{}
+		command.SetOut(out)
+		if err := command.Flags().Set("format", testCase.flag); err != nil {
+			t.Fatal(err)
+		}
+		if err := runImages(command, nil); err != nil {
+			t.Fatalf("images format %q error: %v", testCase.flag, err)
+		}
+		testCase.check(t, out.String())
+	}
+
+	quietCommand := newCommand()
+	quiet := &bytes.Buffer{}
+	quietCommand.SetOut(quiet)
+	if err := quietCommand.Flags().Set("quiet", "true"); err != nil {
+		t.Fatal(err)
+	}
+	if err := runImages(quietCommand, nil); err != nil || quiet.String() != record.Identity+"\n" {
+		t.Fatalf("images quiet err=%v out=%q", err, quiet.String())
+	}
+	quietJSONCommand := newCommand()
+	quietJSON := &bytes.Buffer{}
+	quietJSONCommand.SetOut(quietJSON)
+	_ = quietJSONCommand.Flags().Set("quiet", "true")
+	_ = quietJSONCommand.Flags().Set("format", "json")
+	if err := runImages(quietJSONCommand, nil); err != nil ||
+		!strings.Contains(quietJSON.String(), `"identity":"`+record.Identity+`"`) {
+		t.Fatalf("images quiet JSON err=%v out=%q", err, quietJSON.String())
+	}
+
+	calls := 0
+	imagesFactory = func() (imagesService, error) { calls++; return service, nil }
+	invalidCommand := newCommand()
+	_ = invalidCommand.Flags().Set("format", "{{")
+	if err := runImages(invalidCommand, nil); err == nil || calls != 0 {
+		t.Fatalf("invalid format error=%v calls=%d", err, calls)
 	}
 }
 
