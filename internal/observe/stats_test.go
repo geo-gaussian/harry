@@ -81,7 +81,7 @@ func TestStatsSelectsOrdersSamplesAndShowsLimits(t *testing.T) {
 		t.Errorf("db = %+v", got[1])
 	}
 	if calls := fake.Calls(); len(calls) != 2 || calls[0].Name != "/bin/ps" ||
-		strings.Join(calls[0].Args, " ") != "-J 7 -o %cpu=,rss=" {
+		strings.Join(calls[0].Args, " ") != "-J 7 -o %cpu= -o rss=" {
 		t.Errorf("ps calls = %+v", calls)
 	}
 

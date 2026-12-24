@@ -165,7 +165,7 @@ func (s *StatsReader) sample(ctx context.Context, jid int) (statsUsage, error) {
 	if jid <= 0 {
 		return statsUsage{}, errors.New("jail has no live JID")
 	}
-	result, err := s.runner.Run(ctx, s.psBinary, "-J", strconv.Itoa(jid), "-o", "%cpu=,rss=")
+	result, err := s.runner.Run(ctx, s.psBinary, "-J", strconv.Itoa(jid), "-o", "%cpu=", "-o", "rss=")
 	if err != nil {
 		return statsUsage{}, err
 	}
