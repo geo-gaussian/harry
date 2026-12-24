@@ -375,3 +375,388 @@ func TestRuntimeMatchesTargetAndTargetLive(t *testing.T) {
 		t.Error("targetLive classification is incorrect")
 	}
 }
+
+func TestPauseUnpauseAndSignalFailures(t *testing.T) {
+	record := opsRecord("a1b2c3d4e5", "demo", jail.StateRunning)
+	record.Mounts = []jail.Mount{{Destination: "/data", Source: "vol", Type: jail.MountTypeVolume, VolumeName: "vol", Origin: jail.MountOriginExplicit}}
+	record.Resources = jail.ResourceConfig{CPUs: "1"}
+	service, store, jails, _ := newOpsService(record)
+	reconcileFailure := &opsReconciler{err: errors.New("reconcile failed")}
+	service.reconciler = reconcileFailure
+	if err := service.Pause(context.Background(), []string{"demo"}); err == nil {
+		t.Fatal("Pause returned no reconcile error")
+	}
+	service.reconciler = &opsReconciler{records: []jail.Jail{record}}
+	if err := service.Pause(context.Background(), []string{"demo"}); err != nil {
+		t.Fatalf("Pause error: %v", err)
+	}
+	if strings.Join(jails.execCommand, " ") != "/bin/kill -STOP -1" || jails.execCalls != 1 ||
+		store.jails.Jails[0].State != jail.StatePaused || store.jails.Jails[0].JID != 4 ||
+		store.jails.Jails[0].Resources.CPUs != "1" || len(store.events) != 1 ||
+		store.events[0].Action != "jail.pause" || store.events[0].Outcome != state.OutcomeSuccess {
+		t.Errorf("pause exec=%v state=%+v events=%+v", jails.execCommand, store.jails.Jails[0], store.events)
+	}
+	service, _, _, _ = newOpsService(opsRecord("a1b2c3d4e5", "demo", jail.StatePaused))
+	if err := service.Pause(context.Background(), []string{"demo"}); !errors.Is(err, ErrJailNotRunning) {
+		t.Fatalf("wrong-state Pause error = %v, want ErrJailNotRunning", err)
+	}
+	// Rebuild a paused record to exercise unpause.
+	service, store, jails, _ = newOpsService(opsRecord("a1b2c3d4e5", "demo", jail.StatePaused))
+	if err := service.Unpause(context.Background(), []string{"demo"}); err != nil {
+		t.Fatalf("Unpause error: %v", err)
+	}
+	if strings.Join(jails.execCommand, " ") != "/bin/kill -CONT -1" || jails.execCalls != 1 ||
+		store.jails.Jails[0].State != jail.StateRunning || len(store.events) != 1 ||
+		store.events[0].Action != "jail.unpause" {
+		t.Errorf("unpause exec=%v state=%+v events=%+v", jails.execCommand, store.jails.Jails[0], store.events)
+	}
+	service, _, _, _ = newOpsService(opsRecord("a1b2c3d4e5", "demo", jail.StateRunning))
+	if err := service.Unpause(context.Background(), []string{"demo"}); !errors.Is(err, ErrJailNotPaused) {
+		t.Fatalf("running Unpause error = %v, want ErrJailNotPaused", err)
+	}
+
+	// Invalid multi-target input is rejected before host work.
+	if err := service.Pause(context.Background(), nil); !errors.Is(err, ErrInvalidOptions) {
+		t.Fatalf("empty Pause error = %v", err)
+	}
+	if err := service.Pause(context.Background(), []string{"demo", "demo"}); !errors.Is(err, ErrInvalidOptions) {
+		t.Fatalf("duplicate Pause error = %v", err)
+	}
+	if err := service.Unpause(context.Background(), []string{" "}); !errors.Is(err, ErrInvalidOptions) {
+		t.Fatalf("blank Unpause error = %v", err)
+	}
+
+	// Missing target and multi-target partial failure.
+	service, store, _, _ = newOpsService(opsRecord("a1b2c3d4e5", "one", jail.StateRunning),
+		opsRecord("bbbbbbbbbb", "two", jail.StateRunning))
+	err := service.Pause(context.Background(), []string{"one", "missing", "two"})
+	if err == nil || !strings.Contains(err.Error(), "missing") || store.jails.Jails[0].State != jail.StatePaused ||
+		store.jails.Jails[1].State != jail.StatePaused || len(store.events) != 2 {
+		t.Errorf("partial Pause error=%v events=%+v state=%+v", err, store.events, store.jails.Jails)
+	}
+
+	// Host signal failures and event recording failures.
+	for _, testCase := range []struct {
+		name      string
+		hook      func() (runner.Result, error)
+		appendErr error
+		want      string
+	}{
+		{name: "exec error", hook: func() (runner.Result, error) { return runner.Result{}, errors.New("exec failed") }, want: "exec failed"},
+		{name: "stderr failure", hook: func() (runner.Result, error) { return runner.Result{ExitCode: 1, Stderr: []byte("denied\n")}, nil }, want: "denied"},
+		{name: "exit failure", hook: func() (runner.Result, error) { return runner.Result{ExitCode: 2}, nil }, want: "exit status 2"},
+		{name: "event failure", hook: func() (runner.Result, error) { return runner.Result{}, nil }, appendErr: errors.New("event"), want: "event"},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			service, store, jails, _ := newOpsService(opsRecord("a1b2c3d4e5", "demo", jail.StateRunning))
+			jails.execHook = func(int, string, []string) (runner.Result, error) { return testCase.hook() }
+			store.appendErr = testCase.appendErr
+			err := service.Pause(context.Background(), []string{"demo"})
+			if err == nil || !strings.Contains(err.Error(), testCase.want) {
+				t.Fatalf("Pause error = %v, want %q", err, testCase.want)
+			}
+			if testCase.appendErr == nil && len(store.events) != 1 || len(store.events) == 1 && store.events[0].Outcome != state.OutcomeFailure {
+				t.Errorf("failure events = %+v", store.events)
+			}
+		})
+	}
+}
+
+func TestPauseStateSaveRollbackBranches(t *testing.T) {
+	boom := errors.New("boom")
+	cases := []struct {
+		name      string
+		mutate    func(*fakeRunStore)
+		rollback  error
+		want      error
+		wantState jail.State
+		wantExec  int
+	}{
+		{name: "lock", mutate: func(s *fakeRunStore) { s.lockErrAt, s.lockErr = 1, boom }, want: boom, wantState: jail.StateRunning, wantExec: 2},
+		{name: "load", mutate: func(s *fakeRunStore) { s.loadJailsAt = map[int]error{1: boom} }, want: boom, wantState: jail.StateRunning, wantExec: 2},
+		{name: "missing record", mutate: func(s *fakeRunStore) { s.jails.Jails = nil }, want: ErrJailNotFound, wantState: jail.StateRunning, wantExec: 2},
+		{name: "save", mutate: func(s *fakeRunStore) { s.saveJailsErr = boom }, want: boom, wantState: jail.StateRunning, wantExec: 2},
+		{name: "append event", mutate: func(s *fakeRunStore) { s.appendErr = boom }, want: boom, wantState: jail.StatePaused, wantExec: 1},
+		{name: "rollback failure", mutate: func(s *fakeRunStore) { s.lockErrAt, s.lockErr = 1, boom },
+			rollback: errors.New("rollback"), want: boom, wantState: jail.StateRunning, wantExec: 2},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			service, store, jails, _ := newOpsService(opsRecord("a1b2c3d4e5", "demo", jail.StateRunning))
+			testCase.mutate(store)
+			if testCase.rollback != nil {
+				jails.execHook = func(call int, _ string, _ []string) (runner.Result, error) {
+					if call == 2 {
+						return runner.Result{}, testCase.rollback
+					}
+					return runner.Result{}, nil
+				}
+			}
+			err := service.Pause(context.Background(), []string{"demo"})
+			if !errors.Is(err, testCase.want) {
+				t.Fatalf("Pause error = %v, want %v", err, testCase.want)
+			}
+			if jails.execCount != testCase.wantExec {
+				t.Errorf("exec calls = %d, want %d", jails.execCount, testCase.wantExec)
+			}
+			if testCase.wantState == jail.StateRunning && len(store.jails.Jails) > 0 && store.jails.Jails[0].State != jail.StateRunning {
+				t.Errorf("state = %+v, want running", store.jails.Jails[0])
+			}
+		})
+	}
+}
+
+func TestKillSignalsStateAndEvents(t *testing.T) {
+	record := opsRecord("a1b2c3d4e5", "demo", jail.StateRunning)
+	service, store, jails, _ := newOpsService(record)
+	if err := service.Kill(context.Background(), []string{"demo"}, ""); err != nil {
+		t.Fatalf("Kill default error: %v", err)
+	}
+	if strings.Join(jails.execCommand, " ") != "/bin/kill -KILL -1" || store.jails.Jails[0].State != jail.StateRunning ||
+		len(store.events) != 1 || store.events[0].Action != "jail.kill" ||
+		store.events[0].Outcome != state.OutcomeSuccess || store.events[0].Detail["signal"] != "SIGKILL" {
+		t.Errorf("kill exec=%v state=%+v events=%+v", jails.execCommand, store.jails.Jails[0], store.events)
+	}
+	service, _, jails, _ = newOpsService(record)
+	if err := service.Kill(context.Background(), []string{"demo"}, "term"); err != nil {
+		t.Fatalf("Kill explicit error: %v", err)
+	}
+	if strings.Join(jails.execCommand, " ") != "/bin/kill -TERM -1" {
+		t.Errorf("explicit kill command = %v", jails.execCommand)
+	}
+	service, _, jails, _ = newOpsService(record)
+	if err := service.Kill(context.Background(), []string{"demo"}, "9"); err != nil {
+		t.Fatalf("Kill numeric error: %v", err)
+	}
+	if strings.Join(jails.execCommand, " ") != "/bin/kill -9 -1" {
+		t.Errorf("numeric kill command = %v", jails.execCommand)
+	}
+
+	if err := service.Kill(context.Background(), nil, "SIGTERM"); !errors.Is(err, ErrInvalidOptions) {
+		t.Fatalf("empty Kill error = %v", err)
+	}
+	if err := service.Kill(context.Background(), []string{"demo", "demo"}, "SIGTERM"); !errors.Is(err, ErrInvalidOptions) {
+		t.Fatalf("duplicate Kill error = %v", err)
+	}
+	if err := service.Kill(context.Background(), []string{"demo"}, "   "); !errors.Is(err, ErrInvalidOptions) ||
+		jails.execCalls != 1 {
+		t.Fatalf("invalid signal error = %v exec=%d", err, jails.execCalls)
+	}
+
+	service, _, jails, _ = newOpsService(opsRecord("a1b2c3d4e5", "demo", jail.StateStopped))
+	if err := service.Kill(context.Background(), []string{"demo"}, "SIGTERM"); !errors.Is(err, ErrJailNotRunning) {
+		t.Fatalf("stopped Kill error = %v, want ErrJailNotRunning", err)
+	}
+	if err := service.Kill(context.Background(), []string{"missing"}, "SIGTERM"); !errors.Is(err, ErrJailNotFound) {
+		t.Fatalf("missing Kill error = %v", err)
+	}
+	service, _, jails, _ = newOpsService(record)
+	service.reconciler = &opsReconciler{err: errors.New("reconcile failed")}
+	if err := service.Kill(context.Background(), []string{"demo"}, "SIGTERM"); err == nil {
+		t.Fatal("Kill returned no reconcile error")
+	}
+	if jails.execCalls != 0 {
+		t.Fatalf("Kill executed after reconcile failure: %d", jails.execCalls)
+	}
+
+	boom := errors.New("boom")
+	service, store, jails, _ = newOpsService(record, opsRecord("bbbbbbbbbb", "other", jail.StateStopped))
+	jails.execHook = func(call int, ref string, _ []string) (runner.Result, error) {
+		if call == 1 {
+			return runner.Result{}, nil
+		}
+		return runner.Result{}, boom
+	}
+	err := service.Kill(context.Background(), []string{"demo", "other"}, "SIGTERM")
+	if !errors.Is(err, boom) && !strings.Contains(err.Error(), "other") {
+		t.Fatalf("partial Kill error = %v", err)
+	}
+	if len(store.events) != 1 || store.events[0].Outcome != state.OutcomeSuccess {
+		t.Errorf("partial kill events = %+v", store.events)
+	}
+
+	service, store, jails, _ = newOpsService(record)
+	jails.execErr = boom
+	if err := service.Kill(context.Background(), []string{"demo"}, "SIGTERM"); !errors.Is(err, boom) ||
+		len(store.events) != 1 || store.events[0].Outcome != state.OutcomeFailure {
+		t.Fatalf("kill exec failure error=%v events=%+v", err, store.events)
+	}
+	service, store, _, _ = newOpsService(record)
+	store.lockErrAt, store.lockErr = 1, boom
+	if err := service.Kill(context.Background(), []string{"demo"}, "SIGTERM"); !errors.Is(err, boom) {
+		t.Fatalf("kill lock error = %v", err)
+	}
+	service, store, _, _ = newOpsService(record)
+	store.appendErr = boom
+	if err := service.Kill(context.Background(), []string{"demo"}, "SIGTERM"); !errors.Is(err, boom) {
+		t.Fatalf("kill append error = %v", err)
+	}
+}
+
+func TestWaitImmediateOrderingAndEvents(t *testing.T) {
+	code3, code5 := 3, 5
+	eventRecord := opsRecord("bbbbbbbbbb", "two", jail.StateStopped)
+	eventRecord.StartedAt = ptrTime(time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC))
+	eventRecord.ExitCode = &code5
+	first := opsRecord("a1b2c3d4e5", "one", jail.StateExited)
+	first.ExitCode = &code3
+	service, store, _, _ := newOpsService(first, eventRecord)
+	codes, err := service.Wait(context.Background(), []string{"two", "one"})
+	if err != nil {
+		t.Fatalf("immediate Wait error: %v", err)
+	}
+	if len(codes) != 2 || codes[0] != 5 || codes[1] != 3 {
+		t.Errorf("codes = %v, want [5 3]", codes)
+	}
+	if len(store.events) != 2 || store.events[0].Action != "jail.wait" ||
+		store.events[0].Subject != "bbbbbbbbbb" || store.events[0].Detail["exit_code"] != 5 ||
+		store.events[1].Detail["exit_code"] != 3 {
+		t.Errorf("wait events = %+v", store.events)
+	}
+}
+
+func ptrTime(t time.Time) *time.Time { return &t }
+
+func TestWaitBlocksAndPreservesOrder(t *testing.T) {
+	code3, code7 := 3, 7
+	first := opsRecord("a1b2c3d4e5", "one", jail.StateExited)
+	first.ExitCode = &code3
+	running := opsRecord("bbbbbbbbbb", "two", jail.StateRunning)
+	stopped := running
+	stopped.State = jail.StateStopped
+	stopped.StartedAt = ptrTime(time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC))
+	stopped.ExitCode = &code7
+	reconciler := &opsReconciler{next: func(call int) ([]jail.Jail, error) {
+		if call == 1 || call == 2 {
+			return []jail.Jail{first, running}, nil
+		}
+		return []jail.Jail{first, stopped}, nil
+	}}
+	store := &fakeRunStore{}
+	service := NewLifecycle(reconciler, newScriptedJail(), store)
+	sleeps := 0
+	service.sleep = func(time.Duration) { sleeps++ }
+	codes, err := service.Wait(context.Background(), []string{"one", "two"})
+	if err != nil {
+		t.Fatalf("Wait error: %v", err)
+	}
+	if len(codes) != 2 || codes[0] != 3 || codes[1] != 7 || sleeps != 2 || reconciler.calls != 3 {
+		t.Errorf("codes=%v sleeps=%d reconciles=%d", codes, sleeps, reconciler.calls)
+	}
+	if len(store.events) != 2 || store.events[0].Detail["exit_code"] != 3 ||
+		store.events[1].Detail["exit_code"] != 7 {
+		t.Errorf("events = %+v", store.events)
+	}
+}
+
+func TestWaitRejectsStatesAndReportsErrors(t *testing.T) {
+	boom := errors.New("boom")
+	created := opsRecord("a1b2c3d4e5", "never", jail.StateStopped)
+	startedStopped := opsRecord("bbbbbbbbbb", "stopped", jail.StateStopped)
+	startedStopped.StartedAt = ptrTime(time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC))
+	paused := opsRecord("cccccccccc", "paused", jail.StatePaused)
+	cases := []struct {
+		name    string
+		records []jail.Jail
+		refs    []string
+		err     error
+		want    error
+		text    string
+	}{
+		{name: "no refs", refs: nil, want: ErrInvalidOptions},
+		{name: "duplicate", refs: []string{"never", "never"}, want: ErrInvalidOptions},
+		{name: "blank", refs: []string{" "}, want: ErrInvalidOptions},
+		{name: "reconcile", records: []jail.Jail{created}, refs: []string{"never"}, err: boom, want: boom},
+		{name: "missing", records: []jail.Jail{created}, refs: []string{"missing"}, want: ErrJailNotFound},
+		{name: "never ran", records: []jail.Jail{created}, refs: []string{"never"}, want: ErrExitCodeUnavailable, text: "has never run"},
+		{name: "stopped no code", records: []jail.Jail{startedStopped}, refs: []string{"stopped"}, want: ErrExitCodeUnavailable, text: "stopped"},
+		{name: "paused", records: []jail.Jail{paused}, refs: []string{"paused"}, want: ErrJailNotRunning},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			reconciler := &opsReconciler{records: testCase.records, err: testCase.err}
+			service := NewLifecycle(reconciler, newScriptedJail(), &fakeRunStore{})
+			_, err := service.Wait(context.Background(), testCase.refs)
+			if !errors.Is(err, testCase.want) {
+				t.Fatalf("Wait error = %v, want %v", err, testCase.want)
+			}
+			if testCase.text != "" && !strings.Contains(err.Error(), testCase.text) {
+				t.Errorf("Wait error = %v, want %q", err, testCase.text)
+			}
+		})
+	}
+}
+
+func TestWaitCancellationPollErrorsAndEventFailure(t *testing.T) {
+	running := opsRecord("a1b2c3d4e5", "demo", jail.StateRunning)
+	boom := errors.New("boom")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	reconciler := &opsReconciler{records: []jail.Jail{running}}
+	service := NewLifecycle(reconciler, newScriptedJail(), &fakeRunStore{})
+	sleeps := 0
+	service.sleep = func(time.Duration) { sleeps++ }
+	if _, err := service.Wait(ctx, []string{"demo"}); !errors.Is(err, context.Canceled) || sleeps != 0 {
+		t.Fatalf("pre-cancelled Wait error=%v sleeps=%d", err, sleeps)
+	}
+
+	ctx, cancel = context.WithCancel(context.Background())
+	service = NewLifecycle(&opsReconciler{records: []jail.Jail{running}}, newScriptedJail(), &fakeRunStore{})
+	service.sleep = func(time.Duration) { cancel() }
+	if _, err := service.Wait(ctx, []string{"demo"}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled Wait error = %v", err)
+	}
+
+	reconciler = &opsReconciler{next: func(call int) ([]jail.Jail, error) {
+		if call == 1 {
+			return []jail.Jail{running}, nil
+		}
+		return nil, boom
+	}}
+	service = NewLifecycle(reconciler, newScriptedJail(), &fakeRunStore{})
+	service.sleep = func(time.Duration) {}
+	if _, err := service.Wait(context.Background(), []string{"demo"}); !errors.Is(err, boom) {
+		t.Fatalf("poll reconcile error = %v", err)
+	}
+
+	reconciler = &opsReconciler{next: func(call int) ([]jail.Jail, error) {
+		if call == 1 {
+			return []jail.Jail{running}, nil
+		}
+		return nil, nil
+	}}
+	service = NewLifecycle(reconciler, newScriptedJail(), &fakeRunStore{})
+	service.sleep = func(time.Duration) {}
+	if _, err := service.Wait(context.Background(), []string{"demo"}); !errors.Is(err, ErrJailNotFound) {
+		t.Fatalf("poll missing error = %v", err)
+	}
+
+	stopped := opsRecord("a1b2c3d4e5", "demo", jail.StateStopped)
+	reconciler = &opsReconciler{next: func(call int) ([]jail.Jail, error) {
+		if call == 1 {
+			return []jail.Jail{running}, nil
+		}
+		return []jail.Jail{stopped}, nil
+	}}
+	service = NewLifecycle(reconciler, newScriptedJail(), &fakeRunStore{})
+	service.sleep = func(time.Duration) {}
+	if _, err := service.Wait(context.Background(), []string{"demo"}); !errors.Is(err, ErrExitCodeUnavailable) {
+		t.Fatalf("poll missing code error = %v", err)
+	}
+
+	store := &fakeRunStore{appendErr: boom}
+	service = NewLifecycle(&opsReconciler{records: []jail.Jail{running}}, newScriptedJail(), store)
+	zero := 0
+	stopped.ExitCode = &zero
+	reconciler = &opsReconciler{next: func(call int) ([]jail.Jail, error) {
+		if call == 1 {
+			return []jail.Jail{running}, nil
+		}
+		return []jail.Jail{stopped}, nil
+	}}
+	service.reconciler = reconciler
+	service.sleep = func(time.Duration) {}
+	if _, err := service.Wait(context.Background(), []string{"demo"}); !errors.Is(err, boom) {
+		t.Fatalf("wait event error = %v", err)
+	}
+}
