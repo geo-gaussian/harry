@@ -34,6 +34,9 @@ func TestJailsV2SchemaValidation(t *testing.T) {
 		want error
 	}{
 		{name: "valid", file: JailsFile{SchemaVersion: JailsSchemaVersion, Jails: []jail.Jail{validRecord()}}},
+		{name: "valid paused", file: JailsFile{SchemaVersion: JailsSchemaVersion, Jails: []jail.Jail{
+			func() jail.Jail { r := validRecord(); r.State = jail.StatePaused; return r }(),
+		}}},
 		{name: "unknown restart policy", file: JailsFile{SchemaVersion: JailsSchemaVersion, Jails: []jail.Jail{
 			func() jail.Jail { r := validRecord(); r.RestartPolicy = "sometimes"; return r }(),
 		}}, want: ErrStateCorrupt},

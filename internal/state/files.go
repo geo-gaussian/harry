@@ -19,6 +19,7 @@ var (
 		jail.StateCreating: true,
 		jail.StateRunning:  true,
 		jail.StateStopped:  true,
+		jail.StatePaused:   true,
 		jail.StateExited:   true,
 		jail.StateError:    true,
 		jail.StatePartial:  true,
