@@ -2,6 +2,7 @@ package runner
 
 import (
 	"context"
+	"errors"
 	"io"
 	"sync"
 )
@@ -59,6 +60,31 @@ func (f *FakeRunner) Stream(_ context.Context, stdout io.Writer, name string, ar
 		}
 	}
 	result.Stdout = nil
+	return result, err
+}
+
+// RunOutput implements CommandRunner by writing scripted stdout and stderr to
+// the supplied writers.
+func (f *FakeRunner) RunOutput(_ context.Context, stdout, stderr io.Writer, name string, args ...string) (Result, error) {
+	result, err := f.record(Call{Name: name, Args: args})
+	if len(result.Stdout) > 0 {
+		if stdout == nil {
+			return result, errors.New("nil stdout writer")
+		}
+		if _, writeErr := stdout.Write(result.Stdout); writeErr != nil && err == nil {
+			err = writeErr
+		}
+		result.Stdout = nil
+	}
+	if len(result.Stderr) > 0 {
+		if stderr == nil {
+			return result, errors.New("nil stderr writer")
+		}
+		if _, writeErr := stderr.Write(result.Stderr); writeErr != nil && err == nil {
+			err = writeErr
+		}
+		result.Stderr = nil
+	}
 	return result, err
 }
 

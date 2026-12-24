@@ -82,6 +82,7 @@ type Jail struct {
 	RestartPolicy    RestartPolicy  `json:"restart_policy"`
 	Dataset          string         `json:"dataset"`
 	ConfigPath       string         `json:"config_path"`
+	LogPath          string         `json:"log_path,omitempty"`
 	CreatedAt        time.Time      `json:"created_at"`
 	StartedAt        *time.Time     `json:"started_at,omitempty"`
 	FinishedAt       *time.Time     `json:"finished_at,omitempty"`

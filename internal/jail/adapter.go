@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -31,6 +32,7 @@ type Adapter struct {
 	umountBinary string
 	mkdirAll     func(string, os.FileMode) error
 	writeFile    func(string, []byte) error
+	openLog      func(string) (io.WriteCloser, error)
 	buildFiles   buildFileOps
 }
 
@@ -46,6 +48,7 @@ func New(r runner.CommandRunner) *Adapter {
 		umountBinary: DefaultUmountBinary,
 		mkdirAll:     os.MkdirAll,
 		writeFile:    writeConfig,
+		openLog:      openLogFile,
 		buildFiles:   defaultBuildFileOps(),
 	}
 }
@@ -64,7 +67,7 @@ func (a *Adapter) Start(ctx context.Context, params Params) (int, error) {
 		return 0, fmt.Errorf("writing %s: %w", params.ConfigPath, err)
 	}
 
-	result, err := a.runner.Run(ctx, a.jailBinary, "-f", params.ConfigPath, "-c")
+	result, err := a.startJail(ctx, params)
 	if err != nil {
 		return 0, fmt.Errorf("starting jail %s: %w", params.Name, err)
 	}

@@ -93,7 +93,7 @@ func RenderStartScriptWith(command []string, options LaunchOptions) ([]byte, err
 	}
 	inner := strings.Join(shellQuoteAll(wrapped), " ") +
 		"; status=$?; echo \"$status\" > " + DefaultExitFile + "; exit \"$status\""
-	script := strings.Replace(startScriptTemplate, "{{EXIT_FILE}}", DefaultExitFile, 1)
+	script := strings.Replace(startScriptTemplate, "{{EXIT_FILE}}", DefaultExitFile, -1)
 	script = strings.Replace(script, "{{COMMAND}}", shellQuote(inner), 1)
 	return []byte(script), nil
 }

@@ -40,6 +40,10 @@ type CommandRunner interface {
 	// with a nil error; an error means the command could not be executed, was
 	// cancelled or could not write to stdout.
 	Stream(ctx context.Context, stdout io.Writer, name string, args ...string) (Result, error)
+
+	// RunOutput executes name with args, writing standard output to stdout and
+	// standard error to stderr. Nil writers capture that stream like Run.
+	RunOutput(ctx context.Context, stdout, stderr io.Writer, name string, args ...string) (Result, error)
 }
 
 // osExecRunner is the only implementation that executes a host command. It is
@@ -56,28 +60,33 @@ func New() CommandRunner {
 
 // Run implements CommandRunner.
 func (r osExecRunner) Run(ctx context.Context, name string, args ...string) (Result, error) {
-	return r.execute(ctx, nil, nil, false, name, args...)
+	return r.execute(ctx, nil, nil, nil, false, name, args...)
 }
 
 // RunInput implements CommandRunner.
 func (r osExecRunner) RunInput(ctx context.Context, stdin io.Reader, name string, args ...string) (Result, error) {
-	return r.execute(ctx, stdin, nil, false, name, args...)
+	return r.execute(ctx, stdin, nil, nil, false, name, args...)
 }
 
 // RunAttached implements CommandRunner.
 func (r osExecRunner) RunAttached(ctx context.Context, name string, args ...string) (Result, error) {
-	return r.execute(ctx, nil, nil, true, name, args...)
+	return r.execute(ctx, nil, nil, nil, true, name, args...)
 }
 
 // Stream implements CommandRunner.
 func (r osExecRunner) Stream(ctx context.Context, stdout io.Writer, name string, args ...string) (Result, error) {
-	return r.execute(ctx, nil, stdout, false, name, args...)
+	return r.execute(ctx, nil, stdout, nil, false, name, args...)
 }
 
-func (r osExecRunner) execute(ctx context.Context, stdin io.Reader, stdout io.Writer, attached bool, name string, args ...string) (Result, error) {
+// RunOutput implements CommandRunner.
+func (r osExecRunner) RunOutput(ctx context.Context, stdout, stderr io.Writer, name string, args ...string) (Result, error) {
+	return r.execute(ctx, nil, stdout, stderr, false, name, args...)
+}
+
+func (r osExecRunner) execute(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer, attached bool, name string, args ...string) (Result, error) {
 	cmd := exec.CommandContext(ctx, name, args...)
 
-	var captured, stderr bytes.Buffer
+	var capturedOut, capturedErr bytes.Buffer
 	if attached {
 		cmd.Stdin = os.Stdin
 		cmd.Stdout = os.Stdout
@@ -87,13 +96,17 @@ func (r osExecRunner) execute(ctx context.Context, stdin io.Reader, stdout io.Wr
 		if stdout != nil {
 			cmd.Stdout = stdout
 		} else {
-			cmd.Stdout = &captured
+			cmd.Stdout = &capturedOut
 		}
-		cmd.Stderr = &stderr
+		if stderr != nil {
+			cmd.Stderr = stderr
+		} else {
+			cmd.Stderr = &capturedErr
+		}
 	}
 
 	err := cmd.Run()
-	result := Result{Stdout: captured.Bytes(), Stderr: stderr.Bytes()}
+	result := Result{Stdout: capturedOut.Bytes(), Stderr: capturedErr.Bytes()}
 	if err == nil {
 		return result, nil
 	}

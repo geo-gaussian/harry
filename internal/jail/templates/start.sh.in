@@ -1,4 +1,4 @@
 #!/bin/sh
-exec </dev/null >/dev/null 2>&1
+exec </dev/null
 rm -f {{EXIT_FILE}}
-/usr/sbin/daemon -f /bin/sh -c {{COMMAND}}
+/usr/sbin/daemon /bin/sh -c {{COMMAND}}
