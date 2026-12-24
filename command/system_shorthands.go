@@ -7,7 +7,8 @@ import "github.com/spf13/cobra"
 var infoCommand = &cobra.Command{
 	Use:   "info [OPTIONS]",
 	Short: systemInfoCommand.Short,
-	RunE:  notImplemented,
+	Args:  cobra.NoArgs,
+	RunE:  runSystemInfo,
 }
 
 var inspectCommand = &cobra.Command{
