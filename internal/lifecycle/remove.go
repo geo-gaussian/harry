@@ -48,6 +48,10 @@ func NewRemove(reconciler ReconcileService, jails jail.Manager, datasets zfs.Man
 
 // Remove removes one jail. A running jail is refused and names stop.
 func (s *RemoveService) Remove(ctx context.Context, ref string) (jail.Jail, error) {
+	return s.removeWithAction(ctx, ref, "jail.rm")
+}
+
+func (s *RemoveService) removeWithAction(ctx context.Context, ref, action string) (jail.Jail, error) {
 	records, err := s.reconciler.Reconcile(ctx)
 	if err != nil {
 		return jail.Jail{}, err
@@ -76,7 +80,7 @@ func (s *RemoveService) Remove(ctx context.Context, ref string) (jail.Jail, erro
 			return jail.Jail{}, err
 		}
 	}
-	return s.purge(ctx, target)
+	return s.purge(ctx, target, action)
 }
 
 // RemoveAll attempts every reference and joins the failures.
@@ -150,7 +154,7 @@ func (s *RemoveService) destroy(ctx context.Context, dataset string) error {
 	return nil
 }
 
-func (s *RemoveService) purge(ctx context.Context, target jail.Jail) (jail.Jail, error) {
+func (s *RemoveService) purge(ctx context.Context, target jail.Jail, action string) (jail.Jail, error) {
 	unlock, err := s.store.Lock(ctx)
 	if err != nil {
 		return jail.Jail{}, fmt.Errorf("locking state: %w", err)
@@ -173,7 +177,7 @@ func (s *RemoveService) purge(ctx context.Context, target jail.Jail) (jail.Jail,
 			return jail.Jail{}, fmt.Errorf("purging jail %s: %w", target.ID, err)
 		}
 		if err := s.store.AppendEvent(ctx, state.Event{
-			Action:  "jail.rm",
+			Action:  action,
 			Subject: target.ID,
 			Outcome: state.OutcomeSuccess,
 		}); err != nil {
