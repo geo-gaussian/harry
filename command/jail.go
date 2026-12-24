@@ -14,7 +14,7 @@ var jailAttachCommand = &cobra.Command{
 	Use:   "attach [OPTIONS] JAIL",
 	Short: "Attach local standard input, output, and error streams to a running jail",
 	Args:  cobra.ExactArgs(1),
-	RunE:  notImplemented,
+	RunE:  runAttach,
 }
 
 var jailCommitCommand = &cobra.Command{
@@ -28,7 +28,7 @@ var jailCopyCommand = &cobra.Command{
 	Use:   "cp [OPTIONS] JAIL:SRC_PATH DEST_PATH|-\tcp [OPTIONS] SRC_PATH|- JAIL:DEST_PATH",
 	Short: "Copy files/folders between a jail and the local filesystem",
 	Args:  cobra.ExactArgs(2),
-	RunE:  notImplemented,
+	RunE:  runCopy,
 }
 
 var jailCreateCommand = &cobra.Command{
@@ -160,7 +160,7 @@ var jailTopCommand = &cobra.Command{
 	Use:   "top JAIL [ps OPTIONS]",
 	Short: "Display the running processes of a jail",
 	Args:  cobra.MinimumNArgs(1),
-	RunE:  notImplemented,
+	RunE:  runTop,
 }
 
 var jailUnpauseCommand = &cobra.Command{
@@ -283,6 +283,7 @@ func init() {
 	jailExecCommand.Flags().SetInterspersed(false)
 
 	addJailStopFlags(jailStopCommand)
+	jailTopCommand.Flags().SetInterspersed(false)
 
 	addJailRemoveFlags(jailRemoveCommand)
 

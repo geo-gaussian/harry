@@ -222,7 +222,7 @@ func TestRootPreRunRefusesMutatingCommandsWithoutRoot(t *testing.T) {
 	resetRootState(t)
 	isRoot = func() bool { return false }
 
-	for _, name := range []string{"build", "create", "host-setup", "pull", "run", "start", "restart", "rename", "pause", "unpause", "kill", "exec", "stop", "rm", "rmi", "tag"} {
+	for _, name := range []string{"build", "create", "host-setup", "pull", "run", "start", "restart", "rename", "pause", "unpause", "kill", "cp", "attach", "exec", "stop", "rm", "rmi", "tag"} {
 		cmd := &cobra.Command{Use: name}
 		err := rootPreRun(cmd, nil)
 		if !errors.Is(err, ErrRootRequired) {
@@ -238,7 +238,7 @@ func TestRootPreRunAllowsReadOnlyCommandsWithoutRoot(t *testing.T) {
 	resetRootState(t)
 	isRoot = func() bool { return false }
 
-	for _, name := range []string{"ps", "images", "version", "ls", "history"} {
+	for _, name := range []string{"ps", "images", "version", "ls", "history", "top"} {
 		if err := rootPreRun(&cobra.Command{Use: name}, nil); err != nil {
 			t.Errorf("%s: rootPreRun error = %v, want nil", name, err)
 		}
