@@ -585,3 +585,66 @@ func TestCopyTreeWriteFailureRollback(t *testing.T) {
 		t.Fatalf("parent mkdir error = %v", err)
 	}
 }
+
+func TestCopyArchiveOwnership(t *testing.T) {
+	boom := errors.New("boom")
+	f := newCopyFixture(t, jail.StateRunning)
+	host := t.TempDir()
+	writeCopyFile(t, filepath.Join(host, "tree", "file"), "x", 0o600)
+	if err := os.Symlink("file", filepath.Join(host, "tree", "link")); err != nil {
+		t.Fatal(err)
+	}
+	ops := *defaultCopyOps()
+	var chownCalls, lchownCalls int
+	ops.chown = func(string, int, int) error { chownCalls++; return nil }
+	ops.lchown = func(string, int, int) error { lchownCalls++; return nil }
+	ops.chown = func(string, int, int) error {
+		chownCalls++
+		if chownCalls == 1 {
+			return boom
+		}
+		return nil
+	}
+	f.service.ops = &ops
+	if err := f.service.Copy(context.Background(), filepath.Join(host, "tree", "file"), "demo:/owned", CopyOptions{Archive: true}); !errors.Is(err, boom) {
+		t.Fatalf("archive chown error = %v", err)
+	}
+	ops.chown = func(string, int, int) error { chownCalls++; return nil }
+	ops.lchown = func(string, int, int) error { lchownCalls++; return boom }
+	f.service.ops = &ops
+	if err := f.service.Copy(context.Background(), filepath.Join(host, "tree", "link"), "demo:/ownedlink", CopyOptions{Archive: true}); !errors.Is(err, boom) {
+		t.Fatalf("archive lchown error = %v", err)
+	}
+	ops.lchown = func(string, int, int) error { lchownCalls++; return nil }
+	f.service.ops = &ops
+	if err := f.service.Copy(context.Background(), filepath.Join(host, "tree"), "demo:/ownedtree", CopyOptions{Archive: true}); err != nil {
+		t.Fatalf("archive tree copy error: %v", err)
+	}
+	if chownCalls == 0 || lchownCalls == 0 {
+		t.Fatalf("archive owner calls chown=%d lchown=%d", chownCalls, lchownCalls)
+	}
+	dirOps := *defaultCopyOps()
+	dirOps.chown = func(string, int, int) error { return boom }
+	f.service.ops = &dirOps
+	if err := f.service.Copy(context.Background(), t.TempDir(), "demo:/owner-dir", CopyOptions{Archive: true}); !errors.Is(err, boom) {
+		t.Fatalf("archive directory owner error = %v", err)
+	}
+	info, _ := os.Stat(filepath.Join(host, "tree", "file"))
+	if err := applyCopyOwner(defaultCopyOps(), "x", fakeCopyFileInfo{}, false, true); err != nil {
+		t.Fatalf("owner without sys failed: %v", err)
+	}
+	if err := applyCopyOwner(defaultCopyOps(), "x", fakeCopyFileInfo{sys: "string"}, false, true); err != nil {
+		t.Fatalf("owner malformed sys failed: %v", err)
+	}
+	if err := applyCopyOwner(defaultCopyOps(), "x", info, false, false); err != nil {
+		t.Fatalf("non-archive owner failed: %v", err)
+	}
+	if _, _, ok := copyOwner(fakeCopyFileInfo{sys: (*fakeSys)(nil)}); ok {
+		t.Fatal("nil sys reported owner")
+	}
+	if _, _, ok := copyOwner(fakeCopyFileInfo{sys: &fakeSys{}}); ok {
+		t.Fatal("missing owner fields reported owner")
+	}
+}
+
+type fakeSys struct{}

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"reflect"
 	"strings"
 )
 
@@ -40,6 +41,9 @@ func (s *CopyService) copyStreamOut(jailAbs, jailPath, root string, options Copy
 		}
 		header, _ := tar.FileInfoHeader(entry.info, entry.linkTarget)
 		header.Name = name
+		if uid, gid, ok := copyOwner(entry.info); ok {
+			header.Uid, header.Gid = uid, gid
+		}
 		if err := writer.WriteHeader(header); err != nil {
 			return fmt.Errorf("writing archive header %s: %w", name, err)
 		}
@@ -228,4 +232,27 @@ func applyCopyIDs(ops *copyOps, path string, uid, gid int, link bool) error {
 		return fmt.Errorf("setting owner on archive path %s: %w", path, err)
 	}
 	return nil
+}
+
+func copyOwner(info os.FileInfo) (uid, gid int, ok bool) {
+	raw := info.Sys()
+	if raw == nil {
+		return 0, 0, false
+	}
+	value := reflect.ValueOf(raw)
+	if value.Kind() == reflect.Pointer {
+		if value.IsNil() {
+			return 0, 0, false
+		}
+		value = value.Elem()
+	}
+	if value.Kind() != reflect.Struct {
+		return 0, 0, false
+	}
+	uidValue := value.FieldByName("Uid")
+	gidValue := value.FieldByName("Gid")
+	if !uidValue.IsValid() || !gidValue.IsValid() || !uidValue.CanUint() || !gidValue.CanUint() {
+		return 0, 0, false
+	}
+	return int(uidValue.Uint()), int(gidValue.Uint()), true
 }

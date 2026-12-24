@@ -171,6 +171,9 @@ func writeCopyTree(ops *copyOps, entries []copyTreeEntry, sourceAbs, destAbs, ja
 				return fmt.Errorf("creating copy symlink %s: %w", destPath, err)
 			}
 			created = append(created, destPath)
+			if err := applyCopyOwner(ops, destPath, entry.info, true, archive); err != nil {
+				return err
+			}
 		default:
 			if err := replaceCopyTarget(ops, destPath); err != nil {
 				return err
@@ -184,6 +187,9 @@ func writeCopyTree(ops *copyOps, entries []copyTreeEntry, sourceAbs, destAbs, ja
 		dir := dirs[i]
 		if err := ops.chmod(dir.rel, copyMode(dir.info)); err != nil {
 			return fmt.Errorf("setting mode on copy directory %s: %w", dir.rel, err)
+		}
+		if err := applyCopyOwner(ops, dir.rel, dir.info, false, archive); err != nil {
+			return err
 		}
 	}
 	success = true
@@ -279,6 +285,26 @@ func copyRegularFile(ops *copyOps, entry copyTreeEntry, target string, created *
 	}
 	if err := ops.chmod(target, copyMode(entry.info)); err != nil {
 		return fmt.Errorf("setting mode on copy file %s: %w", target, err)
+	}
+	return applyCopyOwner(ops, target, entry.info, false, archive)
+}
+
+func applyCopyOwner(ops *copyOps, path string, info os.FileInfo, link, archive bool) error {
+	if !archive {
+		return nil
+	}
+	uid, gid, ok := copyOwner(info)
+	if !ok {
+		return nil
+	}
+	var err error
+	if link {
+		err = ops.lchown(path, uid, gid)
+	} else {
+		err = ops.chown(path, uid, gid)
+	}
+	if err != nil {
+		return fmt.Errorf("setting owner on copy path %s: %w", path, err)
 	}
 	return nil
 }
