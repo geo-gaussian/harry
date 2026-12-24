@@ -100,6 +100,23 @@ func resetLifecycle(t *testing.T) {
 	}
 }
 
+func TestCreateStopsFlagParsingAfterTheImage(t *testing.T) {
+	resetLifecycle(t)
+	want := []string{"freebsd:14.5-RELEASE", "/bin/sh", "-c", "true"}
+	for _, command := range []*cobra.Command{createCommand, jailCreateCommand} {
+		if err := command.ParseFlags([]string{"--name", "demo", "freebsd:14.5-RELEASE", "/bin/sh", "-c", "true"}); err != nil {
+			t.Fatalf("%s ParseFlags error: %v", command.Name(), err)
+		}
+		got := command.Flags().Args()
+		if strings.Join(got, "\x00") != strings.Join(want, "\x00") {
+			t.Errorf("%s args = %v, want %v", command.Name(), got, want)
+		}
+		if err := command.ParseFlags(nil); err != nil {
+			t.Fatalf("%s reset ParseFlags error: %v", command.Name(), err)
+		}
+	}
+}
+
 func TestCreatePassesOptionsAndPrintsIdentity(t *testing.T) {
 	resetLifecycle(t)
 	service := &stubCreateService{record: jail.Jail{ID: "a1b2c3d4e5", Name: "demo"}}

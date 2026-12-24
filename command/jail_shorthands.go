@@ -175,6 +175,7 @@ func configureJailShorthands() {
 	addJailRunFlags(runCommand)
 	addJailRunFlags(createCommand)
 	runCommand.Flags().SetInterspersed(false)
+	createCommand.Flags().SetInterspersed(false)
 	addJailListFlags(psCommand)
 	addJailLogsFlags(logsCommand)
 	addJailExecFlags(execCommand)
