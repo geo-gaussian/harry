@@ -19,7 +19,8 @@ var systemEventsCommand = &cobra.Command{
 	Use:     "events [OPTIONS]",
 	Aliases: []string{"ev"},
 	Short:   "Get real time events from the server",
-	RunE:    notImplemented,
+	Args:    cobra.NoArgs,
+	RunE:    runEvents,
 }
 
 var systemInfoCommand = &cobra.Command{
