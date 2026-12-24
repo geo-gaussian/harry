@@ -119,7 +119,12 @@ func RenderConfig(params Params) ([]byte, error) {
 	fmt.Fprintf(&config, "\tip4.addr = %s;\n", quote(address.String()))
 	fmt.Fprintf(&config, "\tdevfs_ruleset = %s;\n", quote(params.DevfsRuleset))
 	config.WriteString("\tmount.devfs;\n")
-	config.WriteString("\tpersist;\n")
+	if mode == RuntimeRunControl {
+		// /etc/rc exits after starting services; the jail must remain until
+		// explicitly stopped. Entry-point jails stay alive while their
+		// daemonized workload runs and disappear with its process tree.
+		config.WriteString("\tpersist;\n")
+	}
 	for _, parameter := range allow {
 		fmt.Fprintf(&config, "\tallow.%s = true;\n", parameter)
 	}
