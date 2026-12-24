@@ -267,7 +267,7 @@ func (h *harness) removeJails(ctx context.Context) error {
 
 	failures := make([]error, 0)
 	for _, runtime := range runtimes {
-		if runtime.Name != h.jailName && !strings.HasPrefix(runtime.Path, h.dataset+"/") {
+		if runtime.Name != h.jailName && !pathWithinDataset(runtime.Path, h.dataset) {
 			continue
 		}
 		if err := manager.Remove(ctx, runtime.Name); err != nil {
@@ -321,7 +321,7 @@ func (h *harness) expectNoJail(ctx context.Context) error {
 		return fmt.Errorf("listing jails after teardown: %w", err)
 	}
 	for _, runtime := range runtimes {
-		if runtime.Name == h.jailName || strings.HasPrefix(runtime.Path, h.dataset+"/") {
+		if runtime.Name == h.jailName || pathWithinDataset(runtime.Path, h.dataset) {
 			return fmt.Errorf("jail %s still exists at %s", runtime.Name, runtime.Path)
 		}
 	}
@@ -351,6 +351,31 @@ func requireHarness(t *testing.T) *harness {
 		t.Fatal("the E2E harness is not initialised")
 	}
 	return testHarness
+}
+
+func pathWithinDataset(path, dataset string) bool {
+	return strings.HasPrefix(strings.TrimPrefix(path, "/"), strings.Trim(dataset, "/")+"/")
+}
+
+func (h *harness) requireOnlyGatewayAddress(ctx context.Context, t *testing.T, interfaceName, gateway string) {
+	t.Helper()
+	result, err := h.host.Run(ctx, "/sbin/ifconfig", interfaceName)
+	if err != nil {
+		t.Fatalf("reading %s after cleanup: %v", interfaceName, err)
+	}
+	if result.ExitCode != 0 {
+		t.Fatalf("reading %s after cleanup: %s", interfaceName, result.Stderr)
+	}
+	for _, line := range strings.Split(string(result.Stdout), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 2 || fields[0] != "inet" {
+			continue
+		}
+		address := strings.Split(fields[1], "/")[0]
+		if address != gateway {
+			t.Fatalf("jail address %s remains on %s:\n%s", fields[1], interfaceName, result.Stdout)
+		}
+	}
 }
 
 func testContext(t *testing.T) (context.Context, context.CancelFunc) {

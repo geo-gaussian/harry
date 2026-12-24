@@ -534,7 +534,7 @@ func (e *failureEnvironment) cleanup(t *testing.T) {
 	manager := jail.New(e.h.host)
 	if runtimes, err := manager.List(ctx); err == nil {
 		for _, runtime := range runtimes {
-			if strings.HasPrefix(runtime.Path, e.datasetRoot+"/") {
+			if pathWithinDataset(runtime.Path, e.datasetRoot) {
 				_ = manager.Remove(ctx, runtime.Name)
 			}
 		}
@@ -550,7 +550,7 @@ func (e *failureEnvironment) assertNoJail(t *testing.T, ctx context.Context, nam
 		t.Fatalf("listing jails: %v", err)
 	}
 	for _, runtime := range runtimes {
-		if runtime.Name == name || strings.HasPrefix(runtime.Path, e.datasetRoot+"/") {
+		if runtime.Name == name || pathWithinDataset(runtime.Path, e.datasetRoot) {
 			t.Fatalf("jail %s still exists at %s", runtime.Name, runtime.Path)
 		}
 	}
