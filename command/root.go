@@ -1,9 +1,11 @@
 package command
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"regexp"
 
@@ -66,7 +68,9 @@ var (
 )
 
 func Execute() {
-	err := rootCommand.Execute()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	err := rootCommand.ExecuteContext(ctx)
 	if err == nil {
 		return
 	}

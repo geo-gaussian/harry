@@ -40,7 +40,7 @@
 - [x] T011 Implement jail log capture and the logs command — files: internal/observe/logs.go, internal/jail/logs.go, internal/state/logs.go, command/observe.go and tests; requirements: FR-140, FR-141, FR-147, US2; ticket: #349; depends on: T001, T003
 - [x] T012 Implement stats and system events queries — files: internal/observe/stats.go, internal/observe/events.go, command/observe.go, command/system.go and tests; requirements: FR-142, FR-143, FR-147, US2; ticket: #350; depends on: T001, T003
 - [x] T013 Implement system df and system info queries — files: internal/observe/system.go, internal/zfs/, command/observe.go, command/system.go and tests; requirements: FR-144, FR-145, FR-147, US2; ticket: #351; depends on: T001, T003
-- [ ] T014 Add observability E2E and host-query failure coverage — files: e2e/observe_test.go and fixtures; requirements: FR-140, FR-141, FR-142, FR-143, FR-144, FR-145, FR-146, FR-147, FR-168, SC-029, US2; ticket: #352; depends on: T011, T012, T013
+- [x] T014 Add observability E2E and host-query failure coverage — files: e2e/observe_test.go and fixtures; requirements: FR-140, FR-141, FR-142, FR-143, FR-144, FR-145, FR-146, FR-147, FR-168, SC-029, US2; ticket: #352; depends on: T011, T012, T013
 
 ## Phase 5: User Story 3 — Consume consistent structured output (Priority: P1)
 
