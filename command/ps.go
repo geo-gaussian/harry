@@ -29,6 +29,11 @@ func runList(invoked *cobra.Command, _ []string) error {
 		return err
 	}
 	all, _ := invoked.Flags().GetBool("all")
+	quiet, _ := invoked.Flags().GetBool("quiet")
+	formatValue, _ := invoked.Flags().GetString("format")
+	if err := validateFormatValue(invoked.Name(), formatValue); err != nil {
+		return err
+	}
 
 	service, err := listFactory()
 	if err != nil {
@@ -38,18 +43,29 @@ func runList(invoked *cobra.Command, _ []string) error {
 	if err != nil {
 		return err
 	}
-	return lifecycle.Render(invoked.OutOrStdout(), records)
+	outputs := jailOutputs(records)
+	if quiet {
+		ids := make([]idOutput, 0, len(outputs))
+		values := make([]string, 0, len(outputs))
+		for _, output := range outputs {
+			ids = append(ids, idOutput{ID: output.ID})
+			values = append(values, output.ID)
+		}
+		return renderQuiet(invoked.OutOrStdout(), invoked.Name(), formatValue, values, idColumns(), ids)
+	}
+	return renderStructured(invoked.OutOrStdout(), invoked.Name(), formatValue, jailListColumns(), outputs)
 }
 
 func rejectListFlags(invoked *cobra.Command) error {
 	unsupported := ""
 	invoked.Flags().Visit(func(flag *pflag.Flag) {
-		if flag.Changed && flag.Name != "all" && !globalFlag(flag.Name) && unsupported == "" {
+		allowed := flag.Name == "all" || flag.Name == "format" || flag.Name == "quiet" || globalFlag(flag.Name)
+		if flag.Changed && !allowed && unsupported == "" {
 			unsupported = flag.Name
 		}
 	})
 	if unsupported != "" {
-		return fmt.Errorf("%s: --%s is not supported in Phase 1", invoked.Name(), unsupported)
+		return fmt.Errorf("%s: --%s is not supported", invoked.Name(), unsupported)
 	}
 	return nil
 }
