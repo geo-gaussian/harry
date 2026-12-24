@@ -635,7 +635,7 @@ func TestAdapterBuildsJailCommands(t *testing.T) {
 				return err
 			},
 			want: []recordedCall{
-				{method: "Run", name: DefaultJLSBinary, args: []string{"--libxo=json"}},
+				{method: "Run", name: DefaultJLSBinary, args: []string{"--libxo=json", "jid", "name", "host.hostname", "path", "ip4.addr"}},
 			},
 		},
 		{

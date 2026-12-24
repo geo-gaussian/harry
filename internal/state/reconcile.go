@@ -9,7 +9,7 @@ import "github.com/geo-gaussian/harry-potter/internal/jail"
 // It returns the corrected state and whether the record changed.
 func Classify(current jail.State, jailPresent, datasetPresent bool) (jail.State, bool) {
 	switch current {
-	case jail.StateRunning:
+	case jail.StateRunning, jail.StatePaused:
 		switch {
 		case jailPresent && datasetPresent:
 			return current, false

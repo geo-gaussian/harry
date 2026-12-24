@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -100,13 +101,13 @@ func (a *Adapter) jid(ctx context.Context, name string) (int, error) {
 	if jails[0].JID <= 0 {
 		return 0, fmt.Errorf("jls reported an invalid JID %d for %s", jails[0].JID, name)
 	}
-	return jails[0].JID, nil
+	return int(jails[0].JID), nil
 }
 
-// List returns the running jails reported by jls. The jail hostname is set to
-// the jail name by run, so jls's hostname field is the name used in state.
+// List returns the running jails reported by jls. The jail name is read from
+// the host name parameter so state identity is independent of host.hostname.
 func (a *Adapter) List(ctx context.Context) ([]Runtime, error) {
-	result, err := a.runner.Run(ctx, a.jlsBinary, "--libxo=json")
+	result, err := a.runner.Run(ctx, a.jlsBinary, "--libxo=json", "jid", "name", "host.hostname", "path", "ip4.addr")
 	if err != nil {
 		return nil, fmt.Errorf("listing jails: %w", err)
 	}
@@ -120,11 +121,15 @@ func (a *Adapter) List(ctx context.Context) ([]Runtime, error) {
 	}
 	runtimes := make([]Runtime, 0, len(jails))
 	for _, entry := range jails {
+		ip := entry.IPv4
+		if len(entry.IP4Addr) > 0 {
+			ip = entry.IP4Addr[0]
+		}
 		runtimes = append(runtimes, Runtime{
-			JID:  entry.JID,
-			Name: entry.Hostname,
+			JID:  int(entry.JID),
+			Name: entry.name(),
 			Path: entry.Path,
-			IP:   entry.IPv4,
+			IP:   ip,
 		})
 	}
 	return runtimes, nil
@@ -189,6 +194,28 @@ func (a *Adapter) Unmount(ctx context.Context, path string) error {
 	return nil
 }
 
+// Rename changes the host name of a running jail to newName.
+func (a *Adapter) Rename(ctx context.Context, ref, newName string) error {
+	if ref == "" || !ValidName(newName) {
+		return fmt.Errorf("%w: rename needs a jail and a valid new name", ErrInvalidParams)
+	}
+	jid, err := a.jid(ctx, ref)
+	if err != nil {
+		return fmt.Errorf("resolving jail %s for rename: %w", ref, err)
+	}
+	if jid <= 0 {
+		return fmt.Errorf("renaming jail %s: %w: not found", ref, ErrNotFound)
+	}
+	result, err := a.runner.Run(ctx, a.jailBinary, "-m", "jid="+strconv.Itoa(jid), "name="+newName)
+	if err != nil {
+		return fmt.Errorf("renaming jail %s: %w", ref, err)
+	}
+	if result.ExitCode != 0 {
+		return jailFailure("renaming jail", ref, result.Stderr)
+	}
+	return nil
+}
+
 // Remove asks jail(8) to remove ref. The lifecycle rm service removes the
 // dataset, config, allocations and rules.
 func (a *Adapter) Remove(ctx context.Context, ref string) error {
@@ -212,11 +239,61 @@ type jlsReport struct {
 	} `json:"jail-information"`
 }
 
+type jlsIPList []string
+
+func (p *jlsIPList) UnmarshalJSON(data []byte) error {
+	var single string
+	if err := json.Unmarshal(data, &single); err == nil {
+		*p = jlsIPList{single}
+		return nil
+	}
+	var list []string
+	if err := json.Unmarshal(data, &list); err != nil {
+		return err
+	}
+	*p = jlsIPList(list)
+	return nil
+}
+
+type jlsID int
+
+func (id *jlsID) UnmarshalJSON(data []byte) error {
+	var number int
+	if err := json.Unmarshal(data, &number); err == nil {
+		*id = jlsID(number)
+		return nil
+	}
+	var text string
+	if err := json.Unmarshal(data, &text); err != nil {
+		return err
+	}
+	parsed, err := strconv.Atoi(text)
+	if err != nil {
+		return fmt.Errorf("parsing jls jid %q: %w", text, err)
+	}
+	*id = jlsID(parsed)
+	return nil
+}
+
 type jlsEntry struct {
-	JID      int    `json:"jid"`
-	IPv4     string `json:"ipv4"`
-	Hostname string `json:"hostname"`
-	Path     string `json:"path"`
+	JID          jlsID     `json:"jid"`
+	IPv4         string    `json:"ipv4"`
+	IP4Addr      jlsIPList `json:"ip4.addr"`
+	Name         string    `json:"name"`
+	Hostname     string    `json:"hostname"`
+	HostHostname string    `json:"host.hostname"`
+	Path         string    `json:"path"`
+}
+
+func (e jlsEntry) name() string {
+	switch {
+	case e.Name != "":
+		return e.Name
+	case e.HostHostname != "":
+		return e.HostHostname
+	default:
+		return e.Hostname
+	}
 }
 
 func parseJLS(data []byte) ([]jlsEntry, error) {
