@@ -16,9 +16,11 @@ skills and Spec Kit assets. Node.js and pnpm are not required for the Go
 build itself. The Specify CLI is useful for managing the integration and
 running its workflow, but is not required for the checks.
 
-Project skills under `.opencode/skills/` are discovered automatically; the
-pull-request lifecycle lives in `.opencode/skills/pull-request-lifecycle/SKILL.md`.
-Keep `.github/skills/` reserved for managed Spec Kit assets.
+Project skills under `.opencode/skills/` are discovered automatically; examples
+include the pull-request lifecycle in
+`.opencode/skills/pull-request-lifecycle/SKILL.md` and the CLI command workflow
+in `.opencode/skills/cli-command/SKILL.md`. Keep `.github/skills/` reserved
+for managed Spec Kit assets.
 
 ## ✅ Checks
 
