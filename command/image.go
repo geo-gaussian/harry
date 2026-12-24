@@ -39,7 +39,7 @@ var imageInspectCommand = &cobra.Command{
 	Use:   "inspect [OPTIONS] IMAGE [IMAGE...]",
 	Short: "Display detailed information on one or more images",
 	Args:  cobra.MinimumNArgs(1),
-	RunE:  notImplemented,
+	RunE:  runImageInspect,
 }
 
 var imageLoadCommand = &cobra.Command{

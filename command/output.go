@@ -33,6 +33,7 @@ type jailOutputRecord struct {
 	AppliedResources jail.ResourceConfig `json:"applied_resources"`
 	RestartPolicy    jail.RestartPolicy  `json:"restart_policy"`
 	ExitCode         *int                `json:"exit_code"`
+	SizeBytes        *int64              `json:"size_bytes,omitempty"`
 	CreatedAt        time.Time           `json:"created_at"`
 	StartedAt        *time.Time          `json:"started_at"`
 	FinishedAt       *time.Time          `json:"finished_at"`
