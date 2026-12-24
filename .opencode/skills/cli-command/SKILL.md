@@ -1,6 +1,8 @@
 ---
 name: cli-command
 description: Use when adding or changing harry-potter Cobra commands, shorthands, flags, argument validation, root privilege checks, output, tests or generated CLI documentation.
+license: BSD-3-Clause
+compatibility: Requires a harry-potter repository checkout with Go and the repository check tools; privileged runtime verification needs an isolated FreeBSD 14.5 guest or test host.
 ---
 
 # 🧰 Harry Potter CLI Command Workflow

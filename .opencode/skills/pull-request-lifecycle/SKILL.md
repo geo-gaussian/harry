@@ -1,6 +1,8 @@
 ---
 name: pull-request-lifecycle
 description: Follow the harry-potter pull-request lifecycle for ticket preparation, local verification, draft pull requests, CI checks, review feedback, stacked layers, promotion and post-merge tracking.
+license: BSD-3-Clause
+compatibility: Requires a harry-potter repository checkout with Git, GitHub CLI access to the repository and the repository verification tools.
 ---
 
 # 🔄 Harry Potter Pull-Request Lifecycle
