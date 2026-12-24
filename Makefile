@@ -49,8 +49,11 @@ check-file-length:
 check-inline-programs:
 	@scripts/quality-checks/inline-programs.sh
 
+BASE ?= $(if $(BASE_REF),$(BASE_REF),$(if $(GITHUB_BASE_REF),origin/$(GITHUB_BASE_REF),origin/main))
+HEAD ?= $(if $(HEAD_REF),$(HEAD_REF),HEAD)
+
 check-pr-size:
-	@BASE_REF="$(BASE)" HEAD_REF="$(HEAD)" scripts/quality-checks/pull-request-size.sh
+	@scripts/quality-checks/pull-request-size.sh --base "$(BASE)" --head "$(HEAD)"
 
 check-windows:
 	@scripts/quality-checks/windows-build.sh

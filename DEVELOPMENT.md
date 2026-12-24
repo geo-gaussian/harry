@@ -56,7 +56,8 @@ current helpers are `scripts/build.sh`, `scripts/install.sh`,
 `formatting.sh`, `file-extensions.sh`, `documentation-links.sh`, `e2e-scope.sh`,
 `pull-request-description.sh`, `docker-compatibility.sh`, `file-lengths.sh`,
 `inline-programs.sh`, `pull-request-size.sh`, `windows-build.sh`,
-`ticket-audit.sh`, `ticket-key.sh`, `phase-exit-audit.sh`, `sensitive-assets.sh`,
+`cancel-draft-run.sh`, `ticket-audit.sh`, `ticket-key.sh`,
+`phase-exit-audit.sh`, `sensitive-assets.sh`,
 `test-host.sh`, `coverage-gate.sh` and `coverage-report.sh`.
 `make check-inline-programs` enforces the inline-program policy in
 workflows, `Makefile` and Go source. The isolated FreeBSD environment is
@@ -74,13 +75,17 @@ Do not extend the baseline for new code; split by responsibility instead.
 
 `make check-pr-size` enforces pull-request review limits: at most 20 changed
 files and 800 added lines in the diff from the pull-request base to its head,
-excluding fixture files under `testdata/` directories. The base defaults to
-`origin/$GITHUB_BASE_REF` in pull-request CI, then `origin/main` (falling back
-to `main`), and the head defaults to `HEAD`; pass `BASE=...`/`HEAD=...` to
-`make` or `--base`/`--head` to `scripts/quality-checks/pull-request-size.sh` to check other refs.
-GitHub and Forgejo lint jobs run it on pull requests; Dependabot updates are
-exempt in the GitHub workflow. Run it before opening a pull request and split
-the ticket or stack smaller pull requests when the diff exceeds either limit.
+excluding fixture files under `testdata/` directories. Pull-request CI passes
+`BASE_REF` and `HEAD_REF` as the pull request's direct `base.sha` and
+`head.sha`, so each stacked layer is measured against its parent rather than
+`main`; the script falls back to `origin/$GITHUB_BASE_REF` and then
+`origin/main` (falling back to `main`) when no base is supplied, and the head
+defaults to `HEAD`. Pass `BASE=...`/`HEAD=...` to `make` or
+`--base`/`--head` to `scripts/quality-checks/pull-request-size.sh` to check
+other refs. GitHub and Forgejo lint jobs run it on non-draft pull requests;
+Dependabot updates are exempt in the GitHub workflow. Run it before opening a
+pull request and split the ticket or stack smaller pull requests when the diff
+exceeds either limit.
 
 Use the smallest relevant checks during development and run the applicable
 checks before submitting changes. Race-enabled checks require a supported Go
@@ -88,7 +93,13 @@ platform and C toolchain. GitHub CI runs spelling, formatting, YAML extension,
 documentation link, Docker compatibility, file-length, inline-program,
 pull-request-size, Windows cross-build, vet and coverage checks, FreeBSD
 cross-builds on Ubuntu, and a FreeBSD 14.5 E2E job on pull requests; the
-Forgejo workflow runs analogous jobs on its configured runner. Pull requests
+Forgejo workflow runs analogous jobs on its configured runner. Both workflows
+keep one `ci-<pull-request-number>` concurrency group with cancellation enabled
+for pull requests, while pushes use their ref group without cancellation so
+`main` pushes queue sequentially. A leading `draft-check` job cancels draft
+pull-request workflow runs before code jobs start; every non-draft
+pull-request event runs the full pipeline so the latest run owns all check
+contexts. Pull requests
 whose changed paths are all explicitly allowlisted non-runtime paths skip the
 E2E build, FreeBSD guest and suite while the required `E2E (freebsd/amd64)` job
 reports success; `scripts/quality-checks/e2e-scope.sh` classifies the pull-request range,
@@ -529,10 +540,11 @@ enumerating individual lint commands, tick all of them before marking ready,
 and do not manually wrap issue, discussion or pull request prose. Reference lists use itemised
 lists rather than comma-separated links. The Lint job in the single CI/CD
 workflows under `.github/workflows/` and `.forgejo/workflows/` runs
-`scripts/quality-checks/pull-request-description.sh` on opened, edited, branch-update, reopened and
-ready-for-review events and exempts Dependabot. The Test, Build and E2E jobs
-skip description edits and ready-for-review events so those checks never rerun
-E2E. Edit the description when the check fails.
+`scripts/quality-checks/pull-request-description.sh` for every non-draft
+pull-request event and exempts Dependabot. The leading draft-check job cancels
+draft pull-request runs before code jobs start, and pull-request concurrency
+cancels superseded runs so the latest non-draft event owns every check context.
+Edit the description when the check fails.
 
 ### 🔍 Documentation Audit
 
