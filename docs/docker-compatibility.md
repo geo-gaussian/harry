@@ -232,9 +232,9 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 | Events stream (`events`, `system events`) | Planned | 3 | Append-only event log reading with filters, time bounds, malformed/truncated reporting and shared formatting is implemented with unit and E2E coverage. |
 | Host and storage overview (`system df`, `system info`) | Planned | 3 | Synchronous host and dataset inspection with typed usage sections, unavailable markers, host-query failure handling and shared formatting is implemented with unit and E2E coverage. |
 | Prune unused resources (`system prune`) | Planned | 3 | Removes unused images and jails safely. |
-| Inspect objects (`inspect`) | Planned | 3 | Includes image metadata. |
-| List jail ports (`port`) | Planned | 3 | Port mapping inspection. |
-| Structured output (table, JSON, Go template) | Planned | 3 | Shared output formatting layer. |
+| Inspect objects (`inspect`) | Planned | 3 | Structured jail, image and volume inspection with ordered targets, redacted metadata and `--size` support is unit-tested; E2E remains pending. |
+| List jail ports (`port`) | Planned | 3 | Persisted per-jail port mappings with private-port/protocol filtering and shared formatting is unit-tested; E2E remains pending. |
+| Structured output (table, JSON, Go template) | Planned | 3 | Shared formatting across jail, image, history, inspect, volume, port and observability surfaces with quiet mode and metadata redaction is unit-tested; E2E remains pending. |
 
 ## 🚫 Out of Scope
 

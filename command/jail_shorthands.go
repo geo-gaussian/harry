@@ -85,7 +85,7 @@ var portCommand = &cobra.Command{
 	Use:   "port JAIL [PRIVATE_PORT[/PROTO]]",
 	Short: jailPortCommand.Short,
 	Args:  cobra.RangeArgs(1, 2),
-	RunE:  notImplemented,
+	RunE:  runPort,
 }
 
 var psCommand = &cobra.Command{
@@ -178,6 +178,7 @@ func configureJailShorthands() {
 	runCommand.Flags().SetInterspersed(false)
 	createCommand.Flags().SetInterspersed(false)
 	addJailListFlags(psCommand)
+	portCommand.Flags().String("format", "", "Format output using a custom template")
 	addJailLogsFlags(logsCommand)
 	addJailExecFlags(execCommand)
 	execCommand.Flags().SetInterspersed(false)
