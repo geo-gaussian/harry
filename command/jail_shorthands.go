@@ -42,7 +42,8 @@ var diffCommand = &cobra.Command{
 var eventsCommand = &cobra.Command{
 	Use:   "events [OPTIONS]",
 	Short: systemEventsCommand.Short,
-	RunE:  notImplemented,
+	Args:  cobra.NoArgs,
+	RunE:  runEvents,
 }
 
 var execCommand = &cobra.Command{
@@ -132,7 +133,7 @@ var startCommand = &cobra.Command{
 var statsCommand = &cobra.Command{
 	Use:   "stats [OPTIONS] [JAIL...]",
 	Short: jailStatsCommand.Short,
-	RunE:  notImplemented,
+	RunE:  runStats,
 }
 
 var stopCommand = &cobra.Command{

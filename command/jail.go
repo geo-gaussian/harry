@@ -147,7 +147,7 @@ var jailStartCommand = &cobra.Command{
 var jailStatsCommand = &cobra.Command{
 	Use:   "stats [OPTIONS] [JAIL...]",
 	Short: "Display a live stream of jail resource usage statistics",
-	RunE:  notImplemented,
+	RunE:  runStats,
 }
 
 var jailStopCommand = &cobra.Command{
