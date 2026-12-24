@@ -24,7 +24,7 @@ func newStopFixture(record jail.Jail) (*StopService, *fakeRunStore, *fakeRunJail
 	}}
 	jails := &fakeRunJail{}
 	reconciler := &stubReconciler{records: []jail.Jail{record}}
-	service := NewStop(reconciler, jails, store, &fakeNetworkRelease{})
+	service := NewStop(reconciler, jails, &fakeRunZFS{}, store, &fakeNetworkRelease{})
 	service.now = func() time.Time { return stopNow }
 	service.sleep = func(time.Duration) {}
 	return service, store, jails, reconciler
@@ -128,16 +128,34 @@ func TestStopRejectsAmbiguousReference(t *testing.T) {
 		stopJail("second", "same", jail.StateRunning),
 	}
 	store := &fakeRunStore{jails: state.JailsFile{SchemaVersion: state.SchemaVersion, Jails: records}}
-	service := NewStop(&stubReconciler{records: records}, &fakeRunJail{}, store, &fakeNetworkRelease{})
+	service := NewStop(&stubReconciler{records: records}, &fakeRunJail{}, &fakeRunZFS{}, store, &fakeNetworkRelease{})
 
 	if _, err := service.Stop(context.Background(), "same", StopOptions{}); !errors.Is(err, ErrJailAmbiguous) {
 		t.Fatalf("Stop error = %v, want ErrJailAmbiguous", err)
 	}
 }
 
+func TestStopUnmountsEntryPointDevfs(t *testing.T) {
+	record := stopJail("a1b2c3d4e5", "demo", jail.StateRunning)
+	record.Dataset = "zroot/azkaban/jails/a1b2c3d4e5"
+	store := &fakeRunStore{jails: state.JailsFile{SchemaVersion: state.SchemaVersion, Jails: []jail.Jail{record}}}
+	jails := &fakeRunJail{}
+	datasets := &fakeRunZFS{mountpoint: "/zroot/azkaban/jails/a1b2c3d4e5"}
+	service := NewStop(&stubReconciler{records: []jail.Jail{record}}, jails, datasets, store, &fakeNetworkRelease{})
+	service.now = func() time.Time { return stopNow }
+	service.sleep = func(time.Duration) {}
+
+	if _, err := service.Stop(context.Background(), "demo", StopOptions{Signal: "SIGTERM", Timeout: time.Second}); err != nil {
+		t.Fatalf("Stop error: %v", err)
+	}
+	if len(jails.unmounted) != 2 || jails.unmounted[0] != "/zroot/azkaban/jails/a1b2c3d4e5/dev" {
+		t.Errorf("unmounted = %v, want stale devfs cleared", jails.unmounted)
+	}
+}
+
 func TestStopReportsReconcileFailure(t *testing.T) {
 	boom := errors.New("reconcile")
-	service := NewStop(&stubReconciler{err: boom}, &fakeRunJail{}, &fakeRunStore{}, &fakeNetworkRelease{})
+	service := NewStop(&stubReconciler{err: boom}, &fakeRunJail{}, &fakeRunZFS{}, &fakeRunStore{}, &fakeNetworkRelease{})
 
 	if _, err := service.Stop(context.Background(), "demo", StopOptions{}); !errors.Is(err, boom) {
 		t.Fatalf("Stop error = %v, want boom", err)

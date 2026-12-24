@@ -142,7 +142,8 @@ func TestRenderStartScriptWithMetadata(t *testing.T) {
 	for _, want := range []string{
 		"/usr/bin/env", "MODE=prod", "QUOTE=a", "/usr/sbin/chroot",
 		"-u", "1001", "-g", "1002", "/bin/sh", "'harry-potter'", "/app",
-		"/app/server", "echo \"$status\" > /.harry-potter-exit",
+		"/app/server", "rm -f /.harry-potter-exit",
+		"echo \"$status\" > /.harry-potter-exit",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("script missing %q:\n%s", want, text)

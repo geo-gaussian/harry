@@ -40,6 +40,9 @@ func TestStartStartsStoppedJail(t *testing.T) {
 		len(f.addresses.adds) != 1 || f.addresses.adds[0] != "lo1 10.0.0.2/24" || f.jails.starts != 1 {
 		t.Errorf("record=%+v adds=%v starts=%d", got, f.addresses.adds, f.jails.starts)
 	}
+	if len(f.jails.unmounted) == 0 || f.jails.unmounted[0] != filepath.Join(f.datasets.mountpoint, "dev") {
+		t.Errorf("unmounted = %v, want stale devfs cleared before start", f.jails.unmounted)
+	}
 	if f.jails.params.Path != f.datasets.mountpoint || f.jails.params.IP4Addr != record.Address ||
 		f.jails.params.Env != nil || len(f.jails.params.Command) != 3 || len(f.datasets.clones) != 1 ||
 		f.store.events[len(f.store.events)-1].Action != "jail.start" || f.store.savedJails.Jails[0].State != jail.StateRunning {

@@ -117,7 +117,7 @@ func (s *RemoveService) removeDataset(ctx context.Context, target jail.Jail) err
 		return err
 	}
 	if err == nil && usableMountpoint(mountpoint) {
-		_ = s.jails.Unmount(ctx, filepath.Join(mountpoint, "dev"))
+		unmountDevfs(ctx, s.jails, mountpoint)
 		for _, mount := range target.Mounts {
 			if mount.Destination != "" {
 				_ = s.jails.Unmount(ctx, mount.Destination)

@@ -43,7 +43,7 @@ var stopFactory = func() (stopService, lifecycle.StopOptions, error) {
 		cfg.Network.LoopbackInterface,
 		cfg.Network.LoopbackSubnet,
 	)
-	service := lifecycle.NewStop(reconciler, jail.New(hostRunner), store, release)
+	service := lifecycle.NewStop(reconciler, jail.New(hostRunner), zfs.New(hostRunner), store, release)
 	return service, lifecycle.StopOptions{
 		Timeout: time.Duration(cfg.Stop.TimeoutSeconds) * time.Second,
 	}, nil

@@ -274,7 +274,7 @@ func (r *Runner) rollback(ctx context.Context, plan runPlan, aliasAdded, cloned,
 			}
 		}
 		if mountpoint, err := r.datasets.GetProperty(ctx, record.Dataset, "mountpoint"); err == nil && usableMountpoint(mountpoint) {
-			_ = r.jails.Unmount(ctx, filepath.Join(mountpoint, "dev"))
+			unmountDevfs(ctx, r.jails, mountpoint)
 		}
 		if err := r.datasets.Destroy(ctx, record.Dataset, true); err != nil && !errors.Is(err, zfs.ErrNotFound) {
 			failures = append(failures, fmt.Errorf("destroying clone %s: %w", record.Dataset, err))

@@ -10,6 +10,7 @@ import (
 	"github.com/geo-gaussian/harry-potter/internal/image"
 	"github.com/geo-gaussian/harry-potter/internal/jail"
 	"github.com/geo-gaussian/harry-potter/internal/state"
+	"github.com/geo-gaussian/harry-potter/internal/zfs"
 )
 
 // ErrStopTimeout reports a jail that did not disappear before the timeout.
@@ -25,6 +26,7 @@ type StopOptions struct {
 type StopService struct {
 	reconciler   ReconcileService
 	jails        jail.Manager
+	datasets     zfs.Manager
 	store        state.Store
 	release      NetworkReleaser
 	now          func() time.Time
@@ -33,10 +35,11 @@ type StopService struct {
 }
 
 // NewStop returns a stop service.
-func NewStop(reconciler ReconcileService, jails jail.Manager, store state.Store, release NetworkReleaser) *StopService {
+func NewStop(reconciler ReconcileService, jails jail.Manager, datasets zfs.Manager, store state.Store, release NetworkReleaser) *StopService {
 	return &StopService{
 		reconciler:   reconciler,
 		jails:        jails,
+		datasets:     datasets,
 		store:        store,
 		release:      release,
 		now:          time.Now,
@@ -126,6 +129,7 @@ func (s *StopService) Stop(ctx context.Context, ref string, options StopOptions)
 		}
 	}
 
+	unmountDatasetDevfs(ctx, s.jails, s.datasets, target.Dataset)
 	if s.release != nil {
 		if err := s.release.Release(ctx, target); err != nil {
 			return jail.Jail{}, err

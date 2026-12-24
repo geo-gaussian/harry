@@ -127,6 +127,7 @@ func (r *Runner) stopForRestart(ctx context.Context, target jail.Jail, signal st
 				fmt.Errorf("%w: %s", ErrStopTimeout, target.Name))
 		}
 	}
+	unmountDatasetDevfs(ctx, r.jails, r.datasets, target.Dataset)
 	if err := r.removeRestartNetwork(ctx, target); err != nil {
 		return jail.Jail{}, err
 	}

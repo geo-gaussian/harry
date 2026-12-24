@@ -54,7 +54,7 @@ func TestRemoveStoppedJail(t *testing.T) {
 	if jails.removeCalls != 0 {
 		t.Errorf("remove calls = %d, want 0", jails.removeCalls)
 	}
-	if strings.Join(jails.unmounted, ",") != "/zroot/azkaban/jails/a1b2c3d4e5/dev,/zroot/azkaban/jails/a1b2c3d4e5/data" {
+	if strings.Join(jails.unmounted, ",") != "/zroot/azkaban/jails/a1b2c3d4e5/dev,/zroot/azkaban/jails/a1b2c3d4e5/dev,/zroot/azkaban/jails/a1b2c3d4e5/data" {
 		t.Errorf("unmounted = %v", jails.unmounted)
 	}
 	if len(datasets.destroyed) != 1 || datasets.destroyed[0] != record.Dataset {
