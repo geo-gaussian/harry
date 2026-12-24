@@ -3,11 +3,14 @@ package command
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/geo-gaussian/harry-potter/internal/config"
 	"github.com/geo-gaussian/harry-potter/internal/jail"
 	"github.com/geo-gaussian/harry-potter/internal/lifecycle"
+	"github.com/geo-gaussian/harry-potter/internal/runner"
+	"github.com/geo-gaussian/harry-potter/internal/state"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
@@ -23,6 +26,26 @@ type startService interface {
 
 type restartService interface {
 	Restart(ctx context.Context, refs []string, options lifecycle.RestartOptions) ([]jail.Jail, error)
+}
+
+type renameService interface {
+	Rename(ctx context.Context, ref, newName string) error
+}
+
+type pauseService interface {
+	Pause(ctx context.Context, refs []string) error
+}
+
+type unpauseService interface {
+	Unpause(ctx context.Context, refs []string) error
+}
+
+type killService interface {
+	Kill(ctx context.Context, refs []string, signal string) error
+}
+
+type waitService interface {
+	Wait(ctx context.Context, refs []string) ([]int, error)
 }
 
 // createFactory is a seam so command tests never touch the host.
@@ -57,6 +80,24 @@ var restartFactory = func() (restartService, lifecycle.RestartOptions, error) {
 		Timeout: time.Duration(cfg.Stop.TimeoutSeconds) * time.Second,
 	}, nil
 }
+
+func newLifecycleService() (*lifecycle.LifecycleService, error) {
+	cfg, err := config.Load(viper.GetViper())
+	if err != nil {
+		return nil, err
+	}
+	reconciler, err := reconcileFactory()
+	if err != nil {
+		return nil, err
+	}
+	return lifecycle.NewLifecycle(reconciler, jail.New(runner.New()), state.New(cfg.DataDir)), nil
+}
+
+var renameFactory = func() (renameService, error) { return newLifecycleService() }
+var pauseFactory = func() (pauseService, error) { return newLifecycleService() }
+var unpauseFactory = func() (unpauseService, error) { return newLifecycleService() }
+var killFactory = func() (killService, error) { return newLifecycleService() }
+var waitFactory = func() (waitService, error) { return newLifecycleService() }
 
 func runCreate(invoked *cobra.Command, args []string) error {
 	if err := rejectCreateFlags(invoked); err != nil {
@@ -152,6 +193,78 @@ func runRestart(invoked *cobra.Command, args []string) error {
 	records, err := service.Restart(invoked.Context(), args, options)
 	writeJailStates(invoked, records)
 	return err
+}
+
+func runRename(invoked *cobra.Command, args []string) error {
+	if len(args) != 2 {
+		return fmt.Errorf("rename: a jail and a new name are required")
+	}
+	service, err := renameFactory()
+	if err != nil {
+		return err
+	}
+	return service.Rename(invoked.Context(), args[0], args[1])
+}
+
+func runPause(invoked *cobra.Command, args []string) error {
+	if len(args) == 0 {
+		return fmt.Errorf("pause: a jail is required")
+	}
+	service, err := pauseFactory()
+	if err != nil {
+		return err
+	}
+	return service.Pause(invoked.Context(), args)
+}
+
+func runUnpause(invoked *cobra.Command, args []string) error {
+	if len(args) == 0 {
+		return fmt.Errorf("unpause: a jail is required")
+	}
+	service, err := unpauseFactory()
+	if err != nil {
+		return err
+	}
+	return service.Unpause(invoked.Context(), args)
+}
+
+func runKill(invoked *cobra.Command, args []string) error {
+	if len(args) == 0 {
+		return fmt.Errorf("kill: a jail is required")
+	}
+	signal, _ := invoked.Flags().GetString("signal")
+	if invoked.Flags().Changed("signal") && strings.TrimSpace(signal) == "" {
+		return fmt.Errorf("kill: --signal must not be empty")
+	}
+	normalized, err := jail.NormalizeSignal(signal)
+	if err != nil {
+		return fmt.Errorf("%w: invalid kill signal %q: %v", lifecycle.ErrInvalidOptions, signal, err)
+	}
+	service, err := killFactory()
+	if err != nil {
+		return err
+	}
+	return service.Kill(invoked.Context(), args, normalized)
+}
+
+func runWait(invoked *cobra.Command, args []string) error {
+	if len(args) == 0 {
+		return fmt.Errorf("wait: a jail is required")
+	}
+	service, err := waitFactory()
+	if err != nil {
+		return err
+	}
+	codes, err := service.Wait(invoked.Context(), args)
+	if err != nil {
+		return err
+	}
+	for _, code := range codes {
+		if _, err := fmt.Fprintln(invoked.OutOrStdout(), code); err != nil {
+			return fmt.Errorf("wait: writing exit codes: %w", err)
+		}
+	}
+	return nil
 }
 
 func writeJailStates(invoked *cobra.Command, records []jail.Jail) {
