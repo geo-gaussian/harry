@@ -1,0 +1,11 @@
+FROM freebsd:14.5-RELEASE
+EXPOSE 8080
+ENV APP_HOME=/opt/app SECRET=do-not-print
+WORKDIR /opt/app
+COPY --chown=daemon:daemon --chmod=640 payload.conf ./
+SHELL ["/usr/bin/env", "HP_SHELL=yes", "/bin/sh", "-c"]
+USER daemon:daemon
+LABEL org.example.role=web
+MAINTAINER example@example.invalid
+ENTRYPOINT ["/usr/bin/env"]
+CMD ["/bin/sh"]

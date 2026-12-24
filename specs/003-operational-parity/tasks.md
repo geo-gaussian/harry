@@ -47,7 +47,7 @@
 **Goal**: US3 integrates shared table/JSON/Go-template output and verifies image metadata exposure.
 
 - [x] T015 Integrate structured output across listing, inspection and port-listing commands — files: command/format.go, command/jail.go, command/ps.go, command/images.go, command/image.go, command/system.go, command/system_shorthands.go, command/volume.go and tests; requirements: FR-139, FR-163, FR-164, FR-165, FR-166, FR-167, US3; ticket: #353; depends on: T003
-- [ ] T016 Add structured-output contract and E2E coverage — files: command/format_test.go, e2e/format_test.go and fixtures; requirements: FR-139, FR-163, FR-164, FR-165, FR-166, FR-167, FR-168, SC-030, US3; ticket: #354; depends on: T015
+- [x] T016 Add structured-output contract and E2E coverage — files: command/format_test.go, e2e/format_test.go and fixtures; requirements: FR-139, FR-163, FR-164, FR-165, FR-166, FR-167, FR-168, SC-030, US3; ticket: #354; depends on: T015
 
 ## Phase 6: User Story 4 — Use persistent volumes and VOLUME declarations (Priority: P1)
 
