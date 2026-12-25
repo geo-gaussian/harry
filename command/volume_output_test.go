@@ -18,7 +18,7 @@ import (
 )
 
 func validVolumeRecord(id, name string, createdAt time.Time) jail.Volume {
-	dataset := "tank/azkaban/volumes/" + id
+	dataset := "tank/harry/volumes/" + id
 	return jail.Volume{
 		ID: id, Name: name, Driver: "zfs", Dataset: dataset, Mountpoint: "/" + dataset,
 		SizeBytes: 2048, Labels: map[string]string{"env": "test"},
@@ -177,8 +177,8 @@ func TestVolumeListFormatsQuietAndErrors(t *testing.T) {
 	ctx := context.Background()
 	resetVolumeFactory(t)
 	service := &stubVolumeService{list: []volumeOutputRecord{{
-		Name: "alpha", ID: "aaaaaaaaa1", Driver: "zfs", Dataset: "tank/azkaban/volumes/aaaaaaaaa1",
-		Mountpoint: "/tank/azkaban/volumes/aaaaaaaaa1", SizeBytes: 2048, Scope: "local",
+		Name: "alpha", ID: "aaaaaaaaa1", Driver: "zfs", Dataset: "tank/harry/volumes/aaaaaaaaa1",
+		Mountpoint: "/tank/harry/volumes/aaaaaaaaa1", SizeBytes: 2048, Scope: "local",
 		InUse: true, References: []string{"bbbbbbbbbb", "cccccccccc"},
 		CreatedAt: time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC),
 	}}}
@@ -263,8 +263,8 @@ func TestVolumeListFormatsQuietAndErrors(t *testing.T) {
 func TestVolumeInspectFormatsAndErrors(t *testing.T) {
 	resetVolumeFactory(t)
 	service := &stubVolumeService{inspect: []volumeOutputRecord{{
-		Name: "alpha", ID: "aaaaaaaaa1", Driver: "zfs", Dataset: "tank/azkaban/volumes/aaaaaaaaa1",
-		Mountpoint: "/tank/azkaban/volumes/aaaaaaaaa1", SizeBytes: 2048, Scope: "local",
+		Name: "alpha", ID: "aaaaaaaaa1", Driver: "zfs", Dataset: "tank/harry/volumes/aaaaaaaaa1",
+		Mountpoint: "/tank/harry/volumes/aaaaaaaaa1", SizeBytes: 2048, Scope: "local",
 		InUse: true, References: []string{"bbbbbbbbbb"}, Anonymous: true,
 	}}}
 	volumeFactory = func() (volumeService, error) { return service, nil }
@@ -275,7 +275,7 @@ func TestVolumeInspectFormatsAndErrors(t *testing.T) {
 	}{
 		{name: "table", want: []string{"NAME", "alpha", "2.0KB", "yes"}},
 		{name: "json", format: "json", want: []string{`"name":"alpha"`, `"references":["bbbbbbbbbb"]`}},
-		{name: "template", format: "{{.name}} {{.mountpoint}}", want: []string{"alpha /tank/azkaban/volumes/aaaaaaaaa1"}},
+		{name: "template", format: "{{.name}} {{.mountpoint}}", want: []string{"alpha /tank/harry/volumes/aaaaaaaaa1"}},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			command := newVolumeInspectTestCommand()

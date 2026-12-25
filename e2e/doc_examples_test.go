@@ -51,23 +51,38 @@ func writeDocExampleContext(t *testing.T, dir string) {
 	}
 }
 
-func writeDocExampleWrappers(t *testing.T, h *harness, binDir string) {
+func writeDocExampleWrappers(t *testing.T, h *harness, binDir string, blocks []docexamples.Block) {
 	t.Helper()
 	if err := os.MkdirAll(binDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	sourceDir := filepath.Join(h.root, "e2e", "testdata", "doc_examples")
-	wrappers := []struct{ source, target string }{
-		{source: "hp-wrapper.sh", target: "hp"},
-		{source: "hp-wrapper.sh", target: "harry-potter"},
-		{source: "fetch-wrapper.sh", target: "fetch"},
+	targets := map[string]string{
+		"hp":    "hp-wrapper.sh",
+		"harry": "hp-wrapper.sh",
+		"fetch": "fetch-wrapper.sh",
 	}
-	for _, wrapper := range wrappers {
-		data, err := os.ReadFile(filepath.Join(sourceDir, wrapper.source))
+	for _, block := range blocks {
+		if block.Language != "sh" {
+			continue
+		}
+		for _, line := range strings.Split(block.Content, "\n") {
+			fields := strings.Fields(strings.TrimSpace(line))
+			if len(fields) == 0 || !strings.HasPrefix(fields[0], "bin/") {
+				continue
+			}
+			target := filepath.Base(fields[0])
+			if _, exists := targets[target]; !exists {
+				targets[target] = "hp-wrapper.sh"
+			}
+		}
+	}
+	for target, source := range targets {
+		data, err := os.ReadFile(filepath.Join(sourceDir, source))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(binDir, wrapper.target), data, 0o755); err != nil {
+		if err := os.WriteFile(filepath.Join(binDir, target), data, 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -173,14 +188,14 @@ func TestDocumentedExamples(t *testing.T) {
 
 	workDir := t.TempDir()
 	binDir := filepath.Join(workDir, "bin")
-	writeDocExampleWrappers(t, h, binDir)
+	writeDocExampleWrappers(t, h, binDir, blocks)
 
 	// The Phase 2 quickstart host-setup block runs before builds need a base
 	// image. Reuse the same environment and cache for Jailfile and Phase 2
 	// quickstart examples so repeated documented builds reuse layers.
 	hostSetupBlocks := 0
 	for _, block := range phase2Blocks {
-		if block.Language != "sh" || !strings.Contains(block.Content, "bin/harry-potter host-setup") {
+		if block.Language != "sh" || !strings.Contains(block.Content, "host-setup") {
 			continue
 		}
 		hostSetupBlocks++
@@ -262,7 +277,7 @@ func TestDocumentedExamples(t *testing.T) {
 	executed := 1 // host-setup block executed above
 	demoPrepared := false
 	for _, block := range phase2Blocks {
-		if block.Language != "sh" || strings.Contains(block.Content, "bin/harry-potter host-setup") {
+		if block.Language != "sh" || strings.Contains(block.Content, "host-setup") {
 			continue
 		}
 		switch {
