@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/geo-gaussian/harry-potter/internal/jail"
+	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"github.com/spf13/viper"

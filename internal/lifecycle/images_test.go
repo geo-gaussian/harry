@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/geo-gaussian/harry-potter/internal/image"
-	"github.com/geo-gaussian/harry-potter/internal/jail"
-	"github.com/geo-gaussian/harry-potter/internal/state"
-	"github.com/geo-gaussian/harry-potter/internal/zfs"
+	"github.com/geo-gaussian/harry/internal/image"
+	"github.com/geo-gaussian/harry/internal/jail"
+	"github.com/geo-gaussian/harry/internal/state"
+	"github.com/geo-gaussian/harry/internal/zfs"
 )
 
 const testDigestA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"

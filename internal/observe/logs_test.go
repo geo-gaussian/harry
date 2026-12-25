@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/geo-gaussian/harry-potter/internal/jail"
-	"github.com/geo-gaussian/harry-potter/internal/state"
+	"github.com/geo-gaussian/harry/internal/jail"
+	"github.com/geo-gaussian/harry/internal/state"
 )
 
 type logTestStore struct {

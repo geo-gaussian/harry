@@ -1,6 +1,6 @@
 package command
 
-import "github.com/geo-gaussian/harry-potter/internal/format"
+import "github.com/geo-gaussian/harry/internal/format"
 
 func portListColumns() []format.Column {
 	return []format.Column{

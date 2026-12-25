@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/geo-gaussian/harry-potter/internal/jail"
-	"github.com/geo-gaussian/harry-potter/internal/runner"
+	"github.com/geo-gaussian/harry/internal/jail"
+	"github.com/geo-gaussian/harry/internal/runner"
 )
 
 func TestAdapterValidateDelegatesToPureValidation(t *testing.T) {

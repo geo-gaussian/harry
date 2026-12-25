@@ -1,7 +1,7 @@
 # 🧙 harry-potter
 
-[![CodeCov](https://codecov.io/gh/geo-gaussian/harry-potter/branch/main/graph/badge.svg)](https://codecov.io/gh/geo-gaussian/harry-potter)
-[![Release](https://img.shields.io/github/v/release/geo-gaussian/harry-potter)](https://github.com/geo-gaussian/harry-potter/releases)
+[![CodeCov](https://codecov.io/gh/geo-gaussian/harry/branch/main/graph/badge.svg)](https://codecov.io/gh/geo-gaussian/harry)
+[![Release](https://img.shields.io/github/v/release/geo-gaussian/harry)](https://github.com/geo-gaussian/harry/releases)
 [![Docker-compatible features](https://img.shields.io/badge/Docker--compatible_features-33%2F74_%2845%25%29-blue)](docs/docker-compatibility.md)
 [![License: BSD 3-Clause](https://img.shields.io/badge/License-BSD_3--Clause-blue.svg)](LICENSE)
 
@@ -41,7 +41,7 @@
 > covers `host-setup`, `pull`, `run`, `ps`, `exec`, `stop`, `rm`, `images`, `rmi`
 > and `run -p`, and Phase 2 adds `init`, `build`, `tag` and `history`.
 
-📚 Documentation and spike evidence: <https://geo-gaussian.github.io/harry-potter/>
+📚 Documentation and spike evidence: <https://geo-gaussian.github.io/harry/>
 
 Tracked Docker-compatible features and their verification status are listed in
 [docs/docker-compatibility.md](docs/docker-compatibility.md). The
@@ -104,14 +104,14 @@ board.
 ## 📦 Installation
 
 ```sh
-git clone https://github.com/geo-gaussian/harry-potter.git
-cd harry-potter
+git clone https://github.com/geo-gaussian/harry.git
+cd harry
 make build
 make install   # installs harry-potter and creates hp, harry, potter symlinks in /usr/local/bin
 ```
 
 GitHub is the canonical repository for the MVP release, and the Go module path
-is `github.com/geo-gaussian/harry-potter`. A move to Codeberg may follow after
+is `github.com/geo-gaussian/harry`. A move to Codeberg may follow after
 the MVP release; the module path and import paths change with it.
 
 ### 🔗 Command aliases

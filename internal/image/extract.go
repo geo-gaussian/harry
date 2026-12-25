@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/geo-gaussian/harry-potter/internal/runner"
+	"github.com/geo-gaussian/harry/internal/runner"
 )
 
 // ErrUnsafeArchive reports an archive entry that cannot be extracted safely.

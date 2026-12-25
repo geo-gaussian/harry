@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/geo-gaussian/harry-potter/internal/jail"
+	"github.com/geo-gaussian/harry/internal/jail"
 )
 
 func TestJailsV2SchemaValidation(t *testing.T) {

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/geo-gaussian/harry-potter/internal/docexamples"
-	"github.com/geo-gaussian/harry-potter/internal/jailfile"
+	"github.com/geo-gaussian/harry/internal/docexamples"
+	"github.com/geo-gaussian/harry/internal/jailfile"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )

@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/geo-gaussian/harry-potter/internal/format"
-	"github.com/geo-gaussian/harry-potter/internal/state"
+	"github.com/geo-gaussian/harry/internal/format"
+	"github.com/geo-gaussian/harry/internal/state"
 )
 
 // ErrEventLogMalformed reports a malformed or truncated event log record.

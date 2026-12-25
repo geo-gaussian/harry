@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/geo-gaussian/harry-potter/internal/image"
-	"github.com/geo-gaussian/harry-potter/internal/jail"
-	"github.com/geo-gaussian/harry-potter/internal/state"
+	"github.com/geo-gaussian/harry/internal/image"
+	"github.com/geo-gaussian/harry/internal/jail"
+	"github.com/geo-gaussian/harry/internal/state"
 )
 
 // Create creates a stopped jail record, clone and persisted configuration.

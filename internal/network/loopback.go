@@ -9,7 +9,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/geo-gaussian/harry-potter/internal/runner"
+	"github.com/geo-gaussian/harry/internal/runner"
 )
 
 // Fixed binary paths and the file host-setup manages.

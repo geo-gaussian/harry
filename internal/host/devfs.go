@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/geo-gaussian/harry-potter/internal/runner"
+	"github.com/geo-gaussian/harry/internal/runner"
 )
 
 // DevfsRulesPath is the file that defines devfs rulesets.

@@ -7,11 +7,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/geo-gaussian/harry-potter/internal/host"
-	"github.com/geo-gaussian/harry-potter/internal/jail"
-	"github.com/geo-gaussian/harry-potter/internal/runner"
-	"github.com/geo-gaussian/harry-potter/internal/state"
-	"github.com/geo-gaussian/harry-potter/internal/zfs"
+	"github.com/geo-gaussian/harry/internal/host"
+	"github.com/geo-gaussian/harry/internal/jail"
+	"github.com/geo-gaussian/harry/internal/runner"
+	"github.com/geo-gaussian/harry/internal/state"
+	"github.com/geo-gaussian/harry/internal/zfs"
 )
 
 // Inspection section statuses.

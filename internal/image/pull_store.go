@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/geo-gaussian/harry-potter/internal/jail"
+	"github.com/geo-gaussian/harry/internal/jail"
 )
 
 func (p *Puller) lookup(ctx context.Context, identity, repository, tag string) (jail.Image, bool, error) {

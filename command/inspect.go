@@ -8,11 +8,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/geo-gaussian/harry-potter/internal/format"
-	"github.com/geo-gaussian/harry-potter/internal/image"
-	"github.com/geo-gaussian/harry-potter/internal/jail"
-	"github.com/geo-gaussian/harry-potter/internal/runner"
-	"github.com/geo-gaussian/harry-potter/internal/zfs"
+	"github.com/geo-gaussian/harry/internal/format"
+	"github.com/geo-gaussian/harry/internal/image"
+	"github.com/geo-gaussian/harry/internal/jail"
+	"github.com/geo-gaussian/harry/internal/runner"
+	"github.com/geo-gaussian/harry/internal/zfs"
 	"github.com/spf13/cobra"
 )
 

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/geo-gaussian/harry-potter/internal/jail"
+	"github.com/geo-gaussian/harry/internal/jail"
 )
 
 func parseRuntimeDirective(t *testing.T, line string, mode Mode) Instruction {

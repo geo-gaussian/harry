@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/geo-gaussian/harry-potter/internal/jail"
+	"github.com/geo-gaussian/harry/internal/jail"
 )
 
 var layerIdentityPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)

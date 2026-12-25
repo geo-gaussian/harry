@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/geo-gaussian/harry-potter/internal/network"
+	"github.com/geo-gaussian/harry/internal/network"
 )
 
 // PFConfManager plans, validates and reloads the managed /etc/pf.conf block.

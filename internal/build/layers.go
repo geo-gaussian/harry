@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/geo-gaussian/harry-potter/internal/zfs"
+	"github.com/geo-gaussian/harry/internal/zfs"
 )
 
 func prepareBuildDatasets(ctx context.Context, datasets zfs.Manager, root string) (string, string, error) {

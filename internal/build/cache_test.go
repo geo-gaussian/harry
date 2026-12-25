@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/geo-gaussian/harry-potter/internal/jail"
-	"github.com/geo-gaussian/harry-potter/internal/jailfile"
-	"github.com/geo-gaussian/harry-potter/internal/state"
-	"github.com/geo-gaussian/harry-potter/internal/zfs"
+	"github.com/geo-gaussian/harry/internal/jail"
+	"github.com/geo-gaussian/harry/internal/jailfile"
+	"github.com/geo-gaussian/harry/internal/state"
+	"github.com/geo-gaussian/harry/internal/zfs"
 )
 
 type cacheStore struct {

@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/geo-gaussian/harry-potter/internal/jail"
+	"github.com/geo-gaussian/harry/internal/jail"
 )
 
 // ErrInvalidIdentity reports an image reference that cannot be canonicalised.

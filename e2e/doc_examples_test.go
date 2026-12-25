@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/geo-gaussian/harry-potter/internal/docexamples"
+	"github.com/geo-gaussian/harry/internal/docexamples"
 )
 
 const docExampleTimeout = 3 * time.Minute

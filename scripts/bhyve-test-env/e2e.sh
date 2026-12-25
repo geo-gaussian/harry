@@ -25,7 +25,7 @@ if ! command -v git >/dev/null 2>&1 || ! command -v go >/dev/null 2>&1; then
 fi
 export PATH=/usr/local/go127/bin:\$PATH
 if [ ! -d "$vm_repo/.git" ]; then
-  git clone --branch "$vm_repo_ref" https://github.com/geo-gaussian/harry-potter.git "$vm_repo"
+  git clone --branch "$vm_repo_ref" https://github.com/geo-gaussian/harry.git "$vm_repo"
 else
   git -C "$vm_repo" fetch origin "$vm_repo_ref"
   git -C "$vm_repo" checkout "$vm_repo_ref"

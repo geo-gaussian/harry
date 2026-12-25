@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/geo-gaussian/harry-potter/internal/jail"
+	"github.com/geo-gaussian/harry/internal/jail"
 )
 
 // Error classes reported by limit validation and the controller adapter.

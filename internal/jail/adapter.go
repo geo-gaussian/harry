@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/geo-gaussian/harry-potter/internal/runner"
+	"github.com/geo-gaussian/harry/internal/runner"
 )
 
 // Fixed paths to the base-system jail tools.

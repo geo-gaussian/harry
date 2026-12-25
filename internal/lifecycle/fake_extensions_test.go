@@ -3,9 +3,9 @@ package lifecycle
 import (
 	"context"
 
-	"github.com/geo-gaussian/harry-potter/internal/jail"
-	"github.com/geo-gaussian/harry-potter/internal/network"
-	"github.com/geo-gaussian/harry-potter/internal/state"
+	"github.com/geo-gaussian/harry/internal/jail"
+	"github.com/geo-gaussian/harry/internal/network"
+	"github.com/geo-gaussian/harry/internal/state"
 )
 
 func (f *fakeRunStore) LoadBuilds(context.Context) (state.BuildsFile, error) {

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/geo-gaussian/harry-potter/internal/jailfile"
+	"github.com/geo-gaussian/harry/internal/jailfile"
 )
 
 func TestApplyChmodForms(t *testing.T) {

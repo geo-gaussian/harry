@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/geo-gaussian/harry-potter/internal/encode"
-	"github.com/geo-gaussian/harry-potter/internal/jail"
+	"github.com/geo-gaussian/harry/internal/encode"
+	"github.com/geo-gaussian/harry/internal/jail"
 )
 
 const migrationIdentity = "freebsd:14.5-RELEASE@sha256:abc123"

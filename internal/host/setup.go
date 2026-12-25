@@ -9,8 +9,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/geo-gaussian/harry-potter/internal/network"
-	"github.com/geo-gaussian/harry-potter/internal/zfs"
+	"github.com/geo-gaussian/harry/internal/network"
+	"github.com/geo-gaussian/harry/internal/zfs"
 )
 
 // Error classes reported by host setup.

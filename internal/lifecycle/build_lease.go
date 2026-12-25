@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/geo-gaussian/harry-potter/internal/state"
+	"github.com/geo-gaussian/harry/internal/state"
 )
 
 type buildAddressManager interface {

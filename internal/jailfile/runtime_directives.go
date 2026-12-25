@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/geo-gaussian/harry-potter/internal/jail"
+	"github.com/geo-gaussian/harry/internal/jail"
 )
 
 func parseVolume(instruction Instruction, rest string) (Instruction, error) {

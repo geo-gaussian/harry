@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/geo-gaussian/harry-potter/internal/jail"
+	"github.com/geo-gaussian/harry/internal/jail"
 )
 
 func writeStateFile(t *testing.T, dir, name string, value any) string {

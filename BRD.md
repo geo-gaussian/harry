@@ -428,7 +428,7 @@ and is amended only through a reviewed change.
   escape, versioned as `encoding_version: 1` on the record and in a ZFS user
   property. A later encoder bumps the version and reconciliation renames the
   dataset idempotently, so the scheme can improve without losing data.
-- **Canonical repository:** GitHub `geo-gaussian/harry-potter` for the MVP
+- **Canonical repository:** GitHub `geo-gaussian/harry` for the MVP
   release, and the Go module path matches it. A move to Codeberg may follow
   after the MVP release; the module path and import paths change in the same
   change if that move happens.

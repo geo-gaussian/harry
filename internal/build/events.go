@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/geo-gaussian/harry-potter/internal/state"
+	"github.com/geo-gaussian/harry/internal/state"
 )
 
 func (s *buildSession) appendEvent(ctx context.Context, action, outcome string, detail map[string]any) error {

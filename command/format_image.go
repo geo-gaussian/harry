@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/geo-gaussian/harry-potter/internal/format"
+	"github.com/geo-gaussian/harry/internal/format"
 )
 
 func imageListColumns(now time.Time) []format.Column {

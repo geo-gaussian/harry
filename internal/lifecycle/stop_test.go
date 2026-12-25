@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/geo-gaussian/harry-potter/internal/jail"
-	"github.com/geo-gaussian/harry-potter/internal/state"
+	"github.com/geo-gaussian/harry/internal/jail"
+	"github.com/geo-gaussian/harry/internal/state"
 )
 
 var stopNow = time.Date(2026, 12, 12, 15, 0, 0, 0, time.UTC)

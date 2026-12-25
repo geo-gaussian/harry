@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/geo-gaussian/harry-potter/internal/format"
+	"github.com/geo-gaussian/harry/internal/format"
 )
 
 func validateFormatValue(name, value string) error {

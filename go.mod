@@ -1,4 +1,4 @@
-module github.com/geo-gaussian/harry-potter
+module github.com/geo-gaussian/harry
 
 go 1.27.4
 

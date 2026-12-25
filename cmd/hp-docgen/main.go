@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"sort"
 
-	"github.com/geo-gaussian/harry-potter/command"
+	"github.com/geo-gaussian/harry/command"
 	"github.com/spf13/cobra"
 )
 

@@ -3,11 +3,11 @@ package command
 import (
 	"os"
 
-	"github.com/geo-gaussian/harry-potter/internal/config"
-	"github.com/geo-gaussian/harry-potter/internal/host"
-	"github.com/geo-gaussian/harry-potter/internal/network"
-	"github.com/geo-gaussian/harry-potter/internal/runner"
-	"github.com/geo-gaussian/harry-potter/internal/zfs"
+	"github.com/geo-gaussian/harry/internal/config"
+	"github.com/geo-gaussian/harry/internal/host"
+	"github.com/geo-gaussian/harry/internal/network"
+	"github.com/geo-gaussian/harry/internal/runner"
+	"github.com/geo-gaussian/harry/internal/zfs"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )

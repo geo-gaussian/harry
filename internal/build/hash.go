@@ -8,8 +8,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/geo-gaussian/harry-potter/internal/jail"
-	"github.com/geo-gaussian/harry-potter/internal/jailfile"
+	"github.com/geo-gaussian/harry/internal/jail"
+	"github.com/geo-gaussian/harry/internal/jailfile"
 )
 
 // ContentDigest returns the deterministic canonical digest of selected context

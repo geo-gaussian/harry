@@ -1,6 +1,6 @@
 package state
 
-import "github.com/geo-gaussian/harry-potter/internal/jail"
+import "github.com/geo-gaussian/harry/internal/jail"
 
 // Classify corrects one jail record against the host. The caller matches the
 // record to a running jail by its stored name and JID and confirms the dataset

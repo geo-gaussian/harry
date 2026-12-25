@@ -11,7 +11,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/geo-gaussian/harry-potter/internal/jailfile"
+	"github.com/geo-gaussian/harry/internal/jailfile"
 )
 
 // DirectoryReader resolves validated entries from one local build context.
