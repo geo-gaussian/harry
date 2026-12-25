@@ -9,7 +9,7 @@ import (
 )
 
 func testCommandTree() *cobra.Command {
-	root := &cobra.Command{Use: "hp", Short: "root command", Long: "Root description.\n.It starts with a dot\n'and a quote"}
+	root := &cobra.Command{Use: "harry", Short: "root command", Long: "Root description.\n.It starts with a dot\n'and a quote"}
 	root.PersistentFlags().String("config", "", "config\nfile")
 	alpha := &cobra.Command{
 		Use:     "beta [OPTIONS] ARG | OTHER",

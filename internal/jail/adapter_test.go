@@ -255,8 +255,8 @@ func TestStartAcceptsAJailNotFoundByJLS(t *testing.T) {
 
 func TestList(t *testing.T) {
 	fake := runner.NewFake(runner.Response{Stdout: []byte(jlsJSON(
-		jlsEntryJSON(1, "demo", "/zroot/azkaban/jails/a1b2c3d4e5", "10.0.0.2"),
-		jlsEntryJSON(2, "web", "/zroot/azkaban/jails/bbbbbbbbbb", "10.0.0.3"),
+		jlsEntryJSON(1, "demo", "/zroot/harry/jails/a1b2c3d4e5", "10.0.0.2"),
+		jlsEntryJSON(2, "web", "/zroot/harry/jails/bbbbbbbbbb", "10.0.0.3"),
 	))})
 	adapter := New(fake)
 
@@ -267,7 +267,7 @@ func TestList(t *testing.T) {
 	if len(runtimes) != 2 {
 		t.Fatalf("runtimes = %+v", runtimes)
 	}
-	if runtimes[0] != (Runtime{JID: 1, Name: "demo", Path: "/zroot/azkaban/jails/a1b2c3d4e5", IP: "10.0.0.2"}) {
+	if runtimes[0] != (Runtime{JID: 1, Name: "demo", Path: "/zroot/harry/jails/a1b2c3d4e5", IP: "10.0.0.2"}) {
 		t.Errorf("runtime[0] = %+v", runtimes[0])
 	}
 	if runtimes[1].Name != "web" || runtimes[1].JID != 2 {

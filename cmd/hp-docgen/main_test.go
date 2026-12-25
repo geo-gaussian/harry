@@ -102,16 +102,16 @@ func TestGenerateAndWriteErrors(t *testing.T) {
 	if err := writeMarkdown(dir, "content"); err == nil {
 		t.Fatal("expected a markdown write error")
 	}
-	if err := writeManPages(blocking, map[string]string{"hp.1": "page"}); err == nil {
+	if err := writeManPages(blocking, map[string]string{"harry.1": "page"}); err == nil {
 		t.Fatal("expected a man directory error")
 	}
 	if err := os.MkdirAll(manDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(manDir, "hp.1"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(manDir, "harry.1"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeManPages(manDir, map[string]string{"hp.1": "page"}); err == nil {
+	if err := writeManPages(manDir, map[string]string{"harry.1": "page"}); err == nil {
 		t.Fatal("expected a man write error")
 	}
 	if code := run([]string{"--manifest", "x"}, &bytes.Buffer{}, &bytes.Buffer{}); code != 2 {
