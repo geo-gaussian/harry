@@ -14,7 +14,7 @@
   removed by `rm -v`/prune.
 - **Bind mount**: an operator-supplied absolute host directory mounted through
   `nullfs` at an absolute jail target. Host paths keep their ownership,
-  permissions and propagation behaviour; harry-potter never changes host ownership or permissions or
+  permissions and propagation behaviour; harry never changes host ownership or permissions or
   recursively creates host directories to satisfy a request.
 - **Mount record**: destination absolute normalized path within the jail,
   source kind (`volume` or `bind`), volume name/source, anonymous flag,

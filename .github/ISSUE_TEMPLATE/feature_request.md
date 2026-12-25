@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Propose an improvement to harry-potter
+about: Propose an improvement to harry
 title: ''
 labels: ''
 assignees: ''

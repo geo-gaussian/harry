@@ -2,7 +2,7 @@
 
 ## 🎯 Purpose and Status
 
-harry-potter aims to offer a Docker-like command-line experience for managing
+harry aims to offer a Docker-like command-line experience for managing
 FreeBSD jails and related resources, backed by OpenZFS. The long-term product
 covers jail lifecycle, images, virtual networks, volumes, resource limits and
 system inspection. The MVP release v0.1.0 delivers Phase 1 and Phase 2; the
@@ -164,11 +164,11 @@ tools directly, so that it is testable deterministically on any platform.
 ### 🗂️ ZFS Dataset Layout
 
 The dataset root comes from configuration (`zfs.dataset`, default
-`zroot/azkaban`):
+`zroot/harry`):
 
 ```text
 <dataset>/
-├── potions/
+├── images/
 │   └── <encoded-image>@base      # Pulled base image snapshot
 ├── layers/
 │   └── <layer-hex>@layer         # Immutable build layer snapshot
@@ -182,8 +182,8 @@ Image identity is canonical in the state store as `repository:tag` plus a
 digest; the dataset path is a derived, escaped representation. The encoding is
 a byte-wise whitelist: `A-Z`, `a-z`, `0-9`, `.` and `-` pass through, `_`
 becomes `_5F`, and every other byte becomes `_` plus two uppercase hex digits.
-Each image dataset records `harry-potter:identity` and
-`harry-potter:encoding` user properties, and `reconcile` renames datasets
+Each image dataset records `harry:identity` and
+`harry:encoding` user properties, and `reconcile` renames datasets
 idempotently when the encoding version advances. Jails are writable clones of
 the layer snapshot they were created from.
 
@@ -191,29 +191,29 @@ the layer snapshot they were created from.
 
 `host-setup` owns the managed host configuration; no other command edits
 `/etc/pf.conf`, `/etc/devfs.rules` or `/etc/rc.conf.d/netif`. Each managed block
-is delimited by `# BEGIN harry-potter` and `# END harry-potter` markers,
+is delimited by `# BEGIN harry` and `# END harry` markers,
 preserves every unrelated line, and keeps one retained
-`<path>.pre-harry-potter` backup before the first change. A candidate file is
-written atomically through `<path>.harry-potter.tmp` and rolled back to the
+`<path>.pre-harry` backup before the first change. A candidate file is
+written atomically through `<path>.harry.tmp` and rolled back to the
 backup (or removed when it did not exist) if validation or reload fails.
 
 - **`/etc/pf.conf`:** the managed block inserts the parent anchor rules
-  `rdr-anchor "harry-potter/*"` and `anchor "harry-potter/*"` before the first
+  `rdr-anchor "harry/*"` and `anchor "harry/*"` before the first
   filter rule so redirects and filter rules apply. A candidate file is checked
   with `pfctl -nf` before it replaces `/etc/pf.conf`, and `pfctl -f` reloads the
   active ruleset. Existing exact anchor lines outside the managed block are
   accepted only when both are present; partial or duplicate anchor entries are
   refused.
 - **Per-jail redirects:** each jail's `rdr` rules live only in the
-  `harry-potter/<jail-id>` sub-anchor. Applying redirects replaces that
+  `harry/<jail-id>` sub-anchor. Applying redirects replaces that
   sub-anchor's contents idempotently; `stop` and `rm` flush the jail's filter and
   translation rules, and reconciliation prunes sub-anchors whose jail is no
-  longer recorded. No rule is written outside the `harry-potter` anchor tree, and
+  longer recorded. No rule is written outside the `harry` anchor tree, and
   a disabled `pf` or missing parent anchor is classified explicitly.
-- **`/etc/devfs.rules`:** the managed block defines `[harry-potter=<number>]`
+- **`/etc/devfs.rules`:** the managed block defines `[harry=<number>]`
   with `$devfsrules_hide_all`, `$devfsrules_unhide_basic` and
   `$devfsrules_unhide_login`. `host-setup` reuses an existing managed or
-  operator-managed `harry-potter` ruleset number, or selects the lowest unused
+  operator-managed `harry` ruleset number, or selects the lowest unused
   number starting at 10. A conflicting or duplicate ruleset is refused, and a
   reload failure rolls the file back.
 - **`/etc/rc.conf.d/netif`:** the managed block adds the configured loopback
@@ -232,7 +232,7 @@ second run reports the host as initialised and emits no change lines.
 
 A build step hashes its parent identity, profile, instruction, modifiers,
 skipped classification and copied/added content. A matching immutable layer
-snapshot with matching `harry-potter:layer`, `parent` and `mode` properties is
+snapshot with matching `harry:layer`, `parent` and `mode` properties is
 reused without creating a working clone or build jail. On a miss the engine
 clones the parent snapshot to `<dataset>/build/<build-id>`, mounts and applies
 the instruction, snapshots `@layer`, renames the dataset to

@@ -19,10 +19,8 @@ gofmt
 gomod
 gsub
 Graviton
-harry-potter
 HPDU
 Jailfile
-jailctl
 jexec
 kldload
 kldunload
@@ -47,7 +45,6 @@ memoryuse
 swapuse
 maxproc
 racct
-rmp
 roff
 sass
 schg

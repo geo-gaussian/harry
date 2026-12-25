@@ -1,6 +1,6 @@
 # 📋 Business Requirements
 
-**Project:** harry-potter (`hp`, `harry`, `potter`)
+**Project:** harry (binary `harry`, alias `hp`)
 **Document version:** 2.2 (MVP release)
 **Status:** MVP baseline — Phases 1 and 2 delivered as v0.1.0
 **Date:** 19 December 2026
@@ -30,11 +30,11 @@ simplifies a long-term design decision, this document records both the
 simplification and the migration path, so that the simplification is reversible
 rather than silent.
 
-**Naming:** the project is `harry-potter`, installed with the `hp`, `harry` and
-`potter` aliases. The earlier working title `jailctl` is dropped. Identifiers
-use the project name or the configured paths: `/var/db/harry-potter` for state,
-`harry-potter/*` for the `pf` anchor, and the configured dataset root
-(`zroot/azkaban` by default) for storage.
+**Naming:** the project is `harry`, installed as the canonical `harry` binary
+with the `hp` shorthand alias. Identifiers use the product name or the
+configured paths: `/var/db/harry` for state, `/var/log/harry` for logs,
+`harry/*` for the `pf` anchor, and the configured dataset root (`zroot/harry`
+by default) for storage, with image datasets under `images/`.
 
 ## 🎯 Intended Outcome
 
@@ -96,11 +96,11 @@ Every phase also requires a clean phase house at exit: the product exit criteria
 
 | ID | Requirement | Description |
 | :--- | :--- | :--- |
-| **FR-01** | **Host initialisation** | `host-setup` must create the dataset hierarchy beneath the configured dataset root, create and verify the loopback interface used for jail addressing, verify that the `harry-potter` `pf` anchor is included in the active ruleset, and own the delimited managed blocks in `/etc/pf.conf` and `/etc/devfs.rules` with backups, validation, rollback and interactive confirmation as amended for #177. It must be idempotent, report what it would change before changing it, and all other commands must not edit those files. |
+| **FR-01** | **Host initialisation** | `host-setup` must create the dataset hierarchy beneath the configured dataset root, create and verify the loopback interface used for jail addressing, verify that the `harry` `pf` anchor is included in the active ruleset, and own the delimited managed blocks in `/etc/pf.conf` and `/etc/devfs.rules` with backups, validation, rollback and interactive confirmation as amended for #177. It must be idempotent, report what it would change before changing it, and all other commands must not edit those files. |
 | **FR-02** | **Base image acquisition** | `pull` must download an official FreeBSD release archive (`base.txz`), verify its SHA256 checksum, extract it into a dataset, and create a read-only `@base` snapshot. Images must be registered with a `repository:tag` identity, a digest and a source, not only a dataset name. |
 | **FR-03** | **Jail lifecycle** | `run` must create a writable ZFS clone of the image snapshot, start the jail, and support detached (`-d`) and interactive (`-it`) execution. `ps` must list jails, `exec` must run commands inside a running jail through `jexec(8)`, `stop` must halt a jail cleanly, and `rm` must remove it. |
 | **FR-04** | **Dual runtime modes** | Jails must support `run-control` (`rc`, `run-commands`) mode (booting `/etc/rc`) and `entry-point` (`ep`) mode (executing a single foreground process and stopping the jail when it exits). The selected mode must be recorded in jail state. |
-| **FR-05** | **Port mapping** | `-p <host_port>:<jail_port>` must inject a `rdr` rule into the `harry-potter` `pf` anchor and remove it automatically on `stop` or `rm`. Rules must never be written outside the anchor. |
+| **FR-05** | **Port mapping** | `-p <host_port>:<jail_port>` must inject a `rdr` rule into the `harry` `pf` anchor and remove it automatically on `stop` or `rm`. Rules must never be written outside the anchor. |
 | **FR-06** | **State inspection** | `ps` must display jail identifier, name, image, IP address, mapped ports and status, and `-a` must include stopped jails. Output must be derived from persisted state reconciled against the host, not from persisted state alone. |
 | **FR-07** | **Clean teardown** | `rm` must destroy the cloned dataset, release the allocated address, purge associated metadata and remove the jail's `pf` rules. Teardown must tolerate partially created jails and busy datasets through bounded retries. |
 | **FR-08** | **Image listing and removal** | `images` must list locally available images with identity, size and age, and `rmi` must remove an image and its snapshots when no jail references it. |
@@ -235,7 +235,7 @@ These are recorded so that they are not mistaken for defects or final design:
 - Only `host-setup` may manage delimited blocks in `/etc/pf.conf` and
   `/etc/devfs.rules`, with backups, validation, rollback and confirmation; all
   other commands must never modify those files. Manage `pf` rules only inside
-  the dedicated `harry-potter` anchor, and fail clearly when the anchor is not
+  the dedicated `harry` anchor, and fail clearly when the anchor is not
   included.
 - Treat image content, `Jailfile` content and user arguments as untrusted: pass
   command arguments separately, never interpolate into a shell, and verify
@@ -260,7 +260,7 @@ These are recorded so that they are not mistaken for defects or final design:
 ### 🗂️ ZFS Dataset Layout
 
 The dataset root comes from configuration (`zfs.dataset`, default
-`zroot/azkaban`):
+`zroot/harry`):
 
 ```text
 <dataset>/
@@ -360,7 +360,7 @@ over 14 weeks with a final buffer week.
 
 Issue tracking groups these weeks into three milestones: Phase 1 (weeks 1–10),
 Phase 2 (weeks 11–13) and MVP release (weeks 14–15). Work is tracked in GitHub
-issues and the `harry-potter CLI` project board.
+issues and the `harry CLI` project board.
 
 Phase 2 scope was expanded on 16 December 2026 with additional
 Docker-compatible directives, modifiers and the compatibility reference; the
@@ -371,7 +371,7 @@ and unscheduled until its own specification is reviewed.
 
 | Risk | Mitigation |
 | :--- | :--- |
-| `pf` rule errors lock out host SSH access. | Isolate all rules in the `harry-potter` anchor, test against a dedicated pool and anchor, and keep console access before any privileged run. |
+| `pf` rule errors lock out host SSH access. | Isolate all rules in the `harry` anchor, test against a dedicated pool and anchor, and keep console access before any privileged run. |
 | `dataset is busy` when destroying recently stopped jails. | Unmount `devfs` and `nullfs` deterministically, then retry with bounded backoff. |
 | The 100% coverage ambition slows iteration or distorts design towards over-mocking. | Enforce the gate per package from day 1, keep adapters thin, replay golden fixtures captured from a real host, and treat E2E as the source of truth. |
 | Adapter fixtures drift from real FreeBSD output after an upgrade. | Stamp each fixture set with the FreeBSD version and command, pin the supported release, and refresh fixtures only as a reviewed change. |

@@ -1,6 +1,6 @@
 ---
 name: Troubleshooting
-about: Ask for help using or developing harry-potter
+about: Ask for help using or developing harry
 title: ''
 labels: ''
 assignees: ''

@@ -14,7 +14,7 @@ make vet check-windows coverage-gate
 CI runs the FreeBSD cross-builds and full E2E in `vmactions/freebsd-vm`; arm64 phase-exit validation uses the documented native/emulated clean guest.
 
 ## 👣 Validation Flow
-1. **Prepare and inspect host**: `bin/harry-potter host-setup -y`; run `hp system info`, `hp system df`, `hp system events --since 1m`; verify explicit fields and no daemon process.
+1. **Prepare and inspect host**: `bin/harry host-setup -y`; run `hp system info`, `hp system df`, `hp system events --since 1m`; verify explicit fields and no daemon process.
 2. **Build with feedback**: in a context containing `Jailfile`, run `hp build -t phase3-demo:latest .`; repeat for cache hit, `--no-cache`, `hp build --quiet -t phase3-demo:quiet .`, and each `--progress` mode. Verify stdout progress/cache lines, stderr errors from a malformed build file, quiet identity-only output and valid raw JSON lines; modify a file and verify invalidation/cache decisions.
 3. **Lifecycle**: `hp create --name demo phase3-demo:latest /bin/sh -c 'sleep 30'`, `hp start demo`, `hp ps -a`, `hp pause demo`, `hp unpause demo`, `hp rename demo demo2`, `hp cp hostfile demo2:/tmp/file`, `hp top demo2`, `hp kill -s TERM demo2`, `hp wait demo2`, `hp jail prune -f`; verify state, copied file, exit code, process visibility and zero residue after `hp rm -f demo2`.
 4. **Observability**: run a jail writing stdout/stderr, use `hp logs -f --timestamps jail`, `hp stats --no-stream`, `hp system events --since 1m`; stop/remove and verify logs/events/stream cleanup and error behaviour for missing jail.

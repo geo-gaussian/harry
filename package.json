@@ -1,5 +1,5 @@
 {
-  "name": "harry-potter-dev-tools",
+  "name": "harry-dev-tools",
   "private": true,
   "packageManager": "pnpm@12.21.0",
   "engines": {
