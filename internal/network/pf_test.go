@@ -24,14 +24,9 @@ func TestVerifyAnchorFromTheCapturedFixture(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read captured fixture: %v", err)
 	}
-	// The captured 14.5-RELEASE fixture predates the clean break and still
-	// lists the v0.1.0 anchor; #311 refreshes it with provenance.
-	fake := runner.NewFake(
-		runner.Response{Stdout: data},
-		runner.Response{Stdout: []byte("rdr-anchor \"harry-potter/*\" all\n")},
-	)
+	fake := runner.NewFake(runner.Response{Stdout: data}, redirectAnchorResponse())
 
-	if err := NewPF(fake).VerifyAnchor(context.Background(), "harry-potter"); err != nil {
+	if err := NewPF(fake).VerifyAnchor(context.Background(), "harry"); err != nil {
 		t.Fatalf("VerifyAnchor error: %v", err)
 	}
 }
