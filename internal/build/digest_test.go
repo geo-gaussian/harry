@@ -22,8 +22,8 @@ func TestImageDigestAndLayerDataset(t *testing.T) {
 			t.Errorf("LayerHex(%q) returned no error", bad)
 		}
 	}
-	dataset, err := LayerDataset("zroot/azkaban/", identity)
-	if err != nil || dataset != "zroot/azkaban/layers/"+strings.Repeat("a", 64) {
+	dataset, err := LayerDataset("zroot/harry/", identity)
+	if err != nil || dataset != "zroot/harry/layers/"+strings.Repeat("a", 64) {
 		t.Errorf("LayerDataset = %q, %v", dataset, err)
 	}
 	if _, err := LayerDataset("", identity); err == nil {

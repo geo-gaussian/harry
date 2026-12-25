@@ -25,14 +25,14 @@ func imageRecord(repo, tag, digest, dataset string) jail.Image {
 func TestLookupByTagIgnoresDataset(t *testing.T) {
 	digest := testDigest()
 	images := []jail.Image{
-		imageRecord("freebsd", "14.5-RELEASE", digest, "zroot/azkaban/images/one"),
+		imageRecord("freebsd", "14.5-RELEASE", digest, "zroot/harry/images/one"),
 	}
 
 	got, err := Lookup(images, "freebsd:14.5-release")
 	if err != nil {
 		t.Fatalf("Lookup error: %v", err)
 	}
-	if got.Dataset != "zroot/azkaban/images/one" {
+	if got.Dataset != "zroot/harry/images/one" {
 		t.Errorf("Dataset = %q", got.Dataset)
 	}
 }
@@ -41,8 +41,8 @@ func TestLookupByDigest(t *testing.T) {
 	first := testDigest()
 	second := "sha256:" + strings.Repeat("b", 64)
 	images := []jail.Image{
-		imageRecord("freebsd", "14.5-RELEASE", first, "zroot/azkaban/images/first"),
-		imageRecord("freebsd", "14.5-RELEASE", second, "zroot/azkaban/images/second"),
+		imageRecord("freebsd", "14.5-RELEASE", first, "zroot/harry/images/first"),
+		imageRecord("freebsd", "14.5-RELEASE", second, "zroot/harry/images/second"),
 	}
 
 	got, err := Lookup(images, "freebsd:14.5-RELEASE@"+second)
@@ -56,8 +56,8 @@ func TestLookupByDigest(t *testing.T) {
 
 func TestLookupRejectsAmbiguousTags(t *testing.T) {
 	images := []jail.Image{
-		imageRecord("freebsd", "14.5-RELEASE", testDigest(), "zroot/azkaban/images/first"),
-		imageRecord("freebsd", "14.5-RELEASE", "sha256:"+strings.Repeat("b", 64), "zroot/azkaban/images/second"),
+		imageRecord("freebsd", "14.5-RELEASE", testDigest(), "zroot/harry/images/first"),
+		imageRecord("freebsd", "14.5-RELEASE", "sha256:"+strings.Repeat("b", 64), "zroot/harry/images/second"),
 	}
 
 	if _, err := Lookup(images, "freebsd:14.5-RELEASE"); !errors.Is(err, ErrAmbiguousImage) {
@@ -67,7 +67,7 @@ func TestLookupRejectsAmbiguousTags(t *testing.T) {
 
 func TestLookupNotFound(t *testing.T) {
 	images := []jail.Image{
-		imageRecord("freebsd", "14.5-RELEASE", testDigest(), "zroot/azkaban/images/one"),
+		imageRecord("freebsd", "14.5-RELEASE", testDigest(), "zroot/harry/images/one"),
 	}
 
 	cases := []string{
@@ -87,7 +87,7 @@ func TestLookupIgnoresDatasetAsIdentity(t *testing.T) {
 			Identity:   "other:1",
 			Repository: "other",
 			Tag:        "1",
-			Dataset:    "zroot/azkaban/images/freebsd_3A14.5-RELEASE",
+			Dataset:    "zroot/harry/images/freebsd_3A14.5-RELEASE",
 		},
 	}
 
@@ -105,7 +105,7 @@ func TestLookupRejectsAnInvalidReference(t *testing.T) {
 func TestLookupNormalisesOmittedTags(t *testing.T) {
 	digest := testDigest()
 	images := []jail.Image{
-		imageRecord("demo", "latest", digest, "zroot/azkaban/images/demo"),
+		imageRecord("demo", "latest", digest, "zroot/harry/images/demo"),
 	}
 
 	byTag, err := Lookup(images, "demo")

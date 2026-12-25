@@ -152,7 +152,7 @@ func TestEnginePlanErrorBranches(t *testing.T) {
 	}
 	h.engine.getwd = func() (string, error) { return h.contextDir, nil }
 	if _, err := h.engine.plan(ctx, Options{ContextDir: h.contextDir, Tag: "demo:latest",
-		FilePath: "Jailfile", FileSet: true, DatasetRoot: "zroot/azkaban", DataDir: h.dataDir}); err != nil {
+		FilePath: "Jailfile", FileSet: true, DatasetRoot: "zroot/harry", DataDir: h.dataDir}); err != nil {
 		t.Errorf("explicit file plan error = %v", err)
 	}
 }
@@ -161,7 +161,7 @@ func invalidBaseImage() jail.Image {
 	digest := "sha256:" + strings.Repeat("a", 64)
 	return jail.Image{
 		Identity: "freebsd:14.5-RELEASE@" + digest, Repository: "freebsd", Tag: "14.5-RELEASE",
-		Digest: digest, Kind: jail.ImagePulled, Dataset: "zroot/azkaban/potions/base",
+		Digest: digest, Kind: jail.ImagePulled, Dataset: "zroot/harry/images/base",
 		Snapshot: "base", EncodingVersion: 1, CreatedAt: engineFixedTime,
 		Config: jail.ImageConfig{Env: map[string]string{"1BAD": "x"}},
 	}
