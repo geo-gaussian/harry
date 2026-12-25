@@ -9,6 +9,11 @@ never used for testing.
 Run every command on the test host as root. Keep a console session open before
 changing the network or `pf`.
 
+An existing v0.1.0 test host or guest must follow the
+[v0.1.0 to v0.2.0 migration guide](migration-v0.1-to-v0.2.md) before using this
+runbook; the renamed scripts do not reuse old pools, anchors, configuration
+paths or dataset layouts.
+
 ## 🎯 Scope
 
 The host preparation has eight parts:

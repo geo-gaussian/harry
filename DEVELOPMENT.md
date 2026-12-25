@@ -382,6 +382,11 @@ blocks, confirm SSH afterwards and console access, and point
 ticket before using the environment. The script is not a substitute for the
 host-specific steps.
 
+An existing v0.1.0 test host or guest must follow the
+[v0.1.0 to v0.2.0 migration guide](./docs/migration-v0.1-to-v0.2.md) before
+using the renamed scripts and test-host configuration; old pools, anchors and
+config paths have no fallback.
+
 On arm64 development hosts with QEMU, Vagrant and `vagrant-qemu`,
 `scripts/qemu-arm64-test-env.sh` builds a pinned FreeBSD 14.5 arm64 box with
 checksum provenance and provisions a disposable guest for `scripts/test-env.sh`,
