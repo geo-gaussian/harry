@@ -4,12 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
 
 	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/state"
-	"github.com/geo-gaussian/harry/internal/zfs"
 )
 
 // Remove deletes one unreferenced volume and its managed dataset.
@@ -34,13 +32,21 @@ func (s *Service) Remove(ctx context.Context, ref string) (jail.Volume, error) {
 	if err != nil {
 		return jail.Volume{}, err
 	}
-	if references := referencingJails(target.Name, jails.Jails); len(references) > 0 {
-		return jail.Volume{}, fmt.Errorf("%w: %s is referenced by %s",
+	if err := s.removeLocked(ctx, &volumes, jails.Jails, target, "volume.rm"); err != nil {
+		return jail.Volume{}, err
+	}
+	return target, nil
+}
+
+func (s *Service) removeLocked(ctx context.Context, volumes *state.VolumesFile,
+	jails []jail.Jail, target jail.Volume, action string) error {
+	if references := referencingJails(target.Name, jails); len(references) > 0 {
+		return fmt.Errorf("%w: %s is referenced by %s",
 			ErrInUse, target.Name, strings.Join(references, ", "))
 	}
 	if target.Dataset != "" {
-		if err := s.datasets.Destroy(ctx, target.Dataset, true); err != nil && !errors.Is(err, zfs.ErrNotFound) {
-			return jail.Volume{}, fmt.Errorf("removing volume dataset %s: %w", target.Dataset, err)
+		if err := destroyVolumeDataset(ctx, s.datasets, target.Dataset); err != nil {
+			return err
 		}
 	}
 
@@ -50,19 +56,21 @@ func (s *Service) Remove(ctx context.Context, ref string) (jail.Volume, error) {
 			remaining = append(remaining, record)
 		}
 	}
-	volumes.Volumes = remaining
-	if err := s.store.SaveVolumes(ctx, volumes); err != nil {
-		return jail.Volume{}, fmt.Errorf("removing volume %s: %w", target.Name, err)
+	updated := *volumes
+	updated.Volumes = remaining
+	if err := s.store.SaveVolumes(ctx, updated); err != nil {
+		return fmt.Errorf("removing volume %s: %w", target.Name, err)
 	}
+	volumes.Volumes = remaining
 	if err := s.store.AppendEvent(ctx, state.Event{
-		Action:  "volume.rm",
+		Action:  action,
 		Subject: target.ID,
 		Outcome: state.OutcomeSuccess,
 		Detail:  state.SafeDetail(map[string]any{"name": target.Name}),
 	}); err != nil {
-		return jail.Volume{}, fmt.Errorf("recording removal of volume %s: %w", target.Name, err)
+		return fmt.Errorf("recording removal of volume %s: %w", target.Name, err)
 	}
-	return target, nil
+	return nil
 }
 
 // RemoveAll attempts every reference and joins the failures.
@@ -95,22 +103,4 @@ func resolveVolume(records []jail.Volume, ref string) (jail.Volume, error) {
 	default:
 		return jail.Volume{}, fmt.Errorf("%w: %s", ErrAmbiguous, ref)
 	}
-}
-
-func referencingJails(name string, jails []jail.Jail) []string {
-	references := make([]string, 0)
-	for _, record := range jails {
-		for _, mount := range record.Mounts {
-			if mount.VolumeName == name {
-				label := record.ID
-				if record.Name != "" {
-					label = record.Name + " (" + record.ID + ")"
-				}
-				references = append(references, label)
-				break
-			}
-		}
-	}
-	sort.Strings(references)
-	return references
 }

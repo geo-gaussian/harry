@@ -16,6 +16,8 @@ import (
 // ErrJailRunning reports a running jail that must be stopped before removal.
 var ErrJailRunning = errors.New("jail is running; stop it first")
 
+type RemoveOptions struct{ Volumes bool }
+
 // RemoveService removes a stopped, partial or failed jail and its dataset.
 type RemoveService struct {
 	reconciler ReconcileService
@@ -28,6 +30,8 @@ type RemoveService struct {
 	attempts   int
 	delay      time.Duration
 	maxDelay   time.Duration
+
+	cleanup func(context.Context, jail.Jail) error
 }
 
 // NewRemove returns a remove service.
@@ -46,12 +50,22 @@ func NewRemove(reconciler ReconcileService, jails jail.Manager, datasets zfs.Man
 	}
 }
 
+// WithVolumeCleanup configures optional anonymous-volume cleanup for rm -v.
+func (s *RemoveService) WithVolumeCleanup(cleanup func(context.Context, jail.Jail) error) *RemoveService {
+	s.cleanup = cleanup
+	return s
+}
+
 // Remove removes one jail. A running jail is refused and names stop.
 func (s *RemoveService) Remove(ctx context.Context, ref string) (jail.Jail, error) {
 	return s.removeWithAction(ctx, ref, "jail.rm")
 }
 
 func (s *RemoveService) removeWithAction(ctx context.Context, ref, action string) (jail.Jail, error) {
+	return s.removeWithOptions(ctx, ref, action, RemoveOptions{})
+}
+
+func (s *RemoveService) removeWithOptions(ctx context.Context, ref, action string, options RemoveOptions) (jail.Jail, error) {
 	records, err := s.reconciler.Reconcile(ctx)
 	if err != nil {
 		return jail.Jail{}, err
@@ -85,14 +99,27 @@ func (s *RemoveService) removeWithAction(ctx context.Context, ref, action string
 			return jail.Jail{}, err
 		}
 	}
-	return s.purge(ctx, target, action)
+	removed, err := s.purge(ctx, target, action)
+	if err != nil {
+		return jail.Jail{}, err
+	}
+	if options.Volumes && s.cleanup != nil {
+		if err := s.cleanup(ctx, removed); err != nil {
+			return removed, err
+		}
+	}
+	return removed, nil
 }
 
 // RemoveAll attempts every reference and joins the failures.
 func (s *RemoveService) RemoveAll(ctx context.Context, refs []string) error {
+	return s.RemoveAllWithOptions(ctx, refs, RemoveOptions{})
+}
+
+func (s *RemoveService) RemoveAllWithOptions(ctx context.Context, refs []string, options RemoveOptions) error {
 	failures := make([]error, 0)
 	for _, ref := range refs {
-		if _, err := s.Remove(ctx, ref); err != nil {
+		if _, err := s.removeWithOptions(ctx, ref, "jail.rm", options); err != nil {
 			failures = append(failures, fmt.Errorf("%s: %w", ref, err))
 		}
 	}

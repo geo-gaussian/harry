@@ -1,14 +1,18 @@
 package command
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"sort"
+	"strings"
 
 	"github.com/geo-gaussian/harry/internal/config"
 	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/state"
+	"github.com/geo-gaussian/harry/internal/volume"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
@@ -120,6 +124,43 @@ func runVolumeList(invoked *cobra.Command, args []string) error {
 	return renderStructured(invoked.OutOrStdout(), invoked.Name(), formatValue, volumeListColumns(), outputs)
 }
 
+func runVolumePrune(invoked *cobra.Command, args []string) error {
+	if len(args) != 0 {
+		return fmt.Errorf("volume prune does not accept arguments")
+	}
+	all, _ := invoked.Flags().GetBool("all")
+	filter, _ := invoked.Flags().GetString("filter")
+	force, _ := invoked.Flags().GetBool("force")
+	service, err := volumeAdminFactory()
+	if err != nil {
+		return err
+	}
+	options := volume.PruneOptions{All: all, Filter: filter, Force: force, Interactive: stdinIsTerminal()}
+	if !force && options.Interactive {
+		options.Confirm = func(ctx context.Context, targets []jail.Volume) (bool, error) {
+			if err := ctx.Err(); err != nil {
+				return false, err
+			}
+			fmt.Fprintf(invoked.OutOrStdout(), "Remove %d unused volume(s)? [y/N]: ", len(targets))
+			line, err := bufio.NewReader(invoked.InOrStdin()).ReadString('\n')
+			if err != nil && !errors.Is(err, io.EOF) {
+				return false, fmt.Errorf("reading confirmation: %w", err)
+			}
+			answer := strings.ToLower(strings.TrimSpace(line))
+			return answer == "y" || answer == "yes", nil
+		}
+	}
+	report, pruneErr := service.Prune(invoked.Context(), options)
+	var writeErr error
+	for _, record := range report.Removed {
+		if _, err := fmt.Fprintln(invoked.OutOrStdout(), record.Name); err != nil {
+			writeErr = fmt.Errorf("volume prune: writing output: %w", err)
+			break
+		}
+	}
+	return errors.Join(pruneErr, writeErr)
+}
+
 func runVolumeInspect(invoked *cobra.Command, args []string) error {
 	if len(args) == 0 {
 		return fmt.Errorf("volume inspect requires at least one volume")
@@ -172,7 +213,8 @@ var volumeListCommand = &cobra.Command{
 var volumePruneCommand = &cobra.Command{
 	Use:   "prune [OPTIONS]",
 	Short: "Remove unused local volumes",
-	RunE:  notImplemented,
+	Args:  cobra.NoArgs,
+	RunE:  runVolumePrune,
 }
 
 var volumeRemoveCommand = &cobra.Command{

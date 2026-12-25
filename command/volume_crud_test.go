@@ -22,6 +22,11 @@ type stubVolumeAdminService struct {
 	removeErr    error
 	removeCalls  int
 	refs         []string
+	pruned       volume.PruneReport
+	pruneErr     error
+	pruneCalls   int
+	pruneOption  volume.PruneOptions
+	pruneHook    func(context.Context, volume.PruneOptions) (volume.PruneReport, error)
 }
 
 func (s *stubVolumeAdminService) Create(_ context.Context, options volume.CreateOptions) (jail.Volume, error) {
@@ -34,6 +39,15 @@ func (s *stubVolumeAdminService) RemoveAll(_ context.Context, refs []string) ([]
 	s.removeCalls++
 	s.refs = append([]string(nil), refs...)
 	return append([]jail.Volume(nil), s.removed...), s.removeErr
+}
+
+func (s *stubVolumeAdminService) Prune(ctx context.Context, options volume.PruneOptions) (volume.PruneReport, error) {
+	s.pruneCalls++
+	s.pruneOption = options
+	if s.pruneHook != nil {
+		return s.pruneHook(ctx, options)
+	}
+	return s.pruned, s.pruneErr
 }
 
 func resetVolumeAdminFactory(t *testing.T) {
