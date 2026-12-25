@@ -357,7 +357,6 @@ func TestRunRejectsUnsupportedFlags(t *testing.T) {
 		{flag: "rm", value: "true"},
 		{flag: "restart", value: "always"},
 		{flag: "env", value: "A=B"},
-		{flag: "volume", value: "/tmp:/data"},
 	}
 
 	for _, testCase := range cases {

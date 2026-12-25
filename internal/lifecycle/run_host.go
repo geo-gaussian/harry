@@ -265,6 +265,11 @@ func (r *Runner) rollback(ctx context.Context, plan runPlan, aliasAdded, cloned,
 			failures = append(failures, fmt.Errorf("removing pf rules for %s: %w", record.ID, err))
 		}
 	}
+	if plan.mounted && r.mounts != nil {
+		if err := r.mounts.UnmountAll(ctx, plan.mountpoint, record.Mounts); err != nil {
+			failures = append(failures, fmt.Errorf("unmounting volumes for %s: %w", record.Name, err))
+		}
+	}
 	if cloned {
 		if runtimes, err := r.jails.List(ctx); err != nil {
 			failures = append(failures, fmt.Errorf("listing jails for rollback: %w", err))
@@ -296,6 +301,47 @@ func (r *Runner) rollback(ctx context.Context, plan runPlan, aliasAdded, cloned,
 	}
 	if err := r.removeState(ctx, record.ID); err != nil {
 		failures = append(failures, err)
+	}
+	if err := r.removeCreatedVolumes(ctx, plan.createdVolumes); err != nil {
+		failures = append(failures, err)
+	}
+	return errors.Join(failures...)
+}
+
+func (r *Runner) removeCreatedVolumes(ctx context.Context, created []jail.Volume) error {
+	if len(created) == 0 {
+		return nil
+	}
+	unlock, err := r.store.Lock(ctx)
+	if err != nil {
+		return fmt.Errorf("locking state for volume rollback: %w", err)
+	}
+	defer func() {
+		_ = unlock()
+	}()
+	volumes, err := r.store.LoadVolumes(ctx)
+	if err != nil {
+		return fmt.Errorf("loading volumes for rollback: %w", err)
+	}
+	ids := make(map[string]bool, len(created))
+	for _, record := range created {
+		ids[record.ID] = true
+	}
+	kept := make([]jail.Volume, 0, len(volumes.Volumes))
+	failures := make([]error, 0)
+	for _, record := range volumes.Volumes {
+		if !ids[record.ID] {
+			kept = append(kept, record)
+			continue
+		}
+		if err := r.datasets.Destroy(ctx, record.Dataset, true); err != nil && !errors.Is(err, zfs.ErrNotFound) {
+			failures = append(failures, fmt.Errorf("removing anonymous volume dataset %s: %w", record.Dataset, err))
+			kept = append(kept, record)
+		}
+	}
+	volumes.Volumes = kept
+	if err := r.store.SaveVolumes(ctx, volumes); err != nil {
+		failures = append(failures, fmt.Errorf("removing rolled-back volume records: %w", err))
 	}
 	return errors.Join(failures...)
 }

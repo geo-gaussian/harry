@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/geo-gaussian/harry/internal/jail"
@@ -152,7 +153,8 @@ func (s *RemoveService) removeDataset(ctx context.Context, target jail.Jail) err
 		unmountDevfs(ctx, s.jails, mountpoint)
 		for _, mount := range target.Mounts {
 			if mount.Destination != "" {
-				_ = s.jails.Unmount(ctx, mount.Destination)
+				_ = s.jails.Unmount(ctx, filepath.Join(mountpoint,
+					strings.TrimPrefix(mount.Destination, "/")))
 			}
 		}
 	}

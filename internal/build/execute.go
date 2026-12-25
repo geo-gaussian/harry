@@ -168,8 +168,19 @@ func (s *buildSession) applyInstruction(instruction jailfile.Instruction,
 			return fmt.Errorf("resolving USER %s: %w", instruction.Args[0], err)
 		}
 		return nil
-	case "ENV", "EXPOSE", "SHELL", "LABEL", "MAINTAINER", "ENTRYPOINT", "CMD",
-		"VOLUME", "STOPSIGNAL", "HEALTHCHECK":
+	case "VOLUME":
+		created := make([]string, 0)
+		for _, raw := range instruction.Args {
+			target, err := resolveDestination(mountpoint, raw)
+			if err != nil {
+				return err
+			}
+			if err := ensureDestinationDirectory(effectiveFileOps(s.e.fileOps), mountpoint, target, &created); err != nil {
+				return err
+			}
+		}
+		return nil
+	case "ENV", "EXPOSE", "SHELL", "LABEL", "MAINTAINER", "ENTRYPOINT", "CMD", "STOPSIGNAL", "HEALTHCHECK":
 		return nil
 	default:
 		return fmt.Errorf("unsupported instruction %s", instruction.Kind)

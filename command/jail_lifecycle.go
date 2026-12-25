@@ -115,6 +115,8 @@ func runCreate(invoked *cobra.Command, args []string) error {
 	hostname, _ := invoked.Flags().GetString("hostname")
 	ip, _ := invoked.Flags().GetString("ip")
 	publish, _ := invoked.Flags().GetStringSlice("publish")
+	volumes, _ := invoked.Flags().GetStringSlice("volume")
+	volumesFrom, _ := invoked.Flags().GetStringSlice("volumes-from")
 
 	reconciler, err := reconcileFactory()
 	if err != nil {
@@ -131,6 +133,8 @@ func runCreate(invoked *cobra.Command, args []string) error {
 	options.Hostname = hostname
 	options.IP = ip
 	options.Publish = publish
+	options.Volumes = volumes
+	options.VolumesFrom = volumesFrom
 	options.RuntimeMode = mode
 	options.Command = args[1:]
 	record, err := service.Create(invoked.Context(), args[0], options)
@@ -281,6 +285,7 @@ func rejectCreateFlags(invoked *cobra.Command) error {
 		"publish":  true,
 		"runtime":  true,
 	}
+	supported["volume"], supported["volumes-from"] = true, true
 	unsupported := ""
 	invoked.Flags().Visit(func(flag *pflag.Flag) {
 		if flag.Changed && !supported[flag.Name] && !globalFlag(flag.Name) && unsupported == "" {
