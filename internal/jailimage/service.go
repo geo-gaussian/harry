@@ -51,10 +51,11 @@ type CommitOptions struct {
 	DatasetRoot string
 }
 
-// Service commits jails to images and reports filesystem diffs.
+// Service commits and diffs jails and exports their filesystems.
 type Service interface {
 	Commit(ctx context.Context, options CommitOptions) (jail.Image, error)
 	Diff(ctx context.Context, jailID string) ([]DiffEntry, error)
+	Export(ctx context.Context, jailID string, w io.Writer) error
 }
 
 // DatasetManager is the ZFS subset needed by jailimage operations.
@@ -72,6 +73,7 @@ type Operations struct {
 	jails    jail.Manager
 	now      func() time.Time
 	readFile func(string) ([]byte, error)
+	readDir  func(string) ([]os.DirEntry, error)
 	lstat    func(string) (os.FileInfo, error)
 	readLink func(string) (string, error)
 	open     func(string) (io.ReadCloser, error)
@@ -81,8 +83,8 @@ type Operations struct {
 func New(store state.Store, datasets DatasetManager, jails jail.Manager) *Operations {
 	return &Operations{
 		store: store, datasets: datasets, jails: jails,
-		now:      time.Now,
-		readFile: os.ReadFile, lstat: os.Lstat, readLink: os.Readlink,
+		now: time.Now, readFile: os.ReadFile, readDir: os.ReadDir,
+		lstat: os.Lstat, readLink: os.Readlink,
 		open: func(name string) (io.ReadCloser, error) { return os.Open(name) },
 	}
 }

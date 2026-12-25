@@ -12,6 +12,12 @@ import (
 
 func (o *Operations) registerCommit(ctx context.Context, recordImage jail.Image,
 	layer jail.Layer, layerExists bool, jailID string) (bool, error) {
+	return o.registerImage(ctx, recordImage, layer, layerExists, "image.commit", recordImage.Identity,
+		map[string]any{"jail": jailID, "parent": recordImage.BaseImage})
+}
+
+func (o *Operations) registerImage(ctx context.Context, recordImage jail.Image,
+	layer jail.Layer, layerExists bool, action, subject string, detail map[string]any) (bool, error) {
 	unlock, err := o.store.Lock(ctx)
 	if err != nil {
 		return false, fmt.Errorf("locking state: %w", err)
@@ -36,14 +42,14 @@ func (o *Operations) registerCommit(ctx context.Context, recordImage jail.Image,
 		images.Layers = append(append([]jail.Layer(nil), images.Layers...), layer)
 	}
 	if err := o.store.SaveImages(ctx, images); err != nil {
-		return false, fmt.Errorf("saving committed image: %w", err)
+		return false, fmt.Errorf("saving image record: %w", err)
 	}
 	if err := o.store.AppendEvent(ctx, state.Event{
-		Action: "image.commit", Subject: recordImage.Identity, Outcome: state.OutcomeSuccess,
-		Detail: state.SafeDetail(map[string]any{"jail": jailID, "parent": recordImage.BaseImage}),
+		Action: action, Subject: subject, Outcome: state.OutcomeSuccess,
+		Detail: state.SafeDetail(detail),
 	}); err != nil {
 		restoreErr := o.restoreImages(ctx, previous, previousLayers)
-		return true, errors.Join(fmt.Errorf("recording commit event: %w", err), restoreErr)
+		return true, errors.Join(fmt.Errorf("recording %s event: %w", action, err), restoreErr)
 	}
 	return false, nil
 }
@@ -58,16 +64,29 @@ func (o *Operations) restoreImages(ctx context.Context, images []jail.Image, lay
 }
 
 func (o *Operations) commitFailureEvent(ctx context.Context, jailID string, _ error) error {
+	return o.transferFailureEvent(ctx, "image.commit", jailID, map[string]any{"jail": jailID})
+}
+
+func (o *Operations) transferFailureEvent(ctx context.Context, action, subject string, detail map[string]any) error {
 	unlock, err := o.store.Lock(ctx)
 	if err != nil {
-		return fmt.Errorf("locking state to record commit failure: %w", err)
+		return fmt.Errorf("locking state to record %s failure: %w", action, err)
 	}
 	defer func() { _ = unlock() }()
 	if err := o.store.AppendEvent(ctx, state.Event{
-		Action: "image.commit", Subject: jailID, Outcome: state.OutcomeFailure,
-		Detail: state.SafeDetail(map[string]any{"jail": jailID}),
+		Action: action, Subject: subject, Outcome: state.OutcomeFailure,
+		Detail: state.SafeDetail(detail),
 	}); err != nil {
-		return fmt.Errorf("recording commit failure for %s: %w", jailID, err)
+		return fmt.Errorf("recording %s failure for %s: %w", action, subject, err)
+	}
+	return nil
+}
+
+func (o *Operations) transferEvent(ctx context.Context, action, subject, outcome string, detail map[string]any) error {
+	if err := o.store.AppendEvent(ctx, state.Event{
+		Action: action, Subject: subject, Outcome: outcome, Detail: state.SafeDetail(detail),
+	}); err != nil {
+		return fmt.Errorf("recording %s for %s: %w", action, subject, err)
 	}
 	return nil
 }
