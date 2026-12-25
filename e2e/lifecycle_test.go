@@ -24,7 +24,7 @@ const (
 )
 
 type lifecyclePSRecord struct {
-	id, name, image, address, ports, status string
+	id, name, image, address, ports, resources, applied, status string
 }
 
 // TestLifecycleCommandsAndResidue drives the complete Phase 3 lifecycle CLI
@@ -521,12 +521,21 @@ func readPSRecord(ctx context.Context, t *testing.T, cli, config, id string) lif
 	requireQuickstartExit(t, result, "ps -a")
 	for _, line := range strings.Split(result.stdout, "\n") {
 		fields := strings.Fields(line)
-		if len(fields) < 6 || fields[0] != id {
+		if len(fields) < 8 || fields[0] != id {
+			continue
+		}
+		status := fields[5]
+		next := 6
+		if strings.HasPrefix(fields[next], "(") {
+			status += " " + fields[next]
+			next++
+		}
+		if len(fields) < next+2 {
 			continue
 		}
 		return lifecyclePSRecord{
 			id: fields[0], name: fields[1], image: fields[2], address: fields[3], ports: fields[4],
-			status: strings.Join(fields[5:], " "),
+			status: status, resources: fields[next], applied: fields[next+1],
 		}
 	}
 	t.Fatalf("ps -a has no row for jail %s:\n%s", id, result.stdout)

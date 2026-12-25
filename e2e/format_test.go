@@ -260,7 +260,7 @@ func TestStructuredOutputContractE2E(t *testing.T) {
 		args  []string
 		wants []string
 	}{
-		{name: "ps", args: []string{"ps", "-a"}, wants: []string{"ID", "NAME", "IMAGE", "IP", "PORTS", "STATUS", "fmt-jail"}},
+		{name: "ps", args: []string{"ps", "-a"}, wants: []string{"ID", "NAME", "IMAGE", "IP", "PORTS", "STATUS", "RESOURCES", "APPLIED", "fmt-jail"}},
 		{name: "images", args: []string{"images"}, wants: []string{"IDENTITY", "DIGEST", "SIZE", "AGE", "phase3-format:latest"}},
 		{name: "history", args: []string{"history", "phase3-format:latest"}, wants: []string{"LAYER", "INSTRUCTION", "FROM"}},
 		{name: "volume ls", args: []string{"volume", "ls"}, wants: []string{"NAME", "DRIVER", "MOUNTPOINT", "SIZE", "IN USE", "fmt-vol"}},

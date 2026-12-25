@@ -53,18 +53,43 @@ func Render(w io.Writer, records []jail.Jail) error {
 	})
 
 	table := tabwriter.NewWriter(w, 0, 8, 2, ' ', 0)
-	_, _ = fmt.Fprintln(table, "ID\tNAME\tIMAGE\tIP\tPORTS\tSTATUS")
+	_, _ = fmt.Fprintln(table, "ID\tNAME\tIMAGE\tIP\tPORTS\tSTATUS\tRESOURCES\tAPPLIED")
 	for _, record := range ordered {
-		_, _ = fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%s\t%s\n",
+		_, _ = fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
 			record.ID,
 			record.Name,
 			imageName(record.Image),
 			dash(record.Address),
 			formatPorts(record.Ports),
 			stateLabel(record),
+			formatResources(record.Resources),
+			formatResources(record.AppliedResources),
 		)
 	}
 	return table.Flush()
+}
+
+func formatResources(config jail.ResourceConfig) string {
+	parts := make([]string, 0, 5)
+	if config.CPUs != "" {
+		parts = append(parts, "cpus="+config.CPUs)
+	}
+	if config.CPUSetCPUs != "" {
+		parts = append(parts, "cpuset_cpus="+config.CPUSetCPUs)
+	}
+	if config.Memory != "" {
+		parts = append(parts, "memory="+config.Memory)
+	}
+	if config.MemorySwap != "" {
+		parts = append(parts, "memory_swap="+config.MemorySwap)
+	}
+	if config.PidsLimit > 0 {
+		parts = append(parts, "pids_limit="+fmt.Sprint(config.PidsLimit))
+	}
+	if len(parts) == 0 {
+		return "-"
+	}
+	return strings.Join(parts, ",")
 }
 
 func stateLabel(record jail.Jail) string {

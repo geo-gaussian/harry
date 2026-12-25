@@ -239,11 +239,60 @@ func TestPSHandlesMinimalRecords(t *testing.T) {
 	if err := runList(psCommand, nil); err != nil {
 		t.Fatalf("runList error: %v", err)
 	}
-	requireContains := []string{"a1b2c3d4e5", "-", "8080->80/tcp", "53->53/udp"}
+	requireContains := []string{
+		"a1b2c3d4e5", "-", "8080->80/tcp", "53->53/udp", "RESOURCES", "APPLIED",
+	}
 	for _, want := range requireContains {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("output missing %q:\n%s", want, out.String())
 		}
+	}
+}
+
+func TestPSTableIncludesLimitsForRunningAndStoppedJails(t *testing.T) {
+	resetList(t)
+	service := &stubListService{records: []jail.Jail{
+		{
+			ID: "a1b2c3d4e5", Name: "running", State: jail.StateRunning,
+			Resources:        jail.ResourceConfig{CPUs: "1", CPUSetCPUs: "0", Memory: "256m", PidsLimit: 64},
+			AppliedResources: jail.ResourceConfig{CPUs: "1", CPUSetCPUs: "0", Memory: "256m", PidsLimit: 64},
+		},
+		{
+			ID: "bbbbbbbbbb", Name: "stopped", State: jail.StateStopped,
+			Resources: jail.ResourceConfig{Memory: "512m", MemorySwap: "1g"},
+		},
+	}}
+	listFactory = func() (listService, error) { return service, nil }
+	if err := psCommand.Flags().Set("all", "true"); err != nil {
+		t.Fatal(err)
+	}
+	out := &bytes.Buffer{}
+	psCommand.SetOut(out)
+	if err := runList(psCommand, nil); err != nil {
+		t.Fatalf("runList -a error: %v", err)
+	}
+	text := out.String()
+	runningResources := "cpus=1,cpuset_cpus=0,memory=256m,pids_limit=64"
+	for _, want := range []string{"RESOURCES", "APPLIED", runningResources, "memory=512m,memory_swap=1g", "stopped"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("ps table missing %q:\n%s", want, text)
+		}
+	}
+	var runningRow, stoppedRow []string
+	for _, line := range strings.Split(text, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) == 8 && fields[0] == "a1b2c3d4e5" {
+			runningRow = fields
+		}
+		if len(fields) == 8 && fields[0] == "bbbbbbbbbb" {
+			stoppedRow = fields
+		}
+	}
+	if len(runningRow) != 8 || runningRow[6] != runningResources || runningRow[7] != runningResources {
+		t.Errorf("running row = %v", runningRow)
+	}
+	if len(stoppedRow) != 8 || stoppedRow[6] != "memory=512m,memory_swap=1g" || stoppedRow[7] != "-" {
+		t.Errorf("stopped row = %v", stoppedRow)
 	}
 }
 

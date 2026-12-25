@@ -63,7 +63,7 @@
 **Goal**: US5 validates, applies, updates and reports CPU/memory/process limits and clears them cleanly.
 
 - [x] T021 Apply resource limits in create run and update — files: internal/lifecycle/limits.go, internal/limits/, command/jail_lifecycle.go, command/run.go, command/jail.go and tests; requirements: FR-153, FR-154, FR-155, FR-156, US5; ticket: #359; depends on: T001, T004, T006
-- [ ] T022 Add limit inspection and failure coverage — files: command/format.go, internal/lifecycle/ps.go, e2e/limits_test.go and tests; requirements: FR-153, FR-154, FR-155, FR-156, FR-168, SC-032, US5; ticket: #360; depends on: T015, T021
+- [x] T022 Add limit inspection and failure coverage — files: command/format.go, internal/lifecycle/ps.go, e2e/limits_test.go and tests; requirements: FR-153, FR-154, FR-155, FR-156, FR-168, SC-032, US5; ticket: #360; depends on: T015, T021
 
 ## Phase 8: User Story 6 — Turn jail state into images and back (Priority: P2)
 
