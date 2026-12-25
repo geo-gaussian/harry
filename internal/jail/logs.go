@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/geo-gaussian/harry-potter/internal/runner"
+	"github.com/geo-gaussian/harry/internal/runner"
 )
 
 // ErrLogLine reports a captured log line with invalid metadata.

@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/geo-gaussian/harry-potter/internal/jailfile"
+	"github.com/geo-gaussian/harry/internal/jailfile"
 )
 
 const testBzip2Tar = "QlpoOTFBWSZTWfsLbNQAAG77gMmQAADAAV2AAIBiZJ5ACAggAFQ0oxMjExMTBoJKamjQ0aAGjJX3EZCCD0IRGcryUcIIEODtiejxWOEcMQ+QItRNSuBK0z5vgY0Z6NriIgNi7kinChIfYW2agA=="

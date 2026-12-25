@@ -14,9 +14,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/geo-gaussian/harry-potter/internal/jail"
-	"github.com/geo-gaussian/harry-potter/internal/runner"
-	"github.com/geo-gaussian/harry-potter/internal/zfs"
+	"github.com/geo-gaussian/harry/internal/jail"
+	"github.com/geo-gaussian/harry/internal/runner"
+	"github.com/geo-gaussian/harry/internal/zfs"
 )
 
 const (

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/geo-gaussian/harry-potter/internal/state"
+	"github.com/geo-gaussian/harry/internal/state"
 )
 
 func TestAppendEventRecordsAndWrapsFailures(t *testing.T) {

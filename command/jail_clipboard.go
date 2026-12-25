@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/geo-gaussian/harry-potter/internal/config"
-	"github.com/geo-gaussian/harry-potter/internal/lifecycle"
-	"github.com/geo-gaussian/harry-potter/internal/runner"
-	"github.com/geo-gaussian/harry-potter/internal/state"
-	"github.com/geo-gaussian/harry-potter/internal/zfs"
+	"github.com/geo-gaussian/harry/internal/config"
+	"github.com/geo-gaussian/harry/internal/lifecycle"
+	"github.com/geo-gaussian/harry/internal/runner"
+	"github.com/geo-gaussian/harry/internal/state"
+	"github.com/geo-gaussian/harry/internal/zfs"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )

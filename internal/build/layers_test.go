@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/geo-gaussian/harry-potter/internal/zfs"
+	"github.com/geo-gaussian/harry/internal/zfs"
 )
 
 func newLayerPublisherFixture() (*zfsLayerPublisher, *fakeEngineZFS) {

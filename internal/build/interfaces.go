@@ -6,8 +6,8 @@ import (
 	"context"
 	"io"
 
-	"github.com/geo-gaussian/harry-potter/internal/jail"
-	"github.com/geo-gaussian/harry-potter/internal/jailfile"
+	"github.com/geo-gaussian/harry/internal/jail"
+	"github.com/geo-gaussian/harry/internal/jailfile"
 )
 
 // ContextEntryType describes one selected build-context entry.

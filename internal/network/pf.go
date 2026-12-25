@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/geo-gaussian/harry-potter/internal/runner"
+	"github.com/geo-gaussian/harry/internal/runner"
 )
 
 // DefaultPFCTLBinary is the fixed path to pfctl(8).

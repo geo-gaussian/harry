@@ -14,10 +14,10 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/geo-gaussian/harry-potter/internal/encode"
-	"github.com/geo-gaussian/harry-potter/internal/jail"
-	"github.com/geo-gaussian/harry-potter/internal/state"
-	"github.com/geo-gaussian/harry-potter/internal/zfs"
+	"github.com/geo-gaussian/harry/internal/encode"
+	"github.com/geo-gaussian/harry/internal/jail"
+	"github.com/geo-gaussian/harry/internal/state"
+	"github.com/geo-gaussian/harry/internal/zfs"
 )
 
 // Error classes reported by the volume service.

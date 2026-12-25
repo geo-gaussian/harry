@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/geo-gaussian/harry-potter/internal/jailfile"
+	"github.com/geo-gaussian/harry/internal/jailfile"
 )
 
 func TestAbsolutePathFailureBranches(t *testing.T) {

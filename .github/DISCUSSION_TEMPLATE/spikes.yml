@@ -11,7 +11,7 @@ body:
 
         Do not manually wrap discussion text to a fixed width, and use an
         itemised list for references instead of comma-separated links. See the
-        [spike evidence workflow](https://github.com/geo-gaussian/harry-potter/blob/main/DEVELOPMENT.md).
+        [spike evidence workflow](https://github.com/geo-gaussian/harry/blob/main/DEVELOPMENT.md).
 
   - type: textarea
     id: question

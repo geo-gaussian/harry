@@ -1,5 +1,5 @@
-title: harry-potter
+title: harry
 description: FreeBSD jail lifecycle manager and declarative builds documentation and spike evidence
 theme: jekyll-theme-primer
 url: https://geo-gaussian.github.io
-baseurl: /harry-potter
+baseurl: /harry

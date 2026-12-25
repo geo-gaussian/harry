@@ -1,6 +1,6 @@
 package main
 
-import "github.com/geo-gaussian/harry-potter/command"
+import "github.com/geo-gaussian/harry/command"
 
 func main() {
 	command.Execute()

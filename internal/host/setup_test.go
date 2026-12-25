@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/geo-gaussian/harry-potter/internal/network"
+	"github.com/geo-gaussian/harry/internal/network"
 )
 
 type stubProber struct {

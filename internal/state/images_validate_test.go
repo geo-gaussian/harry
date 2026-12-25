@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/geo-gaussian/harry-potter/internal/jail"
+	"github.com/geo-gaussian/harry/internal/jail"
 )
 
 var schemaNow = time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC)

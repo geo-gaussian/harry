@@ -7,9 +7,9 @@ import (
 	"os"
 	"strings"
 
-	"github.com/geo-gaussian/harry-potter/internal/image"
-	"github.com/geo-gaussian/harry-potter/internal/jail"
-	"github.com/geo-gaussian/harry-potter/internal/jailfile"
+	"github.com/geo-gaussian/harry/internal/image"
+	"github.com/geo-gaussian/harry/internal/jail"
+	"github.com/geo-gaussian/harry/internal/jailfile"
 )
 
 var planLayers = PlanLayers

@@ -3,7 +3,7 @@ package lifecycle
 import (
 	"context"
 
-	"github.com/geo-gaussian/harry-potter/internal/jail"
+	"github.com/geo-gaussian/harry/internal/jail"
 )
 
 type fakeNetworkRelease struct {

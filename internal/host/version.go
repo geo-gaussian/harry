@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/geo-gaussian/harry-potter/internal/runner"
+	"github.com/geo-gaussian/harry/internal/runner"
 )
 
 // SupportedRelease is the FreeBSD release branch this binary accepts. Any

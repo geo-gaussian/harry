@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/geo-gaussian/harry-potter/internal/jail"
-	"github.com/geo-gaussian/harry-potter/internal/zfs"
+	"github.com/geo-gaussian/harry/internal/jail"
+	"github.com/geo-gaussian/harry/internal/zfs"
 )
 
 func TestRemoveVolumeByReferenceAndStorage(t *testing.T) {

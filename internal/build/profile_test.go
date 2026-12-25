@@ -3,7 +3,7 @@ package build
 import (
 	"testing"
 
-	"github.com/geo-gaussian/harry-potter/internal/jailfile"
+	"github.com/geo-gaussian/harry/internal/jailfile"
 )
 
 func TestEffectiveProfileAndBounds(t *testing.T) {

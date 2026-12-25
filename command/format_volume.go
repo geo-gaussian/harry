@@ -4,7 +4,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/geo-gaussian/harry-potter/internal/format"
+	"github.com/geo-gaussian/harry/internal/format"
 )
 
 func nameColumns() []format.Column {

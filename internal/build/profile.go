@@ -1,6 +1,6 @@
 package build
 
-import "github.com/geo-gaussian/harry-potter/internal/jailfile"
+import "github.com/geo-gaussian/harry/internal/jailfile"
 
 func effectiveProfile(mode jailfile.Mode, profile jailfile.Profile) jailfile.Profile {
 	if profile.Mode == "" {

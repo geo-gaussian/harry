@@ -2,7 +2,7 @@
 // lexer, parser and validation. It performs no host execution or mutation.
 package jailfile
 
-import "github.com/geo-gaussian/harry-potter/internal/jail"
+import "github.com/geo-gaussian/harry/internal/jail"
 
 // Mode is the resolved build profile for a build file.
 type Mode string

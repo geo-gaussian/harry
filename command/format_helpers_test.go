@@ -6,8 +6,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/geo-gaussian/harry-potter/internal/format"
-	"github.com/geo-gaussian/harry-potter/internal/jail"
+	"github.com/geo-gaussian/harry/internal/format"
+	"github.com/geo-gaussian/harry/internal/jail"
 )
 
 func TestFormatCellHelpers(t *testing.T) {

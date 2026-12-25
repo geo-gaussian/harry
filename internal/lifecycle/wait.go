@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/geo-gaussian/harry-potter/internal/jail"
-	"github.com/geo-gaussian/harry-potter/internal/state"
+	"github.com/geo-gaussian/harry/internal/jail"
+	"github.com/geo-gaussian/harry/internal/state"
 )
 
 // ErrExitCodeUnavailable reports a jail with no persisted exit status.

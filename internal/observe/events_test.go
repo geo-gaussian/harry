@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/geo-gaussian/harry-potter/internal/format"
-	"github.com/geo-gaussian/harry-potter/internal/state"
+	"github.com/geo-gaussian/harry/internal/format"
+	"github.com/geo-gaussian/harry/internal/state"
 )
 
 func eventJSON(t *testing.T, event state.Event) string {

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/geo-gaussian/harry-potter/internal/jail"
+	"github.com/geo-gaussian/harry/internal/jail"
 )
 
 func tarArchive(t *testing.T, entries ...tar.Header) []byte {
