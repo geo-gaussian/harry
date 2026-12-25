@@ -19,7 +19,6 @@ func newVolumePruneTestCommand() *cobra.Command {
 	command.Flags().BoolP("force", "f", false, "")
 	return command
 }
-
 func resetVolumePrune(t *testing.T) {
 	t.Helper()
 	resetVolumeAdminFactory(t)

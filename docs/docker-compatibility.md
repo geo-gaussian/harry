@@ -214,7 +214,7 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 
 | Feature | Status | Phase | Notes |
 | :--- | :--- | :--- | :--- |
-| Volume commands (`volume create`, `inspect`, `ls`, `rm`, `prune`) | Planned | 3 | Named ZFS-backed create, inspect, list filtering and protected removal are unit-tested; prune, mounts and E2E coverage remain pending. |
+| Volume commands (`volume create`, `inspect`, `ls`, `rm`, `prune`) | Planned | 3 | Named ZFS-backed create, inspect, list filtering, protected removal, prune confirmation/filters and reference protection are unit-tested; mounts and dedicated E2E coverage remain pending. |
 | Bind and named volume mounts (`run -v`, `--volume`) | Planned | 3 | Runtime mount support. |
 | Inherited mounts (`--volumes-from`) | Planned | 3 | Copies mount references from existing jails and protects shared volume references. |
 | Volume mount flag (`run --mount`) | Planned | — | Outside the approved Phase 3 scope; Phase 3 uses `-v/--volume`. |
