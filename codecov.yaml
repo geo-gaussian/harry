@@ -1,4 +1,4 @@
-# Codecov configuration for harry-potter.
+# Codecov configuration for harry.
 #
 # Reporting only. The binding coverage check is scripts/quality-checks/coverage-gate.sh,
 # which enforces 100% statement coverage per package. Codecov posts

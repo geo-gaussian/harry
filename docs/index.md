@@ -1,10 +1,10 @@
 ---
-title: harry-potter
+title: harry
 ---
 
-# 🧙 harry-potter
+# 🧙 harry
 
-FreeBSD jail lifecycle manager. Phases 1 and 2 are delivered in the MVP
+FreeBSD jail lifecycle manager. The canonical command is `harry` (`hp` is its shorthand alias). Phases 1 and 2 are delivered in the MVP
 release: prepare a host, pull an official FreeBSD image, build cached images
 and run jails.
 
@@ -17,8 +17,8 @@ The MVP release **v0.1.0** was published on 19 December 2026; the
 [changelog](https://github.com/geo-gaussian/harry/blob/main/CHANGELOG.md)
 records its contents. Phase 1 (MVP core) and Phase 2 (declarative builds) are
 delivered: `host-setup` owns the managed `/etc/pf.conf`, `/etc/devfs.rules` and
-`/etc/rc.conf.d/netif` blocks, `hp init` scaffolds a commented starter
-`Jailfile`, and `hp build`, `hp tag` and `hp history` support Docker/BSD
+`/etc/rc.conf.d/netif` blocks, `harry init` scaffolds a commented starter
+`Jailfile`, and `harry build`, `harry tag` and `harry history` support Docker/BSD
 profiles, layer caching, extended directives and modifiers, and built-image
 lifecycle. The implementation is verified by unit tests, the FreeBSD 14.5
 `amd64` E2E job and the clean-host `amd64`/`arm64` Phase 2 exit report in the

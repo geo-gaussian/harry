@@ -1,6 +1,6 @@
 # 📄 Jailfile Reference
 
-A `Jailfile` describes the steps used by `hp build` to create a jail image. It
+A `Jailfile` describes the steps used by `harry build` to create a jail image. It
 uses Dockerfile syntax for the Phase 2 instruction subset described here, with
 an optional stricter BSD profile. The [Docker compatibility
 reference](docker-compatibility.md) records which Docker features are
@@ -9,7 +9,7 @@ write build files using the implemented Phase 2 surface.
 
 ## 🔍 Selecting a Build File and Mode
 
-`hp build` selects the build file in this order:
+`harry build` selects the build file in this order:
 
 1. the path passed with `-f`/`--file`, resolved relative to the current working
    directory and never falling back if missing;
@@ -37,7 +37,7 @@ The filename selects the profile:
 
 `--strict-docker-mode` and `--strict-bsd-mode` override the filename
 classification. Passing both flags fails before the build file is read or any
-state or host mutation occurs. `hp init` writes the commented starter `Jailfile`
+state or host mutation occurs. `harry init` writes the commented starter `Jailfile`
 and refuses to overwrite an existing `Jailfile` or case variant unless
 `--force` is given.
 
@@ -64,7 +64,7 @@ Phase 2 supports `FROM`, `RUN`, `COPY`, `ADD`, `ENV`, `EXPOSE`, `WORKDIR`,
 ### 📥 FROM
 
 `FROM` names one existing local image by `repository:tag`. Pull the base image
-first with `hp pull`, for example `hp pull freebsd:14.5-RELEASE`. The reference
+first with `harry pull`, for example `harry pull freebsd:14.5-RELEASE`. The reference
 is validated as `repository:tag`. Multi-stage builds, multiple `FROM`
 instructions and `AS` stages are Phase 6 syntax and fail naming that phase.
 
@@ -127,7 +127,7 @@ archives, `--unpack`, wildcard sources and JSON source forms are Phase 6 syntax.
 `ENV` sets environment variables using either the `KEY=value` or `KEY value`
 form. Variable names must be valid, later assignments override earlier ones,
 and the accumulated environment applies to later shell-form `RUN` steps and is
-stored in image metadata. Values are redacted from `hp history` output.
+stored in image metadata. Values are redacted from `harry history` output.
 
 ```dockerfile
 ENV APP_ENV=production APP_HOME=/app
@@ -147,7 +147,7 @@ EXPOSE 80/tcp 8080 53/udp
 
 Each entry is `port` or `port/tcp`/`port/udp` (default `tcp`) in the range
 1–65535. `EXPOSE` is metadata only and never publishes ports; publish a jail
-port at runtime with `hp run -p`.
+port at runtime with `harry run -p`.
 
 ### 📁 WORKDIR
 
@@ -229,7 +229,7 @@ CMD "exec nginx"
 
 Exec forms pass arguments separately without a shell. Shell forms use the image
 `SHELL` when configured, otherwise `/bin/sh -c`. The composition rules used by
-`hp run` are below.
+`harry run` are below.
 
 ## 📦 COPY and ADD Modifiers
 
@@ -314,7 +314,7 @@ Where the table writes `/bin/sh -c`, the image `SHELL` is used when configured.
 - Shell-form `ENTRYPOINT`: ignores `CMD` and runtime arguments.
 - A child image `ENTRYPOINT` resets the inherited `CMD`; define both in the
   child image to use both.
-- An image with no `ENTRYPOINT`, `CMD` or runtime command fails `hp run` with a
+- An image with no `ENTRYPOINT`, `CMD` or runtime command fails `harry run` with a
   clear no-command error before creating a jail.
 
 ## 💾 Layer Identity and Caching
@@ -333,7 +333,7 @@ immutable snapshot only when the rebuilt tree is identical.
 
 The following context assumes `app.conf` is a file, `sites.tar.gz` is a local
 gzip tar archive and the base image has been pulled with
-`hp pull freebsd:14.5-RELEASE`. The example uses only tools present in the base
+`harry pull freebsd:14.5-RELEASE`. The example uses only tools present in the base
 image so it can be built on an isolated host:
 
 ```dockerfile
@@ -355,17 +355,17 @@ CMD ["echo ready"]
 Build and inspect it with:
 
 ```sh
-hp build -t demo:latest .
-hp history demo:latest
-hp tag demo:latest demo:v1
+harry build -t demo:latest .
+harry history demo:latest
+harry tag demo:latest demo:v1
 ```
 
 To try the strict Docker profile with a Docker-named file, or to force BSD
 safety rules on a `Dockerfile`, use:
 
 ```sh
-hp build -f custom.docker -t demo:docker .
-hp build --strict-bsd-mode -t demo:bsd .
+harry build -f custom.docker -t demo:docker .
+harry build --strict-bsd-mode -t demo:bsd .
 ```
 
 ## 📚 Related Documentation

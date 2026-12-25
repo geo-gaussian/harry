@@ -1,11 +1,11 @@
 # 🧭 Docker Compatibility
 
-This reference tracks the Docker-compatible surface of harry-potter. It is the
+This reference tracks the Docker-compatible surface of harry. It is the
 source of truth for the README compatibility badge and is updated in the same
 change as every verified feature. Planned rows describe intent and are not
 evidence that a feature exists.
 
-**Last reviewed:** 22 December 2026.
+**Last reviewed:** 25 December 2026.
 
 Phase 3 rows below are planned under the approved
 [Phase 3 specification](../specs/003-operational-parity/spec.md) and contracts;
@@ -57,14 +57,14 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
   contract replaces this warning/skip policy for those three directives when
   implemented.
 - The discovery, mode-classification, profile-policy and deferred-classifier
-  packages are implemented and unit-tested, and `hp build`/`hp image build`
+  packages are implemented and unit-tested, and `harry build`/`harry image build`
   reject unsupported flags, require one tag, render the selected path, mode,
   deferred warnings and final identity, and enforce the root check. The build
   engine plans every instruction before host mutation, dispatches instructions
   through injectable copy/ADD/RUN seams under the state lock, records active
   build transactions, and registers the image tag only after all steps succeed;
   the concrete ephemeral build-jail adapter, temporary resolver handling and
-  ephemeral address leases are wired into `hp build` and unit-tested; discovery,
+  ephemeral address leases are wired into `harry build` and unit-tested; discovery,
   profile selection, warnings and build execution are E2E-verified on FreeBSD
   14.5 `amd64` and `arm64`.
 - The Phase 2 state store accepts `images.json` schema 1 and 2, converts v1
@@ -76,7 +76,7 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
   build engine initialises the `layers` and `build` datasets idempotently and
   records each step's parent, staging snapshot and cleanup resources in
   `builds.json` before creating host work.
-- Canonical `harry-potter-layer-v1` length-prefixed hashing contains the
+- Canonical `harry-layer-v1` length-prefixed hashing contains the
   parent identity, profile, instruction kind/form, canonical arguments and
   sorted modifiers, skipped classification and COPY/ADD content digest; fixed
   vectors cover copy, env, shell, skipped and exec forms, and excluded paths
@@ -87,7 +87,7 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
   creating clones. The engine reuses cache hits without creating working
   clones or build jails, creates cache-miss working clones under `<build-id>`,
   snapshots `@layer` and publishes immutable layer datasets with
-  `harry-potter:layer`/`parent`/`mode` properties. `--no-cache` executes every
+  `harry:layer`/`parent`/`mode` properties. `--no-cache` executes every
   step and compares only `zfs diff` paths against the shared parent snapshot,
   with an exact paired byte-for-byte fallback for content, modes, ownership,
   directories, symlinks and special entries. Equal rebuilt trees reuse the
@@ -108,7 +108,7 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
   implicit setuid/setgid with a warning, and honour explicit special bits with
   a warning; strict Docker mode preserves archive ownership and special bits.
   Failures clean partial destination writes, and the build engine wires these
-  operations into `hp build` layer steps with warnings and failure cleanup;
+  operations into `harry build` layer steps with warnings and failure cleanup;
   modifiers, archive extraction, ownership, modes and excludes are
   E2E-verified on FreeBSD 14.5 `amd64` and `arm64`.
 - Image metadata composition is implemented and unit-tested: `ENV`, `EXPOSE`,
@@ -170,8 +170,8 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 | `WORKDIR` | Supported | 2 | Parser resolution, metadata composition, build-step directory creation and runtime start helper are wired, unit-tested and E2E-verified. |
 | `USER` | Supported | 2 | Parser, image database resolution, build-step validation, cache-hit final config resolution, metadata composition and numeric identity launch rendering are wired, unit-tested and E2E-verified. |
 | `SHELL` | Supported | 2 | Parser, metadata composition, shell-form build `RUN` command construction and effective command resolution are wired, unit-tested and E2E-verified on FreeBSD 14.5 `amd64` and `arm64`. |
-| `ENTRYPOINT` | Supported | 2 | Exec/shell forms, inheritance, child reset, the full composition matrix, top-layer clone and built-image lifecycle services are unit-tested and E2E-verified, registered by the build engine and applied by `hp run`. |
-| `CMD` | Supported | 2 | Exec/shell forms and the full matrix including shell-form `ENTRYPOINT` ignoring `CMD` and runtime arguments are unit-tested and E2E-verified, registered by the build engine and applied by `hp run` for built images. |
+| `ENTRYPOINT` | Supported | 2 | Exec/shell forms, inheritance, child reset, the full composition matrix, top-layer clone and built-image lifecycle services are unit-tested and E2E-verified, registered by the build engine and applied by `harry run`. |
+| `CMD` | Supported | 2 | Exec/shell forms and the full matrix including shell-form `ENTRYPOINT` ignoring `CMD` and runtime arguments are unit-tested and E2E-verified, registered by the build engine and applied by `harry run` for built images. |
 | `COPY`/`ADD` `--chown` | Supported | 2 | Named and numeric user/group resolution against image databases and profile ownership policy are wired into build steps, unit-tested and E2E-verified. |
 | `COPY`/`ADD` `--chmod` | Supported | 2 | Octal and symbolic chmod parsing/application, BSD implicit special-bit stripping with warnings and explicit special-bit warnings are wired into build steps, unit-tested and E2E-verified. |
 | `COPY`/`ADD` `--exclude` | Supported | 2 | Repeated `filepath.Match` exclusion, deterministic content digest stability for omitted paths and build-engine cache integration are unit-tested and E2E-verified. |
@@ -205,7 +205,7 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 
 | Feature | Status | Phase | Notes |
 | :--- | :--- | :--- | :--- |
-| Publish ports (`run -p`, `--publish`) | Supported | 1 | Host-local and LAN paths verified; rules live only in the `harry-potter` anchor. |
+| Publish ports (`run -p`, `--publish`) | Supported | 1 | Host-local and LAN paths verified; rules live only in the `harry` anchor. |
 | Static jail address (`run --ip`) | Supported | 1 | Allocated from the configured loopback subnet. |
 | Virtual network commands (`network create`, `connect`, `disconnect`, `inspect`, `ls`, `rm`, `prune`) | Planned | 4 | Backed by `epair(4)`/`bridge(4)`. |
 | VNET attachment and isolation | Planned | 4 | Replaces Phase 1 address aliasing. |

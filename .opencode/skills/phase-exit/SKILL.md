@@ -2,7 +2,7 @@
 name: phase-exit
 description: Use when preparing or evaluating a phase exit, running phase-exit and ticket audits, collecting clean-host architecture evidence, handling carry-overs or writing the phase-exit report.
 license: BSD-3-Clause
-compatibility: Requires a harry-potter checkout and authenticated GitHub CLI; hardware evidence and phase-exit scripts require a dedicated clean FreeBSD 14.5 host or isolated guest, never a developer workstation.
+compatibility: Requires a harry checkout and authenticated GitHub CLI; hardware evidence and phase-exit scripts require a dedicated clean FreeBSD 14.5 host or isolated guest, never a developer workstation.
 ---
 
 # 🚪 Phase Exit Workflow

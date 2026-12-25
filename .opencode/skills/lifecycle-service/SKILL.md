@@ -2,7 +2,7 @@
 name: lifecycle-service
 description: Use when implementing or changing jail lifecycle services, reconcile-under-lock flows, rollback, state and event persistence, or lifecycle command wiring and tests.
 license: BSD-3-Clause
-compatibility: Requires a harry-potter checkout with Go and the repository checks; privileged lifecycle verification requires an isolated FreeBSD 14.5 guest or dedicated test host.
+compatibility: Requires a harry checkout with Go and the repository checks; privileged lifecycle verification requires an isolated FreeBSD 14.5 guest or dedicated test host.
 ---
 
 # 🧭 Lifecycle Service Workflow

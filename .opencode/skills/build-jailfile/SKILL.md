@@ -2,7 +2,7 @@
 name: build-jailfile
 description: Use when changing Jailfile discovery, parsing or validation, build profiles, metadata composition, warnings, canonical layer hashing, cache decisions, build cleanup or fixed-vector tests.
 license: BSD-3-Clause
-compatibility: Requires a harry-potter checkout with Go and repository checks; privileged build and E2E verification requires an isolated FreeBSD 14.5 guest or dedicated test host.
+compatibility: Requires a harry checkout with Go and repository checks; privileged build and E2E verification requires an isolated FreeBSD 14.5 guest or dedicated test host.
 ---
 
 # 🏗️ Jailfile Build Workflow

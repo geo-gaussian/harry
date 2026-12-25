@@ -1,8 +1,8 @@
 ---
 name: spec-kit-workflow
-description: Use when running Spec Kit specification, clarification, planning, tasking or implementation commands, reviewing generated artefacts, or mapping specification work to harry-potter tickets and managed assets.
+description: Use when running Spec Kit specification, clarification, planning, tasking or implementation commands, reviewing generated artefacts, or mapping specification work to harry tickets and managed assets.
 license: BSD-3-Clause
-compatibility: Requires a harry-potter checkout and the repository tooling; Spec Kit commands operate on local specifications, plans, tasks and tickets without requiring a daemon or external service.
+compatibility: Requires a harry checkout and the repository tooling; Spec Kit commands operate on local specifications, plans, tasks and tickets without requiring a daemon or external service.
 ---
 
 # 🧩 Spec Kit Workflow

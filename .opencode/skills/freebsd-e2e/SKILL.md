@@ -2,7 +2,7 @@
 name: freebsd-e2e
 description: Use when preparing isolated FreeBSD guests or dedicated test hosts, running the E2E suite, injecting failures, verifying residue, capturing golden fixtures, reading E2E diagnostics or cleaning up test environments.
 license: BSD-3-Clause
-compatibility: Requires a harry-potter checkout; privileged E2E and fixture capture require root in an isolated FreeBSD 14.5 guest or dedicated test host.
+compatibility: Requires a harry checkout; privileged E2E and fixture capture require root in an isolated FreeBSD 14.5 guest or dedicated test host.
 ---
 
 # 🧪 FreeBSD E2E Acceptance Workflow
@@ -21,7 +21,7 @@ canonical safety and verification rules.
   shared network.
 - The scripts refuse non-FreeBSD and non-root hosts and confine state to
   names starting with `hp-test`, datasets inside that pool and anchors under
-  `harry-potter/test`. Do not bypass those guards or point test configuration
+  `harry/test`. Do not bypass those guards or point test configuration
   at production pools, interfaces or `pf` rules.
 - Keep a console session available before changing `pf` or network settings.
   Use the runbook's boot-environment rollback and test-host checks rather than
@@ -47,9 +47,9 @@ scripts/test-env.sh status
 scripts/test-env.sh teardown
 ```
 
-Defaults are pool `hp-test`, dataset `hp-test/azkaban`, image
-`/tmp/harry-potter-test.img`, size `2g`, anchor `harry-potter/test` and state
-file `/var/run/harry-potter-test.env`. Set `HP_TEST_MANAGE_PF=1` when the suite
+Defaults are pool `hp-test`, dataset `hp-test/harry`, image
+`/tmp/harry-test.img`, size `2g`, anchor `harry/test` and state
+file `/var/run/harry-test.env`. Set `HP_TEST_MANAGE_PF=1` when the suite
 needs the managed test anchor loaded. `teardown` removes only the shared
 environment; it does not remove per-run E2E resources.
 
@@ -93,7 +93,7 @@ scripts/qemu-arm64-test-env.sh destroy
 scripts/qemu-arm64-test-env.sh reset
 ```
 
-The work directory defaults to `~/.harry-potter/qemu-arm64`. The verified HVF
+The work directory defaults to `~/.harry/qemu-arm64`. The verified HVF
 and WHPX accelerated arm64 environments are fallback hosts when no native
 arm64 host is available; they do not replace the identical clean-host
 amd64/arm64 phase-exit evidence. See the
@@ -112,7 +112,7 @@ The bhyve wrapper runs the same suite through
 `scripts/bhyve-test-env.sh e2e`. Relevant overrides:
 
 - `HP_E2E_CLI` selects an existing CLI binary; otherwise the wrapper builds
-  `bin/harry-potter`.
+  `bin/harry`.
 - `HP_E2E_BINARY` selects a prebuilt FreeBSD E2E test binary.
 - `HP_E2E_TIMEOUT` sets the Go test timeout (default `15m`);
   `HP_E2E_ATTEMPTS` sets attempts (default 2). Timed-out suites are not
