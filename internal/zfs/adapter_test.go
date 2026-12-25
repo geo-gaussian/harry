@@ -423,7 +423,7 @@ func TestListFromTheCapturedFixture(t *testing.T) {
 	if err != nil {
 		t.Fatalf("List error: %v", err)
 	}
-	if len(names) != 2 || names[0] != "hp-test" || names[1] != "hp-test/azkaban" {
+	if len(names) != 2 || names[0] != "hp-test" || names[1] != "hp-test/harry" {
 		t.Errorf("names = %v, want the captured test pool", names)
 	}
 }

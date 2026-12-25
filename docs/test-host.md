@@ -17,9 +17,9 @@ The host preparation has eight parts:
 2. upgrade to FreeBSD `14.5-RELEASE` while retaining the previous environment;
 3. create the file-backed `hp-test` pool and dataset root;
 4. provide a bhyve guest with its own kernel, ZFS and `pf`;
-5. run `host-setup` so it owns the managed `harry-potter` block in
+5. run `host-setup` so it owns the managed `harry` block in
    `/etc/pf.conf` and verify SSH;
-6. let the same `host-setup` run own the `harry-potter` `devfs` ruleset block
+6. let the same `host-setup` run own the `harry` `devfs` ruleset block
    in `/etc/devfs.rules`;
 7. confirm serial, IPMI or physical console access;
 8. point the test configuration at `hp-test`, never production.
@@ -117,15 +117,15 @@ scripts/test-env.sh verify
 scripts/test-env.sh status
 ```
 
-The defaults are pool `hp-test`, dataset `hp-test/azkaban`, image
-`/tmp/harry-potter-test.img`, size `2g` and anchor `harry-potter/test`. The
+The defaults are pool `hp-test`, dataset `hp-test/harry`, image
+`/tmp/harry-test.img`, size `2g` and anchor `harry/test`. The
 script refuses a pool that does not start with `hp-test`, a dataset outside
-that pool and an anchor outside `harry-potter/test`. It never points at a
+that pool and an anchor outside `harry/test`. It never points at a
 production pool.
 
 The pool is backed by an `md(4)` device and is not attached automatically
 after a reboot. Reattach it with `mdconfig -a -t vnode -f
-/tmp/harry-potter-test.img` and `zpool import hp-test` before using it again.
+/tmp/harry-test.img` and `zpool import hp-test` before using it again.
 
 Run `scripts/test-env.sh teardown` when the test environment is no longer
 needed. The pool is deliberately disposable.
@@ -164,7 +164,7 @@ scripts/bhyve-test-env.sh destroy
 The defaults are VM `freebsd145`, switch `test` at `10.1.10.1/24`, guest
 `10.1.10.10`, ZFS dataset `<boot-pool>/vm` mounted at `/vm`, 2 vCPUs, 2G memory
 and the official FreeBSD 14.5 `BASIC-CLOUDINIT` ZFS VM image. The script
-requires `pf` to be enabled with the `harry-potter` anchor already present.
+requires `pf` to be enabled with the `harry` anchor already present.
 
 `create` generates cloud-init network configuration and user data, injects the
 SSH public key from `/root/.ssh/id_ed25519` (the key is generated if missing),
@@ -174,7 +174,7 @@ resolver with `HP_VM_DNS`; otherwise the resolver is taken from the host's
 `/etc/resolv.conf`.
 
 `e2e` waits for SSH, installs `git go127 ca_root_nss` when they are missing,
-clones or updates the repository at `/root/harry-potter` to the host
+clones or updates the repository at `/root/harry` to the host
 repository's current branch (override with `HP_VM_REPO_REF`), builds the CLI
 and runs `scripts/e2e.sh`. `stop` and `start` preserve the configured guest.
 `destroy` waits for shutdown, falls back to `vm poweroff -f`, deletes the guest
@@ -205,7 +205,7 @@ Exit or kill that process before attaching again. If you need to run the
 suite manually on the console:
 
 ```sh
-cd /root/harry-potter
+cd /root/harry
 make build
 HP_E2E=1 scripts/e2e.sh
 ```
@@ -275,14 +275,14 @@ scripts/qemu-arm64-test-env.sh reset
   creates a cloud-init seed ISO, boots the base image once and packages the
   reusable `freebsd-14.5-arm64` Vagrant box. It writes provenance (source URL,
   checksums, box size and SHA256, host and build time) to
-  `~/.harry-potter/qemu-arm64/provenance.txt`; pass `--force` to rebuild an
+  `~/.harry/qemu-arm64/provenance.txt`; pass `--force` to rebuild an
   existing box.
 - `up` boots a disposable VM from the box with a 20 GiB primary disk and runs
   `provision`. Provisioning grows the guest GPT partition and root filesystem,
   installs `sudo` with passwordless access for the `vagrant` user and installs
   `rsync`, verifies `sudo -n id`, selects the first non-loopback guest network
   interface (normally `vtnet0`), and writes a test-host configuration with that
-  `external_interface` to `~/.harry-potter/qemu-arm64/test-host.yaml` and
+  `external_interface` to `~/.harry/qemu-arm64/test-host.yaml` and
   `/home/vagrant/test-host.yaml`.
 - `reset` destroys the VM and boots a fresh one from the reusable box.
   `vagrant-qemu` does not implement snapshots; destroy and recreate is the
@@ -355,13 +355,13 @@ a supported runtime or test platform.
 these lines before the first filter rule and preserves every unrelated line:
 
 ```pf
-# BEGIN harry-potter
-rdr-anchor "harry-potter/*"
-anchor "harry-potter/*"
-# END harry-potter
+# BEGIN harry
+rdr-anchor "harry/*"
+anchor "harry/*"
+# END harry
 ```
 
-On the first change it keeps one retained `/etc/pf.conf.pre-harry-potter`
+On the first change it keeps one retained `/etc/pf.conf.pre-harry`
 backup, writes a candidate, validates it with `pfctl -nf`, atomically replaces
 the file, reloads with `pfctl -f` and restores the backup if validation or
 reload fails. By default it displays the exact plan and asks for confirmation,
@@ -369,13 +369,13 @@ including with `--dry-run`; non-TTY input without `-y`/`--yes` refuses with no
 changes, and `--dry-run` never writes files. If both exact anchor lines already
 exist outside the managed block it accepts them unchanged; partial or duplicate
 anchors are refused without edits. Every other command never edits
-`/etc/pf.conf`, and all `pf` rules stay inside the `harry-potter` anchor.
+`/etc/pf.conf`, and all `pf` rules stay inside the `harry` anchor.
 
 Keep the console session open. Review the plan and apply it:
 
 ```sh
-hp --config ~/.harry-potter/test-host.yaml host-setup --dry-run
-hp --config ~/.harry-potter/test-host.yaml host-setup
+hp --config ~/.harry/test-host.yaml host-setup --dry-run
+hp --config ~/.harry/test-host.yaml host-setup
 ```
 
 From a second terminal, open a new SSH session and verify that it still works.
@@ -387,13 +387,13 @@ pfctl -sn
 pfctl -sr
 ```
 
-`pfctl -sA` must list `harry-potter`, `pfctl -sn` must show
-`rdr-anchor "harry-potter/*"`, and `pfctl -sr` must show
-`anchor "harry-potter/*"`. If SSH fails, use the console to restore
-`/etc/pf.conf.pre-harry-potter` and reload `pf`:
+`pfctl -sA` must list `harry`, `pfctl -sn` must show
+`rdr-anchor "harry/*"`, and `pfctl -sr` must show
+`anchor "harry/*"`. If SSH fails, use the console to restore
+`/etc/pf.conf.pre-harry` and reload `pf`:
 
 ```sh
-cp -p /etc/pf.conf.pre-harry-potter /etc/pf.conf
+cp -p /etc/pf.conf.pre-harry /etc/pf.conf
 pfctl -nf /etc/pf.conf
 pfctl -f /etc/pf.conf
 ```
@@ -403,31 +403,28 @@ that managed file instead of restoring a backup.
 
 ## 🧱 devfs Ruleset
 
-Every jail uses the `harry-potter` `devfs` ruleset, and `host-setup` owns its
+Every jail uses the `harry` `devfs` ruleset, and `host-setup` owns its
 delimited block in `/etc/devfs.rules`:
 
 ```conf
-# BEGIN harry-potter
-[harry-potter=10]
+# BEGIN harry
+[harry=10]
 add include $devfsrules_hide_all
 add include $devfsrules_unhide_basic
 add include $devfsrules_unhide_login
-# END harry-potter
+# END harry
 ```
 
-`host-setup` reuses an existing `[harry-potter=N]` set or chooses the lowest
+`host-setup` reuses an existing `[harry=N]` set or chooses the lowest
 unused ruleset number starting at `10`, keeps one retained
-`/etc/devfs.rules.pre-harry-potter` backup before its first change, writes the
+`/etc/devfs.rules.pre-harry` backup before its first change, writes the
 managed block atomically and reloads `devfs`. A second run makes no changes;
 neither `host-setup` nor any other command rewrites unrelated lines.
 
-`service devfs restart` may print `eval: harry-potter=N: not found`. FreeBSD's
-`rc.subr` cannot use a hyphenated ruleset name as a shell variable, but it
-still loads the numbered ruleset and jails reference the numeric id. The
-message is harmless. To roll back, restore
-`/etc/devfs.rules.pre-harry-potter` if it exists, otherwise remove the managed
-block (or the file if it was created from absence), and run
-`service devfs restart`.
+`service devfs restart` loads the numbered ruleset and jails reference the
+numeric id. To roll back, restore `/etc/devfs.rules.pre-harry` if it exists,
+otherwise remove the managed block (or the file if it was created from
+absence), and run `service devfs restart`.
 
 ## 🖨️ Console Access
 
@@ -445,8 +442,8 @@ successful test in the ticket.
 Copy the example configuration to the test host:
 
 ```sh
-mkdir -p ~/.harry-potter
-cp docs/test-host-config.yaml ~/.harry-potter/test-host.yaml
+mkdir -p ~/.harry
+cp docs/test-host-config.yaml ~/.harry/test-host.yaml
 ```
 
 Adjust `network.external_interface` to the host NIC used for `pf` redirects and
@@ -454,17 +451,17 @@ Adjust `network.external_interface` to the host NIC used for `pf` redirects and
 data directory must stay on `hp-test`:
 
 ```yaml
-data_dir: /var/db/harry-potter-test
+data_dir: /var/db/harry-test
 zfs:
-  dataset: hp-test/azkaban
+  dataset: hp-test/harry
 ```
 
 Use the test configuration explicitly:
 
 ```sh
-hp --config ~/.harry-potter/test-host.yaml host-setup --dry-run
-hp --config ~/.harry-potter/test-host.yaml host-setup
-hp --config ~/.harry-potter/test-host.yaml pull freebsd:14.5-RELEASE
+hp --config ~/.harry/test-host.yaml host-setup --dry-run
+hp --config ~/.harry/test-host.yaml host-setup
+hp --config ~/.harry/test-host.yaml pull freebsd:14.5-RELEASE
 ```
 
 `host-setup` shows the exact plan and asks for confirmation by default (even
@@ -472,26 +469,26 @@ with `--dry-run`); pass `-y`/`--yes` to skip prompts in non-interactive runs.
 `--dry-run` never writes files.
 
 Never copy the test configuration over the production
-`~/.harry-potter/config.yaml`.
+`~/.harry/config.yaml`.
 
 ## ✅ Verification
 
 Run the read-only host checker as root:
 
 ```sh
-HP_TEST_CONFIG=~/.harry-potter/test-host.yaml scripts/quality-checks/test-host.sh
+HP_TEST_CONFIG=~/.harry/test-host.yaml scripts/quality-checks/test-host.sh
 ```
 
 The checker verifies:
 
 - FreeBSD `14.5-RELEASE` on the kernel, running kernel and userland;
 - at least two boot environments, including the rollback environment;
-- the `hp-test` pool is file-backed and contains `hp-test/azkaban`;
+- the `hp-test` pool is file-backed and contains `hp-test/harry`;
 - on amd64 hosts, bhyve is available (`vmm`, `bhyve` and `hw.vmm.maxcpu`
   greater than zero; `/dev/vmm` appears while a VM exists); arm64 hosts report
   that bhyve is not checked because bhyve guests require an amd64 host;
-- the `harry-potter` anchor and `rdr-anchor` are active;
-- the `harry-potter` `devfs` ruleset is defined in `/etc/devfs.rules`;
+- the `harry` anchor and `rdr-anchor` are active;
+- the `harry` `devfs` ruleset is defined in `/etc/devfs.rules`;
 - `sshd` is running and listening;
 - the test configuration points at `hp-test` and the test data directory.
 
@@ -503,8 +500,8 @@ checks.
 
 Run the operator flow once directly on the pinned host after the checker
 passes. Use the test configuration and the disposable `hp-test` pool, never the
-production configuration. Start with no jails or images under `hp-test/azkaban`
-and no state records in `/var/db/harry-potter-test`; clean only leftover test
+production configuration. Start with no jails or images under `hp-test/harry`
+and no state records in `/var/db/harry-test`; clean only leftover test
 resources before starting.
 
 The cycle is scripted with `scripts/phase-exit.sh`:
@@ -519,7 +516,7 @@ scripts/phase-exit.sh resume
 scripts/phase-exit.sh clean
 ```
 
-`prepare` writes and validates `~/.harry-potter/test-host.yaml` from
+`prepare` writes and validates `~/.harry/test-host.yaml` from
 `docs/test-host-config.yaml` with `external_interface` set to the default-route
 NIC. It does not edit `/etc/pf.conf` or `/etc/devfs.rules`: during `run`,
 `host-setup -y` owns those managed blocks (with retained backups, `pfctl -nf`
@@ -529,7 +526,7 @@ own `prepare-*` directory.
 
 `run` performs the Phase 1 host, image, lifecycle and port checks and the
 Phase 2 build flow below before preparing the reboot; `resume` verifies the
-base image and empty `potions`, `jails`, `layers` and `build` datasets after
+base image and empty `images`, `jails`, `layers` and `build` datasets after
 reboot. Every `prepare`, `run` and `resume` transcript records the `uname -m`
 architecture and `freebsd-version -kru` release, records the branch and commit
 when the checkout includes Git metadata, and writes the same values to the run
@@ -583,10 +580,10 @@ below document what the script performs and remain available for recovery.
 On the host, the manual procedure is:
 
 ```sh
-cd ~/harry-potter
+cd ~/harry
 make build
-hp=bin/harry-potter
-cfg=~/.harry-potter/test-host.yaml
+hp=bin/harry
+cfg=~/.harry/test-host.yaml
 freebsd-version -kru
 uname -K -U -m
 ```
@@ -611,17 +608,17 @@ zfs list -t snapshot -o name
 Use the image dataset path printed by `pull`:
 
 ```sh
-zfs get -H -o value harry-potter:identity <image-dataset>
-zfs get -H -o value harry-potter:encoding <image-dataset>
+zfs get -H -o value harry:identity <image-dataset>
+zfs get -H -o value harry:encoding <image-dataset>
 $hp --config "$cfg" pull freebsd:14.5-RELEASE
 ```
 
 Expected: the dry run lists the missing datasets (including `layers` and
 `build`), data directory, loopback and managed `pf.conf`/`devfs.rules` changes
 and writes nothing; the first real run creates them, validates and reloads
-`pf.conf` and `devfs`, keeps the `.pre-harry-potter` backups, and exits `0`; the
+`pf.conf` and `devfs`, keeps the `.pre-harry` backups, and exits `0`; the
 second run prints no `change:` lines and exits `0` (SC-005); `lo1` shows the
-configured block; `pfctl -sA` lists `harry-potter`; the pull prints the
+configured block; `pfctl -sA` lists `harry`; the pull prints the
 identity and dataset, `@base` exists, the identity is canonical, the encoding
 is `1`, and the repeated pull prints the same output without changing state.
 This accepts `14.5-RELEASE-p5` on real hardware (SC-009).
@@ -692,8 +689,8 @@ $hp --config "$cfg" stop phase2-exit-web
 fetch -q -o - http://127.0.0.1:8081/ || echo "closed on host"
 $hp --config "$cfg" rm phase2-exit-web
 $hp --config "$cfg" rmi phase2-exit:web
-zfs list -H -o name -r hp-test/azkaban/layers
-zfs list -H -o name -r hp-test/azkaban/build
+zfs list -H -o name -r hp-test/harry/layers
+zfs list -H -o name -r hp-test/harry/build
 rm -rf "$ctx" "$init_dir"
 ```
 
@@ -711,7 +708,7 @@ Expected:
   `ENV <redacted>` and no secret value, and the built image prints
   `1:1:/opt/app:/opt/app:yes` under its custom shell, working directory, user
   and environment. Removing the alias leaves the image usable; removing both
-  tags leaves no layer datasets below `hp-test/azkaban/layers`.
+  tags leaves no layer datasets below `hp-test/harry/layers`.
 - Deferred `VOLUME`/`STOPSIGNAL`/`HEALTHCHECK` warnings skip and exit `0`;
   Phase 6 syntax and the failing network `RUN` exit non-zero without an image,
   layer, build jail, config or lease residue.
@@ -777,7 +774,7 @@ the address printed above and confirm it returns `ok` within 5 seconds. Then
 check the rules and main rulesets:
 
 ```sh
-pfctl -a "harry-potter/$id" -sn
+pfctl -a "harry/$id" -sn
 pfctl -sr > /tmp/hp-pf-sr-during
 pfctl -sn > /tmp/hp-pf-sn-during
 cmp /tmp/hp-pf-sr-before /tmp/hp-pf-sr-during
@@ -793,9 +790,9 @@ sub-anchor is empty:
 ```sh
 $hp --config "$cfg" stop web
 fetch -q -o - http://127.0.0.1:8080/ || echo "closed on host"
-pfctl -a "harry-potter/$id" -sn
+pfctl -a "harry/$id" -sn
 $hp --config "$cfg" rm web
-pfctl -a "harry-potter/$id" -sn
+pfctl -a "harry/$id" -sn
 ```
 
 ### 🔁 Reconciliation and state survival
@@ -831,7 +828,7 @@ fails while the dataset is absent:
 
 ```sh
 ifconfig lo1
-mdconfig -a -t vnode -f /tmp/harry-potter-test.img
+mdconfig -a -t vnode -f /tmp/harry-test.img
 zpool import hp-test
 $hp --config "$cfg" ps -a
 $hp --config "$cfg" rm reboot-demo
@@ -848,19 +845,19 @@ $hp --config "$cfg" rmi freebsd:14.5-RELEASE
 $hp --config "$cfg" ps -a
 $hp --config "$cfg" images
 jls
-zfs list -r -o name hp-test/azkaban
+zfs list -r -o name hp-test/harry
 ifconfig lo1
-pfctl -a harry-potter -sA
-pfctl -a harry-potter -sr
-cat /var/db/harry-potter-test/jails.json
-cat /var/db/harry-potter-test/ports.json
-cat /var/db/harry-potter-test/images.json
-cat /var/db/harry-potter-test/builds.json
+pfctl -a harry -sA
+pfctl -a harry -sr
+cat /var/db/harry-test/jails.json
+cat /var/db/harry-test/ports.json
+cat /var/db/harry-test/images.json
+cat /var/db/harry-test/builds.json
 ```
 
-Expected: no jails, images or port allocations remain; `jls` lists no harry
-potter jails; no image, jail, layer or working datasets remain below
-`hp-test/azkaban`; `lo1`
+Expected: no jails, images or port allocations remain; `jls` lists no test
+jails; no image, jail, layer or working datasets remain below
+`hp-test/harry`; `lo1`
 shows no jail addresses; no per-jail sub-anchors or rules remain; the state
 files contain empty lists.
 
@@ -882,41 +879,41 @@ binary remains for the next phase.
 If the upgrade, network or `pf` change fails:
 
 1. use the console to activate `pre-14.5` and reboot;
-2. restore `/etc/pf.conf.pre-harry-potter` and reload `pf` if needed (or remove
+2. restore `/etc/pf.conf.pre-harry` and reload `pf` if needed (or remove
    the managed block if no backup exists);
-3. restore `/etc/devfs.rules.pre-harry-potter` and reload `devfs` if needed (or
+3. restore `/etc/devfs.rules.pre-harry` and reload `devfs` if needed (or
    remove the managed block if no backup exists);
 4. verify SSH from a new session;
 5. run `scripts/test-env.sh teardown`;
 6. destroy the bhyve guest if its disk is contaminated;
-7. remove `~/.harry-potter/test-host.yaml` if the test host is being retired.
+7. remove `~/.harry/test-host.yaml` if the test host is being retired.
 
 Do not destroy `pre-14.5` until the rollback is no longer needed.
 
 ## 🧼 Full Clean-Host Teardown
 
 Every phase exit starts on a clean FreeBSD `14.5-RELEASE` host with no
-harry-potter artefacts. After recording the results, remove everything the
+harry artefacts. After recording the results, remove everything the
 phase created; do not reuse the pool, test configuration, anchors, `devfs`
 ruleset, loopback block or guest in the next phase.
 
 `scripts/phase-exit.sh clean` performs this teardown after a confirmation
 prompt and records the clean-state verification. It flushes the test anchors
-after restoring the backup and, if FreeBSD still lists an empty `harry-potter`
+after restoring the backup and, if FreeBSD still lists an empty `harry`
 anchor node, unloads and reloads the `pf` module, re-enables `pf` and reloads
 the restored ruleset before verifying the clean host. Run the manual steps
 below only for recovery or if the script fails.
 
 Keep the console session open before reloading `pf`. Save the current ruleset,
-flush the test anchors, restore the pre-harry-potter backup and verify SSH from
+flush the test anchors, restore the pre-harry backup and verify SSH from
 a new session:
 
 ```sh
 cp -p /etc/pf.conf /tmp/pf.conf.pre-cleanup
-pfctl -a harry-potter -F all 2>/dev/null || true
-pfctl -a harry-potter/test -F all 2>/dev/null || true
-if [ -f /etc/pf.conf.pre-harry-potter ]; then
-  cp -p /etc/pf.conf.pre-harry-potter /etc/pf.conf
+pfctl -a harry -F all 2>/dev/null || true
+pfctl -a harry/test -F all 2>/dev/null || true
+if [ -f /etc/pf.conf.pre-harry ]; then
+  cp -p /etc/pf.conf.pre-harry /etc/pf.conf
 fi
 pfctl -nf /etc/pf.conf
 pfctl -f /etc/pf.conf
@@ -924,10 +921,10 @@ pfctl -f /etc/pf.conf
 
 If the backup is missing (for example, the host had no `/etc/pf.conf` before
 the managed block was added), `scripts/phase-exit.sh clean` removes only the
-managed `harry-potter` and `10.1.10.0/24` lines and the bhyve `pass out` line;
+managed `harry` and `10.1.10.0/24` lines and the bhyve `pass out` line;
 if nothing else remains it leaves an empty `/etc/pf.conf` and keeps
 `pf_enable` in `/etc/rc.conf` unchanged. For a manual recovery, remove the
-`# BEGIN harry-potter` to `# END harry-potter` block and those lines from
+`# BEGIN harry` to `# END harry` block and those lines from
 `/etc/pf.conf` by hand. From a second terminal, verify SSH still
 works; if it fails, use the console to restore `/tmp/pf.conf.pre-cleanup`,
 reload `pf` and investigate before continuing.
@@ -935,14 +932,14 @@ reload `pf` and investigate before continuing.
 Restore `/etc/devfs.rules` and reload `devfs`:
 
 ```sh
-if [ -f /etc/devfs.rules.pre-harry-potter ]; then
-  cp -p /etc/devfs.rules.pre-harry-potter /etc/devfs.rules
+if [ -f /etc/devfs.rules.pre-harry ]; then
+  cp -p /etc/devfs.rules.pre-harry /etc/devfs.rules
 fi
 service devfs restart
 ```
 
 If `/etc/devfs.rules` did not exist before the managed block was added, remove
-the `# BEGIN harry-potter` to `# END harry-potter` block from the file (or
+the `# BEGIN harry` to `# END harry` block from the file (or
 remove the file if nothing else remains) and reload `devfs`.
 
 Destroy the bhyve guest, its switch and test dataset. Confirm the dataset
@@ -959,9 +956,9 @@ Remove the file-backed test pool, its `md(4)` device, state and configuration:
 
 ```sh
 scripts/test-env.sh teardown
-rm -rf /var/db/harry-potter-test /var/log/harry-potter-test
-rm -f /root/.harry-potter/test-host.yaml
-rmdir /root/.harry-potter 2>/dev/null || true
+rm -rf /var/db/harry-test /var/log/harry-test
+rm -f /root/.harry/test-host.yaml
+rmdir /root/.harry 2>/dev/null || true
 ```
 
 Remove the managed loopback block and interface, keeping any unrelated lines
@@ -969,7 +966,7 @@ in `/etc/rc.conf.d/netif`:
 
 ```sh
 if [ -f /etc/rc.conf.d/netif ]; then
-  awk '/^# BEGIN harry-potter$/ {skip=1; next} /^# END harry-potter$/ {skip=0; next} !skip' \
+  awk '/^# BEGIN harry$/ {skip=1; next} /^# END harry$/ {skip=0; next} !skip' \
     /etc/rc.conf.d/netif > /tmp/netif.clean
   if [ -s /tmp/netif.clean ]; then
     cp /tmp/netif.clean /etc/rc.conf.d/netif
@@ -998,17 +995,17 @@ zpool list hp-test 2>&1 || true
 mdconfig -l
 jls
 ifconfig lo1 2>&1 || true
-grep -n 'harry-potter' /etc/pf.conf /etc/devfs.rules || true
-grep -n 'harry-potter' /etc/rc.conf.d/netif 2>/dev/null || true
-pfctl -sA | grep -n 'harry-potter' || true
-pfctl -sr | grep -n 'harry-potter' || true
-pfctl -sn | grep -n 'harry-potter' || true
-test ! -e /var/db/harry-potter-test && echo "data directory removed"
-test ! -e /root/.harry-potter/test-host.yaml && echo "test configuration removed"
+grep -n 'harry' /etc/pf.conf /etc/devfs.rules || true
+grep -n 'harry' /etc/rc.conf.d/netif 2>/dev/null || true
+pfctl -sA | grep -n 'harry' || true
+pfctl -sr | grep -n 'harry' || true
+pfctl -sn | grep -n 'harry' || true
+test ! -e /var/db/harry-test && echo "data directory removed"
+test ! -e /root/.harry/test-host.yaml && echo "test configuration removed"
 ```
 
 Expected: FreeBSD `14.5-RELEASE`, no `hp-test` pool or `md` attachment, no
-jails, no `lo1`, no `harry-potter` entries in `/etc/pf.conf`,
+jails, no `lo1`, no `harry` entries in `/etc/pf.conf`,
 `/etc/devfs.rules`, `/etc/rc.conf.d/netif`, live `pf` rules or anchors, and no
 test state or configuration. Keep console and SSH access and the retained
 rollback boot environment; the next phase starts from this clean host.
