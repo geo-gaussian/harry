@@ -40,7 +40,7 @@ func newRemoveFixture(record jail.Jail) (*RemoveService, *fakeRunStore, *fakeRun
 
 func TestRemoveStoppedJail(t *testing.T) {
 	record := removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
-	record.Mounts = []jail.Mount{{Destination: "/zroot/harry/jails/a1b2c3d4e5/data"}}
+	record.Mounts = []jail.Mount{{Destination: "/data"}}
 	service, store, jails, datasets := newRemoveFixture(record)
 	datasets.mountpoint = "/zroot/harry/jails/a1b2c3d4e5"
 

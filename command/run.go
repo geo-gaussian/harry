@@ -12,6 +12,7 @@ import (
 	"github.com/geo-gaussian/harry/internal/network"
 	"github.com/geo-gaussian/harry/internal/runner"
 	"github.com/geo-gaussian/harry/internal/state"
+	"github.com/geo-gaussian/harry/internal/volume"
 	"github.com/geo-gaussian/harry/internal/zfs"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -51,6 +52,7 @@ func lifecycleRunner(withReconciler bool) (*lifecycle.Runner, lifecycle.RunOptio
 		network.NewLoopback(hostRunner),
 		store,
 	).WithRedirects(network.NewPF(hostRunner).WithExternalInterface(cfg.Network.ExternalInterface)).
+		WithMounts(volume.NewHostMounter(hostRunner)).
 		WithNetworkRelease(lifecycle.NewNetworkRelease(
 			network.NewLoopback(hostRunner),
 			network.NewPF(hostRunner),
@@ -103,6 +105,8 @@ func runJail(invoked *cobra.Command, args []string) error {
 	hostname, _ := invoked.Flags().GetString("hostname")
 	ip, _ := invoked.Flags().GetString("ip")
 	publish, _ := invoked.Flags().GetStringSlice("publish")
+	volumes, _ := invoked.Flags().GetStringSlice("volume")
+	volumesFrom, _ := invoked.Flags().GetStringSlice("volumes-from")
 
 	reconciler, err := reconcileFactory()
 	if err != nil {
@@ -120,6 +124,8 @@ func runJail(invoked *cobra.Command, args []string) error {
 	options.Hostname = hostname
 	options.IP = ip
 	options.Publish = publish
+	options.Volumes = volumes
+	options.VolumesFrom = volumesFrom
 	options.Attach = !detach
 	options.RuntimeMode = mode
 	options.Command = args[1:]
@@ -154,6 +160,7 @@ func rejectRunFlags(invoked *cobra.Command) error {
 		"runtime":     true,
 		"tty":         true,
 	}
+	supported["volume"], supported["volumes-from"] = true, true
 	unsupported := ""
 	invoked.Flags().Visit(func(flag *pflag.Flag) {
 		if flag.Changed && !supported[flag.Name] && !globalFlag(flag.Name) && unsupported == "" {

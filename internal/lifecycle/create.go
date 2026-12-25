@@ -11,6 +11,8 @@ import (
 	"github.com/geo-gaussian/harry/internal/image"
 	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/state"
+	"github.com/geo-gaussian/harry/internal/volume"
+	"github.com/geo-gaussian/harry/internal/zfs"
 )
 
 // Create creates a stopped jail record, clone and persisted configuration.
@@ -130,6 +132,20 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 			return runPlan{}, fmt.Errorf("%w: %s", ErrNameInUse, name)
 		}
 	}
+	var mounts []jail.Mount
+	var volumes state.VolumesFile
+	var createdVolumes []jail.Volume
+	needsMounts := len(options.Volumes) > 0 || len(options.VolumesFrom) > 0 || len(recordImage.Config.Volumes) > 0
+	if needsMounts {
+		volumes, err = r.store.LoadVolumes(ctx)
+		if err != nil {
+			return runPlan{}, fmt.Errorf("loading volumes: %w", err)
+		}
+		mounts, createdVolumes, err = r.resolveRunMounts(ctx, options, recordImage.Config.Volumes, &volumes, jails.Jails)
+		if err != nil {
+			return runPlan{}, err
+		}
+	}
 	ports, err := r.store.LoadPorts(ctx)
 	if err != nil {
 		return runPlan{}, fmt.Errorf("loading port allocations: %w", err)
@@ -174,7 +190,34 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 		CreatedAt:     r.now().UTC(),
 	}
 	applyImageMetadata(&record, recordImage)
+	record.Mounts = mounts
 
+	originalJails := state.JailsFile{SchemaVersion: jails.SchemaVersion, Jails: append([]jail.Jail(nil), jails.Jails...)}
+	originalPorts := state.PortsFile{SchemaVersion: ports.SchemaVersion, Addresses: append([]state.AddressAllocation(nil), ports.Addresses...), Ports: append([]state.PortAllocation(nil), ports.Ports...)}
+	originalVolumes := state.VolumesFile{SchemaVersion: state.VolumesSchemaVersion, Volumes: append([]jail.Volume(nil), volumes.Volumes...)}
+	savedJails, savedPorts, savedVolumes := false, false, false
+	rollbackState := func(cause error) error {
+		failures := []error{cause}
+		if savedJails {
+			if err := r.store.SaveJails(ctx, originalJails); err != nil {
+				failures = append(failures, fmt.Errorf("restoring jail state: %w", err))
+			}
+		}
+		if savedPorts {
+			if err := r.store.SavePorts(ctx, originalPorts); err != nil {
+				failures = append(failures, fmt.Errorf("releasing allocations for %s: %w", address, err))
+			}
+		}
+		if savedVolumes {
+			if err := r.store.SaveVolumes(ctx, originalVolumes); err != nil {
+				failures = append(failures, fmt.Errorf("restoring volume state: %w", err))
+			}
+		}
+		if err := r.cleanupCreatedVolumes(ctx, createdVolumes); err != nil {
+			failures = append(failures, err)
+		}
+		return errors.Join(failures...)
+	}
 	ports.Addresses = append(ports.Addresses, state.AddressAllocation{
 		Address:     address,
 		JailID:      id,
@@ -182,21 +225,27 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 	})
 	ports.Ports = append(ports.Ports, allocations...)
 	jails.Jails = append(jails.Jails, record)
-
-	if err := r.store.SavePorts(ctx, ports); err != nil {
-		return runPlan{}, fmt.Errorf("reserving allocations for %s: %w", address, err)
-	}
-	if err := r.store.SaveJails(ctx, jails); err != nil {
-		// The reservations succeeded; release them before returning.
-		ports.Addresses = ports.Addresses[:len(ports.Addresses)-1]
-		ports.Ports = ports.Ports[:len(ports.Ports)-len(allocations)]
-		if rollbackErr := r.store.SavePorts(ctx, ports); rollbackErr != nil {
-			return runPlan{}, errors.Join(
-				fmt.Errorf("creating the jail record: %w", err),
-				fmt.Errorf("releasing the reservations for %s: %w", address, rollbackErr),
-			)
+	if len(createdVolumes) > 0 {
+		if err := r.store.SaveVolumes(ctx, volumes); err != nil {
+			return runPlan{}, rollbackState(fmt.Errorf("saving anonymous volumes: %w", err))
 		}
-		return runPlan{}, fmt.Errorf("creating the jail record: %w", err)
+		savedVolumes = true
+	}
+	if err := r.store.SavePorts(ctx, ports); err != nil {
+		return runPlan{}, rollbackState(fmt.Errorf("reserving allocations for %s: %w", address, err))
+	}
+	savedPorts = true
+	if err := r.store.SaveJails(ctx, jails); err != nil {
+		return runPlan{}, rollbackState(fmt.Errorf("creating the jail record: %w", err))
+	}
+	savedJails = true
+	for _, created := range createdVolumes {
+		if err := r.store.AppendEvent(ctx, state.Event{
+			Action: "volume.create", Subject: created.ID, Outcome: state.OutcomeSuccess,
+			Detail: state.SafeDetail(map[string]any{"name": created.Name, "driver": created.Driver}),
+		}); err != nil {
+			return runPlan{}, rollbackState(fmt.Errorf("recording volume %s: %w", created.Name, err))
+		}
 	}
 
 	return runPlan{
@@ -210,6 +259,8 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 		launch:        resolved.launch,
 		attach:        options.Attach,
 		redirects:     redirectsFor(allocations, address),
+
+		createdVolumes: createdVolumes,
 	}, nil
 }
 
@@ -232,10 +283,56 @@ func (r *Runner) provision(ctx context.Context, plan *runPlan) (bool, error) {
 		return true, fmt.Errorf("dataset %s has an unusable mountpoint %q", record.Dataset, mountpoint)
 	}
 	plan.mountpoint = mountpoint
+	if len(record.Mounts) > 0 {
+		if r.mounts == nil {
+			return true, fmt.Errorf("%w: mount manager is not configured", ErrInvalidOptions)
+		}
+		if err := r.mounts.MountAll(ctx, mountpoint, record.Mounts); err != nil {
+			return true, fmt.Errorf("mounting volumes for %s: %w", record.Name, err)
+		}
+		plan.mounted = true
+	}
 	if err := r.writeJailFiles(ctx, *plan); err != nil {
 		return true, err
 	}
 	return true, nil
+}
+
+func (r *Runner) resolveRunMounts(ctx context.Context, options RunOptions, imageVolumes []string,
+	volumes *state.VolumesFile, jails []jail.Jail) ([]jail.Mount, []jail.Volume, error) {
+	created := make([]jail.Volume, 0)
+	var validate func(jail.Mount) error
+	if r.mounts != nil {
+		validate = func(mount jail.Mount) error { return r.mounts.Validate(ctx, []jail.Mount{mount}) }
+	}
+	service := volume.New(r.store, r.datasets, options.DatasetRoot)
+	mounts, err := volume.ResolveMounts(volume.MountRequest{
+		VolumeSpecs: options.Volumes, VolumesFrom: options.VolumesFrom, ImageVolumes: imageVolumes,
+	}, volumes.Volumes, jails, validate, func(string) (jail.Volume, error) {
+		record, err := service.CreateAnonymousLocked(ctx, volumes)
+		if err != nil {
+			return jail.Volume{}, err
+		}
+		created = append(created, record)
+		return record, nil
+	})
+	if err != nil {
+		return nil, nil, errors.Join(err, r.cleanupCreatedVolumes(ctx, created))
+	}
+	if len(mounts) > 0 && r.mounts == nil {
+		return nil, nil, errors.Join(fmt.Errorf("%w: mount manager is not configured", ErrInvalidOptions), r.cleanupCreatedVolumes(ctx, created))
+	}
+	return mounts, created, nil
+}
+
+func (r *Runner) cleanupCreatedVolumes(ctx context.Context, created []jail.Volume) error {
+	failures := make([]error, 0)
+	for _, record := range created {
+		if err := r.datasets.Destroy(ctx, record.Dataset, true); err != nil && !errors.Is(err, zfs.ErrNotFound) {
+			failures = append(failures, fmt.Errorf("removing anonymous volume dataset %s: %w", record.Dataset, err))
+		}
+	}
+	return errors.Join(failures...)
 }
 
 func (r *Runner) writeJailFiles(ctx context.Context, plan runPlan) error {

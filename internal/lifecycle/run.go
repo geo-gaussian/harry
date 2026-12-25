@@ -50,6 +50,9 @@ type RunOptions struct {
 	Interface         string
 	ExternalInterface string
 	DevfsRuleset      string
+
+	Volumes     []string
+	VolumesFrom []string
 }
 
 // StartOptions controls one start invocation.
@@ -71,6 +74,12 @@ type addressManager interface {
 	RemoveAddress(ctx context.Context, ifName, cidr string) error
 }
 
+type mountManager interface {
+	Validate(ctx context.Context, mounts []jail.Mount) error
+	MountAll(ctx context.Context, root string, mounts []jail.Mount) error
+	UnmountAll(ctx context.Context, root string, mounts []jail.Mount) error
+}
+
 // redirectManager publishes and removes a jail's pf redirects.
 type redirectManager interface {
 	ApplyRedirects(ctx context.Context, jailID string, redirects []network.Redirect) (network.Report, error)
@@ -83,6 +92,7 @@ type Runner struct {
 	jails        jail.Manager
 	addresses    addressManager
 	redirects    redirectManager
+	mounts       mountManager
 	release      NetworkReleaser
 	reconciler   ReconcileService
 	store        state.Store
@@ -121,6 +131,11 @@ func (r *Runner) WithRedirects(redirects redirectManager) *Runner {
 	return r
 }
 
+func (r *Runner) WithMounts(mounts mountManager) *Runner {
+	r.mounts = mounts
+	return r
+}
+
 // WithNetworkRelease returns the runner configured to release host resources
 // after an attached command exits.
 func (r *Runner) WithNetworkRelease(release NetworkReleaser) *Runner {
@@ -153,6 +168,9 @@ type runPlan struct {
 	attach        bool
 	redirects     []network.Redirect
 	startOnly     bool
+
+	mounted        bool
+	createdVolumes []jail.Volume
 }
 
 // Run resolves the image, reserves an address and a creating record, clones

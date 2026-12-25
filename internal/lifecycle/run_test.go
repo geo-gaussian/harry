@@ -48,6 +48,12 @@ type fakeRunStore struct {
 	buildsSaves   int
 	loadBuildsErr error
 	saveBuildsErr error
+
+	volumes        state.VolumesFile
+	loadVolumesErr error
+	saveVolumesErr error
+	saveVolumesAt  int
+	volumesSaves   int
 }
 
 var _ state.Store = (*fakeRunStore)(nil)
@@ -131,6 +137,24 @@ func (f *fakeRunStore) SavePorts(_ context.Context, file state.PortsFile) error 
 	return nil
 }
 
+func (f *fakeRunStore) LoadVolumes(context.Context) (state.VolumesFile, error) {
+	if f.loadVolumesErr != nil {
+		return state.VolumesFile{}, f.loadVolumesErr
+	}
+	return state.VolumesFile{SchemaVersion: state.VolumesSchemaVersion,
+		Volumes: append([]jail.Volume(nil), f.volumes.Volumes...)}, nil
+}
+
+func (f *fakeRunStore) SaveVolumes(_ context.Context, file state.VolumesFile) error {
+	f.volumesSaves++
+	if f.saveVolumesErr != nil && (f.saveVolumesAt == 0 || f.saveVolumesAt == f.volumesSaves) {
+		return f.saveVolumesErr
+	}
+	file.SchemaVersion = state.VolumesSchemaVersion
+	f.volumes = file
+	return nil
+}
+
 func (f *fakeRunStore) AppendEvent(_ context.Context, event state.Event) error {
 	f.appends++
 	if f.appendErr != nil {
@@ -188,7 +212,7 @@ func (f *fakeRunZFS) GetProperty(_ context.Context, _, key string) (string, erro
 	}
 }
 
-func (f *fakeRunZFS) EnsureDataset(context.Context, string) (bool, error) { return false, nil }
+func (f *fakeRunZFS) EnsureDataset(context.Context, string) (bool, error) { return true, nil }
 func (f *fakeRunZFS) Exists(context.Context, string) (bool, error)        { return false, nil }
 func (f *fakeRunZFS) List(context.Context) ([]string, error) {
 	return append([]string(nil), f.datasets...), f.listErr
@@ -324,12 +348,39 @@ func testRunImage() jail.Image {
 	}
 }
 
+type fakeRunMounts struct {
+	validateErr, mountErr, unmountErr       error
+	validateCalls, mountCalls, unmountCalls int
+	mountRoot, unmountRoot                  string
+	validated, mounted, unmounted           []jail.Mount
+}
+
+func (f *fakeRunMounts) Validate(_ context.Context, mounts []jail.Mount) error {
+	f.validateCalls++
+	return f.validateErr
+}
+
+func (f *fakeRunMounts) MountAll(_ context.Context, root string, mounts []jail.Mount) error {
+	f.mountCalls++
+	f.mountRoot = root
+	f.mounted = append(f.mounted, mounts...)
+	return f.mountErr
+}
+
+func (f *fakeRunMounts) UnmountAll(_ context.Context, root string, mounts []jail.Mount) error {
+	f.unmountCalls++
+	f.unmountRoot = root
+	f.unmounted = append(f.unmounted, mounts...)
+	return f.unmountErr
+}
+
 type runFixture struct {
 	runner    *Runner
 	datasets  *fakeRunZFS
 	jails     *fakeRunJail
 	addresses *fakeRunAddresses
 	redirects *fakeRunRedirects
+	mounts    *fakeRunMounts
 	release   *fakeNetworkRelease
 	store     *fakeRunStore
 	options   RunOptions
@@ -339,17 +390,20 @@ func newRunFixture(t *testing.T) *runFixture {
 	t.Helper()
 
 	store := &fakeRunStore{
-		images: state.ImagesFile{SchemaVersion: state.SchemaVersion, Images: []jail.Image{testRunImage()}},
-		jails:  state.JailsFile{SchemaVersion: state.SchemaVersion},
-		ports:  state.PortsFile{SchemaVersion: state.SchemaVersion},
+		images:  state.ImagesFile{SchemaVersion: state.SchemaVersion, Images: []jail.Image{testRunImage()}},
+		jails:   state.JailsFile{SchemaVersion: state.SchemaVersion},
+		ports:   state.PortsFile{SchemaVersion: state.SchemaVersion},
+		volumes: state.VolumesFile{SchemaVersion: state.VolumesSchemaVersion},
 	}
 	datasets := &fakeRunZFS{mounted: "yes", mountpoint: t.TempDir()}
 	jails := &fakeRunJail{jid: 7, writeConfig: true}
 	addresses := &fakeRunAddresses{}
 	redirects := &fakeRunRedirects{}
+	mounts := &fakeRunMounts{}
 	release := &fakeNetworkRelease{}
 	runner := New(datasets, jails, addresses, store).
 		WithRedirects(redirects).
+		WithMounts(mounts).
 		WithNetworkRelease(release)
 	runner.now = func() time.Time {
 		return time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
@@ -362,6 +416,7 @@ func newRunFixture(t *testing.T) *runFixture {
 		jails:     jails,
 		addresses: addresses,
 		redirects: redirects,
+		mounts:    mounts,
 		release:   release,
 		store:     store,
 		options: RunOptions{

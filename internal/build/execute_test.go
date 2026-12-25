@@ -601,3 +601,24 @@ func TestRUNResolverConfigurationBranches(t *testing.T) {
 		}
 	})
 }
+
+func TestApplyVolumeInstructionCreatesDirectories(t *testing.T) {
+	h := newEngineHarness(t)
+	session := h.directSession(plannedBuild{})
+	root := t.TempDir()
+	err := session.applyInstruction(jailfile.Instruction{Kind: "VOLUME", Args: []string{"/data", "/data/nested"}}, jail.ImageConfig{}, root)
+	info, statErr := os.Stat(filepath.Join(root, "data", "nested"))
+	if err != nil || statErr != nil || !info.IsDir() {
+		t.Fatalf("VOLUME apply err=%v stat=%v", err, statErr)
+	}
+	if err := session.applyInstruction(jailfile.Instruction{Kind: "VOLUME", Args: []string{"/data"}}, jail.ImageConfig{}, ""); err == nil {
+		t.Fatal("VOLUME with empty root returned no error")
+	}
+	if err := os.Symlink(t.TempDir(), filepath.Join(root, "link")); err != nil {
+		t.Fatal(err)
+	}
+	err = session.applyInstruction(jailfile.Instruction{Kind: "VOLUME", Args: []string{"/link"}}, jail.ImageConfig{}, root)
+	if err == nil || !strings.Contains(err.Error(), "symbolic link") {
+		t.Fatalf("VOLUME symlink error = %v", err)
+	}
+}
