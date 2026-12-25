@@ -80,7 +80,6 @@ func TestPhase2BuildSelectionAndPolicy(t *testing.T) {
 		}{
 			{tag: "phase2-select:jail", fixture: "precedence", selected: "Jailfile", mode: "bsd", label: "jailfile"},
 			{tag: "phase2-select:pot", fixture: "pot-precedence", selected: "Potfile", mode: "bsd", label: "potfile"},
-			{tag: "phase2-select:potion", fixture: "potion-precedence", selected: "Potionfile", mode: "bsd", label: "potionfile"},
 			{tag: "phase2-select:docker", fixture: "only-docker", selected: "Dockerfile", mode: "docker", label: "dockerfile"},
 			{tag: "phase2-select:variants", fixture: "variants", selected: "Jailfile", mode: "bsd", label: "canonical"},
 			{tag: "phase2-select:explicit", fixture: "explicit", extra: []string{"-f", filepath.Join(phase2Fixture(h, "selection", "explicit"), "custom.docker")}, selected: "custom.docker", mode: "docker", label: "custom"},

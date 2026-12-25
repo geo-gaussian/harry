@@ -131,21 +131,19 @@ func TestDiscoverAutoPrecedenceAndModes(t *testing.T) {
 	}{
 		{
 			name:     "jailfile wins",
-			entries:  []Entry{{Name: "Dockerfile"}, {Name: "Potfile"}, {Name: "Potionfile"}, {Name: "Jailfile"}},
+			entries:  []Entry{{Name: "Dockerfile"}, {Name: "Potfile"}, {Name: "Jailfile"}},
 			wantPath: "ctx/Jailfile",
 			wantMode: ModeBSD,
 		},
 		{
 			name:     "potfile next",
-			entries:  []Entry{{Name: "Dockerfile"}, {Name: "Potfile"}, {Name: "Potionfile"}},
+			entries:  []Entry{{Name: "Dockerfile"}, {Name: "Potfile"}},
 			wantPath: "ctx/Potfile",
 			wantMode: ModeBSD,
 		},
 		{
-			name:     "potionfile next",
-			entries:  []Entry{{Name: "Dockerfile"}, {Name: "Potionfile"}},
-			wantPath: "ctx/Potionfile",
-			wantMode: ModeBSD,
+			name:    "potionfile is not discovered",
+			entries: []Entry{{Name: "Potionfile"}},
 		},
 		{
 			name:     "dockerfile last",
@@ -186,7 +184,7 @@ func TestDiscoverAutoPrecedenceAndModes(t *testing.T) {
 			options.ContextDir = "ctx"
 			selection, err := Discover(dir, "", options)
 			if testCase.wantPath == "" {
-				if err == nil || !strings.Contains(err.Error(), "Jailfile, Potfile, Potionfile, Dockerfile") {
+				if err == nil || !strings.Contains(err.Error(), "Jailfile, Potfile, Dockerfile") {
 					t.Fatalf("Discovery error = %v", err)
 				}
 				return
@@ -282,13 +280,10 @@ func TestClassifyModeRunSelectionAndFormat(t *testing.T) {
 		"Jailfile":        ModeBSD,
 		"jailfile":        ModeBSD,
 		"Potfile":         ModeBSD,
-		"Potionfile":      ModeBSD,
 		"app.jail":        ModeBSD,
 		"app.pot":         ModeBSD,
-		"app.potion":      ModeBSD,
 		"app.jailfile":    ModeBSD,
 		"app.potfile":     ModeBSD,
-		"app.potionfile":  ModeBSD,
 		"custom":          ModeBSD,
 		"custom.txt":      ModeBSD,
 		"dir/Dockerfile":  ModeDocker,

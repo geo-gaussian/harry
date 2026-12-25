@@ -15,8 +15,8 @@ write build files using the implemented Phase 2 surface.
    directory and never falling back if missing;
 2. deterministic, case-insensitive discovery in the build context.
 
-Discovery checks logical names in the fixed order `Jailfile`, `Potfile`,
-`Potionfile`, then `Dockerfile`. Within a logical-name group, the exact
+Discovery checks logical names in the fixed order `Jailfile`, `Potfile` and
+`Dockerfile`. Within a logical-name group, the exact
 canonical spelling wins and remaining case variants are ordered byte-wise.
 Filesystem directory order is never used. When several case variants match, a
 warning names every match and the chosen file. The selected path and mode are
@@ -32,7 +32,7 @@ The filename selects the profile:
 | Basename or suffix (ASCII case-insensitive) | Profile |
 | :--- | :--- |
 | `Dockerfile`, `*.docker`, `*.dockerfiles`, `*.dockerfile` | Strict Docker mode |
-| `Jailfile`, `Potfile`, `Potionfile`, `*.jail`, `*.pot`, `*.potion`, `*.jailfile`, `*.potfile`, `*.potionfile` | BSD mode |
+| `Jailfile`, `Potfile`, `*.jail`, `*.pot`, `*.jailfile`, `*.potfile` | BSD mode |
 | Any other name or extension | BSD mode |
 
 `--strict-docker-mode` and `--strict-bsd-mode` override the filename
