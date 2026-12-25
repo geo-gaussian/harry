@@ -177,7 +177,7 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 | `COPY`/`ADD` `--exclude` | Supported | 2 | Repeated `filepath.Match` exclusion, deterministic content digest stability for omitted paths and build-engine cache integration are unit-tested and E2E-verified. |
 | `LABEL` | Supported | 2 | Key/value composition, inheritance, validation and build config registration are unit-tested and E2E-verified without runtime side effects; inspection and structured output remain Phase 3. |
 | `MAINTAINER` | Supported | 2 | Deprecated author metadata composition, inheritance, validation and build config registration are unit-tested and E2E-verified; inspection output remains Phase 3. |
-| `VOLUME` | Planned | 3 | Parser, cumulative metadata inheritance, layer/cache identity and managed anonymous volume application are unit-tested; dedicated E2E remains pending. |
+| `VOLUME` | Planned | 3 | Parser, cumulative metadata inheritance, layer/cache identity, managed anonymous volume application and cleanup have unit and E2E coverage on FreeBSD 14.5. |
 | `STOPSIGNAL` | Planned | 3 | Parser normalisation, last-wins metadata inheritance, layer/cache identity and lifecycle stop/restart signal precedence with explicit override and timeout escalation are unit-tested and E2E-verified. |
 | `HEALTHCHECK` | Planned | 3 | Parser defaults/options, `NONE` clearing, metadata inheritance and layer/cache identity are unit-tested; inspection/reporting integration and E2E remain pending. |
 
@@ -214,11 +214,11 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 
 | Feature | Status | Phase | Notes |
 | :--- | :--- | :--- | :--- |
-| Volume commands (`volume create`, `inspect`, `ls`, `rm`, `prune`) | Planned | 3 | Named ZFS-backed create, inspect, list filtering, protected removal, prune confirmation/filters and reference protection are unit-tested; dedicated mount/prune E2E coverage remains pending. |
-| Bind and named volume mounts (`run -v`, `--volume`) | Planned | 3 | Validation, precedence, nullfs mount/unmount, rollback and unit coverage are implemented; dedicated E2E coverage remains pending. |
-| Inherited mounts (`--volumes-from`) | Planned | 3 | Copies mount references from existing jails, enforces precedence/conflicts and protects shared volume references; dedicated E2E coverage remains pending. |
+| Volume commands (`volume create`, `inspect`, `ls`, `rm`, `prune`) | Planned | 3 | Named ZFS-backed create, inspect, list filtering, protected removal, prune confirmation/filters and reference protection are unit-tested and E2E-covered on FreeBSD 14.5. |
+| Bind and named volume mounts (`run -v`, `--volume`) | Planned | 3 | Validation, precedence, nullfs mount/unmount, read-only semantics, rollback and E2E coverage are implemented on FreeBSD 14.5. |
+| Inherited mounts (`--volumes-from`) | Planned | 3 | Copies mount references from existing jails, enforces precedence/conflicts, protects shared volume references and has E2E coverage on FreeBSD 14.5. |
 | Volume mount flag (`run --mount`) | Planned | — | Outside the approved Phase 3 scope; Phase 3 uses `-v/--volume`. |
-| Nullfs and ZFS volume backends | Planned | 3 | ZFS-backed named volume datasets and metadata are unit-tested; nullfs mounting and E2E coverage remain pending. |
+| Nullfs and ZFS volume backends | Planned | 3 | ZFS-backed named volume datasets and metadata, nullfs mounting and cleanup are unit-tested and E2E-covered on FreeBSD 14.5. |
 
 ## 🧰 System, Observability and Output
 
