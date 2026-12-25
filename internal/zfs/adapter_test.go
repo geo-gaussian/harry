@@ -3,9 +3,11 @@ package zfs
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/geo-gaussian/harry/internal/runner"
@@ -274,6 +276,111 @@ func TestMutatingCommandsBuildTheirArguments(t *testing.T) {
 			}
 			if got := strings.Join(calls[0].Args, " "); got != testCase.want {
 				t.Errorf("args = %q, want %q", got, testCase.want)
+			}
+		})
+	}
+}
+
+func TestDestroySnapshotCommandsAndFailure(t *testing.T) {
+	fake := runner.NewFake(fakeResponse("cannot destroy 'tank/img@tmp': dataset does not exist\n"))
+	adapter := New(fake)
+	if err := adapter.DestroySnapshot(context.Background(), "tank/img", "tmp"); err != nil {
+		t.Fatalf("DestroySnapshot not-found error: %v", err)
+	}
+	calls := fake.Calls()
+	if len(calls) != 1 || strings.Join(calls[0].Args, " ") != "destroy tank/img@tmp" {
+		t.Fatalf("calls = %+v", calls)
+	}
+	fake = runner.NewFake(fakeResponse("cannot destroy 'tank/img@tmp': permission denied\n"))
+	adapter = New(fake)
+	if err := adapter.DestroySnapshot(context.Background(), "tank/img", "tmp"); !errors.Is(err, ErrPermission) {
+		t.Fatalf("DestroySnapshot error = %v, want ErrPermission", err)
+	}
+}
+
+type streamRunner struct {
+	sendResult    runner.Result
+	sendErr       error
+	receiveResult runner.Result
+	receiveErr    error
+	mu            sync.Mutex
+	calls         []string
+}
+
+func (r *streamRunner) recordCall(args []string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.calls = append(r.calls, strings.Join(args, " "))
+}
+
+func (r *streamRunner) recordedCalls() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]string(nil), r.calls...)
+}
+
+func (r *streamRunner) Run(context.Context, string, ...string) (runner.Result, error) {
+	return runner.Result{}, nil
+}
+func (r *streamRunner) RunInput(_ context.Context, stdin io.Reader, _ string, args ...string) (runner.Result, error) {
+	r.recordCall(args)
+	_, _ = io.Copy(io.Discard, stdin)
+	return r.receiveResult, r.receiveErr
+}
+func (r *streamRunner) RunAttached(context.Context, string, ...string) (runner.Result, error) {
+	return runner.Result{}, nil
+}
+func (r *streamRunner) Stream(context.Context, io.Writer, string, ...string) (runner.Result, error) {
+	return runner.Result{}, nil
+}
+func (r *streamRunner) RunOutput(_ context.Context, stdout, _ io.Writer, _ string, args ...string) (runner.Result, error) {
+	r.recordCall(args)
+	if r.sendErr != nil {
+		return runner.Result{}, r.sendErr
+	}
+	if len(r.sendResult.Stdout) > 0 {
+		_, _ = stdout.Write(r.sendResult.Stdout)
+	}
+	return r.sendResult, nil
+}
+
+func TestSendReceiveStreamsAndReportsFailures(t *testing.T) {
+	adapter := &Adapter{runner: &streamRunner{sendResult: runner.Result{Stdout: []byte("stream")}}, binary: DefaultBinary}
+	if err := adapter.SendReceive(context.Background(), "tank/jail@layer", "tank/layers/abc"); err != nil {
+		t.Fatalf("SendReceive error: %v", err)
+	}
+	recorder := adapter.runner.(*streamRunner)
+	calls := recorder.recordedCalls()
+	for _, want := range []string{"receive -F tank/layers/abc", "send -p tank/jail@layer"} {
+		found := false
+		for _, call := range calls {
+			if call == want {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("missing call %q in %+v", want, calls)
+		}
+	}
+	cases := []struct {
+		name   string
+		stream *streamRunner
+		want   error
+	}{
+		{name: "send exit", stream: &streamRunner{sendResult: runner.Result{ExitCode: 1, Stderr: []byte("permission denied")}}, want: ErrPermission},
+		{name: "send error", stream: &streamRunner{sendErr: errors.New("boom")}, want: errors.New("boom")},
+		{name: "receive exit", stream: &streamRunner{receiveResult: runner.Result{ExitCode: 1, Stderr: []byte("dataset does not exist")}}, want: ErrNotFound},
+		{name: "receive error", stream: &streamRunner{receiveErr: errors.New("boom")}, want: errors.New("boom")},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			adapter := &Adapter{runner: testCase.stream, binary: DefaultBinary}
+			err := adapter.SendReceive(context.Background(), "tank/jail@layer", "tank/layers/abc")
+			if err == nil {
+				t.Fatal("SendReceive returned no error")
+			}
+			if testCase.want.Error() != "boom" && !errors.Is(err, testCase.want) {
+				t.Fatalf("error = %v, want %v", err, testCase.want)
 			}
 		})
 	}

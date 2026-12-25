@@ -31,6 +31,34 @@ func TestDiffBuildsArgumentsAndParsesFixture(t *testing.T) {
 		t.Fatalf("Diff calls = %+v", calls)
 	}
 }
+func TestDiffEntriesReportsTypedChanges(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "testdata", "zfs", "synthetic", "zfs-diff.txt"))
+	if err != nil {
+		t.Fatalf("read fixture: %v", err)
+	}
+	fake := runner.NewFake(runner.Response{Stdout: data})
+	entries, err := New(fake).DiffEntries(context.Background(), "pool/base@base", "pool/build/id")
+	if err != nil {
+		t.Fatalf("DiffEntries error: %v", err)
+	}
+	want := []DiffEntry{
+		{Path: "/mnt/layer/created", Kind: "added"},
+		{Path: "/mnt/layer/deleted", Kind: "deleted"},
+		{Path: "/mnt/layer/modified", Kind: "changed"},
+		{Path: "/mnt/layer/file name", Kind: "changed"},
+		{Path: "/mnt/layer/old", Kind: "deleted"},
+		{Path: "/mnt/layer/new", Kind: "added"},
+		{Path: "/mnt/layer/linked", Kind: "changed"},
+	}
+	if !reflect.DeepEqual(entries, want) {
+		t.Fatalf("DiffEntries = %#v, want %#v", entries, want)
+	}
+	fake = runner.NewFake(fakeResponse("dataset does not exist\n"))
+	if _, err := New(fake).DiffEntries(context.Background(), "pool/base@base", "pool/id"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("DiffEntries error = %v, want ErrNotFound", err)
+	}
+}
+
 func TestDiffReportsRunFailure(t *testing.T) {
 	fake := runner.NewFake(fakeResponse("dataset does not exist\n"))
 	_, err := New(fake).Diff(context.Background(), "pool/base@base", "pool/build/id")

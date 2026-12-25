@@ -7,17 +7,51 @@ import (
 	"strings"
 )
 
-// Diff returns raw paths changed between snapshot and clone dataset.
-func (a *Adapter) Diff(ctx context.Context, snapshot, dataset string) ([]string, error) {
+// DiffEntry is one typed path change reported by zfs diff.
+type DiffEntry struct {
+	Path string
+	Kind string
+}
+
+// DiffEntries returns typed changes between snapshot and clone dataset.
+func (a *Adapter) DiffEntries(ctx context.Context, snapshot, dataset string) ([]DiffEntry, error) {
 	output, err := a.run(ctx, "diff", "-H", snapshot, dataset)
 	if err != nil {
 		return nil, err
 	}
-	return parseDiff(output)
+	return parseDiffEntries(output)
+}
+
+// Diff returns raw paths changed between snapshot and clone dataset.
+func (a *Adapter) Diff(ctx context.Context, snapshot, dataset string) ([]string, error) {
+	entries, err := a.DiffEntries(ctx, snapshot, dataset)
+	if err != nil {
+		return nil, err
+	}
+	paths := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		paths = append(paths, entry.Path)
+	}
+	return paths, nil
 }
 
 func parseDiff(output []byte) ([]string, error) {
-	paths := make([]string, 0)
+	entries, err := parseDiffEntries(output)
+	if err != nil {
+		return nil, err
+	}
+	paths := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		paths = append(paths, entry.Path)
+	}
+	return paths, nil
+}
+
+func parseDiffEntries(output []byte) ([]DiffEntry, error) {
+	entries := make([]DiffEntry, 0)
+	appendEntry := func(path, kind string) {
+		entries = append(entries, DiffEntry{Path: path, Kind: kind})
+	}
 	for index, line := range strings.Split(string(output), "\n") {
 		if line == "" {
 			continue
@@ -30,20 +64,26 @@ func parseDiff(output []byte) ([]string, error) {
 		if err != nil {
 			return nil, fmt.Errorf("zfs diff line %d: %w", index+1, err)
 		}
-		paths = append(paths, path)
-		if fields[0] != "R" {
-			continue
+		switch fields[0] {
+		case "+":
+			appendEntry(path, "added")
+		case "-":
+			appendEntry(path, "deleted")
+		case "M":
+			appendEntry(path, "changed")
+		case "R":
+			if len(fields) < 3 {
+				return nil, fmt.Errorf("zfs diff line %d: rename is missing its destination", index+1)
+			}
+			destination, err := decodeDiffPath(fields[2])
+			if err != nil {
+				return nil, fmt.Errorf("zfs diff line %d: %w", index+1, err)
+			}
+			appendEntry(path, "deleted")
+			appendEntry(destination, "added")
 		}
-		if len(fields) < 3 {
-			return nil, fmt.Errorf("zfs diff line %d: rename is missing its destination", index+1)
-		}
-		destination, err := decodeDiffPath(fields[2])
-		if err != nil {
-			return nil, fmt.Errorf("zfs diff line %d: %w", index+1, err)
-		}
-		paths = append(paths, destination)
 	}
-	return paths, nil
+	return entries, nil
 }
 
 func decodeDiffPath(value string) (string, error) {
