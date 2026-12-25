@@ -28,7 +28,7 @@ func newCopyFixture(t *testing.T, current jail.State) *copyFixture {
 	record := jail.Jail{
 		ID: "a1b2c3d4e5", Name: "demo", State: current,
 		RuntimeMode: jail.RuntimeEntryPoint, NetworkMode: jail.NetworkLoopbackAlias,
-		Dataset: "zroot/azkaban/jails/a1b2c3d4e5",
+		Dataset: "zroot/harry/jails/a1b2c3d4e5",
 	}
 	store := &fakeRunStore{}
 	datasets := &fakeRunZFS{mounted: "yes", mountpoint: root}

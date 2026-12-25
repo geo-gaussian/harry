@@ -42,7 +42,7 @@ func staleBuildRecord(t *testing.T, dataDir string) jail.BuildRecord {
 		Mode:           "bsd",
 		Step:           2,
 		Parent:         "sha256:" + strings.Repeat("b", 64),
-		WorkingDataset: "zroot/azkaban/build/" + id,
+		WorkingDataset: "zroot/harry/build/" + id,
 		JailName:       "hp-build-" + id,
 		JailConfigPath: filepath.Join(dataDir, "build", id+".conf"),
 		Address:        "10.0.0.9",
@@ -78,7 +78,7 @@ func newBuildReconcileFixture(t *testing.T, record *jail.BuildRecord) (*Reconcil
 	addresses := &fakeBuildAddresses{}
 	reconciler := NewReconciler(jails, datasets, store).
 		WithBuildCleanup(BuildReconcileOptions{
-			DatasetRoot: "zroot/azkaban",
+			DatasetRoot: "zroot/harry",
 			DataDir:     dataDir,
 			Interface:   "lo1",
 			Subnet:      "10.0.0.0/24",
@@ -101,7 +101,7 @@ func TestReconcileCleansStaleBuildAndResources(t *testing.T) {
 	}
 	store.builds.Builds = []jail.BuildRecord{record}
 	jails.list = []jail.Runtime{{JID: 7, Name: record.JailName}}
-	datasets.datasets = []string{"zroot/azkaban", record.WorkingDataset}
+	datasets.datasets = []string{"zroot/harry", record.WorkingDataset}
 
 	if _, err := reconciler.Reconcile(context.Background()); err != nil {
 		t.Fatalf("Reconcile error: %v", err)
@@ -137,7 +137,7 @@ func TestReconcileCleansMinimalStaleBuild(t *testing.T) {
 	record.JailConfigPath = ""
 	record.Address = ""
 	reconciler, store, jails, datasets, _, _ := newBuildReconcileFixture(t, &record)
-	datasets.datasets = []string{"zroot/azkaban"}
+	datasets.datasets = []string{"zroot/harry"}
 
 	if _, err := reconciler.Reconcile(context.Background()); err != nil {
 		t.Fatalf("Reconcile error: %v", err)
@@ -163,10 +163,10 @@ func TestReconcileCleansOrphanBuildResources(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(dataDir, "build", "subdir"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	orphanDataset := "zroot/azkaban/build/b1b2c3d4e5"
-	orphanLayer := "zroot/azkaban/layers/" + strings.Repeat("e", 64)
+	orphanDataset := "zroot/harry/build/b1b2c3d4e5"
+	orphanLayer := "zroot/harry/layers/" + strings.Repeat("e", 64)
 	datasets.datasets = []string{
-		"zroot/azkaban",
+		"zroot/harry",
 		orphanDataset,
 		orphanDataset + "/child",
 		orphanLayer,
@@ -359,7 +359,7 @@ func TestDestroyBuildDatasetRetriesBusyDatasets(t *testing.T) {
 	reconciler.maxDelay = 3 * time.Millisecond
 	sleeps := 0
 	reconciler.sleep = func(time.Duration) { sleeps++ }
-	if err := reconciler.destroyBuildDataset(context.Background(), "zroot/azkaban/build/a1b2c3d4e5"); err != nil {
+	if err := reconciler.destroyBuildDataset(context.Background(), "zroot/harry/build/a1b2c3d4e5"); err != nil {
 		t.Fatalf("destroyBuildDataset retry error: %v", err)
 	}
 	if attempts != 3 || sleeps != 2 {
@@ -401,7 +401,7 @@ func TestReleaseBuildAddressFailures(t *testing.T) {
 func TestReconcileBuildDatasetValidationAndOrphans(t *testing.T) {
 	boom := errors.New("snapshot")
 	layerID := "sha256:" + strings.Repeat("b", 64)
-	layerDataset := "zroot/azkaban/layers/" + strings.Repeat("b", 64)
+	layerDataset := "zroot/harry/layers/" + strings.Repeat("b", 64)
 	layer := jail.Layer{
 		Identity: layerID, Parent: "base", Mode: "docker", Instruction: "COPY app /app",
 		Dataset: layerDataset, Snapshot: "layer", CreatedAt: reconcileNow,
@@ -501,7 +501,7 @@ func TestReconcileOrphanScanFailures(t *testing.T) {
 		t.Fatalf("removeFile absent error = %v", err)
 	}
 	reconciler, _, _, datasets, _, _ := newBuildReconcileFixture(t, nil)
-	datasets.datasets = []string{"zroot/azkaban/build/a1b2c3d4e5"}
+	datasets.datasets = []string{"zroot/harry/build/a1b2c3d4e5"}
 	datasets.destroyErr = boom
 	if _, err := reconciler.Reconcile(context.Background()); !errors.Is(err, boom) {
 		t.Fatalf("orphan destroy error = %v", err)

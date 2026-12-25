@@ -19,7 +19,7 @@ func removeJail(id, name string, state jail.State) jail.Jail {
 		ID:         id,
 		Name:       name,
 		State:      state,
-		Dataset:    "zroot/azkaban/jails/" + id,
+		Dataset:    "zroot/harry/jails/" + id,
 		ConfigPath: "/var/db/harry/jails/" + id + ".conf",
 	}
 }
@@ -40,9 +40,9 @@ func newRemoveFixture(record jail.Jail) (*RemoveService, *fakeRunStore, *fakeRun
 
 func TestRemoveStoppedJail(t *testing.T) {
 	record := removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
-	record.Mounts = []jail.Mount{{Destination: "/zroot/azkaban/jails/a1b2c3d4e5/data"}}
+	record.Mounts = []jail.Mount{{Destination: "/zroot/harry/jails/a1b2c3d4e5/data"}}
 	service, store, jails, datasets := newRemoveFixture(record)
-	datasets.mountpoint = "/zroot/azkaban/jails/a1b2c3d4e5"
+	datasets.mountpoint = "/zroot/harry/jails/a1b2c3d4e5"
 
 	removed, err := service.Remove(context.Background(), "demo")
 	if err != nil {
@@ -54,7 +54,7 @@ func TestRemoveStoppedJail(t *testing.T) {
 	if jails.removeCalls != 0 {
 		t.Errorf("remove calls = %d, want 0", jails.removeCalls)
 	}
-	if strings.Join(jails.unmounted, ",") != "/zroot/azkaban/jails/a1b2c3d4e5/dev,/zroot/azkaban/jails/a1b2c3d4e5/dev,/zroot/azkaban/jails/a1b2c3d4e5/data" {
+	if strings.Join(jails.unmounted, ",") != "/zroot/harry/jails/a1b2c3d4e5/dev,/zroot/harry/jails/a1b2c3d4e5/dev,/zroot/harry/jails/a1b2c3d4e5/data" {
 		t.Errorf("unmounted = %v", jails.unmounted)
 	}
 	if len(datasets.destroyed) != 1 || datasets.destroyed[0] != record.Dataset {
@@ -254,7 +254,7 @@ func TestRemoveReportsJailRemoveError(t *testing.T) {
 func TestRemoveIgnoresUnmountErrors(t *testing.T) {
 	record := removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
 	service, _, jails, datasets := newRemoveFixture(record)
-	datasets.mountpoint = "/zroot/azkaban/jails/a1b2c3d4e5"
+	datasets.mountpoint = "/zroot/harry/jails/a1b2c3d4e5"
 	jails.unmountErr = errors.New("not mounted")
 
 	if _, err := service.Remove(context.Background(), "demo"); err != nil {
@@ -383,11 +383,11 @@ func TestRemoveAllSucceeds(t *testing.T) {
 
 func TestUsableMountpoint(t *testing.T) {
 	cases := map[string]bool{
-		"":                          false,
-		"none":                      false,
-		"legacy":                    false,
-		"relative/path":             false,
-		"/zroot/azkaban/jails/demo": true,
+		"":                        false,
+		"none":                    false,
+		"legacy":                  false,
+		"relative/path":           false,
+		"/zroot/harry/jails/demo": true,
 	}
 	for mountpoint, want := range cases {
 		if got := usableMountpoint(mountpoint); got != want {

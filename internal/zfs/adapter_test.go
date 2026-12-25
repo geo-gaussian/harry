@@ -24,11 +24,11 @@ func TestNewReturnsTheAdapter(t *testing.T) {
 
 func TestEnsureDatasetCreatesAMissingDataset(t *testing.T) {
 	fake := runner.NewFake(
-		fakeResponse("cannot open 'zroot/azkaban': dataset does not exist\n"),
+		fakeResponse("cannot open 'zroot/harry': dataset does not exist\n"),
 		runner.Response{},
 	)
 
-	created, err := New(fake).EnsureDataset(context.Background(), "zroot/azkaban")
+	created, err := New(fake).EnsureDataset(context.Background(), "zroot/harry")
 	if err != nil {
 		t.Fatalf("EnsureDataset error: %v", err)
 	}
@@ -40,15 +40,15 @@ func TestEnsureDatasetCreatesAMissingDataset(t *testing.T) {
 	if len(calls) != 2 {
 		t.Fatalf("recorded %d calls, want 2", len(calls))
 	}
-	if strings.Join(calls[1].Args, " ") != "create -p zroot/azkaban" {
+	if strings.Join(calls[1].Args, " ") != "create -p zroot/harry" {
 		t.Errorf("create args = %v", calls[1].Args)
 	}
 }
 
 func TestEnsureDatasetLeavesAnExistingDatasetAlone(t *testing.T) {
-	fake := runner.NewFake(runner.Response{Stdout: []byte("zroot/azkaban\n")})
+	fake := runner.NewFake(runner.Response{Stdout: []byte("zroot/harry\n")})
 
-	created, err := New(fake).EnsureDataset(context.Background(), "zroot/azkaban")
+	created, err := New(fake).EnsureDataset(context.Background(), "zroot/harry")
 	if err != nil {
 		t.Fatalf("EnsureDataset error: %v", err)
 	}
@@ -62,11 +62,11 @@ func TestEnsureDatasetLeavesAnExistingDatasetAlone(t *testing.T) {
 
 func TestEnsureDatasetToleratesAConcurrentCreator(t *testing.T) {
 	fake := runner.NewFake(
-		fakeResponse("cannot open 'zroot/azkaban': dataset does not exist\n"),
-		fakeResponse("cannot create 'zroot/azkaban': dataset already exists\n"),
+		fakeResponse("cannot open 'zroot/harry': dataset does not exist\n"),
+		fakeResponse("cannot create 'zroot/harry': dataset already exists\n"),
 	)
 
-	created, err := New(fake).EnsureDataset(context.Background(), "zroot/azkaban")
+	created, err := New(fake).EnsureDataset(context.Background(), "zroot/harry")
 	if err != nil {
 		t.Fatalf("EnsureDataset error: %v", err)
 	}
@@ -78,18 +78,18 @@ func TestEnsureDatasetToleratesAConcurrentCreator(t *testing.T) {
 func TestEnsureDatasetReportsAnExistenceError(t *testing.T) {
 	fake := runner.NewFake(fakeResponse("cannot open 'zroot': I/O error\n"))
 
-	if _, err := New(fake).EnsureDataset(context.Background(), "zroot/azkaban"); err == nil {
+	if _, err := New(fake).EnsureDataset(context.Background(), "zroot/harry"); err == nil {
 		t.Fatal("EnsureDataset returned no error")
 	}
 }
 
 func TestEnsureDatasetReportsACreateError(t *testing.T) {
 	fake := runner.NewFake(
-		fakeResponse("cannot open 'zroot/azkaban': dataset does not exist\n"),
-		fakeResponse("cannot create 'zroot/azkaban': permission denied\n"),
+		fakeResponse("cannot open 'zroot/harry': dataset does not exist\n"),
+		fakeResponse("cannot create 'zroot/harry': permission denied\n"),
 	)
 
-	_, err := New(fake).EnsureDataset(context.Background(), "zroot/azkaban")
+	_, err := New(fake).EnsureDataset(context.Background(), "zroot/harry")
 	if !errors.Is(err, ErrPermission) {
 		t.Fatalf("EnsureDataset error = %v, want ErrPermission", err)
 	}
@@ -135,13 +135,13 @@ func TestExists(t *testing.T) {
 }
 
 func TestList(t *testing.T) {
-	fake := runner.NewFake(runner.Response{Stdout: []byte("zroot\nzroot/azkaban\n\n")})
+	fake := runner.NewFake(runner.Response{Stdout: []byte("zroot\nzroot/harry\n\n")})
 
 	datasets, err := New(fake).List(context.Background())
 	if err != nil {
 		t.Fatalf("List error: %v", err)
 	}
-	if len(datasets) != 2 || datasets[1] != "zroot/azkaban" {
+	if len(datasets) != 2 || datasets[1] != "zroot/harry" {
 		t.Errorf("List = %v, want two datasets", datasets)
 	}
 }
@@ -390,24 +390,24 @@ func TestListSnapshotsFromFixtureAndErrors(t *testing.T) {
 	}
 	fake := runner.NewFake(
 		runner.Response{Stdout: data},
-		runner.Response{Stdout: []byte("hp-test/azkaban/potions/image@base\nother/dataset@skip\n\n")},
+		runner.Response{Stdout: []byte("hp-test/harry/images/image@base\nother/dataset@skip\n\n")},
 		fakeResponse("cannot list snapshots: I/O error\n"),
 	)
 	adapter := New(fake)
-	names, err := adapter.ListSnapshots(context.Background(), "hp-test/azkaban/potions/image")
+	names, err := adapter.ListSnapshots(context.Background(), "hp-test/harry/images/image")
 	if err != nil || len(names) != 1 || names[0] != "base" {
 		t.Fatalf("ListSnapshots fixture = %v, %v", names, err)
 	}
 	calls := fake.Calls()
 	if len(calls) != 1 || strings.Join(calls[0].Args, " ") !=
-		"list -H -p -o name -t snapshot -d 1 hp-test/azkaban/potions/image" {
+		"list -H -p -o name -t snapshot -d 1 hp-test/harry/images/image" {
 		t.Errorf("ListSnapshots args = %+v", calls)
 	}
-	names, err = adapter.ListSnapshots(context.Background(), "hp-test/azkaban/potions/image")
+	names, err = adapter.ListSnapshots(context.Background(), "hp-test/harry/images/image")
 	if err != nil || len(names) != 1 || names[0] != "base" {
 		t.Fatalf("ListSnapshots filter = %v, %v", names, err)
 	}
-	if _, err := adapter.ListSnapshots(context.Background(), "hp-test/azkaban/potions/image"); err == nil {
+	if _, err := adapter.ListSnapshots(context.Background(), "hp-test/harry/images/image"); err == nil {
 		t.Fatal("ListSnapshots returned no error for a failure")
 	}
 }

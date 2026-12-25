@@ -1,1 +1,1 @@
-hp-test/azkaban/potions/image@base
+hp-test/harry/images/image@base

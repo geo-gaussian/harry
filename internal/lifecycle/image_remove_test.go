@@ -23,8 +23,8 @@ func TestSameImageDigestAndOtherTag(t *testing.T) {
 	if sameImageDigest(jail.Image{}, first) {
 		t.Error("missing first digest matched")
 	}
-	if !sameImageDigest(jail.Image{Dataset: "potions/base", Snapshot: "base"},
-		jail.Image{Dataset: "potions/base", Snapshot: "base"}) {
+	if !sameImageDigest(jail.Image{Dataset: "images/base", Snapshot: "base"},
+		jail.Image{Dataset: "images/base", Snapshot: "base"}) {
 		t.Error("legacy dataset/snapshot records did not match")
 	}
 	if sameImageDigest(jail.Image{}, jail.Image{}) {

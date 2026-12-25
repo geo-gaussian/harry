@@ -65,7 +65,7 @@ func opsRecord(id, name string, current jail.State) jail.Jail {
 		ID: id, Name: name, State: current,
 		RuntimeMode: jail.RuntimeEntryPoint,
 		NetworkMode: jail.NetworkLoopbackAlias,
-		Dataset:     "zroot/azkaban/jails/" + id,
+		Dataset:     "zroot/harry/jails/" + id,
 	}
 	if current == jail.StateRunning || current == jail.StatePaused {
 		record.JID = 4

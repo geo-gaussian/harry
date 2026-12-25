@@ -33,8 +33,8 @@ func testImage(ref, dataset string) jail.Image {
 
 func TestImagesListSortsRegisteredImages(t *testing.T) {
 	store := &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{
-		testImage("freebsd:14.5-RELEASE@sha256:"+testDigestB, "zroot/azkaban/potions/two"),
-		testImage("freebsd:14.4-RELEASE@sha256:"+testDigestA, "zroot/azkaban/potions/one"),
+		testImage("freebsd:14.5-RELEASE@sha256:"+testDigestB, "zroot/harry/images/two"),
+		testImage("freebsd:14.4-RELEASE@sha256:"+testDigestA, "zroot/harry/images/one"),
 	}}}
 	service := NewImages(store, &fakeRunZFS{}, nil)
 
@@ -60,8 +60,8 @@ func TestImagesListReportsLoadFailure(t *testing.T) {
 }
 
 func TestRemoveImageDestroysDatasetAndSnapshots(t *testing.T) {
-	target := testImage("freebsd:14.5-RELEASE@sha256:"+testDigestA, "zroot/azkaban/potions/one")
-	other := testImage("freebsd:14.4-RELEASE@sha256:"+testDigestB, "zroot/azkaban/potions/two")
+	target := testImage("freebsd:14.5-RELEASE@sha256:"+testDigestA, "zroot/harry/images/one")
+	other := testImage("freebsd:14.4-RELEASE@sha256:"+testDigestB, "zroot/harry/images/two")
 	store := &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{target, other}}}
 	recursive := false
 	datasets := &fakeRunZFS{destroyFunc: func(_ context.Context, dataset string, value bool) error {
@@ -92,7 +92,7 @@ func TestRemoveImageDestroysDatasetAndSnapshots(t *testing.T) {
 }
 
 func TestRemoveImageRefusesReferencedImage(t *testing.T) {
-	target := testImage("freebsd:14.5-RELEASE@sha256:"+testDigestA, "zroot/azkaban/potions/one")
+	target := testImage("freebsd:14.5-RELEASE@sha256:"+testDigestA, "zroot/harry/images/one")
 	store := &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{target}}}
 	datasets := &fakeRunZFS{}
 	service := NewImages(store, datasets, &stubReconciler{records: []jail.Jail{
@@ -116,7 +116,7 @@ func TestRemoveImageRefusesReferencedImage(t *testing.T) {
 }
 
 func TestRemoveImageRefusesReferencedImageByTagAndDigest(t *testing.T) {
-	target := testImage("freebsd:14.5-RELEASE@sha256:"+testDigestA, "zroot/azkaban/potions/one")
+	target := testImage("freebsd:14.5-RELEASE@sha256:"+testDigestA, "zroot/harry/images/one")
 	store := &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{target}}}
 
 	cases := []jail.ImageRef{
@@ -142,7 +142,7 @@ func TestRemoveImageReportsUnknownImage(t *testing.T) {
 }
 
 func TestRemoveImageToleratesMissingDataset(t *testing.T) {
-	target := testImage("freebsd:14.5-RELEASE@sha256:"+testDigestA, "zroot/azkaban/potions/one")
+	target := testImage("freebsd:14.5-RELEASE@sha256:"+testDigestA, "zroot/harry/images/one")
 	store := &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{target}}}
 	datasets := &fakeRunZFS{destroyFunc: func(context.Context, string, bool) error {
 		return zfs.ErrNotFound
@@ -175,7 +175,7 @@ func TestRemoveImageHandlesPartiallyCreatedImage(t *testing.T) {
 }
 
 func TestRemoveImageReportsDestroyFailure(t *testing.T) {
-	target := testImage("freebsd:14.5-RELEASE@sha256:"+testDigestA, "zroot/azkaban/potions/one")
+	target := testImage("freebsd:14.5-RELEASE@sha256:"+testDigestA, "zroot/harry/images/one")
 	boom := errors.New("busy")
 	store := &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{target}}}
 	service := NewImages(store, &fakeRunZFS{destroyErr: boom}, &stubReconciler{})
@@ -189,7 +189,7 @@ func TestRemoveImageReportsDestroyFailure(t *testing.T) {
 }
 
 func TestRemoveImageReportsSaveFailure(t *testing.T) {
-	target := testImage("freebsd:14.5-RELEASE@sha256:"+testDigestA, "zroot/azkaban/potions/one")
+	target := testImage("freebsd:14.5-RELEASE@sha256:"+testDigestA, "zroot/harry/images/one")
 	boom := errors.New("save")
 	store := &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{target}}, saveImagesErr: boom}
 	service := NewImages(store, &fakeRunZFS{}, &stubReconciler{})
@@ -203,7 +203,7 @@ func TestRemoveImageReportsSaveFailure(t *testing.T) {
 }
 
 func TestRemoveImageReportsEventFailure(t *testing.T) {
-	target := testImage("freebsd:14.5-RELEASE@sha256:"+testDigestA, "zroot/azkaban/potions/one")
+	target := testImage("freebsd:14.5-RELEASE@sha256:"+testDigestA, "zroot/harry/images/one")
 	boom := errors.New("event")
 	store := &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{target}}, appendErr: boom}
 	service := NewImages(store, &fakeRunZFS{}, &stubReconciler{})
@@ -217,7 +217,7 @@ func TestRemoveImageReportsEventFailure(t *testing.T) {
 }
 
 func TestRemoveImageReportsStateFailures(t *testing.T) {
-	target := testImage("freebsd:14.5-RELEASE@sha256:"+testDigestA, "zroot/azkaban/potions/one")
+	target := testImage("freebsd:14.5-RELEASE@sha256:"+testDigestA, "zroot/harry/images/one")
 
 	lockBoom := errors.New("lock")
 	service := NewImages(&fakeRunStore{images: state.ImagesFile{Images: []jail.Image{target}}, lockErr: lockBoom}, &fakeRunZFS{}, &stubReconciler{})
@@ -248,7 +248,7 @@ func TestRemoveImageReportsStateFailures(t *testing.T) {
 }
 
 func TestRemoveImageWithoutReconcilerUsesStoredJails(t *testing.T) {
-	target := testImage("freebsd:14.5-RELEASE@sha256:"+testDigestA, "zroot/azkaban/potions/one")
+	target := testImage("freebsd:14.5-RELEASE@sha256:"+testDigestA, "zroot/harry/images/one")
 	store := &fakeRunStore{
 		images: state.ImagesFile{Images: []jail.Image{target}},
 		jails:  state.JailsFile{Jails: []jail.Jail{{ID: "a1b2c3d4e5", Name: "web", Image: jail.ImageRef{Identity: target.Identity}}}},
@@ -261,7 +261,7 @@ func TestRemoveImageWithoutReconcilerUsesStoredJails(t *testing.T) {
 }
 
 func TestRemoveAllImagesAttemptsEveryReference(t *testing.T) {
-	target := testImage("freebsd:14.5-RELEASE@sha256:"+testDigestA, "zroot/azkaban/potions/one")
+	target := testImage("freebsd:14.5-RELEASE@sha256:"+testDigestA, "zroot/harry/images/one")
 	store := &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{target}}}
 	service := NewImages(store, &fakeRunZFS{}, &stubReconciler{})
 
@@ -386,7 +386,7 @@ func TestTagCreatesAliasWithoutCopyingLayers(t *testing.T) {
 	source := jail.Image{
 		Identity: "demo:latest@sha256:" + testDigestA, Repository: "demo", Tag: "latest",
 		Digest: "sha256:" + testDigestA, Kind: jail.ImageBuilt, BaseImage: "base",
-		Layers: []string{"layer-a"}, Dataset: "zroot/azkaban/layers/a", Snapshot: "layer",
+		Layers: []string{"layer-a"}, Dataset: "zroot/harry/layers/a", Snapshot: "layer",
 		SizeBytes: 42, CreatedAt: created,
 	}
 	store := &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{source}}}
@@ -417,8 +417,8 @@ func TestTagCreatesAliasWithoutCopyingLayers(t *testing.T) {
 }
 
 func TestTagMovesAliasAndIsIdempotent(t *testing.T) {
-	source := testImage("demo:v2@sha256:"+testDigestA, "zroot/azkaban/layers/a")
-	old := testImage("demo:v1@sha256:"+testDigestB, "zroot/azkaban/layers/b")
+	source := testImage("demo:v2@sha256:"+testDigestA, "zroot/harry/layers/a")
+	old := testImage("demo:v1@sha256:"+testDigestB, "zroot/harry/layers/b")
 	store := &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{source, old}}}
 	service := NewImages(store, &fakeRunZFS{}, &stubReconciler{})
 
@@ -443,8 +443,8 @@ func TestTagMovesAliasAndIsIdempotent(t *testing.T) {
 	}
 
 	idempotentStore := &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{
-		testImage("demo:latest@sha256:"+testDigestA, "zroot/azkaban/layers/a"),
-		testImage("demo:v1@sha256:"+testDigestA, "zroot/azkaban/layers/a"),
+		testImage("demo:latest@sha256:"+testDigestA, "zroot/harry/layers/a"),
+		testImage("demo:v1@sha256:"+testDigestA, "zroot/harry/layers/a"),
 	}}}
 	service = NewImages(idempotentStore, &fakeRunZFS{}, &stubReconciler{})
 	got, err := service.Tag(context.Background(), "demo", "demo:v1")
@@ -475,7 +475,7 @@ func TestTagWithoutDigestUsesTagIdentity(t *testing.T) {
 }
 
 func TestTagRejectsInvalidRequests(t *testing.T) {
-	source := testImage("demo:latest@sha256:"+testDigestA, "zroot/azkaban/layers/a")
+	source := testImage("demo:latest@sha256:"+testDigestA, "zroot/harry/layers/a")
 	for _, target := range []string{"", "bad tag", "other:latest@sha256:" + testDigestA} {
 		store := &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{source}}}
 		service := NewImages(store, &fakeRunZFS{}, &stubReconciler{})
@@ -503,7 +503,7 @@ func TestTagRejectsInvalidRequests(t *testing.T) {
 }
 
 func TestTagReportsStateAndEventFailures(t *testing.T) {
-	source := testImage("demo:latest@sha256:"+testDigestA, "zroot/azkaban/layers/a")
+	source := testImage("demo:latest@sha256:"+testDigestA, "zroot/harry/layers/a")
 	boom := errors.New("boom")
 	cases := []struct {
 		name  string
@@ -538,8 +538,8 @@ func builtImage(ref string, base string, layers []string, dataset string) jail.I
 
 func TestImagesListKeepsBuiltTagAliasesAndRendersSharedRows(t *testing.T) {
 	digest := "sha256:" + testDigestA
-	v1 := builtImage("demo:v1@"+digest, "sha256:base", []string{digest}, "zroot/azkaban/layers/a")
-	v2 := builtImage("demo:v2@"+digest, "sha256:base", []string{digest}, "zroot/azkaban/layers/a")
+	v1 := builtImage("demo:v1@"+digest, "sha256:base", []string{digest}, "zroot/harry/layers/a")
+	v2 := builtImage("demo:v2@"+digest, "sha256:base", []string{digest}, "zroot/harry/layers/a")
 	store := &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{v2, v1}}}
 	records, err := NewImages(store, &fakeRunZFS{}, nil).List(context.Background())
 	if err != nil || len(records) != 2 || records[0].Identity != v1.Identity || records[1].Identity != v2.Identity {
@@ -558,7 +558,7 @@ func TestImagesListKeepsBuiltTagAliasesAndRendersSharedRows(t *testing.T) {
 
 func TestRemoveImageTagAliasKeepsSharedLayers(t *testing.T) {
 	digest := "sha256:" + testDigestA
-	layer := jail.Layer{Identity: digest, Dataset: "zroot/azkaban/layers/a", Snapshot: "layer"}
+	layer := jail.Layer{Identity: digest, Dataset: "zroot/harry/layers/a", Snapshot: "layer"}
 	v1 := builtImage("demo:v1@"+digest, "sha256:base", []string{digest}, layer.Dataset)
 	v2 := builtImage("demo:v2@"+digest, "sha256:base", []string{digest}, layer.Dataset)
 	store := &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{v1, v2}, Layers: []jail.Layer{layer}}}
@@ -585,9 +585,9 @@ func TestRemoveImageTagAliasKeepsSharedLayers(t *testing.T) {
 }
 
 func TestRemoveImageBuiltImageDestroysLayersTopToBottom(t *testing.T) {
-	base := testImage("freebsd:14.5-RELEASE@sha256:"+testDigestA, "zroot/azkaban/potions/base")
-	layerOne := jail.Layer{Identity: "sha256:" + strings.Repeat("b", 64), Dataset: "zroot/azkaban/layers/b", Snapshot: "layer"}
-	layerTwo := jail.Layer{Identity: "sha256:" + strings.Repeat("c", 64), Dataset: "zroot/azkaban/layers/c", Snapshot: "layer"}
+	base := testImage("freebsd:14.5-RELEASE@sha256:"+testDigestA, "zroot/harry/images/base")
+	layerOne := jail.Layer{Identity: "sha256:" + strings.Repeat("b", 64), Dataset: "zroot/harry/layers/b", Snapshot: "layer"}
+	layerTwo := jail.Layer{Identity: "sha256:" + strings.Repeat("c", 64), Dataset: "zroot/harry/layers/c", Snapshot: "layer"}
 	target := builtImage("demo:latest@sha256:"+strings.Repeat("c", 64), base.Digest,
 		[]string{layerOne.Identity, layerTwo.Identity}, layerTwo.Dataset)
 	store := &fakeRunStore{images: state.ImagesFile{
@@ -623,8 +623,8 @@ func TestRemoveImageBuiltImageDestroysLayersTopToBottom(t *testing.T) {
 }
 
 func TestRemoveImageBuiltImageKeepsLayerSharedWithAnotherImage(t *testing.T) {
-	layerOne := jail.Layer{Identity: "sha256:" + strings.Repeat("b", 64), Dataset: "zroot/azkaban/layers/b", Snapshot: "layer"}
-	layerTwo := jail.Layer{Identity: "sha256:" + strings.Repeat("c", 64), Dataset: "zroot/azkaban/layers/c", Snapshot: "layer"}
+	layerOne := jail.Layer{Identity: "sha256:" + strings.Repeat("b", 64), Dataset: "zroot/harry/layers/b", Snapshot: "layer"}
+	layerTwo := jail.Layer{Identity: "sha256:" + strings.Repeat("c", 64), Dataset: "zroot/harry/layers/c", Snapshot: "layer"}
 	target := builtImage("demo:latest@sha256:"+strings.Repeat("c", 64), "sha256:base",
 		[]string{layerOne.Identity, layerTwo.Identity}, layerTwo.Dataset)
 	other := builtImage("other:latest@sha256:"+strings.Repeat("b", 64), "sha256:base",
@@ -647,8 +647,8 @@ func TestRemoveImageBuiltImageKeepsLayerSharedWithAnotherImage(t *testing.T) {
 }
 
 func TestRemoveImageRefusesDependentBuiltImage(t *testing.T) {
-	base := testImage("freebsd:14.5-RELEASE@sha256:"+testDigestA, "zroot/azkaban/potions/base")
-	layer := jail.Layer{Identity: "sha256:" + strings.Repeat("b", 64), Dataset: "zroot/azkaban/layers/b", Snapshot: "layer"}
+	base := testImage("freebsd:14.5-RELEASE@sha256:"+testDigestA, "zroot/harry/images/base")
+	layer := jail.Layer{Identity: "sha256:" + strings.Repeat("b", 64), Dataset: "zroot/harry/layers/b", Snapshot: "layer"}
 	dependent := builtImage("demo:latest@sha256:"+strings.Repeat("b", 64), base.Digest,
 		[]string{layer.Identity}, layer.Dataset)
 	store := &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{base, dependent}, Layers: []jail.Layer{layer}}}
@@ -666,7 +666,7 @@ func TestRemoveImageRefusesDependentBuiltImage(t *testing.T) {
 
 func TestRemoveImageReportsMissingLayerAndDestroyFailure(t *testing.T) {
 	missing := "sha256:" + strings.Repeat("d", 64)
-	target := builtImage("demo:latest@"+missing, "sha256:base", []string{missing}, "zroot/azkaban/layers/d")
+	target := builtImage("demo:latest@"+missing, "sha256:base", []string{missing}, "zroot/harry/layers/d")
 	store := &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{target}}}
 	service := NewImages(store, &fakeRunZFS{}, &stubReconciler{})
 	if _, err := service.Remove(context.Background(), "demo"); !errors.Is(err, state.ErrStateCorrupt) ||
@@ -677,7 +677,7 @@ func TestRemoveImageReportsMissingLayerAndDestroyFailure(t *testing.T) {
 		t.Error("missing layer error changed state")
 	}
 
-	layer := jail.Layer{Identity: missing, Dataset: "zroot/azkaban/layers/d", Snapshot: "layer"}
+	layer := jail.Layer{Identity: missing, Dataset: "zroot/harry/layers/d", Snapshot: "layer"}
 	store = &fakeRunStore{images: state.ImagesFile{Images: []jail.Image{target}, Layers: []jail.Layer{layer}}}
 	boom := errors.New("destroy")
 	datasets := &fakeRunZFS{destroyErr: boom}

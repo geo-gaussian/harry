@@ -29,7 +29,7 @@ func TestCreateStopsAndPersistsCloneAndConfig(t *testing.T) {
 	if len(fixture.addresses.adds) != 0 || fixture.jails.starts != 0 {
 		t.Errorf("create started host work: adds=%v starts=%d", fixture.addresses.adds, fixture.jails.starts)
 	}
-	wantClone := "zroot/azkaban/potions/image@base -> zroot/azkaban/jails/a1b2c3d4e5"
+	wantClone := "zroot/harry/images/image@base -> zroot/harry/jails/a1b2c3d4e5"
 	if len(fixture.datasets.clones) != 1 || fixture.datasets.clones[0] != wantClone {
 		t.Errorf("clones = %v, want %q", fixture.datasets.clones, wantClone)
 	}
