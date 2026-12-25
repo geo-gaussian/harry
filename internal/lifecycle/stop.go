@@ -251,6 +251,7 @@ func (s *StopService) markStopped(ctx context.Context, target jail.Jail, forced 
 		}
 		record.State = jail.StateStopped
 		record.JID = 0
+		record.AppliedResources = jail.ResourceConfig{}
 		finished := s.now().UTC()
 		record.FinishedAt = &finished
 		if err := s.store.SaveJails(ctx, records); err != nil {

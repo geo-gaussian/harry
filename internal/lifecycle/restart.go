@@ -190,6 +190,7 @@ func (r *Runner) markRestartStopped(ctx context.Context, target jail.Jail, force
 		}
 		record.State = jail.StateStopped
 		record.JID = 0
+		record.AppliedResources = jail.ResourceConfig{}
 		finished := r.now().UTC()
 		record.FinishedAt = &finished
 		if err := r.store.SaveJails(ctx, records); err != nil {

@@ -106,6 +106,10 @@ func (r *Runner) prepareStartPlan(ctx context.Context, record jail.Jail, attach 
 	if !jail.ValidName(record.Name) || record.NetworkMode != jail.NetworkLoopbackAlias || record.Dataset == "" {
 		return runPlan{}, fmt.Errorf("%w: jail %q has invalid persisted configuration", ErrInvalidOptions, record.Name)
 	}
+	resourceLimits, err := validateResourceLimits(r.limits, record.Resources)
+	if err != nil {
+		return runPlan{}, fmt.Errorf("jail %s: %w", record.Name, err)
+	}
 	address, err := netip.ParseAddr(record.Address)
 	if err != nil || !address.Is4() || !prefix.Contains(address) {
 		return runPlan{}, fmt.Errorf("%w: jail %s address %q is unavailable", ErrInvalidOptions, record.Name, record.Address)
@@ -139,18 +143,19 @@ func (r *Runner) prepareStartPlan(ctx context.Context, record jail.Jail, attach 
 	planRecord := record
 	planRecord.Command = runtime.command
 	return runPlan{
-		record:        planRecord,
-		image:         recordImage,
-		interfaceName: r.defaults.Interface,
-		addressCIDR:   record.Address + "/" + strconv.Itoa(prefix.Bits()),
-		devfsRuleset:  r.defaults.DevfsRuleset,
-		allow:         jailAllowances(allocations),
-		startScript:   runtime.startScript,
-		launch:        runtime.launch,
-		mountpoint:    mountpoint,
-		attach:        attach,
-		redirects:     redirectsFor(allocations, record.Address),
-		startOnly:     true,
+		record:         planRecord,
+		image:          recordImage,
+		interfaceName:  r.defaults.Interface,
+		addressCIDR:    record.Address + "/" + strconv.Itoa(prefix.Bits()),
+		devfsRuleset:   r.defaults.DevfsRuleset,
+		allow:          jailAllowances(allocations),
+		startScript:    runtime.startScript,
+		launch:         runtime.launch,
+		mountpoint:     mountpoint,
+		attach:         attach,
+		redirects:      redirectsFor(allocations, record.Address),
+		startOnly:      true,
+		resourceLimits: resourceLimits,
 	}, nil
 }
 
@@ -281,9 +286,9 @@ func (r *Runner) launchStart(ctx context.Context, plan runPlan, actions []string
 		return jail.Jail{}, r.rollbackStart(ctx, plan, true, false,
 			fmt.Errorf("starting jail %s: %w", plan.record.Name, err))
 	}
-	running, err := r.markRunning(ctx, plan.record.ID, jid, actions...)
+	running, err := r.finishStart(ctx, &plan, jid, actions)
 	if err != nil {
-		return jail.Jail{}, r.rollbackStart(ctx, plan, true, true, err)
+		return jail.Jail{}, err
 	}
 	if len(plan.redirects) > 0 {
 		if _, err := r.redirects.ApplyRedirects(ctx, plan.record.ID, plan.redirects); err != nil {
@@ -299,6 +304,7 @@ func (r *Runner) launchStart(ctx context.Context, plan runPlan, actions []string
 
 func (r *Runner) rollbackStart(ctx context.Context, plan runPlan, aliasAdded, started bool, cause error) error {
 	failures := []error{cause}
+	failures = r.clearRollbackLimits(ctx, plan, failures)
 	if started {
 		if err := r.jails.Remove(ctx, plan.record.Name); err != nil {
 			failures = append(failures, fmt.Errorf("removing jail %s: %w", plan.record.Name, err))
@@ -343,6 +349,7 @@ func (r *Runner) restoreStopped(ctx context.Context, plan runPlan) error {
 		}
 		record.State = jail.StateStopped
 		record.JID = 0
+		record.AppliedResources = jail.ResourceConfig{}
 		record.ExitCode = clonePtr(plan.record.ExitCode)
 		record.StartedAt = clonePtr(plan.record.StartedAt)
 		record.FinishedAt = clonePtr(plan.record.FinishedAt)

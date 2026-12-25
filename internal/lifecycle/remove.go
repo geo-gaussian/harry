@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/geo-gaussian/harry/internal/jail"
+	"github.com/geo-gaussian/harry/internal/limits"
 	"github.com/geo-gaussian/harry/internal/state"
 	"github.com/geo-gaussian/harry/internal/zfs"
 )
@@ -26,6 +27,7 @@ type RemoveService struct {
 	datasets   zfs.Manager
 	store      state.Store
 	release    NetworkReleaser
+	limits     limits.Controller
 	sleep      func(time.Duration)
 	removeFile func(string) error
 	attempts   int
@@ -54,6 +56,12 @@ func NewRemove(reconciler ReconcileService, jails jail.Manager, datasets zfs.Man
 // WithVolumeCleanup configures optional anonymous-volume cleanup for rm -v.
 func (s *RemoveService) WithVolumeCleanup(cleanup func(context.Context, jail.Jail) error) *RemoveService {
 	s.cleanup = cleanup
+	return s
+}
+
+// WithLimits configures the resource-limit controller cleared on removal.
+func (s *RemoveService) WithLimits(controller limits.Controller) *RemoveService {
+	s.limits = controller
 	return s
 }
 
@@ -98,6 +106,14 @@ func (s *RemoveService) removeWithOptions(ctx context.Context, ref, action strin
 	if s.release != nil {
 		if err := s.release.Release(ctx, target); err != nil {
 			return jail.Jail{}, err
+		}
+	}
+	if hasResourceLimits(overlayResources(target.Resources, target.AppliedResources)) {
+		if s.limits == nil {
+			return jail.Jail{}, fmt.Errorf("%w: resource limits controller is not configured", ErrInvalidOptions)
+		}
+		if err := s.limits.Clear(ctx, target); err != nil {
+			return jail.Jail{}, fmt.Errorf("clearing resource limits for %s: %w", target.Name, err)
 		}
 	}
 	removed, err := s.purge(ctx, target, action)
