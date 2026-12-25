@@ -78,6 +78,9 @@ func (f ImagesFile) validateV3(filePath string) error {
 		}
 	}
 	for _, layer := range f.Layers {
+		if layer.Parent == jail.ScratchParent {
+			continue
+		}
 		if _, ok := layers[layer.Parent]; ok {
 			continue
 		}

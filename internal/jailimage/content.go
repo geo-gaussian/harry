@@ -166,8 +166,7 @@ func parseCommitTag(raw string) (string, string, error) {
 	return parsed.Repository, parsed.Tag, nil
 }
 
-func (o *Operations) commitConfig(ctx context.Context, base jail.ImageConfig,
-	changes []string, root string) (jail.ImageConfig, error) {
+func parseChangeConfig(base jail.ImageConfig, changes []string) (jail.ImageConfig, error) {
 	config := base.Clone()
 	if len(changes) > 0 {
 		for _, change := range changes {
@@ -189,8 +188,30 @@ func (o *Operations) commitConfig(ctx context.Context, base jail.ImageConfig,
 		}
 		config, err = jailfile.Compose(base, metadata)
 		if err != nil {
-			return jail.ImageConfig{}, fmt.Errorf("%w: invalid --change: %w", ErrInvalidOptions, err)
+			return jail.ImageConfig{}, fmt.Errorf("%w: invalid --change: %s", ErrInvalidOptions, redactText(err.Error()))
 		}
+	}
+	if err := config.Validate(); err != nil {
+		return jail.ImageConfig{}, fmt.Errorf("%w: image config: %s", ErrInvalidOptions, redactText(err.Error()))
+	}
+	return config, nil
+}
+
+func resolveChangeUser(config *jail.ImageConfig, passwd, group []byte) error {
+	if err := jail.ResolveUserIDs(config, passwd, group); err != nil {
+		return fmt.Errorf("%w: resolving image USER %s: %s", ErrInvalidOptions, config.User, redactText(err.Error()))
+	}
+	if err := config.Validate(); err != nil {
+		return fmt.Errorf("%w: image config: %s", ErrInvalidOptions, redactText(err.Error()))
+	}
+	return nil
+}
+
+func (o *Operations) commitConfig(ctx context.Context, base jail.ImageConfig,
+	changes []string, root string) (jail.ImageConfig, error) {
+	config, err := parseChangeConfig(base, changes)
+	if err != nil {
+		return jail.ImageConfig{}, err
 	}
 	if config.User != "" && (config.UserID == nil || config.GroupID == nil) {
 		passwd, err := o.readFile(filepath.Join(root, "etc", "passwd"))
@@ -201,12 +222,21 @@ func (o *Operations) commitConfig(ctx context.Context, base jail.ImageConfig,
 		if err != nil {
 			return jail.ImageConfig{}, fmt.Errorf("reading jail group database: %w", err)
 		}
-		if err := jail.ResolveUserIDs(&config, passwd, group); err != nil {
-			return jail.ImageConfig{}, fmt.Errorf("%w: resolving image USER %s: %w", ErrInvalidOptions, config.User, err)
+		if err := resolveChangeUser(&config, passwd, group); err != nil {
+			return jail.ImageConfig{}, err
 		}
 	}
-	if err := config.Validate(); err != nil {
-		return jail.ImageConfig{}, fmt.Errorf("%w: image config: %w", ErrInvalidOptions, err)
-	}
 	return config, nil
+}
+
+func importSummary(message string) string {
+	parts := []string{"IMPORT"}
+	if strings.TrimSpace(message) != "" {
+		parts = append(parts, redactText(message))
+	}
+	summary := strings.Join(strings.Fields(strings.Join(parts, " ")), " ")
+	if len(summary) > 512 {
+		summary = strings.TrimSpace(summary[:512])
+	}
+	return summary
 }

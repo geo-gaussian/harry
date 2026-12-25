@@ -51,6 +51,16 @@ type CommitOptions struct {
 	DatasetRoot string
 }
 
+// ImportOptions controls one safe local archive import.
+type ImportOptions struct {
+	Source      string
+	Tag         string
+	Message     string
+	Changes     []string
+	DatasetRoot string
+	Stdin       io.Reader
+}
+
 // Service commits and diffs jails and exports their filesystems.
 type Service interface {
 	Commit(ctx context.Context, options CommitOptions) (jail.Image, error)

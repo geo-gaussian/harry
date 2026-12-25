@@ -116,6 +116,22 @@ func TestCommitConfigChangesAndUserResolution(t *testing.T) {
 	}
 }
 
+func TestImportSummaryAndResolvedConfigValidation(t *testing.T) {
+	config := jail.ImageConfig{StopSignal: "TERM"}
+	if err := resolveChangeUser(&config, nil, nil); !errors.Is(err, ErrInvalidOptions) {
+		t.Errorf("resolveChangeUser validation error = %v", err)
+	}
+	if got := importSummary(""); got != "IMPORT" {
+		t.Errorf("default import summary = %q", got)
+	}
+	if got := importSummary("token: abc"); strings.Contains(got, "abc") || !strings.Contains(got, "token=***") {
+		t.Errorf("redacted import summary = %q", got)
+	}
+	if got := importSummary(strings.Repeat("x", 600)); len(got) != 512 {
+		t.Errorf("long import summary length = %d", len(got))
+	}
+}
+
 func TestCommitTagAndSummaryHelpers(t *testing.T) {
 	for _, testCase := range []struct {
 		raw       string
