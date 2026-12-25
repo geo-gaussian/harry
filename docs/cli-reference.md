@@ -57,6 +57,7 @@ planned interface and return a not-implemented error.
 - `hp update [OPTIONS] JAIL [JAIL...]` — Update configuration of one or more jails; flags: `--cpus string` Number of CPUs (RCTL limit); `--cpuset-cpus string` CPUs in which to allow execution; `-m, --memory string` Memory limit; `--memory-swap string` Swap limit; `--pids-limit string` Tune process limits via RCTL; `--restart string` Restart policy to apply
 - `hp version [OPTIONS]` — Show the harry-potter version information; flags: `--short` Print just the version number
 - `hp volume` (aliases: vol) — Manage volumes
+- `hp volumes [OPTIONS]` — List volumes; flags: `--cluster string` Display only cluster volumes and use cluster volume list formatting; `-f, --filter string` Provide filter values (e.g. 'dangling=true'); `--format string` Format output using a custom template; `-q, --quiet` Only display volume names
 - `hp wait JAIL [JAIL...]` — Block until one or more jails stop, then print their exit codes
 
 ### 🧩 `hp image` — Manage images

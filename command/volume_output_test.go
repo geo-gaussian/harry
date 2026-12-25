@@ -223,7 +223,7 @@ func TestVolumeListFormatsQuietAndErrors(t *testing.T) {
 	}{
 		{name: "arguments", args: []string{"extra"}},
 		{name: "cluster", set: map[string]string{"cluster": "x"}},
-		{name: "filter", set: map[string]string{"filter": "dangling=true"}},
+		{name: "invalid filter", set: map[string]string{"filter": "skip=true"}},
 		{name: "invalid format", set: map[string]string{"format": "{{"}},
 	}
 	for _, testCase := range cases {

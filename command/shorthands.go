@@ -8,6 +8,7 @@ func init() {
 	configureJailShorthands()
 	configureImageShorthands()
 	configureSystemShorthands()
+	configureVolumeShorthands()
 
 	rootCommand.AddCommand(
 		// jail shorthands
@@ -52,5 +53,7 @@ func init() {
 		loginCommand,
 		logoutCommand,
 		searchCommand,
+		// volume shorthands
+		volumesCommand,
 	)
 }
