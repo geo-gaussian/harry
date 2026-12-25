@@ -90,14 +90,14 @@ func TestRunStartsAJail(t *testing.T) {
 	if _, err := os.Stat(record.ConfigPath); err != nil {
 		t.Errorf("config file was not written: %v", err)
 	}
-	script, err := os.ReadFile(filepath.Join(fixture.datasets.mountpoint, ".harry-potter-start"))
+	script, err := os.ReadFile(filepath.Join(fixture.datasets.mountpoint, ".harry-start"))
 	if err != nil {
 		t.Fatalf("start script was not written: %v", err)
 	}
 	if !strings.Contains(string(script), "daemon /bin/sh -c") || !strings.Contains(string(script), "sleep 60") {
 		t.Errorf("start script = %q", script)
 	}
-	if !strings.Contains(string(script), `echo "$status" > /.harry-potter-exit`) {
+	if !strings.Contains(string(script), `echo "$status" > /.harry-exit`) {
 		t.Errorf("start script does not record the exit status: %q", script)
 	}
 
@@ -158,14 +158,14 @@ func TestRunAttached(t *testing.T) {
 		fixture.store.events[1].Action != "jail.start" || fixture.store.events[2].Action != "jail.exit" {
 		t.Errorf("events = %+v", fixture.store.events)
 	}
-	script, err := os.ReadFile(filepath.Join(fixture.datasets.mountpoint, ".harry-potter-start"))
+	script, err := os.ReadFile(filepath.Join(fixture.datasets.mountpoint, ".harry-start"))
 	if err != nil {
 		t.Fatalf("start script was not written: %v", err)
 	}
 	if !strings.Contains(string(script), "sleep 3600") {
 		t.Errorf("attached start script = %q, want the placeholder", script)
 	}
-	status, err := os.ReadFile(filepath.Join(fixture.datasets.mountpoint, ".harry-potter-exit"))
+	status, err := os.ReadFile(filepath.Join(fixture.datasets.mountpoint, ".harry-exit"))
 	if err != nil {
 		t.Fatalf("exit status was not written: %v", err)
 	}
@@ -238,7 +238,7 @@ func TestRunAttachedReportsExitStatusWriteFailure(t *testing.T) {
 	attachJailList(fixture)
 	boom := errors.New("write failed")
 	fixture.runner.writeFile = func(path string, data []byte, mode os.FileMode) error {
-		if strings.HasSuffix(path, ".harry-potter-exit") {
+		if strings.HasSuffix(path, ".harry-exit") {
 			return boom
 		}
 		return os.WriteFile(path, data, mode)

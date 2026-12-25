@@ -204,7 +204,7 @@ func TestOSFileWriterErrors(t *testing.T) {
 func TestOSFileWriterBackupAndRestore(t *testing.T) {
 	dir := t.TempDir()
 	source := filepath.Join(dir, "source")
-	backup := filepath.Join(dir, "source.pre-harry-potter")
+	backup := filepath.Join(dir, "source.pre-harry")
 	files := OSFileWriter{}
 
 	if err := files.CopyBackup(source, backup); err != nil {

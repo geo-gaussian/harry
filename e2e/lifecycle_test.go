@@ -41,7 +41,7 @@ func TestLifecycleCommandsAndResidue(t *testing.T) {
 	manager := jail.New(h.host)
 	hostDir := t.TempDir()
 	hostFile := filepath.Join(hostDir, "payload.txt")
-	if err := os.WriteFile(hostFile, []byte("harry-potter-lifecycle\n"), 0o640); err != nil {
+	if err := os.WriteFile(hostFile, []byte("harry-lifecycle\n"), 0o640); err != nil {
 		t.Fatalf("writing host payload: %v", err)
 	}
 	hostLink := filepath.Join(hostDir, "payload-link")
@@ -103,13 +103,13 @@ func TestLifecycleCommandsAndResidue(t *testing.T) {
 	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "cp", "-a", hostFile, "life:/archive.txt"), "cp archive")
 	outFile := filepath.Join(hostDir, "payload.out")
 	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "cp", "life:/payload.txt", outFile), "cp stopped jail to host")
-	requireFileContent(t, outFile, "harry-potter-lifecycle\n")
+	requireFileContent(t, outFile, "harry-lifecycle\n")
 	linkedOut := filepath.Join(hostDir, "linked.out")
 	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "cp", "life:/linked.txt", linkedOut), "cp linked file to host")
-	requireFileContent(t, linkedOut, "harry-potter-lifecycle\n")
+	requireFileContent(t, linkedOut, "harry-lifecycle\n")
 	archiveOut := filepath.Join(hostDir, "archive.out")
 	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "cp", "-a", "life:/archive.txt", archiveOut), "cp archive back")
-	requireFileContent(t, archiveOut, "harry-potter-lifecycle\n")
+	requireFileContent(t, archiveOut, "harry-lifecycle\n")
 	requireLifecycleEvent(t, env, "jail.copy", life.ID, state.OutcomeSuccess, nil)
 	traversal := runQuickstartCLI(ctx, t, cli, env.config, "cp", "life:/../escape", filepath.Join(hostDir, "escape"))
 	if traversal.exit == 0 {
@@ -199,7 +199,7 @@ func TestLifecycleCommandsAndResidue(t *testing.T) {
 	requireLifecycleEvent(t, env, "jail.restart", life.ID, state.OutcomeSuccess, nil)
 	afterRestart := filepath.Join(hostDir, "after-restart.txt")
 	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "cp", "service:/payload.txt", afterRestart), "cp after restart")
-	requireFileContent(t, afterRestart, "harry-potter-lifecycle\n")
+	requireFileContent(t, afterRestart, "harry-lifecycle\n")
 	for _, invalid := range []struct {
 		args []string
 		want string
@@ -653,7 +653,7 @@ func requireJailRemoved(t *testing.T, ctx context.Context, env *failureEnvironme
 	if strings.Contains(ifconfig, record.Address) {
 		t.Fatalf("jail address %s remains:\n%s", record.Address, ifconfig)
 	}
-	result, err := env.h.host.Run(ctx, "/sbin/pfctl", "-a", "harry-potter/"+record.ID, "-sr")
+	result, err := env.h.host.Run(ctx, "/sbin/pfctl", "-a", "harry/"+record.ID, "-sr")
 	if err != nil {
 		t.Fatalf("reading removed jail anchor: %v", err)
 	}

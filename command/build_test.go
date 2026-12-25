@@ -268,7 +268,7 @@ func TestBuildFactoryUsesConfigurationAndFlags(t *testing.T) {
 	}
 	if options.ContextDir != "ctx" || options.FilePath != "Jailfile" || !options.FileSet ||
 		options.Tag != "demo:v1" || !options.NoCache || !options.StrictDocker || options.StrictBSD ||
-		options.DatasetRoot != "zroot/azkaban" || options.DataDir != "/var/db/harry" ||
+		options.DatasetRoot != "zroot/harry" || options.DataDir != "/var/db/harry" ||
 		options.Subnet != "10.0.0.0/24" || options.Loopback != "lo1" ||
 		options.DevfsRuleset != "10" || options.Progress != command.ErrOrStderr() {
 		t.Errorf("options = %+v", options)

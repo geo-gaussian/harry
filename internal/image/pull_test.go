@@ -327,7 +327,7 @@ func TestPullRegistersAnImage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Encode error: %v", err)
 	}
-	if image.Dataset != "zroot/azkaban/potions/"+encoded {
+	if image.Dataset != "zroot/azkaban/images/"+encoded {
 		t.Errorf("Dataset = %q", image.Dataset)
 	}
 
@@ -340,11 +340,11 @@ func TestPullRegistersAnImage(t *testing.T) {
 	if fixture.downloader.calls != 1 {
 		t.Errorf("downloader calls = %d, want 1", fixture.downloader.calls)
 	}
-	if fixture.datasets.properties["harry-potter:identity"] != image.Identity {
-		t.Errorf("identity property = %q", fixture.datasets.properties["harry-potter:identity"])
+	if fixture.datasets.properties["harry:identity"] != image.Identity {
+		t.Errorf("identity property = %q", fixture.datasets.properties["harry:identity"])
 	}
-	if fixture.datasets.properties["harry-potter:encoding"] != "1" {
-		t.Errorf("encoding property = %q", fixture.datasets.properties["harry-potter:encoding"])
+	if fixture.datasets.properties["harry:encoding"] != "1" {
+		t.Errorf("encoding property = %q", fixture.datasets.properties["harry:encoding"])
 	}
 	if fixture.datasets.snapshotName != SnapshotName {
 		t.Errorf("snapshot = %q, want %q", fixture.datasets.snapshotName, SnapshotName)
@@ -358,8 +358,8 @@ func TestPullRegistersAnImage(t *testing.T) {
 		"ensure " + image.Dataset,
 		"get mounted",
 		"get mountpoint",
-		"set harry-potter:identity=" + image.Identity,
-		"set harry-potter:encoding=1",
+		"set harry:identity=" + image.Identity,
+		"set harry:encoding=1",
 		"snapshot " + image.Dataset + "@" + SnapshotName,
 	}
 	if strings.Join(fixture.datasets.calls, "\n") != strings.Join(wantCalls, "\n") {
@@ -583,11 +583,11 @@ func TestPullRemovesAPartialDatasetOnFailure(t *testing.T) {
 		},
 		{
 			name:   "identity property",
-			mutate: func(f *pullFixture) { f.datasets.setErrAt = "harry-potter:identity"; f.datasets.setErr = boom },
+			mutate: func(f *pullFixture) { f.datasets.setErrAt = "harry:identity"; f.datasets.setErr = boom },
 		},
 		{
 			name:   "encoding property",
-			mutate: func(f *pullFixture) { f.datasets.setErrAt = "harry-potter:encoding"; f.datasets.setErr = boom },
+			mutate: func(f *pullFixture) { f.datasets.setErrAt = "harry:encoding"; f.datasets.setErr = boom },
 		},
 		{
 			name:   "snapshot",

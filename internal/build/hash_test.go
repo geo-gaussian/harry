@@ -26,7 +26,7 @@ func TestLayerIdentityFixedVectors(t *testing.T) {
 				},
 				ContentDigest: content,
 			},
-			wanted: "sha256:c30da33099843738fe43e7385bfad73f31211937a410bf4a508afa381c2bacd9",
+			wanted: "sha256:a8cea90c17016aa130032272971d47d0159dc2018a5cd17e283618a68f90db2c",
 		},
 		{
 			name: "env sorted last wins",
@@ -34,7 +34,7 @@ func TestLayerIdentityFixedVectors(t *testing.T) {
 				Parent: parent, Mode: jailfile.ModeBSD,
 				Instruction: jailfile.Instruction{Kind: "ENV", Args: []string{"B=two words", "A=1", "A=3"}},
 			},
-			wanted: "sha256:6db62f2d281e48c6d12d338114341380d97898f855bb4c109bfde8ba54ca24d3",
+			wanted: "sha256:8359ee180520528499e5f04debca3b93686915a29a528328cc51593c6485e03c",
 		},
 		{
 			name: "run shell",
@@ -42,7 +42,7 @@ func TestLayerIdentityFixedVectors(t *testing.T) {
 				Parent: parent, Mode: jailfile.ModeDocker,
 				Instruction: jailfile.Instruction{Kind: "RUN", Form: jailfile.CommandShell, Command: "echo hi"},
 			},
-			wanted: "sha256:59b0c366c03ddb00f254df12936fa14ec6391c7f0944568df9979183a5a1e12e",
+			wanted: "sha256:5d977abb4f5d39b74f22487a0bd03941bc5313a7481d95c8cad803fae446349a",
 		},
 		{
 			name: "skipped volume",
@@ -50,7 +50,7 @@ func TestLayerIdentityFixedVectors(t *testing.T) {
 				Parent: parent, Mode: jailfile.ModeBSD,
 				Instruction: jailfile.Instruction{Kind: "VOLUME", Args: []string{"/data"}, Skipped: true, SkipPhase: 3},
 			},
-			wanted: "sha256:9a3a7af6ec7e1ed26095c74004f4a4b1f3c8bb21c40a0c36935f5bf1259ee198",
+			wanted: "sha256:424710b5e918d1a86cbff8ae0cbf7bad6d70c47667a948e5109e5a10b5e9c94a",
 		},
 		{
 			name: "cmd exec",
@@ -58,7 +58,7 @@ func TestLayerIdentityFixedVectors(t *testing.T) {
 				Parent: parent, Mode: jailfile.ModeDocker,
 				Instruction: jailfile.Instruction{Kind: "CMD", Form: jailfile.CommandExec, Args: []string{"echo", "hi"}},
 			},
-			wanted: "sha256:c1cccea4f2d8a34a2e9ea107ab42ae83bfc8307274466bfb0ba610695002489d",
+			wanted: "sha256:7b20f57105e539ee1454fb1c5141484bb59386a3fed784a0cc6e8e780ce5d8ee",
 		},
 		{
 			name: "runtime volume",
@@ -66,7 +66,7 @@ func TestLayerIdentityFixedVectors(t *testing.T) {
 				Parent: parent, Mode: jailfile.ModeDocker,
 				Instruction: jailfile.Instruction{Kind: "VOLUME", Args: []string{"/data", "/var"}},
 			},
-			wanted: "sha256:124baf74b830c782b8cfaea6814a2ab78eda566a8e36657d9be1c5c7ba4a11ef",
+			wanted: "sha256:d070038d6f51cfcb9827589797ff8e6f74d5cd37a00d88dae729f11a3028d674",
 		},
 		{
 			name: "runtime stopsignal",
@@ -74,7 +74,7 @@ func TestLayerIdentityFixedVectors(t *testing.T) {
 				Parent: parent, Mode: jailfile.ModeDocker,
 				Instruction: jailfile.Instruction{Kind: "STOPSIGNAL", Args: []string{"SIGTERM"}},
 			},
-			wanted: "sha256:ddba3a1684d91e98b65a697fc9439ce5a6f6f76cce3cbea4ffae84f2b9bf56a3",
+			wanted: "sha256:4e1fc63f95ddfdef6130598e41f727453f0bff3d36db26cb88e4cb3790618d6e",
 		},
 		{
 			name: "runtime healthcheck",
@@ -86,7 +86,7 @@ func TestLayerIdentityFixedVectors(t *testing.T) {
 						Interval: "30s", Timeout: "5s", StartPeriod: "0s", Retries: 3},
 				},
 			},
-			wanted: "sha256:bb50b1f385c3c02040e02bae1e837235c84c15c2db89641b303322a9b35ef965",
+			wanted: "sha256:3c52048850bf3f12f3c500c93d47662a6f7421e5191487fc9ca800a2bf17e4ec",
 		},
 		{
 			name: "runtime healthcheck clear",
@@ -94,7 +94,7 @@ func TestLayerIdentityFixedVectors(t *testing.T) {
 				Parent: parent, Mode: jailfile.ModeDocker,
 				Instruction: jailfile.Instruction{Kind: "HEALTHCHECK", HealthcheckCleared: true},
 			},
-			wanted: "sha256:fa75571a472cea1f4ddd41dac1415340051b98c02cd8e74d0c061262b21ac025",
+			wanted: "sha256:6c700fe6ccb8fde1a9fe0c1c8e20834dce211ffac01b793a7e0945bc9f1d506f",
 		},
 	}
 	for _, testCase := range cases {

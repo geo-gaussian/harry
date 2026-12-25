@@ -2,7 +2,7 @@
 # Shared configuration and helpers sourced by scripts/phase-exit.sh.
 
 repo_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-config=${HP_EXIT_CONFIG:-${HOME:-/root}/.harry-potter/test-host.yaml}
+config=${HP_EXIT_CONFIG:-${HOME:-/root}/.harry/test-host.yaml}
 cli=${HP_EXIT_CLI:-bin/harry}
 port=${HP_EXIT_PORT:-8080}
 artefacts=${HP_EXIT_ARTEFACTS:-$repo_root/artefacts/phase-exit}
@@ -227,10 +227,10 @@ validate_test_values() {
     *) die "refusing dataset '$dataset': it must be inside hp-test" ;;
   esac
   [ "$pool" = "hp-test" ] || die "refusing pool '$pool': it must be hp-test"
-  [ "$data_dir" = "/var/db/harry-potter-test" ] ||
-    die "refusing data directory '$data_dir': it must be /var/db/harry-potter-test"
-  [ "$log_dir" = "/var/log/harry-potter-test" ] ||
-    die "refusing log directory '$log_dir': it must be /var/log/harry-potter-test"
+  [ "$data_dir" = "/var/db/harry-test" ] ||
+    die "refusing data directory '$data_dir': it must be /var/db/harry-test"
+  [ "$log_dir" = "/var/log/harry-test" ] ||
+    die "refusing log directory '$log_dir': it must be /var/log/harry-test"
   case "$port" in
     '' | *[!0-9]*) die "HP_EXIT_PORT must be numeric" ;;
   esac

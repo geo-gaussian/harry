@@ -24,7 +24,7 @@ type imageSeed struct {
 }
 
 func (h *harness) prepareImageSeed(ctx context.Context) error {
-	dir, err := os.MkdirTemp("", "harry-potter-e2e-seed-")
+	dir, err := os.MkdirTemp("", "harry-e2e-seed-")
 	if err != nil {
 		return fmt.Errorf("creating the seed directory: %w", err)
 	}

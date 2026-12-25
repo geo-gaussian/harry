@@ -156,7 +156,7 @@ func (s *Setup) Setup(ctx context.Context, options SetupOptions) (Report, error)
 	pfChanged := pfAction != ActionUnchanged
 	if pfChanged {
 		report.Changes = append(report.Changes, fmt.Sprintf(
-			"update %s (managed harry-potter anchors; backup %s)",
+			"update %s (managed harry anchors; backup %s)",
 			pfBlock.Path, pfBlock.BackupPath))
 	} else {
 		if err := s.anchor.VerifyAnchor(ctx, options.Anchor); err != nil {
@@ -189,7 +189,7 @@ func (s *Setup) Setup(ctx context.Context, options SetupOptions) (Report, error)
 	devfsChanged := !bytes.Equal(devfsCurrent, devfsBlock.Content)
 	if devfsChanged {
 		report.Changes = append(report.Changes, fmt.Sprintf(
-			"update %s (harry-potter ruleset %d; backup %s)",
+			"update %s (harry ruleset %d; backup %s)",
 			devfsBlock.Path, devfsNumber, devfsBlock.BackupPath))
 	} else {
 		report.Checks = append(report.Checks, "devfs ruleset: "+DevfsRulesetName)
@@ -274,7 +274,7 @@ func planDatasets(root string, datasets []string, force bool) ([]string, []strin
 	}
 
 	names := []string{root}
-	for _, child := range []string{"potions", "jails", "layers", "build"} {
+	for _, child := range []string{"images", "jails", "layers", "build"} {
 		names = append(names, prefix+child)
 	}
 	missing := make([]string, 0, len(names))
@@ -288,7 +288,7 @@ func planDatasets(root string, datasets []string, force bool) ([]string, []strin
 
 func isExpectedChild(name string) bool {
 	switch name {
-	case "potions", "jails", "layers", "build":
+	case "images", "jails", "layers", "build":
 		return true
 	default:
 		return false

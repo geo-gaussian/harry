@@ -7,9 +7,9 @@ import (
 
 const (
 	// DefaultStartScript is the entry-point launcher inside the jail root.
-	DefaultStartScript = "/.harry-potter-start"
+	DefaultStartScript = "/.harry-start"
 	// DefaultExitFile receives the entry-point command's exit status.
-	DefaultExitFile = "/.harry-potter-exit"
+	DefaultExitFile = "/.harry-exit"
 )
 
 //go:embed templates/attached.sh

@@ -24,7 +24,7 @@ type PFConf struct {
 
 var _ PFConfManager = (*PFConf)(nil)
 
-// NewPFConf returns a manager that plans the managed harry-potter pf.conf
+// NewPFConf returns a manager that plans the managed harry pf.conf
 // block and delegates pfctl validation and reload through the network seam.
 func NewPFConf(files FileWriter, config network.PFConfigManager) *PFConf {
 	return &PFConf{files: files, config: config, anchor: network.DefaultAnchor}
@@ -67,7 +67,7 @@ func (p *PFConf) Reload(ctx context.Context, path string) error {
 	return p.config.ReloadConfig(ctx, path)
 }
 
-// UpdatePFConf inserts or refreshes the delimited harry-potter anchors in
+// UpdatePFConf inserts or refreshes the delimited harry anchors in
 // pf.conf. Unrelated lines are preserved, existing exact anchor lines outside
 // the managed block are accepted when both are present, and partial or
 // duplicate anchors are refused.
@@ -124,7 +124,7 @@ func UpdatePFConf(contents, anchor string) (string, bool, error) {
 	return updated, updated != contents, nil
 }
 
-// UpdateDevfsRules reuses an existing harry-potter set or chooses the lowest
+// UpdateDevfsRules reuses an existing harry set or chooses the lowest
 // unused number starting at 10, and returns the managed block and number.
 func UpdateDevfsRules(contents string) (string, int, error) {
 	lines := splitManagedLines(contents)
@@ -160,7 +160,7 @@ func UpdateDevfsRules(contents string) (string, int, error) {
 		}
 	}
 	if len(harryNumbers) > 1 {
-		return "", 0, fmt.Errorf("%w: devfs.rules defines harry-potter more than once", ErrManagedConflict)
+		return "", 0, fmt.Errorf("%w: devfs.rules defines harry more than once", ErrManagedConflict)
 	}
 	if begin == -1 && harryOutside {
 		// An operator-managed ruleset already satisfies host-setup; leave it
@@ -172,7 +172,7 @@ func UpdateDevfsRules(contents string) (string, int, error) {
 		return contents, existing, nil
 	}
 	if begin != -1 && harryOutside {
-		return "", 0, fmt.Errorf("%w: harry-potter is defined outside the managed block", ErrManagedConflict)
+		return "", 0, fmt.Errorf("%w: harry is defined outside the managed block", ErrManagedConflict)
 	}
 
 	number := 0
@@ -217,7 +217,7 @@ type DevfsRules struct {
 
 var _ DevfsRulesManager = (*DevfsRules)(nil)
 
-// NewDevfsRules returns a manager for the managed harry-potter devfs set.
+// NewDevfsRules returns a manager for the managed harry devfs set.
 func NewDevfsRules(files FileWriter, reloader DevfsRulesReloader) *DevfsRules {
 	return &DevfsRules{files: files, reloader: reloader}
 }

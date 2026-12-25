@@ -12,10 +12,10 @@ import (
 // Managed host-file constants shared by host-setup and its adapters.
 const (
 	DefaultPFConfPath = "/etc/pf.conf"
-	ManagedBegin      = "# BEGIN harry-potter"
-	ManagedEnd        = "# END harry-potter"
-	BackupSuffix      = ".pre-harry-potter"
-	TempSuffix        = ".harry-potter.tmp"
+	ManagedBegin      = "# BEGIN harry"
+	ManagedEnd        = "# END harry"
+	BackupSuffix      = ".pre-harry"
+	TempSuffix        = ".harry.tmp"
 )
 
 // Managed-block action values returned by PFConfManager.Plan.
@@ -31,7 +31,7 @@ type ManagedBlock struct {
 	MarkerStart string
 	MarkerEnd   string
 	Content     []byte // complete candidate file content
-	BackupPath  string // <path>.pre-harry-potter
+	BackupPath  string // <path>.pre-harry
 }
 
 // FileWriter reads and atomically replaces host-managed files. Tests inject a
@@ -53,7 +53,7 @@ type Confirmer interface {
 var (
 	ErrConfirmationRequired = errors.New("host-setup requires confirmation from a terminal")
 	ErrDeclined             = errors.New("host-setup changes declined")
-	ErrManagedConflict      = errors.New("host configuration conflicts with harry-potter")
+	ErrManagedConflict      = errors.New("host configuration conflicts with harry")
 )
 
 type atomicTemp interface {
@@ -256,7 +256,7 @@ func managedBlockBounds(lines []string) (int, int, error) {
 		}
 	}
 	if (begin == -1) != (end == -1) || (begin != -1 && end < begin) {
-		return -1, -1, fmt.Errorf("%w: incomplete harry-potter managed block", ErrManagedConflict)
+		return -1, -1, fmt.Errorf("%w: incomplete harry managed block", ErrManagedConflict)
 	}
 	return begin, end, nil
 }

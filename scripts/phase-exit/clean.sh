@@ -3,22 +3,22 @@
 
 strip_devfs_block() {
   rules=/etc/devfs.rules
-  backup=/etc/devfs.rules.pre-harry-potter
-  marker=/etc/devfs.rules.harry-potter-created
+  backup=/etc/devfs.rules.pre-harry
+  marker=/etc/devfs.rules.harry-created
   if [ -f "$marker" ]; then
     rm -f "$rules" "$marker"
   elif [ -f "$backup" ]; then
     cp -p "$backup" "$rules"
     rm -f "$backup"
   elif [ -f "$rules" ] &&
-    grep -Eq 'harry-potter' "$rules"; then
-    awk -f "$repo_root/scripts/awk/phase-exit-strip-devfs.awk" "$rules" >"$rules.harry-potter.tmp"
-    if [ -s "$rules.harry-potter.tmp" ]; then
-      cp "$rules.harry-potter.tmp" "$rules"
+    grep -Eq 'harry' "$rules"; then
+    awk -f "$repo_root/scripts/awk/phase-exit-strip-devfs.awk" "$rules" >"$rules.harry.tmp"
+    if [ -s "$rules.harry.tmp" ]; then
+      cp "$rules.harry.tmp" "$rules"
     else
       rm -f "$rules"
     fi
-    rm -f "$rules.harry-potter.tmp"
+    rm -f "$rules.harry.tmp"
   fi
 }
 
@@ -28,35 +28,35 @@ strip_test_pf_rules() {
 
 remove_test_pf_config() {
   current_pf=/etc/pf.conf
-  backup_pf=/etc/pf.conf.pre-harry-potter
+  backup_pf=/etc/pf.conf.pre-harry
   saved_pf=/tmp/pf.conf.pre-cleanup
-  if grep -Eq 'harry-potter|10\.1\.10\.0/24' "$current_pf" 2>/dev/null; then
+  if grep -Eq 'harry|10\.1\.10\.0/24' "$current_pf" 2>/dev/null; then
     cp -p "$current_pf" "$saved_pf"
     flush_jail_anchors
-    /sbin/pfctl -a harry-potter/test -F all 2>/dev/null || true
-    /sbin/pfctl -a harry-potter -F all 2>/dev/null || true
+    /sbin/pfctl -a harry/test -F all 2>/dev/null || true
+    /sbin/pfctl -a harry -F all 2>/dev/null || true
     if [ -f "$backup_pf" ]; then
       cp -p "$backup_pf" "$current_pf"
       say "restored $current_pf from $backup_pf"
     else
       say "$backup_pf is missing; removing managed test rules from $current_pf"
-      strip_test_pf_rules "$current_pf" >"$current_pf.harry-potter.tmp"
-      if [ -s "$current_pf.harry-potter.tmp" ]; then
-        cp "$current_pf.harry-potter.tmp" "$current_pf"
+      strip_test_pf_rules "$current_pf" >"$current_pf.harry.tmp"
+      if [ -s "$current_pf.harry.tmp" ]; then
+        cp "$current_pf.harry.tmp" "$current_pf"
       else
         : >"$current_pf"
         say "$current_pf is now empty; pf_enable in /etc/rc.conf is left unchanged"
       fi
-      rm -f "$current_pf.harry-potter.tmp"
+      rm -f "$current_pf.harry.tmp"
     fi
     if ! /sbin/pfctl -nf "$current_pf"; then
       cp -p "$saved_pf" "$current_pf"
       die "restored $current_pf failed pfctl -nf; previous ruleset restored"
     fi
     /sbin/pfctl -f "$current_pf"
-    /sbin/pfctl -a harry-potter/test -F all 2>/dev/null || true
-    /sbin/pfctl -a harry-potter -F all 2>/dev/null || true
-    if /sbin/pfctl -sA 2>/dev/null | grep -q 'harry-potter'; then
+    /sbin/pfctl -a harry/test -F all 2>/dev/null || true
+    /sbin/pfctl -a harry -F all 2>/dev/null || true
+    if /sbin/pfctl -sA 2>/dev/null | grep -q 'harry'; then
       /sbin/kldunload pf 2>/dev/null || true
       /sbin/kldload pf 2>/dev/null || true
       /sbin/pfctl -e 2>/dev/null || true
@@ -72,7 +72,7 @@ remove_test_pf_config() {
     printf '%s\n' "$last_output" | grep -Eq ':22[[:space:]]' ||
       die "sshd is not listening on port 22 after pf reload"
   else
-    say "no harry-potter or test rules in $current_pf; nothing to restore"
+    say "no harry or test rules in $current_pf; nothing to restore"
     rm -f "$backup_pf" "$saved_pf"
   fi
 }
@@ -144,13 +144,13 @@ verify_clean_host() {
     for unit in $last_output; do
       detail=$(/sbin/mdconfig -lv -u "$unit" 2>/dev/null || true)
       case "$detail" in
-        *"/tmp/harry-potter-test.img"*) die "md device $unit still backs the test pool image" ;;
+        *"/tmp/harry-test.img"*) die "md device $unit still backs the test pool image" ;;
       esac
     done
   fi
 
   run_ok /usr/sbin/jls
-  if printf '%s\n' "$last_output" | grep -Eq 'azkaban/jails|demo|reboot-demo|hp-build|phase2-exit'; then
+  if printf '%s\n' "$last_output" | grep -Eq 'harry/jails|demo|reboot-demo|hp-build|phase2-exit'; then
     die "test jails remain"
   fi
   execute /sbin/ifconfig "$lo_if"
@@ -160,20 +160,20 @@ verify_clean_host() {
 
   for file in /etc/pf.conf /etc/devfs.rules /etc/rc.conf.d/netif; do
     [ -f "$file" ] || continue
-    execute /usr/bin/grep -n 'harry-potter' "$file"
+    execute /usr/bin/grep -n 'harry' "$file"
     if [ "$last_code" -eq 0 ]; then
-      die "$file still contains harry-potter"
+      die "$file still contains harry"
     fi
   done
   for kind in -sA -sr -sn; do
     execute /sbin/pfctl "$kind"
-    if printf '%s\n' "$last_output" | grep -q 'harry-potter'; then
-      die "live pf $kind still contains harry-potter"
+    if printf '%s\n' "$last_output" | grep -q 'harry'; then
+      die "live pf $kind still contains harry"
     fi
   done
   for path in "$data_dir" "$log_dir" "$config" \
-    /tmp/harry-potter-test.img \
-    /etc/pf.conf.pre-harry-potter /etc/devfs.rules.pre-harry-potter; do
+    /tmp/harry-test.img \
+    /etc/pf.conf.pre-harry /etc/devfs.rules.pre-harry; do
     [ ! -e "$path" ] || die "$path still exists"
   done
   say "clean host verification passed"
@@ -187,15 +187,15 @@ clean_cycle() {
     load_test_config
   else
     load_meta
-    [ -n "${dataset:-}" ] || dataset=hp-test/azkaban
-    [ -n "${data_dir:-}" ] || data_dir=/var/db/harry-potter-test
-    [ -n "${log_dir:-}" ] || log_dir=/var/log/harry-potter-test
+    [ -n "${dataset:-}" ] || dataset=hp-test/harry
+    [ -n "${data_dir:-}" ] || data_dir=/var/db/harry-test
+    [ -n "${log_dir:-}" ] || log_dir=/var/log/harry-test
     [ -n "${lo_if:-}" ] || lo_if=lo1
     [ -n "${ext_if:-}" ] || ext_if=em0
     [ -n "${port:-}" ] || port=8080
     pool=${dataset%%/*}
     validate_test_values
-    config=${config:-/root/.harry-potter/test-host.yaml}
+    config=${config:-/root/.harry/test-host.yaml}
   fi
   say "== phase-exit clean ($(date -u +%Y-%m-%dT%H:%M:%SZ)) =="
   say "host: $(hostname) dataset: $dataset data_dir: $data_dir loopback: $lo_if"
@@ -218,8 +218,8 @@ clean_cycle() {
   /bin/rm -f /tmp/hp-pf-sr-before /tmp/hp-pf-sn-before \
     /tmp/hp-pf-sr-during /tmp/hp-pf-sn-during /tmp/netif.clean \
     /tmp/pf.conf.pre-cleanup
-  /bin/rm -f /etc/devfs.rules.pre-harry-potter \
-    /etc/devfs.rules.harry-potter-created
+  /bin/rm -f /etc/devfs.rules.pre-harry \
+    /etc/devfs.rules.harry-created
 
   if [ -f "$repo_root/Makefile" ]; then
     execute make uninstall

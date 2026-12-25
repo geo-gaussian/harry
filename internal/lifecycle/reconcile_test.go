@@ -176,7 +176,7 @@ func TestReconcileRecordsEntryPointExitCode(t *testing.T) {
 	reconciler, store, jails, datasets := newReconcileFixture(runningRecord())
 	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
 	datasets.mountpoint = t.TempDir()
-	if err := os.WriteFile(filepath.Join(datasets.mountpoint, ".harry-potter-exit"), []byte("7\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(datasets.mountpoint, ".harry-exit"), []byte("7\n"), 0o600); err != nil {
 		t.Fatalf("writing the exit status: %v", err)
 	}
 	jails.list = []jail.Runtime{{JID: 4, Name: "demo"}}
@@ -208,7 +208,7 @@ func TestReconcileDoesNotRemoveAReplacementJail(t *testing.T) {
 	reconciler, _, jails, datasets := newReconcileFixture(runningRecord())
 	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
 	datasets.mountpoint = t.TempDir()
-	if err := os.WriteFile(filepath.Join(datasets.mountpoint, ".harry-potter-exit"), []byte("7\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(datasets.mountpoint, ".harry-exit"), []byte("7\n"), 0o600); err != nil {
 		t.Fatalf("writing the exit status: %v", err)
 	}
 	jails.list = []jail.Runtime{{JID: 8, Name: "demo"}}
@@ -229,7 +229,7 @@ func TestReconcileAcceptsExitCodeZero(t *testing.T) {
 	reconciler, _, _, datasets := newReconcileFixture(runningRecord())
 	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
 	datasets.mountpoint = t.TempDir()
-	if err := os.WriteFile(filepath.Join(datasets.mountpoint, ".harry-potter-exit"), []byte("0\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(datasets.mountpoint, ".harry-exit"), []byte("0\n"), 0o600); err != nil {
 		t.Fatalf("writing the exit status: %v", err)
 	}
 
@@ -248,7 +248,7 @@ func TestReconcileIgnoresAMalformedExitCode(t *testing.T) {
 			reconciler, _, _, datasets := newReconcileFixture(runningRecord())
 			datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
 			datasets.mountpoint = t.TempDir()
-			if err := os.WriteFile(filepath.Join(datasets.mountpoint, ".harry-potter-exit"), []byte(value), 0o600); err != nil {
+			if err := os.WriteFile(filepath.Join(datasets.mountpoint, ".harry-exit"), []byte(value), 0o600); err != nil {
 				t.Fatalf("writing the exit status: %v", err)
 			}
 
@@ -269,7 +269,7 @@ func TestReconcileIgnoresTheExitFileForRunControl(t *testing.T) {
 	reconciler, _, _, datasets := newReconcileFixture(record)
 	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
 	datasets.mountpoint = t.TempDir()
-	if err := os.WriteFile(filepath.Join(datasets.mountpoint, ".harry-potter-exit"), []byte("7\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(datasets.mountpoint, ".harry-exit"), []byte("7\n"), 0o600); err != nil {
 		t.Fatalf("writing the exit status: %v", err)
 	}
 
@@ -721,7 +721,7 @@ func TestReconcileMigratesImagesWithTheBinaryEncoder(t *testing.T) {
 	datasets := &migrationRunZFS{
 		fakeRunZFS: &fakeRunZFS{datasets: []string{dataset}},
 		properties: map[string]map[string]string{
-			dataset: {"harry-potter:identity": identity},
+			dataset: {"harry:identity": identity},
 		},
 	}
 	reconciler := NewReconciler(&fakeRunJail{}, datasets, store)
@@ -740,7 +740,7 @@ func TestReconcileMigratesImagesWithTheBinaryEncoder(t *testing.T) {
 	if record.Dataset != dataset || record.EncodingVersion != encode.Version {
 		t.Errorf("record = %+v, want dataset %s version %d", record, dataset, encode.Version)
 	}
-	if got := datasets.properties[dataset]["harry-potter:encoding"]; got != strconv.Itoa(encode.Version) {
+	if got := datasets.properties[dataset]["harry:encoding"]; got != strconv.Itoa(encode.Version) {
 		t.Errorf("encoding property = %q, want %d", got, encode.Version)
 	}
 	if len(store.events) != 1 || store.events[0].Action != "encoding.migrate" || store.events[0].Subject != identity {

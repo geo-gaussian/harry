@@ -19,7 +19,7 @@
 # detection), writing a test-host configuration for the detected NIC.
 #
 # Environment:
-#   HP_QEMU_WORKDIR        work directory (default ~/.harry-potter/qemu-arm64)
+#   HP_QEMU_WORKDIR        work directory (default ~/.harry/qemu-arm64)
 #   HP_QEMU_BOX            Vagrant box name (default freebsd-14.5-arm64)
 #   HP_QEMU_DISK_SIZE      primary disk size (default 20GB)
 #   HP_QEMU_SSH_PORT       forwarded SSH port (default 50023)
@@ -44,7 +44,7 @@ set -eu
 
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 repo_root=$(CDPATH= cd -- "$script_dir/.." && pwd)
-workdir=${HP_QEMU_WORKDIR:-${HOME:-/root}/.harry-potter/qemu-arm64}
+workdir=${HP_QEMU_WORKDIR:-${HOME:-/root}/.harry/qemu-arm64}
 box_name=${HP_QEMU_BOX:-freebsd-14.5-arm64}
 disk_size=${HP_QEMU_DISK_SIZE:-20GB}
 ssh_port=${HP_QEMU_SSH_PORT:-50023}

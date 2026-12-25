@@ -13,14 +13,14 @@ vm_cpus=${HP_VM_CPUS:-2}
 vm_memory=${HP_VM_MEMORY:-2G}
 vm_image_url=${HP_VM_IMAGE_URL:-https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/amd64/Latest/FreeBSD-14.5-RELEASE-amd64-BASIC-CLOUDINIT-zfs.raw.xz}
 vm_image=${HP_VM_IMAGE:-FreeBSD-14.5-RELEASE-amd64-BASIC-CLOUDINIT-zfs.raw}
-vm_repo=${HP_VM_REPO:-/root/harry-potter}
+vm_repo=${HP_VM_REPO:-/root/harry}
 host_repo=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 host_ref=$(git -C "$host_repo" rev-parse --abbrev-ref HEAD 2>/dev/null || true)
 [ -n "$host_ref" ] && [ "$host_ref" != "HEAD" ] || host_ref=main
 vm_repo_ref=${HP_VM_REPO_REF:-$host_ref}
 vm_ssh_key=${HP_VM_SSH_KEY:-/root/.ssh/id_ed25519}
 vm_ssh_timeout=${HP_VM_SSH_TIMEOUT:-180}
-vm_template=harry-potter-e2e
+vm_template=harry-e2e
 vm_prefix=${vm_gateway_cidr#*/}
 vm_dns=${HP_VM_DNS:-$(awk '/^nameserver[[:space:]]+/ && $2 ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ {print $2; exit}' /etc/resolv.conf 2>/dev/null || true)}
 [ -n "$vm_dns" ] || vm_dns=$vm_gateway
@@ -154,7 +154,7 @@ ensure_switch() {
 }
 
 ensure_pf_nat() {
-  pfctl -sA >/dev/null 2>&1 || die "pf is not enabled; enable pf and the harry-potter anchor first"
+  pfctl -sA >/dev/null 2>&1 || die "pf is not enabled; enable pf and the harry anchor first"
 
   ext_if=$(route -n get default | awk '/interface:/ {print $2; exit}')
   [ -n "$ext_if" ] || die "no IPv4 default route"
@@ -177,8 +177,8 @@ ensure_pf_nat() {
 
   cp -p /etc/pf.conf /etc/pf.conf.pre-bhyve-nat
   if [ "$need_nat" -eq 1 ]; then
-    grep -Fq 'rdr-anchor "harry-potter/*"' /etc/pf.conf ||
-      die "add rdr-anchor \"harry-potter/*\" to /etc/pf.conf first"
+    grep -Fq 'rdr-anchor "harry/*"' /etc/pf.conf ||
+      die "add rdr-anchor \"harry/*\" to /etc/pf.conf first"
     awk -v ext="$ext_if" -v net="$vm_network" -f "$host_repo/scripts/awk/bhyve-nat-pf.awk" \
       /etc/pf.conf >/tmp/pf.conf.bhyve
   else

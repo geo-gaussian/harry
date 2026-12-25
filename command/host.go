@@ -13,7 +13,7 @@ import (
 )
 
 // DefaultPFAnchor is the anchor host-setup verifies in the active ruleset.
-const DefaultPFAnchor = "harry-potter"
+const DefaultPFAnchor = "harry"
 
 // hostSetupFactory is a seam so the command tests never touch the host.
 var hostSetupFactory = func(cmd *cobra.Command) (host.SetupService, host.SetupOptions, error) {
@@ -65,9 +65,9 @@ var hostSetupCommand = &cobra.Command{
 
 The command checks the FreeBSD release, the dataset hierarchy, the data
 directory, the pf anchor and the devfs ruleset, then creates the datasets, the
-loopback address, its rc.conf.d block and the delimited harry-potter blocks in
+loopback address, its rc.conf.d block and the delimited harry blocks in
 /etc/pf.conf and /etc/devfs.rules when they are absent. Unrelated configuration
-is preserved, changed files retain a .pre-harry-potter backup, pf.conf is
+is preserved, changed files retain a .pre-harry backup, pf.conf is
 validated with pfctl -nf before replacement, and failures roll back. Pass
 -y/--yes to skip confirmation; --dry-run writes nothing.`,
 	Args: cobra.NoArgs,

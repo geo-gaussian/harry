@@ -9,11 +9,11 @@ import (
 )
 
 func TestLogPathValidatesAndBuildsManagedPaths(t *testing.T) {
-	got, err := LogPath("/var/log/harry-potter", "a1b2c3d4e5")
+	got, err := LogPath("/var/log/harry", "a1b2c3d4e5")
 	if err != nil {
 		t.Fatalf("LogPath error: %v", err)
 	}
-	if got != "/var/log/harry-potter/logs/a1b2c3d4e5.log" {
+	if got != "/var/log/harry/logs/a1b2c3d4e5.log" {
 		t.Errorf("LogPath = %q", got)
 	}
 	for _, testCase := range []struct {

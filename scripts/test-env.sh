@@ -9,11 +9,11 @@
 set -eu
 
 pool=${HP_TEST_POOL:-hp-test}
-dataset=${HP_TEST_DATASET:-$pool/azkaban}
-image=${HP_TEST_IMAGE:-/tmp/harry-potter-test.img}
+dataset=${HP_TEST_DATASET:-$pool/harry}
+image=${HP_TEST_IMAGE:-/tmp/harry-test.img}
 image_size=${HP_TEST_DISK_SIZE:-2g}
-anchor=${HP_TEST_ANCHOR:-harry-potter/test}
-state_file=${HP_TEST_STATE:-/var/run/harry-potter-test.env}
+anchor=${HP_TEST_ANCHOR:-harry/test}
+state_file=${HP_TEST_STATE:-/var/run/harry-test.env}
 
 usage() {
   cat >&2 <<'EOF'
@@ -21,12 +21,12 @@ usage: scripts/test-env.sh setup|verify|status|teardown
 
 Environment:
   HP_TEST_POOL         ZFS pool name (default hp-test; must start with hp-test)
-  HP_TEST_DATASET      dataset root (default $HP_TEST_POOL/azkaban)
-  HP_TEST_IMAGE        backing image (default /tmp/harry-potter-test.img)
+  HP_TEST_DATASET      dataset root (default $HP_TEST_POOL/harry)
+  HP_TEST_IMAGE        backing image (default /tmp/harry-test.img)
   HP_TEST_DISK_SIZE    image size (default 2g)
-  HP_TEST_MANAGE_PF    set to 1 to manage the harry-potter/test pf anchor
-  HP_TEST_ANCHOR       anchor name (default harry-potter/test)
-  HP_TEST_STATE        state file (default /var/run/harry-potter-test.env)
+  HP_TEST_MANAGE_PF    set to 1 to manage the harry/test pf anchor
+  HP_TEST_ANCHOR       anchor name (default harry/test)
+  HP_TEST_STATE        state file (default /var/run/harry-test.env)
 EOF
   exit 2
 }
@@ -54,8 +54,8 @@ require_test_names() {
     *) die "refusing dataset '$dataset': it must be inside pool '$pool'" ;;
   esac
   case "$anchor" in
-    harry-potter/test | harry-potter/test/*) ;;
-    *) die "refusing anchor '$anchor': it must start with harry-potter/test" ;;
+    harry/test | harry/test/*) ;;
+    *) die "refusing anchor '$anchor': it must start with harry/test" ;;
   esac
 }
 

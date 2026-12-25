@@ -365,7 +365,7 @@ func TestObservabilityLiveFlow(t *testing.T) {
 	}
 	processes := runHostCommand(ctx, t, h, "/bin/ps", "-ax", "-o", "pid=,command=")
 	for _, line := range strings.Split(processes, "\n") {
-		if strings.Contains(line, "harry-potter") && (strings.Contains(line, " logs") || strings.Contains(line, " stats")) {
+		if strings.Contains(line, "harry") && (strings.Contains(line, " logs") || strings.Contains(line, " stats")) {
 			t.Fatalf("observability process remained after exit: %s", line)
 		}
 	}
@@ -555,7 +555,7 @@ func TestObservabilityHostQueryFailures(t *testing.T) {
 	if err := copyFile(cli, filepath.Join(root, "hp")); err != nil {
 		t.Fatalf("copying CLI into chroot: %v", err)
 	}
-	config := "data_dir: /data\nlog_dir: /logs\nzfs:\n  enabled: true\n  pool: hp-missing\n  dataset: hp-missing/azkaban\n"
+	config := "data_dir: /data\nlog_dir: /logs\nzfs:\n  enabled: true\n  pool: hp-missing\n  dataset: hp-missing/harry\n"
 	if err := os.WriteFile(filepath.Join(root, "config.yaml"), []byte(config), 0o600); err != nil {
 		t.Fatalf("writing chroot config: %v", err)
 	}

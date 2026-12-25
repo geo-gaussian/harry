@@ -57,7 +57,7 @@ func TestHostSetupPrintsTheReport(t *testing.T) {
 	service := &stubSetupService{report: host.Report{
 		Checks:   []string{"host: FreeBSD 14.5-RELEASE-p5 on amd64"},
 		Warnings: []string{"installed kernel is newer"},
-		Changes:  []string{"create dataset zroot/azkaban"},
+		Changes:  []string{"create dataset zroot/harry"},
 	}}
 	hostSetupFactory = func(*cobra.Command) (host.SetupService, host.SetupOptions, error) {
 		return service, host.SetupOptions{Yes: true, Force: true}, nil
@@ -75,7 +75,7 @@ func TestHostSetupPrintsTheReport(t *testing.T) {
 
 	want := "check: host: FreeBSD 14.5-RELEASE-p5 on amd64\n" +
 		"warning: installed kernel is newer\n" +
-		"change: create dataset zroot/azkaban\n"
+		"change: create dataset zroot/harry\n"
 	if buffer.String() != want {
 		t.Errorf("output =\n%s\nwant\n%s", buffer.String(), want)
 	}
@@ -167,7 +167,7 @@ func TestHostSetupFactoryUsesTheConfigurationAndFlags(t *testing.T) {
 	if service == nil {
 		t.Fatal("hostSetupFactory returned no service")
 	}
-	if options.DatasetRoot != "zroot/azkaban" {
+	if options.DatasetRoot != "zroot/harry" {
 		t.Errorf("DatasetRoot = %q", options.DatasetRoot)
 	}
 	if options.Loopback != "lo1" || options.Subnet != "10.0.0.0/24" {

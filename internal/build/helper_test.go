@@ -102,9 +102,9 @@ func (h *engineHarness) publishLayer(_ context.Context, workDataset, layerDatase
 		h.zfs.setProperty(layerDataset, "mountpoint", dir)
 		h.zfs.setProperty(layerDataset, "mounted", "yes")
 	}
-	h.zfs.setProperty(layerDataset, "harry-potter:layer", identity)
-	h.zfs.setProperty(layerDataset, "harry-potter:parent", parent)
-	h.zfs.setProperty(layerDataset, "harry-potter:mode", mode)
+	h.zfs.setProperty(layerDataset, "harry:layer", identity)
+	h.zfs.setProperty(layerDataset, "harry:parent", parent)
+	h.zfs.setProperty(layerDataset, "harry:mode", mode)
 	return nil
 }
 

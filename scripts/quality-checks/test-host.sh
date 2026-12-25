@@ -3,18 +3,18 @@
 # Verify the dedicated FreeBSD test host before privileged work.
 #
 # Read-only. Run as root on the host:
-#   HP_TEST_CONFIG=/root/.harry-potter/test-host.yaml scripts/quality-checks/test-host.sh
+#   HP_TEST_CONFIG=/root/.harry/test-host.yaml scripts/quality-checks/test-host.sh
 #
 # The script checks the release, boot environments, file-backed test pool,
-# bhyve, the harry-potter pf anchor, the harry-potter devfs ruleset, sshd and
+# bhyve, the harry pf anchor, the harry devfs ruleset, sshd and
 # the test configuration. Console access and a fresh SSH session after the pf
 # reload remain manual checks.
 
 set -eu
 
 pool=${HP_TEST_POOL:-hp-test}
-dataset=${HP_TEST_DATASET:-$pool/azkaban}
-config=${HP_TEST_CONFIG:-${HOME:-/root}/.harry-potter/test-host.yaml}
+dataset=${HP_TEST_DATASET:-$pool/harry}
+config=${HP_TEST_CONFIG:-${HOME:-/root}/.harry/test-host.yaml}
 rollback_be=${HP_TEST_ROLLBACK_BE:-pre-14.5}
 
 failures=0
@@ -169,33 +169,33 @@ check_pf() {
 		fail "pf is not enabled or readable; enable pf and load the anchor"
 		return
 	fi
-	if pfctl -sA 2>/dev/null | grep -Eq '^[[:space:]]*harry-potter$'; then
-		pass "pf anchor harry-potter is present"
+	if pfctl -sA 2>/dev/null | grep -Eq '^[[:space:]]*harry$'; then
+		pass "pf anchor harry is present"
 	else
-		fail "pf anchor harry-potter is missing from pfctl -sA"
+		fail "pf anchor harry is missing from pfctl -sA"
 	fi
-	if pfctl -sn 2>/dev/null | grep -Fq 'rdr-anchor "harry-potter/*"'; then
-		pass "rdr-anchor harry-potter/* is present"
+	if pfctl -sn 2>/dev/null | grep -Fq 'rdr-anchor "harry/*"'; then
+		pass "rdr-anchor harry/* is present"
 	else
-		fail 'rdr-anchor "harry-potter/*" is missing from pfctl -sn'
+		fail 'rdr-anchor "harry/*" is missing from pfctl -sn'
 	fi
-	if pfctl -sr 2>/dev/null | grep -Fq 'anchor "harry-potter/*"'; then
-		pass "filter anchor harry-potter/* is present"
+	if pfctl -sr 2>/dev/null | grep -Fq 'anchor "harry/*"'; then
+		pass "filter anchor harry/* is present"
 	else
-		fail 'anchor "harry-potter/*" is missing from pfctl -sr'
+		fail 'anchor "harry/*" is missing from pfctl -sr'
 	fi
 }
 
 check_devfs() {
 	path=/etc/devfs.rules
 	if [ ! -f "$path" ]; then
-		fail "$path is missing; add the harry-potter devfs ruleset"
+		fail "$path is missing; add the harry devfs ruleset"
 		return
 	fi
-	if grep -Eq '^[[:space:]]*\[harry-potter=[0-9]+\][[:space:]]*$' "$path"; then
-		pass "devfs ruleset harry-potter is defined"
+	if grep -Eq '^[[:space:]]*\[harry=[0-9]+\][[:space:]]*$' "$path"; then
+		pass "devfs ruleset harry is defined"
 	else
-		fail "devfs ruleset harry-potter is missing from $path"
+		fail "devfs ruleset harry is missing from $path"
 	fi
 }
 
@@ -224,12 +224,12 @@ check_config() {
 	else
 		fail "zfs.dataset does not point inside $pool"
 	fi
-	if grep -Eq '^[[:space:]]*data_dir:[[:space:]]*/var/db/harry-potter-test([[:space:]]|$)' "$config"; then
+	if grep -Eq '^[[:space:]]*data_dir:[[:space:]]*/var/db/harry-test([[:space:]]|$)' "$config"; then
 		pass "data_dir points at the test data directory"
 	else
-		fail "data_dir is not /var/db/harry-potter-test"
+		fail "data_dir is not /var/db/harry-test"
 	fi
-	if grep -Eq 'zroot/azkaban|/var/db/harry-potter([[:space:]]|$)' "$config"; then
+	if grep -Eq 'zroot/harry|/var/db/harry([[:space:]]|$)' "$config"; then
 		fail "test configuration contains a production path"
 	else
 		pass "no production path found in the test configuration"

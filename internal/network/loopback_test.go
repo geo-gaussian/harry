@@ -19,10 +19,10 @@ const (
 )
 
 func netifBlock(ifName, hostCIDR string) string {
-	return "# BEGIN harry-potter\n" +
+	return "# BEGIN harry\n" +
 		`cloned_interfaces="` + ifName + `"` + "\n" +
 		`ifconfig_` + ifName + `_alias0="inet ` + hostCIDR + `"` + "\n" +
-		"# END harry-potter\n"
+		"# END harry\n"
 }
 
 func newTestLoopback(t *testing.T, fake *runner.FakeRunner) (*LoopbackAdapter, string) {
@@ -88,7 +88,7 @@ func TestUpdateNetifReplacesTheBlock(t *testing.T) {
 	if !strings.Contains(updated, "inet 10.9.0.1/24") {
 		t.Errorf("UpdateNetif did not replace the address:\n%s", updated)
 	}
-	if strings.Count(updated, "# BEGIN harry-potter") != 1 {
+	if strings.Count(updated, "# BEGIN harry") != 1 {
 		t.Errorf("UpdateNetif duplicated the block:\n%s", updated)
 	}
 }
@@ -129,8 +129,8 @@ func TestUpdateNetifRefusesDuplicateClonedInterfaces(t *testing.T) {
 
 func TestUpdateNetifRefusesAnIncompleteBlock(t *testing.T) {
 	cases := []string{
-		"# BEGIN harry-potter\n",
-		"# END harry-potter\n# BEGIN harry-potter\n",
+		"# BEGIN harry\n",
+		"# END harry\n# BEGIN harry\n",
 	}
 	for _, contents := range cases {
 		if _, _, err := UpdateNetif(contents, testInterface, testCIDR); !errors.Is(err, ErrNetifConflict) {
@@ -537,7 +537,7 @@ func TestEnsureLoopbackReportsFailures(t *testing.T) {
 			},
 			configure: func(adapter *LoopbackAdapter) {
 				adapter.readFile = func(string) ([]byte, error) {
-					return []byte("# BEGIN harry-potter\n"), nil
+					return []byte("# BEGIN harry\n"), nil
 				}
 			},
 			wantErr: ErrNetifConflict,

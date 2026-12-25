@@ -27,7 +27,7 @@
 #                       (default /root/.ssh/id_ed25519)
 #   HP_VM_SSH_TIMEOUT   seconds to wait for SSH after boot (default 180)
 #   HP_VM_REPO          repository path inside the guest
-#                       (default /root/harry-potter)
+#                       (default /root/harry)
 #   HP_VM_REPO_REF      branch cloned into the guest (default current host
 #                       repository branch, or main when detached)
 

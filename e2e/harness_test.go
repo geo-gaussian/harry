@@ -120,10 +120,10 @@ func newHarness() (*harness, error) {
 	h := &harness{
 		root:      root,
 		pool:      "hp-test-e2e-" + suffix,
-		dataset:   "hp-test-e2e-" + suffix + "/azkaban",
-		image:     filepath.Join(os.TempDir(), "harry-potter-e2e-"+suffix+".img"),
-		stateFile: filepath.Join("/var/run", "harry-potter-e2e-"+suffix+".env"),
-		anchor:    "harry-potter/test/e2e-" + suffix,
+		dataset:   "hp-test-e2e-" + suffix + "/harry",
+		image:     filepath.Join(os.TempDir(), "harry-e2e-"+suffix+".img"),
+		stateFile: filepath.Join("/var/run", "harry-e2e-"+suffix+".env"),
+		anchor:    "harry/test/e2e-" + suffix,
 		jailName:  "hpe2e-" + suffix,
 		host:      runner.New(),
 	}
@@ -244,7 +244,7 @@ func (h *harness) script(ctx context.Context, action string) (string, error) {
 }
 
 // prepareQuickstartEnvironment enables pf and resets the disposable guest's
-// /etc/pf.conf to a permissive operator baseline with no harry-potter anchors.
+// /etc/pf.conf to a permissive operator baseline with no harry anchors.
 // host-setup owns the managed pf.conf and devfs.rules blocks from here on.
 func prepareQuickstartEnvironment(ctx context.Context) error {
 	const pfConf = "/etc/pf.conf"
@@ -456,7 +456,7 @@ func TestHarnessRunsZFSOperations(t *testing.T) {
 	}
 
 	marker := filepath.Join(mountpoint, "marker")
-	if err := os.WriteFile(marker, []byte("harry-potter-e2e"), 0o644); err != nil {
+	if err := os.WriteFile(marker, []byte("harry-e2e"), 0o644); err != nil {
 		t.Fatalf("writing %s: %v", marker, err)
 	}
 	if err := manager.Snapshot(ctx, source, "base"); err != nil {
@@ -482,8 +482,8 @@ func TestHarnessRunsZFSOperations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reading the marker through the clone: %v", err)
 	}
-	if string(data) != "harry-potter-e2e" {
-		t.Errorf("clone marker = %q, want harry-potter-e2e", data)
+	if string(data) != "harry-e2e" {
+		t.Errorf("clone marker = %q, want harry-e2e", data)
 	}
 
 	if err := manager.Destroy(ctx, clone, true); err != nil {

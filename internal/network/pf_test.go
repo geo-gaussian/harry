@@ -24,7 +24,12 @@ func TestVerifyAnchorFromTheCapturedFixture(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read captured fixture: %v", err)
 	}
-	fake := runner.NewFake(runner.Response{Stdout: data}, redirectAnchorResponse())
+	// The captured 14.5-RELEASE fixture predates the clean break and still
+	// lists the v0.1.0 anchor; #311 refreshes it with provenance.
+	fake := runner.NewFake(
+		runner.Response{Stdout: data},
+		runner.Response{Stdout: []byte("rdr-anchor \"harry-potter/*\" all\n")},
+	)
 
 	if err := NewPF(fake).VerifyAnchor(context.Background(), "harry-potter"); err != nil {
 		t.Fatalf("VerifyAnchor error: %v", err)
@@ -34,7 +39,7 @@ func TestVerifyAnchorFromTheCapturedFixture(t *testing.T) {
 func TestVerifyAnchorFindsTheBaseAnchor(t *testing.T) {
 	fake := runner.NewFake(runner.Response{Stdout: fixture(t, "anchor-present.txt")}, redirectAnchorResponse())
 
-	if err := NewPF(fake).VerifyAnchor(context.Background(), "harry-potter"); err != nil {
+	if err := NewPF(fake).VerifyAnchor(context.Background(), "harry"); err != nil {
 		t.Fatalf("VerifyAnchor error: %v", err)
 	}
 }
@@ -42,7 +47,7 @@ func TestVerifyAnchorFindsTheBaseAnchor(t *testing.T) {
 func TestVerifyAnchorFindsAChildAnchor(t *testing.T) {
 	fake := runner.NewFake(runner.Response{Stdout: fixture(t, "anchor-child.txt")}, redirectAnchorResponse())
 
-	if err := NewPF(fake).VerifyAnchor(context.Background(), "harry-potter"); err != nil {
+	if err := NewPF(fake).VerifyAnchor(context.Background(), "harry"); err != nil {
 		t.Fatalf("VerifyAnchor error: %v", err)
 	}
 }
@@ -50,11 +55,11 @@ func TestVerifyAnchorFindsAChildAnchor(t *testing.T) {
 func TestVerifyAnchorNamesTheMissingLines(t *testing.T) {
 	fake := runner.NewFake(runner.Response{Stdout: fixture(t, "anchor-absent.txt")})
 
-	err := NewPF(fake).VerifyAnchor(context.Background(), "harry-potter")
+	err := NewPF(fake).VerifyAnchor(context.Background(), "harry")
 	if !errors.Is(err, ErrAnchorMissing) {
 		t.Fatalf("VerifyAnchor error = %v, want ErrAnchorMissing", err)
 	}
-	for _, want := range []string{`rdr-anchor "harry-potter/*"`, `anchor "harry-potter/*"`} {
+	for _, want := range []string{`rdr-anchor "harry/*"`, `anchor "harry/*"`} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q does not name %q", err, want)
 		}
@@ -67,11 +72,11 @@ func TestVerifyAnchorNamesTheMissingRedirectAnchor(t *testing.T) {
 		runner.Response{Stdout: []byte("pass all flags S/SA keep state\n")},
 	)
 
-	err := NewPF(fake).VerifyAnchor(context.Background(), "harry-potter")
+	err := NewPF(fake).VerifyAnchor(context.Background(), "harry")
 	if !errors.Is(err, ErrAnchorMissing) {
 		t.Fatalf("VerifyAnchor error = %v, want ErrAnchorMissing", err)
 	}
-	if !strings.Contains(err.Error(), `rdr-anchor "harry-potter/*"`) {
+	if !strings.Contains(err.Error(), `rdr-anchor "harry/*"`) {
 		t.Errorf("error %q does not name the redirect anchor", err)
 	}
 }
@@ -84,7 +89,7 @@ func TestVerifyAnchorReportsDisabledPF(t *testing.T) {
 				Stderr:   fixture(t, name),
 			})
 
-			err := NewPF(fake).VerifyAnchor(context.Background(), "harry-potter")
+			err := NewPF(fake).VerifyAnchor(context.Background(), "harry")
 			if !errors.Is(err, ErrPFDisabled) {
 				t.Fatalf("VerifyAnchor error = %v, want ErrPFDisabled", err)
 			}
@@ -97,7 +102,7 @@ func TestVerifyAnchorReportsDisabledPFForTheRedirectAnchor(t *testing.T) {
 		runner.Response{Stdout: fixture(t, "anchor-present.txt")},
 		runner.Response{ExitCode: 1, Stderr: fixture(t, "pf-disabled.txt")},
 	)
-	if err := NewPF(fake).VerifyAnchor(context.Background(), "harry-potter"); !errors.Is(err, ErrPFDisabled) {
+	if err := NewPF(fake).VerifyAnchor(context.Background(), "harry"); !errors.Is(err, ErrPFDisabled) {
 		t.Fatalf("VerifyAnchor error = %v, want ErrPFDisabled", err)
 	}
 }
@@ -108,7 +113,7 @@ func TestVerifyAnchorReportsAnUnrelatedFailure(t *testing.T) {
 		Stderr:   fixture(t, "pf-failure.txt"),
 	})
 
-	err := NewPF(fake).VerifyAnchor(context.Background(), "harry-potter")
+	err := NewPF(fake).VerifyAnchor(context.Background(), "harry")
 	if err == nil {
 		t.Fatal("VerifyAnchor returned no error")
 	}
@@ -122,7 +127,7 @@ func TestVerifyAnchorReportsASyntaxError(t *testing.T) {
 		ExitCode: capturedExitCode(t, "pfctl-syntax-error.exit"),
 		Stderr:   capturedFixture(t, "pfctl-syntax-error.txt"),
 	})
-	if err := NewPF(fake).VerifyAnchor(context.Background(), "harry-potter"); !errors.Is(err, ErrPFSyntax) {
+	if err := NewPF(fake).VerifyAnchor(context.Background(), "harry"); !errors.Is(err, ErrPFSyntax) {
 		t.Fatalf("VerifyAnchor error = %v, want ErrPFSyntax", err)
 	}
 }
@@ -132,7 +137,7 @@ func TestVerifyAnchorReportsARedirectFailure(t *testing.T) {
 		runner.Response{Stdout: fixture(t, "anchor-present.txt")},
 		runner.Response{ExitCode: capturedExitCode(t, "pfctl-syntax-error.exit"), Stderr: capturedFixture(t, "pfctl-syntax-error.txt")},
 	)
-	if err := NewPF(fake).VerifyAnchor(context.Background(), "harry-potter"); !errors.Is(err, ErrPFSyntax) {
+	if err := NewPF(fake).VerifyAnchor(context.Background(), "harry"); !errors.Is(err, ErrPFSyntax) {
 		t.Fatalf("VerifyAnchor error = %v, want ErrPFSyntax", err)
 	}
 }
@@ -141,7 +146,7 @@ func TestVerifyAnchorReportsAnExecutionError(t *testing.T) {
 	boom := errors.New("exec failed")
 	fake := runner.NewFake(runner.Response{Err: boom})
 
-	if err := NewPF(fake).VerifyAnchor(context.Background(), "harry-potter"); !errors.Is(err, boom) {
+	if err := NewPF(fake).VerifyAnchor(context.Background(), "harry"); !errors.Is(err, boom) {
 		t.Fatalf("VerifyAnchor error = %v, want %v", err, boom)
 	}
 }
@@ -152,13 +157,13 @@ func TestVerifyAnchorReportsARedirectExecutionError(t *testing.T) {
 		runner.Response{Stdout: fixture(t, "anchor-present.txt")},
 		runner.Response{Err: boom},
 	)
-	if err := NewPF(fake).VerifyAnchor(context.Background(), "harry-potter"); !errors.Is(err, boom) {
+	if err := NewPF(fake).VerifyAnchor(context.Background(), "harry"); !errors.Is(err, boom) {
 		t.Fatalf("VerifyAnchor error = %v, want %v", err, boom)
 	}
 }
 
 func redirectAnchorResponse() runner.Response {
-	return runner.Response{Stdout: []byte("rdr-anchor \"harry-potter/*\" all\n")}
+	return runner.Response{Stdout: []byte("rdr-anchor \"harry/*\" all\n")}
 }
 
 func TestPFUnavailable(t *testing.T) {
@@ -185,7 +190,7 @@ func TestPFFailureClassifiesStderr(t *testing.T) {
 		{name: "disabled", stderr: fixture(t, "pf-not-enabled.txt"), want: ErrPFDisabled},
 		{name: "syntax", stderr: capturedFixture(t, "pfctl-syntax-error.txt"), want: ErrPFSyntax},
 		{name: "anchor", stderr: capturedFixture(t, "pfctl-anchor-missing.txt"), want: ErrAnchorMissing},
-		{name: "anchor absent", stderr: []byte("anchor 'harry-potter' does not exist"), want: ErrAnchorMissing},
+		{name: "anchor absent", stderr: []byte("anchor 'harry' does not exist"), want: ErrAnchorMissing},
 		{name: "no such anchor", stderr: []byte("pfctl: no such anchor"), want: ErrAnchorMissing},
 	}
 	for _, testCase := range cases {

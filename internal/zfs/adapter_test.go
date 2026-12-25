@@ -256,9 +256,9 @@ func TestMutatingCommandsBuildTheirArguments(t *testing.T) {
 		{
 			name: "set property",
 			call: func(a *Adapter) error {
-				return a.SetProperty(context.Background(), "tank/img", "harry-potter:identity", "freebsd:14.5")
+				return a.SetProperty(context.Background(), "tank/img", "harry:identity", "freebsd:14.5")
 			},
-			want: "set harry-potter:identity=freebsd:14.5 tank/img",
+			want: "set harry:identity=freebsd:14.5 tank/img",
 		},
 	}
 
@@ -304,7 +304,7 @@ func TestMutatingCommandsReportFailures(t *testing.T) {
 func TestGetPropertyTrimsTheValue(t *testing.T) {
 	fake := runner.NewFake(runner.Response{Stdout: []byte(" 1\n")})
 
-	value, err := New(fake).GetProperty(context.Background(), "tank/img", "harry-potter:encoding")
+	value, err := New(fake).GetProperty(context.Background(), "tank/img", "harry:encoding")
 	if err != nil {
 		t.Fatalf("GetProperty error: %v", err)
 	}

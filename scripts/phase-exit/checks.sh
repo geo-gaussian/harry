@@ -4,18 +4,18 @@
 strip_netif_block() {
   netif=/etc/rc.conf.d/netif
   [ -f "$netif" ] || return 0
-  awk -f "$repo_root/scripts/awk/phase-exit-strip-netif.awk" "$netif" >"$netif.harry-potter.tmp"
-  if [ -s "$netif.harry-potter.tmp" ]; then
-    cp "$netif.harry-potter.tmp" "$netif"
+  awk -f "$repo_root/scripts/awk/phase-exit-strip-netif.awk" "$netif" >"$netif.harry.tmp"
+  if [ -s "$netif.harry.tmp" ]; then
+    cp "$netif.harry.tmp" "$netif"
   else
     rm -f "$netif"
   fi
-  rm -f "$netif.harry-potter.tmp"
+  rm -f "$netif.harry.tmp"
 }
 
 flush_jail_anchors() {
   for anchor in $(/sbin/pfctl -sA 2>/dev/null |
-    awk 'substr($1, 1, 13) == "harry-potter/" && length($1) == 23 { print $1 }'); do
+    awk 'substr($1, 1, 6) == "harry/" && length($1) == 16 { print $1 }'); do
     /sbin/pfctl -a "$anchor" -F all 2>/dev/null || true
   done
 }

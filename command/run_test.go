@@ -90,7 +90,7 @@ func TestRunStartsDetached(t *testing.T) {
 	service := &stubRunService{record: jail.Jail{ID: "a1b2c3d4e5"}}
 	runFactory = func() (runService, lifecycle.RunOptions, error) {
 		return service, lifecycle.RunOptions{
-			DatasetRoot:  "zroot/azkaban",
+			DatasetRoot:  "zroot/harry",
 			DataDir:      "/var/db/harry",
 			Subnet:       "10.0.0.0/24",
 			DevfsRuleset: "10",
@@ -419,7 +419,7 @@ func TestRunFactoryUsesTheConfiguration(t *testing.T) {
 	if service == nil {
 		t.Fatal("runFactory returned no service")
 	}
-	if options.DatasetRoot != "zroot/azkaban" || options.DataDir != "/var/db/harry" ||
+	if options.DatasetRoot != "zroot/harry" || options.DataDir != "/var/db/harry" ||
 		options.LogDir != "/var/log/harry" {
 		t.Errorf("options = %+v", options)
 	}

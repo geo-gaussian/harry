@@ -60,16 +60,16 @@ cleanup_stale() {
   for unit in $(mdconfig -l -t vnode 2>/dev/null || true); do
     detail=$(mdconfig -lv -u "$unit" 2>/dev/null || true)
     case "$detail" in
-      *"/tmp/harry-potter-e2e-"*) mdconfig -d -u "$unit" 2>/dev/null || true ;;
+      *"/tmp/harry-e2e-"*) mdconfig -d -u "$unit" 2>/dev/null || true ;;
     esac
   done
-  rm -f /tmp/harry-potter-e2e-*.img 2>/dev/null || true
-  for dir in /tmp/harry-potter-e2e-seed-*; do
+  rm -f /tmp/harry-e2e-*.img 2>/dev/null || true
+  for dir in /tmp/harry-e2e-seed-*; do
     [ -d "$dir" ] || continue
     rm -rf "$dir"
   done
 
-  for anchor in $(pfctl -sA 2>/dev/null | awk '$1 ~ /^harry-potter\/test\/e2e-/ {print $1}' || true); do
+  for anchor in $(pfctl -sA 2>/dev/null | awk '$1 ~ /^harry\/test\/e2e-/ {print $1}' || true); do
     pfctl -a "$anchor" -F all 2>/dev/null || true
   done
 

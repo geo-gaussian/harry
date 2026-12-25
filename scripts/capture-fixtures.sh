@@ -47,7 +47,7 @@ uname -U >"$host_dir/uname-U.txt"
 
 pfctl -sA >"$network_dir/pfctl-sa.txt"
 
-fixture_anchor=${HP_FIXTURE_ANCHOR:-harry-potter/fixture}
+fixture_anchor=${HP_FIXTURE_ANCHOR:-harry/fixture}
 redirect_anchor=$fixture_anchor/redirects
 cleanup_anchor() {
 	pfctl -a "$redirect_anchor" -F all 2>/dev/null || true
@@ -77,7 +77,7 @@ cleanup_anchor
 trap - EXIT INT TERM
 
 zfs list -H -p -o name >"$zfs_dir/zfs-list.txt"
-if ! zfs list harry-potter-capture-missing >/dev/null 2>"$zfs_dir/zfs-error-not-found.txt"; then
+if ! zfs list harry-capture-missing >/dev/null 2>"$zfs_dir/zfs-error-not-found.txt"; then
 	:
 fi
 
@@ -144,20 +144,20 @@ write_provenance "$host_dir" "🧾 Host Version Fixtures" \
 
 write_provenance "$network_dir" "🧾 Network Fixtures" \
 	'`pfctl-sa.txt` | `pfctl -sA` with the test anchor loaded' \
-	'`pfctl-sr.txt` | `pfctl -a harry-potter/fixture -sr`' \
-	'`pfctl-sn.txt` | `pfctl -P -a harry-potter/fixture/redirects -sn`' \
-	'`pfctl-anchor-missing.txt` | `pfctl -a harry-potter/fixture/missing -sA` stderr' \
+	'`pfctl-sr.txt` | `pfctl -a harry/fixture -sr`' \
+	'`pfctl-sn.txt` | `pfctl -P -a harry/fixture/redirects -sn`' \
+	'`pfctl-anchor-missing.txt` | `pfctl -a harry/fixture/missing -sA` stderr' \
 	'`pfctl-anchor-missing.exit` | exit status of the missing-anchor `-sA` call' \
-	'`pfctl-missing-sn.txt` | `pfctl -P -a harry-potter/fixture/missing -sn` stderr' \
+	'`pfctl-missing-sn.txt` | `pfctl -P -a harry/fixture/missing -sn` stderr' \
 	'`pfctl-missing-sn.exit` | exit status of the missing-anchor `-sn` call' \
-	'`pfctl-missing-flush.txt` | `pfctl -a harry-potter/fixture/missing -F all` stderr' \
+	'`pfctl-missing-flush.txt` | `pfctl -a harry/fixture/missing -F all` stderr' \
 	'`pfctl-missing-flush.exit` | exit status of the missing-anchor `-F all` call' \
-	'`pfctl-syntax-error.txt` | `pfctl -a harry-potter/fixture/syntax -f -` stderr for an invalid rule' \
+	'`pfctl-syntax-error.txt` | `pfctl -a harry/fixture/syntax -f -` stderr for an invalid rule' \
 	'`pfctl-syntax-error.exit` | exit status of the invalid-rule load'
 
 write_provenance "$zfs_dir" "🧾 ZFS Fixtures" \
 	'`zfs-list.txt` | `zfs list -H -p -o name`' \
-	'`zfs-error-not-found.txt` | `zfs list harry-potter-capture-missing` stderr'
+	'`zfs-error-not-found.txt` | `zfs list harry-capture-missing` stderr'
 
 write_provenance "$jail_dir" "🧾 Jail Fixtures" \
 	'`jls.json` | `jls --libxo=json` with a minimal persistent jail' \

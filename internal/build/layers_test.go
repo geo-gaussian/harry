@@ -145,14 +145,14 @@ func TestLayerPublisherPublish(t *testing.T) {
 	if published, err := publisher.Publish(ctx, "tank/work", "tank/layer", "id", "parent", "bsd"); !published || err != nil {
 		t.Fatalf("publish success = published %v, error %v", published, err)
 	}
-	if datasets.property("tank/layer", "harry-potter:layer") != "id" ||
-		datasets.property("tank/layer", "harry-potter:parent") != "parent" ||
-		datasets.property("tank/layer", "harry-potter:mode") != "bsd" {
+	if datasets.property("tank/layer", "harry:layer") != "id" ||
+		datasets.property("tank/layer", "harry:parent") != "parent" ||
+		datasets.property("tank/layer", "harry:mode") != "bsd" {
 		t.Errorf("properties = %+v", datasets.properties["tank/layer"])
 	}
 
 	for _, key := range []string{
-		"harry-potter:layer", "harry-potter:parent", "harry-potter:mode",
+		"harry:layer", "harry:parent", "harry:mode",
 	} {
 		t.Run("set error "+key, func(t *testing.T) {
 			publisher, datasets := newLayerPublisherFixture()
@@ -172,7 +172,7 @@ func TestLayerPublisherPublish(t *testing.T) {
 	publisher, datasets = newLayerPublisherFixture()
 	datasets.datasets["tank/work"] = true
 	datasets.setProperty("tank/work", "mounted", "yes")
-	datasets.fail("set:tank/layer:harry-potter:parent", boom)
+	datasets.fail("set:tank/layer:harry:parent", boom)
 	datasets.fail("unmount", errors.New("rollback"))
 	if published, err := publisher.Publish(ctx, "tank/work", "tank/layer", "id", "parent", "bsd"); !published || err == nil ||
 		!strings.Contains(err.Error(), "rolling back failed layer") {

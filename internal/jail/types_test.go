@@ -71,7 +71,7 @@ func TestJailJSONRoundtrip(t *testing.T) {
 		Command:       []string{"/bin/sh"},
 		RestartPolicy: RestartAlways,
 		Dataset:       "zroot/azkaban/test-jail",
-		ConfigPath:    "/var/db/harry-potter/test-jail.json",
+		ConfigPath:    "/var/db/harry/test-jail.json",
 		CreatedAt:     now,
 	}
 
@@ -318,7 +318,7 @@ func TestVolumeJSONRoundtrip(t *testing.T) {
 	v := Volume{
 		Name:       "data",
 		Driver:     "local",
-		Mountpoint: "/var/db/harry-potter/volumes/data",
+		Mountpoint: "/var/db/harry/volumes/data",
 		Scope:      "local",
 	}
 

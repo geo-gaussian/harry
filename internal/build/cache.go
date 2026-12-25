@@ -144,9 +144,9 @@ func (c *Cache) Lookup(ctx context.Context, identity string) (jail.Layer, bool, 
 		key  string
 		want string
 	}{
-		{key: "harry-potter:layer", want: found.Identity},
-		{key: "harry-potter:parent", want: found.Parent},
-		{key: "harry-potter:mode", want: found.Mode},
+		{key: "harry:layer", want: found.Identity},
+		{key: "harry:parent", want: found.Parent},
+		{key: "harry:mode", want: found.Mode},
 	}
 	for _, property := range properties {
 		got, err := c.datasets.GetProperty(ctx, found.Dataset, property.key)

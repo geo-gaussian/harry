@@ -78,9 +78,9 @@ func (p *zfsLayerPublisher) Publish(ctx context.Context, workDataset, layerDatas
 		key   string
 		value string
 	}{
-		{key: "harry-potter:layer", value: layerIdentity},
-		{key: "harry-potter:parent", value: parent},
-		{key: "harry-potter:mode", value: mode},
+		{key: "harry:layer", value: layerIdentity},
+		{key: "harry:parent", value: parent},
+		{key: "harry:mode", value: mode},
 	}
 	for _, property := range properties {
 		if err := p.datasets.SetProperty(ctx, layerDataset, property.key, property.value); err != nil {

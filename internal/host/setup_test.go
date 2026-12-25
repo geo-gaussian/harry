@@ -158,12 +158,12 @@ func supportedVersion() Version {
 
 const canonicalPFConf = "# operator config\npass all\n\n" +
 	ManagedBegin + "\n" +
-	"rdr-anchor \"harry-potter/*\"\n" +
-	"anchor \"harry-potter/*\"\n" +
+	"rdr-anchor \"harry/*\"\n" +
+	"anchor \"harry/*\"\n" +
 	ManagedEnd + "\n"
 
 const canonicalDevfs = ManagedBegin + "\n" +
-	"[harry-potter=10]\n" +
+	"[harry=10]\n" +
 	"add include $devfsrules_hide_all\n" +
 	"add include $devfsrules_unhide_basic\n" +
 	"add include $devfsrules_unhide_login\n" +
@@ -209,11 +209,11 @@ func newFixture(t *testing.T) *fixture {
 		func() bool { return true },
 	)
 	f.options = SetupOptions{
-		DatasetRoot:    "zroot/azkaban",
+		DatasetRoot:    "zroot/harry",
 		Loopback:       "lo1",
 		Subnet:         "10.0.0.0/24",
 		DataDir:        filepath.Join(dir, "state"),
-		Anchor:         "harry-potter",
+		Anchor:         "harry",
 		PFConfPath:     pfPath,
 		DevfsRulesPath: devfsPath,
 		Yes:            true,
@@ -230,11 +230,11 @@ func TestSetupPreparesAFreshHost(t *testing.T) {
 	}
 
 	wantEnsured := []string{
-		"zroot/azkaban",
-		"zroot/azkaban/potions",
-		"zroot/azkaban/jails",
-		"zroot/azkaban/layers",
-		"zroot/azkaban/build",
+		"zroot/harry",
+		"zroot/harry/images",
+		"zroot/harry/jails",
+		"zroot/harry/layers",
+		"zroot/harry/build",
 	}
 	if strings.Join(f.datasets.ensured, ",") != strings.Join(wantEnsured, ",") {
 		t.Errorf("ensured datasets = %v, want %v", f.datasets.ensured, wantEnsured)
@@ -253,7 +253,7 @@ func TestSetupPreparesAFreshHost(t *testing.T) {
 
 	changes := strings.Join(report.Changes, "\n")
 	for _, want := range []string{
-		"create dataset zroot/azkaban",
+		"create dataset zroot/harry",
 		"create data directory",
 		"create interface lo1",
 	} {
@@ -262,7 +262,7 @@ func TestSetupPreparesAFreshHost(t *testing.T) {
 		}
 	}
 	checks := strings.Join(report.Checks, "\n")
-	for _, want := range []string{"host: FreeBSD", "pf anchor: harry-potter", "devfs ruleset: harry-potter"} {
+	for _, want := range []string{"host: FreeBSD", "pf anchor: harry", "devfs ruleset: harry"} {
 		if !strings.Contains(checks, want) {
 			t.Errorf("checks %q do not contain %q", checks, want)
 		}
@@ -272,11 +272,11 @@ func TestSetupPreparesAFreshHost(t *testing.T) {
 func TestSetupIsIdempotent(t *testing.T) {
 	f := newFixture(t)
 	f.datasets.datasets = []string{
-		"zroot/azkaban",
-		"zroot/azkaban/potions",
-		"zroot/azkaban/jails",
-		"zroot/azkaban/layers",
-		"zroot/azkaban/build",
+		"zroot/harry",
+		"zroot/harry/images",
+		"zroot/harry/jails",
+		"zroot/harry/layers",
+		"zroot/harry/build",
 	}
 	f.loopback.plan = network.Report{}
 	if err := os.Mkdir(f.options.DataDir, 0o700); err != nil {
@@ -316,11 +316,11 @@ func TestSetupCreatesManagedBlocksAndBackups(t *testing.T) {
 		t.Fatalf("chmod devfs: %v", err)
 	}
 	f.datasets.datasets = []string{
-		"zroot/azkaban",
-		"zroot/azkaban/potions",
-		"zroot/azkaban/jails",
-		"zroot/azkaban/layers",
-		"zroot/azkaban/build",
+		"zroot/harry",
+		"zroot/harry/images",
+		"zroot/harry/jails",
+		"zroot/harry/layers",
+		"zroot/harry/build",
 	}
 	f.loopback.plan = network.Report{}
 	if err := os.Mkdir(f.options.DataDir, 0o700); err != nil {
@@ -333,7 +333,7 @@ func TestSetupCreatesManagedBlocksAndBackups(t *testing.T) {
 	}
 	changes := strings.Join(report.Changes, "\n")
 	if !strings.Contains(changes, "update "+f.options.PFConfPath) ||
-		!strings.Contains(changes, "harry-potter ruleset 11") {
+		!strings.Contains(changes, "harry ruleset 11") {
 		t.Errorf("changes = %q, want managed pf and devfs changes", changes)
 	}
 	if f.pfConfig.validated == nil || len(f.pfConfig.reloaded) != 1 {
@@ -347,14 +347,14 @@ func TestSetupCreatesManagedBlocksAndBackups(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read pf.conf: %v", err)
 	}
-	if !strings.Contains(string(data), "rdr-anchor \"harry-potter/*\"") {
+	if !strings.Contains(string(data), "rdr-anchor \"harry/*\"") {
 		t.Errorf("pf.conf missing managed anchors:\n%s", data)
 	}
 	data, err = os.ReadFile(f.options.DevfsRulesPath)
 	if err != nil {
 		t.Fatalf("read devfs: %v", err)
 	}
-	if !strings.Contains(string(data), "[harry-potter=11]") {
+	if !strings.Contains(string(data), "[harry=11]") {
 		t.Errorf("devfs.rules missing managed ruleset:\n%s", data)
 	}
 	if info, err := os.Stat(f.options.DevfsRulesPath + BackupSuffix); err != nil {
@@ -398,11 +398,11 @@ func TestSetupDryRunAppliesNothing(t *testing.T) {
 func TestSetupDryRunSkipsTheWritabilityProbe(t *testing.T) {
 	f := newFixture(t)
 	f.datasets.datasets = []string{
-		"zroot/azkaban",
-		"zroot/azkaban/potions",
-		"zroot/azkaban/jails",
-		"zroot/azkaban/layers",
-		"zroot/azkaban/build",
+		"zroot/harry",
+		"zroot/harry/images",
+		"zroot/harry/jails",
+		"zroot/harry/layers",
+		"zroot/harry/build",
 	}
 	f.loopback.plan = network.Report{}
 	if err := os.Mkdir(f.options.DataDir, 0o700); err != nil {
@@ -449,7 +449,7 @@ func TestSetupReportsFailures(t *testing.T) {
 		},
 		{
 			name:    "root in use",
-			mutate:  func(f *fixture) { f.datasets.datasets = []string{"zroot/azkaban/other"} },
+			mutate:  func(f *fixture) { f.datasets.datasets = []string{"zroot/harry/other"} },
 			wantErr: ErrDatasetRootInUse,
 		},
 		{
@@ -500,7 +500,7 @@ func TestSetupReportsFailures(t *testing.T) {
 		{
 			name: "pf conflict",
 			mutate: func(f *fixture) {
-				if err := os.WriteFile(f.options.PFConfPath, []byte("rdr-anchor \"harry-potter/*\"\n"), 0o644); err != nil {
+				if err := os.WriteFile(f.options.PFConfPath, []byte("rdr-anchor \"harry/*\"\n"), 0o644); err != nil {
 					t.Fatalf("write pf.conf: %v", err)
 				}
 			},
@@ -591,7 +591,7 @@ func TestSetupReportsFailures(t *testing.T) {
 
 func TestSetupForceWarnsAndContinues(t *testing.T) {
 	f := newFixture(t)
-	f.datasets.datasets = []string{"zroot/azkaban", "zroot/azkaban/other"}
+	f.datasets.datasets = []string{"zroot/harry", "zroot/harry/other"}
 	f.options.Force = true
 
 	report, err := f.setup.Setup(context.Background(), f.options)
@@ -603,7 +603,7 @@ func TestSetupForceWarnsAndContinues(t *testing.T) {
 		t.Errorf("warnings = %q, want the forced datasets", warnings)
 	}
 	if strings.Join(f.datasets.ensured, ",") !=
-		"zroot/azkaban/potions,zroot/azkaban/jails,zroot/azkaban/layers,zroot/azkaban/build" {
+		"zroot/harry/images,zroot/harry/jails,zroot/harry/layers,zroot/harry/build" {
 		t.Errorf("ensured datasets = %v", f.datasets.ensured)
 	}
 }
@@ -620,19 +620,19 @@ func TestPlanDatasets(t *testing.T) {
 	}{
 		{
 			name:     "empty host",
-			root:     "zroot/azkaban",
-			wantMiss: []string{"zroot/azkaban", "zroot/azkaban/potions", "zroot/azkaban/jails", "zroot/azkaban/layers", "zroot/azkaban/build"},
+			root:     "zroot/harry",
+			wantMiss: []string{"zroot/harry", "zroot/harry/images", "zroot/harry/jails", "zroot/harry/layers", "zroot/harry/build"},
 		},
 		{
 			name:     "root exists",
-			root:     "zroot/azkaban",
-			datasets: []string{"zroot/azkaban", "zroot/azkaban/potions"},
-			wantMiss: []string{"zroot/azkaban/jails", "zroot/azkaban/layers", "zroot/azkaban/build"},
+			root:     "zroot/harry",
+			datasets: []string{"zroot/harry", "zroot/harry/images"},
+			wantMiss: []string{"zroot/harry/jails", "zroot/harry/layers", "zroot/harry/build"},
 		},
 		{
 			name:     "initialised",
-			root:     "zroot/azkaban",
-			datasets: []string{"zroot/azkaban", "zroot/azkaban/potions", "zroot/azkaban/jails", "zroot/azkaban/layers", "zroot/azkaban/build"},
+			root:     "zroot/harry",
+			datasets: []string{"zroot/harry", "zroot/harry/images", "zroot/harry/jails", "zroot/harry/layers", "zroot/harry/build"},
 		},
 		{
 			name:     "pool root",
@@ -645,28 +645,28 @@ func TestPlanDatasets(t *testing.T) {
 			root:     "zroot",
 			datasets: []string{"zroot"},
 			force:    true,
-			wantMiss: []string{"zroot/potions", "zroot/jails", "zroot/layers", "zroot/build"},
+			wantMiss: []string{"zroot/images", "zroot/jails", "zroot/layers", "zroot/build"},
 			warnings: 1,
 		},
 		{
 			name:     "unrelated child",
-			root:     "zroot/azkaban",
-			datasets: []string{"zroot/azkaban/other"},
+			root:     "zroot/harry",
+			datasets: []string{"zroot/harry/other"},
 			wantErr:  ErrDatasetRootInUse,
 		},
 		{
 			name:     "unrelated child forced",
-			root:     "zroot/azkaban",
-			datasets: []string{"zroot/azkaban/other"},
+			root:     "zroot/harry",
+			datasets: []string{"zroot/harry/other"},
 			force:    true,
-			wantMiss: []string{"zroot/azkaban", "zroot/azkaban/potions", "zroot/azkaban/jails", "zroot/azkaban/layers", "zroot/azkaban/build"},
+			wantMiss: []string{"zroot/harry", "zroot/harry/images", "zroot/harry/jails", "zroot/harry/layers", "zroot/harry/build"},
 			warnings: 1,
 		},
 		{
 			name:     "nested child ignored",
-			root:     "zroot/azkaban",
-			datasets: []string{"zroot/azkaban/deep/child", "zroot/other"},
-			wantMiss: []string{"zroot/azkaban", "zroot/azkaban/potions", "zroot/azkaban/jails", "zroot/azkaban/layers", "zroot/azkaban/build"},
+			root:     "zroot/harry",
+			datasets: []string{"zroot/harry/deep/child", "zroot/other"},
+			wantMiss: []string{"zroot/harry", "zroot/harry/images", "zroot/harry/jails", "zroot/harry/layers", "zroot/harry/build"},
 		},
 		{
 			name:    "invalid root",
@@ -675,12 +675,12 @@ func TestPlanDatasets(t *testing.T) {
 		},
 		{
 			name:    "trailing slash",
-			root:    "zroot/azkaban/",
+			root:    "zroot/harry/",
 			wantErr: ErrInvalidDatasetRoot,
 		},
 		{
 			name:    "double slash",
-			root:    "zroot//azkaban",
+			root:    "zroot//harry",
 			wantErr: ErrInvalidDatasetRoot,
 		},
 		{

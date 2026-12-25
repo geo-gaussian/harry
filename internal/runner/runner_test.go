@@ -136,7 +136,7 @@ func TestStreamReportsExitCode(t *testing.T) {
 }
 
 func TestRunMissingBinaryReturnsError(t *testing.T) {
-	if _, err := New().Run(context.Background(), "/nonexistent/harry-potter"); err == nil {
+	if _, err := New().Run(context.Background(), "/nonexistent/harry"); err == nil {
 		t.Fatal("Run of a missing binary returned no error")
 	}
 }

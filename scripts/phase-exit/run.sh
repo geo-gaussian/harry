@@ -4,26 +4,26 @@
 perform_host_setup() {
   say "== host-setup =="
   run_ok "$cli" --config "$config" host-setup --dry-run -y
-  require_output "would change: create dataset $dataset/potions"
+  require_output "would change: create dataset $dataset/images"
   require_output "would change: create dataset $dataset/jails"
   require_output "would change: create dataset $dataset/layers"
   require_output "would change: create dataset $dataset/build"
   require_output "would change: create data directory $data_dir"
   require_output "would change: update /etc/pf.conf"
   require_output "would change: update /etc/devfs.rules"
-  expect_missing_dataset "$dataset/potions"
+  expect_missing_dataset "$dataset/images"
   if [ -e "$data_dir" ]; then
     die "dry run created $data_dir"
   fi
 
   run_ok "$cli" --config "$config" host-setup -y
-  require_output "change: create dataset $dataset/potions"
+  require_output "change: create dataset $dataset/images"
   require_output "change: create dataset $dataset/jails"
   require_output "change: create dataset $dataset/layers"
   require_output "change: create dataset $dataset/build"
   require_output "change: update /etc/pf.conf"
   require_output "change: update /etc/devfs.rules"
-  expect_dataset "$dataset/potions"
+  expect_dataset "$dataset/images"
   expect_dataset "$dataset/jails"
   expect_dataset "$dataset/layers"
   expect_dataset "$dataset/build"
@@ -31,9 +31,9 @@ perform_host_setup() {
   run_ok /sbin/ifconfig "$lo_if"
   require_output "inet "
   run_ok /sbin/pfctl -sA
-  require_output "harry-potter"
+  require_output "harry"
   run_ok /sbin/pfctl -sn
-  require_output 'rdr-anchor "harry-potter/*"'
+  require_output 'rdr-anchor "harry/*"'
 
   run_ok "$cli" --config "$config" host-setup -y
   require_output "check: datasets: $dataset is initialised"
@@ -52,7 +52,7 @@ perform_image() {
     *) die "unexpected pull identity '$identity'" ;;
   esac
   case "$image_dataset" in
-    "$dataset"/potions/*) ;;
+    "$dataset"/images/*) ;;
     *) die "unexpected image dataset '$image_dataset'" ;;
   esac
   write_meta image_identity "$identity"
@@ -64,10 +64,10 @@ perform_image() {
 
   run_ok /sbin/zfs list -H -o name -t snapshot "$image_dataset"
   require_output "$image_dataset@base"
-  run_ok /sbin/zfs get -H -o value harry-potter:identity "$image_dataset"
+  run_ok /sbin/zfs get -H -o value harry:identity "$image_dataset"
   require_output "freebsd:14.5-RELEASE@sha256:"
-  run_ok /sbin/zfs get -H -o value harry-potter:encoding "$image_dataset"
-  [ "$last_output" = "1" ] || die "harry-potter:encoding is '$last_output', want 1"
+  run_ok /sbin/zfs get -H -o value harry:encoding "$image_dataset"
+  [ "$last_output" = "1" ] || die "harry:encoding is '$last_output', want 1"
 
   cp -p "$data_dir/images.json" "$run_dir/images-before-repeat.json"
   run_ok "$cli" --config "$config" pull freebsd:14.5-RELEASE
@@ -190,7 +190,7 @@ perform_port_checks() {
   web_address=$(printf '%s\n' "$last_output" | awk '$2 == "web" { print $4; exit }')
   [ -n "$web_address" ] || die "could not read the web address from ps"
 
-  run_ok /sbin/pfctl -P -a "harry-potter/$web_id" -sn
+  run_ok /sbin/pfctl -P -a "harry/$web_id" -sn
   require_output "$ext_if"
   require_output "lo0"
   require_output "$web_address"
@@ -226,8 +226,8 @@ perform_port_checks() {
   run_ok "$cli" --config "$config" stop web
   wait_fetch_closed "http://127.0.0.1:$port/"
   run_ok /sbin/pfctl -sA
-  require_not_output "harry-potter/$web_id"
-  say "jail sub-anchor harry-potter/$web_id is gone after stop"
+  require_not_output "harry/$web_id"
+  say "jail sub-anchor harry/$web_id is gone after stop"
   run_ok "$cli" --config "$config" rm web
   run_ok "$cli" --config "$config" ps -a
   require_not_output "web"

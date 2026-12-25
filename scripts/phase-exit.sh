@@ -14,10 +14,10 @@
 # and performs the pre-reboot hardware flow including the Phase 2 build cases.
 # `resume` runs after the reboot, verifies reconciliation and cleans the test
 # resources. `clean` restores the host to a clean FreeBSD 14.5 state with no
-# harry-potter artefacts.
+# harry artefacts.
 #
 # Environment:
-#   HP_EXIT_CONFIG          test configuration (default /root/.harry-potter/test-host.yaml)
+#   HP_EXIT_CONFIG          test configuration (default /root/.harry/test-host.yaml)
 #   HP_EXIT_CLI             CLI binary (default bin/harry)
 #   HP_EXIT_ROLLBACK_BE     retained rollback boot environment (auto-detected when unset)
 #   HP_EXIT_PORT            published host port (default 8080; built-image smoke uses port+1)

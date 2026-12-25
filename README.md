@@ -360,7 +360,12 @@ the file is invalid. Settings resolve as command-line flag, `HARRY_`
 environment variable, configuration file, built-in default. These names are a
 clean break from the earlier `harry-potter` paths and `HARRY_POTTER_*` prefix:
 move the configuration, state, log and template paths and environment variables
-manually; no legacy fallback is provided. The following
+manually; no legacy fallback is provided. The runtime identifiers are also a
+clean break: the `harry` pf anchor, `# BEGIN harry`/`# END harry` managed blocks,
+`.pre-harry` backups, `.harry.tmp` temporary files, the `harry` devfs ruleset
+and the `zroot/harry/images` dataset layout replace the v0.1.0 names. v0.1.0
+host blocks, anchors, rulesets and datasets require manual migration with
+backups; nothing is deleted or renamed automatically. The following
 illustrates the settings; `host-setup`, `pull`, `build`, `run`, `ps`, `exec`,
 `stop`, `rm`, `images`, `rmi`, `tag` and `history` apply them, and the remaining
 commands do not yet use them. ZFS is required for the runtime, so `zfs.enabled`
@@ -373,7 +378,7 @@ log_dir: /var/log/harry
 zfs:
   enabled: true
   pool: zroot
-  dataset: zroot/azkaban
+  dataset: zroot/harry
 
 network:
   # Dedicated loopback for jail addressing.

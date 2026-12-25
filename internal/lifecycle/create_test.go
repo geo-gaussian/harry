@@ -36,7 +36,7 @@ func TestCreateStopsAndPersistsCloneAndConfig(t *testing.T) {
 	if _, err := os.Stat(record.ConfigPath); err != nil {
 		t.Errorf("config not written: %v", err)
 	}
-	script, err := os.ReadFile(filepath.Join(fixture.datasets.mountpoint, ".harry-potter-start"))
+	script, err := os.ReadFile(filepath.Join(fixture.datasets.mountpoint, ".harry-start"))
 	if err != nil || !strings.Contains(string(script), "sleep 60") {
 		t.Errorf("start script = %q, %v", script, err)
 	}
@@ -80,7 +80,7 @@ func TestCreateRollsBackProvisionAndRecordFailures(t *testing.T) {
 		{name: "not mounted", mutate: func(f *runFixture) { f.datasets.mounted = "no" }, destroy: 1},
 		{name: "start script write", mutate: func(f *runFixture) {
 			f.runner.writeFile = func(path string, data []byte, mode os.FileMode) error {
-				if strings.HasSuffix(path, ".harry-potter-start") {
+				if strings.HasSuffix(path, ".harry-start") {
 					return boom
 				}
 				return os.WriteFile(path, data, mode)
