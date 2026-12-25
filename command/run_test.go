@@ -355,7 +355,6 @@ func TestRunRejectsUnsupportedFlags(t *testing.T) {
 		value string
 	}{
 		{flag: "rm", value: "true"},
-		{flag: "restart", value: "always"},
 		{flag: "env", value: "A=B"},
 	}
 

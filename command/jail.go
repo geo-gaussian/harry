@@ -175,7 +175,7 @@ var jailUpdateCommand = &cobra.Command{
 	Use:   "update [OPTIONS] JAIL [JAIL...]",
 	Short: "Update configuration of one or more jails",
 	Args:  cobra.MinimumNArgs(1),
-	RunE:  notImplemented,
+	RunE:  runUpdate,
 }
 
 var jailWaitCommand = &cobra.Command{
@@ -207,6 +207,7 @@ func addJailRunFlags(target *cobra.Command) {
 	target.Flags().String("label-file", "", "Read labels from a file")
 	target.Flags().StringP("memory", "m", "", "Memory limit (RCTL, e.g. 512m, 2g)")
 	target.Flags().String("memory-swap", "", "Swap limit equal to memory plus swap")
+	target.Flags().String("pids-limit", "", "Tune jail process limits via RCTL")
 	target.Flags().String("name", "", "Assign a name to the jail")
 	target.Flags().String("network", "", "Connect a jail to a network")
 	target.Flags().StringSlice("network-alias", nil, "Add network-scoped alias for the jail")

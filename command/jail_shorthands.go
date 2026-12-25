@@ -161,7 +161,7 @@ var updateCommand = &cobra.Command{
 	Use:   "update [OPTIONS] JAIL [JAIL...]",
 	Short: jailUpdateCommand.Short,
 	Args:  cobra.MinimumNArgs(1),
-	RunE:  notImplemented,
+	RunE:  runUpdate,
 }
 
 var waitCommand = &cobra.Command{

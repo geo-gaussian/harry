@@ -3,12 +3,14 @@ package command
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/geo-gaussian/harry/internal/config"
 	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/lifecycle"
+	"github.com/geo-gaussian/harry/internal/limits"
 	"github.com/geo-gaussian/harry/internal/runner"
 	"github.com/geo-gaussian/harry/internal/state"
 	"github.com/spf13/cobra"
@@ -46,6 +48,10 @@ type killService interface {
 
 type waitService interface {
 	Wait(ctx context.Context, refs []string) ([]int, error)
+}
+
+type updateService interface {
+	Update(ctx context.Context, refs []string, options lifecycle.UpdateOptions) ([]jail.Jail, error)
 }
 
 // createFactory is a seam so command tests never touch the host.
@@ -90,7 +96,10 @@ func newLifecycleService() (*lifecycle.LifecycleService, error) {
 	if err != nil {
 		return nil, err
 	}
-	return lifecycle.NewLifecycle(reconciler, jail.New(runner.New()), state.New(cfg.DataDir)), nil
+	hostRunner := runner.New()
+	service := lifecycle.NewLifecycle(reconciler, jail.New(hostRunner), state.New(cfg.DataDir)).
+		WithLimits(limits.New(hostRunner))
+	return service, nil
 }
 
 var renameFactory = func() (renameService, error) { return newLifecycleService() }
@@ -98,6 +107,7 @@ var pauseFactory = func() (pauseService, error) { return newLifecycleService() }
 var unpauseFactory = func() (unpauseService, error) { return newLifecycleService() }
 var killFactory = func() (killService, error) { return newLifecycleService() }
 var waitFactory = func() (waitService, error) { return newLifecycleService() }
+var updateFactory = func() (updateService, error) { return newLifecycleService() }
 
 func runCreate(invoked *cobra.Command, args []string) error {
 	if err := rejectCreateFlags(invoked); err != nil {
@@ -117,6 +127,14 @@ func runCreate(invoked *cobra.Command, args []string) error {
 	publish, _ := invoked.Flags().GetStringSlice("publish")
 	volumes, _ := invoked.Flags().GetStringSlice("volume")
 	volumesFrom, _ := invoked.Flags().GetStringSlice("volumes-from")
+	resources, err := readResourceFlags(invoked)
+	if err != nil {
+		return err
+	}
+	restart, err := readRestartFlag(invoked)
+	if err != nil {
+		return err
+	}
 
 	reconciler, err := reconcileFactory()
 	if err != nil {
@@ -135,6 +153,8 @@ func runCreate(invoked *cobra.Command, args []string) error {
 	options.Publish = publish
 	options.Volumes = volumes
 	options.VolumesFrom = volumesFrom
+	options.Resources = resources
+	options.RestartPolicy = restart
 	options.RuntimeMode = mode
 	options.Command = args[1:]
 	record, err := service.Create(invoked.Context(), args[0], options)
@@ -277,13 +297,67 @@ func writeJailStates(invoked *cobra.Command, records []jail.Jail) {
 	}
 }
 
+func readResourceFlags(invoked *cobra.Command) (jail.ResourceConfig, error) {
+	cpus, _ := invoked.Flags().GetString("cpus")
+	cpuset, _ := invoked.Flags().GetString("cpuset-cpus")
+	memory, _ := invoked.Flags().GetString("memory")
+	swap, _ := invoked.Flags().GetString("memory-swap")
+	pidsText, _ := invoked.Flags().GetString("pids-limit")
+	var pids int64
+	if invoked.Flags().Changed("pids-limit") || pidsText != "" {
+		parsed, err := strconv.ParseInt(pidsText, 10, 64)
+		if err != nil || parsed <= 0 {
+			return jail.ResourceConfig{}, fmt.Errorf("%w: pids_limit: must be a positive integer", limits.ErrInvalidLimit)
+		}
+		pids = parsed
+	}
+	return jail.ResourceConfig{CPUs: cpus, CPUSetCPUs: cpuset, Memory: memory, MemorySwap: swap, PidsLimit: pids}, nil
+}
+
+func readRestartFlag(invoked *cobra.Command) (jail.RestartPolicy, error) {
+	value, _ := invoked.Flags().GetString("restart")
+	return lifecycle.ParseRestartPolicy(value)
+}
+
+func runUpdate(invoked *cobra.Command, args []string) error {
+	if len(args) == 0 {
+		return fmt.Errorf("update: a jail is required")
+	}
+	resources, err := readResourceFlags(invoked)
+	if err != nil {
+		return err
+	}
+	var restart jail.RestartPolicy
+	if invoked.Flags().Changed("restart") {
+		if restart, err = readRestartFlag(invoked); err != nil {
+			return err
+		}
+	}
+	if resources == (jail.ResourceConfig{}) && restart == "" {
+		return fmt.Errorf("%w: update needs at least one limit or --restart", lifecycle.ErrInvalidOptions)
+	}
+	service, err := updateFactory()
+	if err != nil {
+		return err
+	}
+	records, err := service.Update(invoked.Context(), args, lifecycle.UpdateOptions{Resources: resources, RestartPolicy: restart})
+	writeJailStates(invoked, records)
+	return err
+}
+
 func rejectCreateFlags(invoked *cobra.Command) error {
 	supported := map[string]bool{
-		"name":     true,
-		"hostname": true,
-		"ip":       true,
-		"publish":  true,
-		"runtime":  true,
+		"name":        true,
+		"hostname":    true,
+		"ip":          true,
+		"publish":     true,
+		"runtime":     true,
+		"cpus":        true,
+		"cpuset-cpus": true,
+		"memory":      true,
+		"memory-swap": true,
+		"pids-limit":  true,
+		"restart":     true,
 	}
 	supported["volume"], supported["volumes-from"] = true, true
 	unsupported := ""
