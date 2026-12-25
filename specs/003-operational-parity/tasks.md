@@ -56,7 +56,7 @@
 - [x] T017 Implement volume CRUD and management commands — files: internal/volume/, internal/zfs/, command/volume.go, command/volume_shorthands.go and tests; requirements: FR-148, FR-149, FR-152, FR-172, US4; ticket: #355; depends on: T002, T003
 - [x] T018 Implement volume cleanup pruning and reference protection — files: internal/volume/prune.go, internal/volume/references.go, command/volume.go and tests; requirements: FR-151, FR-152, US4; ticket: #356; depends on: T017
 - [x] T019 Implement volume mounts --volumes-from and image VOLUME application — files: internal/volume/mounts.go, internal/build/execute.go, internal/lifecycle/run.go, command/run.go and tests; requirements: FR-135, FR-150, FR-152, FR-172, US4; ticket: #357; depends on: T005, T006, T017
-- [ ] T020 Add volume and mount E2E failure cleanup coverage — files: e2e/volumes_test.go and fixtures; requirements: FR-135, FR-148, FR-149, FR-150, FR-151, FR-152, FR-172, FR-168, SC-031, US4; ticket: #358; depends on: T017, T018, T019
+- [x] T020 Add volume and mount E2E failure cleanup coverage — files: e2e/volumes_test.go and fixtures; requirements: FR-135, FR-148, FR-149, FR-150, FR-151, FR-152, FR-172, FR-168, SC-031, US4; ticket: #358; depends on: T017, T018, T019
 
 ## Phase 7: User Story 5 — Enforce and update resource limits (Priority: P2)
 
