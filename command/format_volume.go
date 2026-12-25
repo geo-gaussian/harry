@@ -81,7 +81,10 @@ func resourceCell(value any) string {
 	parts := make([]string, 0, len(order))
 	for _, key := range order {
 		raw, present := entries[key]
-		if !present || cellString(raw) == "" || cellString(raw) == "0" {
+		if !present || cellString(raw) == "" {
+			continue
+		}
+		if key == "pids_limit" && cellString(raw) == "0" {
 			continue
 		}
 		parts = append(parts, key+"="+cellString(raw))

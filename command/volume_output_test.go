@@ -339,7 +339,7 @@ func TestVolumeOutputFormattingHelpers(t *testing.T) {
 	}
 	resources := map[string]any{"cpus": "1", "memory": "256m", "pids_limit": json.Number("64"), "cpuset_cpus": ""}
 	if resourceCell(resources) != "cpus=1,memory=256m,pids_limit=64" || resourceCell(map[string]any{}) != "-" ||
-		resourceCell("x") != "-" {
+		resourceCell("x") != "-" || resourceCell(map[string]any{"cpuset_cpus": "0", "pids_limit": json.Number("0")}) != "cpuset_cpus=0" {
 		t.Error("resourceCell mismatch")
 	}
 	if commandCell(map[string]any{"form": "exec", "args": []any{"/app", "--x"}}) != "exec /app --x" ||

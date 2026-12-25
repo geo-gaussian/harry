@@ -74,13 +74,16 @@ func TestRenderTable(t *testing.T) {
 				{HostPort: "8080", JailPort: "80", Protocol: "tcp"},
 				{HostIP: "127.0.0.1", HostPort: "8443", JailPort: "443", Protocol: "tcp"},
 			},
+			Resources:        jail.ResourceConfig{CPUs: "1", CPUSetCPUs: "0-1", Memory: "256m", MemorySwap: "512m", PidsLimit: 64},
+			AppliedResources: jail.ResourceConfig{CPUs: "1", CPUSetCPUs: "0-1", Memory: "256m", MemorySwap: "512m", PidsLimit: 64},
 		},
 		{
-			ID:    "aaaaaaaaaa",
-			Name:  "db",
-			Image: jail.ImageRef{Repository: "freebsd"},
-			State: jail.StateStopped,
-			Ports: []jail.PortBinding{{HostIP: "0.0.0.0", HostPort: "5432", JailPort: "5432"}},
+			ID:        "aaaaaaaaaa",
+			Name:      "db",
+			Image:     jail.ImageRef{Repository: "freebsd"},
+			State:     jail.StateStopped,
+			Ports:     []jail.PortBinding{{HostIP: "0.0.0.0", HostPort: "5432", JailPort: "5432"}},
+			Resources: jail.ResourceConfig{Memory: "1g"},
 		},
 		{
 			ID:       "cccccccccc",
@@ -96,12 +99,15 @@ func TestRenderTable(t *testing.T) {
 		t.Fatalf("Render error: %v", err)
 	}
 	text := out.String()
-	if !strings.HasPrefix(text, "ID") || !strings.Contains(text, "NAME") || !strings.Contains(text, "PORTS") {
+	if !strings.HasPrefix(text, "ID") || !strings.Contains(text, "NAME") || !strings.Contains(text, "PORTS") ||
+		!strings.Contains(text, "RESOURCES") || !strings.Contains(text, "APPLIED") {
 		t.Fatalf("missing header:\n%s", text)
 	}
 	for _, want := range []string{
 		"aaaaaaaaaa", "db", "freebsd", "-", "5432->5432/tcp", "stopped",
 		"bbbbbbbbbb", "web", "freebsd:14.5-RELEASE", "10.0.0.3", "8080->80/tcp,127.0.0.1:8443->443/tcp", "running",
+		"cpus=1,cpuset_cpus=0-1,memory=256m,memory_swap=512m,pids_limit=64",
+		"memory=1g",
 		"cccccccccc", "cache", "latest", "exited (7)",
 	} {
 		if !strings.Contains(text, want) {
@@ -113,12 +119,24 @@ func TestRenderTable(t *testing.T) {
 	}
 }
 
+func TestFormatResources(t *testing.T) {
+	all := jail.ResourceConfig{CPUs: "1", CPUSetCPUs: "0", Memory: "256m", MemorySwap: "512m", PidsLimit: 8}
+	if got := formatResources(all); got != "cpus=1,cpuset_cpus=0,memory=256m,memory_swap=512m,pids_limit=8" {
+		t.Errorf("formatResources(all) = %q", got)
+	}
+	for _, config := range []jail.ResourceConfig{{}, {PidsLimit: 0}} {
+		if got := formatResources(config); got != "-" {
+			t.Errorf("formatResources(%+v) = %q, want -", config, got)
+		}
+	}
+}
+
 func TestRenderEmptyTable(t *testing.T) {
 	var out bytes.Buffer
 	if err := Render(&out, nil); err != nil {
 		t.Fatalf("Render error: %v", err)
 	}
-	if out.String() != "ID  NAME  IMAGE  IP  PORTS  STATUS\n" {
+	if out.String() != "ID  NAME  IMAGE  IP  PORTS  STATUS  RESOURCES  APPLIED\n" {
 		t.Errorf("output = %q", out.String())
 	}
 }

@@ -51,7 +51,8 @@ func TestStructuredOutputRecordModelsCoverContract(t *testing.T) {
 				}
 			},
 			template: "{{.name}} {{.state}} {{.resources.memory}}", want: "web running 256m\n",
-			rowWants: []string{"a1b2c3d4e5", "web", "demo:latest", "127.0.0.1:8443->443/tcp", "running"},
+			rowWants: []string{"a1b2c3d4e5", "web", "demo:latest", "127.0.0.1:8443->443/tcp", "running",
+				"RESOURCES", "APPLIED", "cpus=1,memory=256m"},
 		},
 		{
 			name: "image", columns: imageListColumns(now),

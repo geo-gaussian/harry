@@ -48,6 +48,8 @@ func jailListColumns() []format.Column {
 		{Header: "IP", Field: "address", Format: dashCell},
 		{Header: "PORTS", Field: "ports", Format: portsCell},
 		{Header: "STATUS", Field: "", Format: jailStatusCell},
+		{Header: "RESOURCES", Field: "resources", Format: resourceCell},
+		{Header: "APPLIED", Field: "applied_resources", Format: resourceCell},
 	}
 }
 
