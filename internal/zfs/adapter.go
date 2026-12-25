@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 
 	"github.com/geo-gaussian/harry/internal/runner"
@@ -122,7 +123,7 @@ func (a *Adapter) Unmount(ctx context.Context, dataset string, force bool) error
 	return err
 }
 
-// Destroy destroys dataset, recursively when requested.
+// Destroy removes dataset and all of its snapshots.
 func (a *Adapter) Destroy(ctx context.Context, dataset string, recursive bool) error {
 	args := []string{"destroy"}
 	if recursive {
@@ -131,6 +132,56 @@ func (a *Adapter) Destroy(ctx context.Context, dataset string, recursive bool) e
 	args = append(args, dataset)
 	_, err := a.run(ctx, args...)
 	return err
+}
+
+// DestroySnapshot removes one snapshot, treating an already-absent snapshot as
+// already cleaned up.
+func (a *Adapter) DestroySnapshot(ctx context.Context, dataset, snapshot string) error {
+	_, err := a.run(ctx, "destroy", dataset+"@"+snapshot)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	return err
+}
+
+// SendReceive streams snapshot to a new independent target dataset, including
+// the snapshot named after snapshot's component.
+func (a *Adapter) SendReceive(ctx context.Context, snapshot, target string) error {
+	reader, writer := io.Pipe()
+	type outcome struct {
+		result runner.Result
+		err    error
+	}
+	sent := make(chan outcome, 1)
+	go func() {
+		result, err := a.runner.RunOutput(ctx, writer, nil, a.binary, "send", "-p", snapshot)
+		if err != nil {
+			_ = writer.CloseWithError(err)
+		} else {
+			_ = writer.Close()
+		}
+		sent <- outcome{result: result, err: err}
+	}()
+	received, recvErr := a.runner.RunInput(ctx, reader, a.binary, "receive", "-F", target)
+	if recvErr != nil {
+		_ = reader.CloseWithError(recvErr)
+	} else {
+		_ = reader.Close()
+	}
+	send := <-sent
+	sendErr := a.streamResult("send -p "+snapshot, send.result, send.err)
+	recvFailure := a.streamResult("receive -F "+target, received, recvErr)
+	return errors.Join(sendErr, recvFailure)
+}
+
+func (a *Adapter) streamResult(operation string, result runner.Result, err error) error {
+	if err != nil {
+		return fmt.Errorf("running zfs %s: %w", operation, err)
+	}
+	if result.ExitCode != 0 {
+		return fmt.Errorf("zfs %s: %w", operation, classify(result.Stderr))
+	}
+	return nil
 }
 
 // Rename renames from to to.
