@@ -11,7 +11,7 @@ create() {
   ensure_image
   ensure_ssh_key
 
-  user_data=$(mktemp /tmp/harry-potter-user-data.XXXXXX)
+  user_data=$(mktemp /tmp/harry-user-data.XXXXXX)
   trap 'rm -f "$user_data"' EXIT INT TERM
   {
     printf '#cloud-config\n'

@@ -64,7 +64,7 @@ func validateRedirect(redirect Redirect) error {
 	return nil
 }
 
-// ApplyRedirects replaces the rules inside harry-potter/<jailID>. Applying the
+// ApplyRedirects replaces the rules inside harry/<jailID>. Applying the
 // same rules twice is idempotent because pfctl replaces the anchor contents.
 
 func (a *PFAdapter) ApplyRedirects(ctx context.Context, jailID string, redirects []Redirect) (Report, error) {
@@ -89,7 +89,7 @@ func (a *PFAdapter) ApplyRedirects(ctx context.Context, jailID string, redirects
 	return Report{Interface: a.externalInterface}, nil
 }
 
-// PruneRedirects flushes every harry-potter/<jailID> sub-anchor whose jail is
+// PruneRedirects flushes every harry/<jailID> sub-anchor whose jail is
 // not in keep. A disabled pf has no rules to prune.
 
 func (a *PFAdapter) PruneRedirects(ctx context.Context, keep map[string]bool) error {
@@ -118,7 +118,7 @@ func (a *PFAdapter) PruneRedirects(ctx context.Context, keep map[string]bool) er
 }
 
 // RemoveRedirects flushes the per-jail filter and translation rules inside
-// harry-potter/<jailID>.
+// harry/<jailID>.
 // A disabled pf means there are no rules to remove, so that is not an error.
 
 func (a *PFAdapter) RemoveRedirects(ctx context.Context, jailID string) error {
@@ -139,7 +139,7 @@ func (a *PFAdapter) RemoveRedirects(ctx context.Context, jailID string) error {
 	return nil
 }
 
-// ListRedirects reads the translation rules inside harry-potter/<jailID>.
+// ListRedirects reads the translation rules inside harry/<jailID>.
 // pfctl -sn lists NAT and rdr rules; the filter rules that -sr shows are not
 // redirects. A missing anchor has no redirects, while a disabled pf is
 // reported so the operator can restore it.

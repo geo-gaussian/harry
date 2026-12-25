@@ -21,7 +21,7 @@ func TestPullIsIdempotentForTheSameDigest(t *testing.T) {
 		Repository: "freebsd",
 		Tag:        "14.5-RELEASE",
 		Digest:     checksum,
-		Dataset:    "zroot/azkaban/potions/existing",
+		Dataset:    "zroot/azkaban/images/existing",
 	}
 	fixture.store.images.Images = []jail.Image{existing}
 
@@ -159,7 +159,7 @@ func TestPullHandlesAConcurrentRegistration(t *testing.T) {
 		Repository: "freebsd",
 		Tag:        "14.5-RELEASE",
 		Digest:     checksum,
-		Dataset:    "zroot/azkaban/potions/existing",
+		Dataset:    "zroot/azkaban/images/existing",
 	}
 	fixture.store.loadImages = func(call int) (state.ImagesFile, error) {
 		if call == 2 {

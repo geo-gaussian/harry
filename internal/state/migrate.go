@@ -15,10 +15,10 @@ import (
 const (
 	// imageIdentityProperty is the ZFS user property carrying the canonical
 	// image identity.
-	imageIdentityProperty = "harry-potter:identity"
+	imageIdentityProperty = "harry:identity"
 	// imageEncodingProperty is the ZFS user property carrying the encoding
 	// version of the image dataset name.
-	imageEncodingProperty = "harry-potter:encoding"
+	imageEncodingProperty = "harry:encoding"
 )
 
 type imageSchemaMigrator interface {

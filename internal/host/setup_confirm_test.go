@@ -76,7 +76,7 @@ func TestSetupUsesDefaultManagedPaths(t *testing.T) {
 	}}
 	service := &Setup{
 		prober:     &stubProber{version: supportedVersion()},
-		zfs:        &stubZFS{datasets: []string{"zroot/azkaban", "zroot/azkaban/potions", "zroot/azkaban/jails", "zroot/azkaban/layers", "zroot/azkaban/build"}},
+		zfs:        &stubZFS{datasets: []string{"zroot/harry", "zroot/harry/images", "zroot/harry/jails", "zroot/harry/layers", "zroot/harry/build"}},
 		loopback:   &stubLoopback{plan: network.Report{}},
 		anchor:     &stubAnchor{},
 		pfConf:     pf,
@@ -90,11 +90,11 @@ func TestSetupUsesDefaultManagedPaths(t *testing.T) {
 		probeDir:   writable,
 	}
 	report, err := service.Setup(context.Background(), SetupOptions{
-		DatasetRoot: "zroot/azkaban",
+		DatasetRoot: "zroot/harry",
 		Loopback:    "lo1",
 		Subnet:      "10.0.0.0/24",
 		DataDir:     dataDir,
-		Anchor:      "harry-potter",
+		Anchor:      "harry",
 		Yes:         true,
 		DryRun:      true,
 	})
@@ -108,7 +108,7 @@ func TestSetupUsesDefaultManagedPaths(t *testing.T) {
 		t.Errorf("devfs path = %q, want %q", devfs.path, DevfsRulesPath)
 	}
 	checks := strings.Join(report.Checks, "\n")
-	if !strings.Contains(checks, "pf anchor: harry-potter") || !strings.Contains(checks, "devfs ruleset: harry-potter") {
+	if !strings.Contains(checks, "pf anchor: harry") || !strings.Contains(checks, "devfs ruleset: harry") {
 		t.Errorf("checks = %q", checks)
 	}
 }

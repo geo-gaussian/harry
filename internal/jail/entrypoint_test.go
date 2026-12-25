@@ -16,20 +16,20 @@ func TestRenderStartScript(t *testing.T) {
 	}
 	for _, want := range []string{
 		"exec </dev/null\n",
-		`rm -f /.harry-potter-exit`,
+		`rm -f /.harry-exit`,
 		"/usr/sbin/daemon /bin/sh -c ",
 		"'/bin/sh'",
 		"'-c'",
 		"'exit 3'",
 		"status=$?",
-		`echo "$status" > /.harry-potter-exit`,
+		`echo "$status" > /.harry-exit`,
 		`exit "$status"`,
 	} {
 		if !strings.Contains(string(script), want) {
 			t.Errorf("script does not contain %q:\n%s", want, script)
 		}
 	}
-	if strings.Index(string(script), `rm -f /.harry-potter-exit`) > strings.Index(string(script), "daemon") {
+	if strings.Index(string(script), `rm -f /.harry-exit`) > strings.Index(string(script), "daemon") {
 		t.Errorf("script clears the exit file after starting the workload:\n%s", script)
 	}
 }
@@ -40,7 +40,7 @@ func TestRenderAttachedScript(t *testing.T) {
 		t.Errorf("script does not start with a shebang:\n%s", script)
 	}
 	for _, want := range []string{
-		`rm -f /.harry-potter-exit`,
+		`rm -f /.harry-exit`,
 		"/usr/sbin/daemon -f /bin/sh -c ",
 		"sleep 3600",
 	} {
@@ -48,10 +48,10 @@ func TestRenderAttachedScript(t *testing.T) {
 			t.Errorf("script does not contain %q:\n%s", want, script)
 		}
 	}
-	if strings.Contains(script, `> /.harry-potter-exit`) {
+	if strings.Contains(script, `> /.harry-exit`) {
 		t.Errorf("attached script writes the workload exit file:\n%s", script)
 	}
-	if strings.Index(script, `rm -f /.harry-potter-exit`) > strings.Index(script, "daemon -f") {
+	if strings.Index(script, `rm -f /.harry-exit`) > strings.Index(script, "daemon -f") {
 		t.Errorf("attached script clears the exit file after starting the workload:\n%s", script)
 	}
 }

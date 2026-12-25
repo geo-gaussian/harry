@@ -76,25 +76,25 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 	requireQuickstartExit(t, first, "host-setup")
 	requireQuickstartOutput(t, first.stdout,
 		"change: create dataset "+datasetRoot,
-		"change: create dataset "+datasetRoot+"/potions",
+		"change: create dataset "+datasetRoot+"/images",
 		"change: create dataset "+datasetRoot+"/jails",
 		"change: create dataset "+datasetRoot+"/layers",
 		"change: create dataset "+datasetRoot+"/build",
 		"change: create data directory "+dataDir,
-		"check: pf anchor: harry-potter",
-		"check: devfs ruleset: harry-potter",
+		"check: pf anchor: harry",
+		"check: devfs ruleset: harry",
 	)
 	pfContents, err := os.ReadFile("/etc/pf.conf")
 	if err != nil {
 		t.Fatalf("reading /etc/pf.conf: %v", err)
 	}
 	requireQuickstartOutput(t, string(pfContents),
-		"# BEGIN harry-potter",
-		"rdr-anchor \"harry-potter/*\"",
-		"anchor \"harry-potter/*\"",
+		"# BEGIN harry",
+		"rdr-anchor \"harry/*\"",
+		"anchor \"harry/*\"",
 		"pass all",
 	)
-	pfBackup, err := os.ReadFile("/etc/pf.conf.pre-harry-potter")
+	pfBackup, err := os.ReadFile("/etc/pf.conf.pre-harry")
 	if err != nil {
 		t.Fatalf("reading the retained pf.conf backup: %v", err)
 	}
@@ -104,15 +104,15 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 		t.Fatalf("reading /etc/devfs.rules: %v", err)
 	}
 	requireQuickstartOutput(t, string(devfsContents),
-		"# BEGIN harry-potter",
-		"[harry-potter=",
+		"# BEGIN harry",
+		"[harry=",
 		"add include $devfsrules_unhide_basic",
 	)
 
 	datasets := zfs.New(h.host)
 	for _, name := range []string{
 		datasetRoot,
-		datasetRoot + "/potions",
+		datasetRoot + "/images",
 		datasetRoot + "/jails",
 		datasetRoot + "/layers",
 		datasetRoot + "/build",
@@ -155,23 +155,23 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 	if !strings.HasPrefix(identity, "freebsd:14.5-RELEASE@sha256:") {
 		t.Fatalf("pull identity = %q", identity)
 	}
-	if !strings.HasPrefix(imageDataset, datasetRoot+"/potions/") {
-		t.Fatalf("image dataset = %q, want a child of %s/potions", imageDataset, datasetRoot)
+	if !strings.HasPrefix(imageDataset, datasetRoot+"/images/") {
+		t.Fatalf("image dataset = %q, want a child of %s/images", imageDataset, datasetRoot)
 	}
-	fullIdentity, err := datasets.GetProperty(ctx, imageDataset, "harry-potter:identity")
+	fullIdentity, err := datasets.GetProperty(ctx, imageDataset, "harry:identity")
 	if err != nil {
-		t.Fatalf("reading harry-potter:identity: %v", err)
+		t.Fatalf("reading harry:identity: %v", err)
 	}
 	shortPrefix := identity[:strings.Index(identity, "@sha256:")+len("@sha256:")+12]
 	if !strings.HasPrefix(fullIdentity, shortPrefix) {
 		t.Fatalf("stored identity %q does not match printed identity %q", fullIdentity, identity)
 	}
-	encoding, err := datasets.GetProperty(ctx, imageDataset, "harry-potter:encoding")
+	encoding, err := datasets.GetProperty(ctx, imageDataset, "harry:encoding")
 	if err != nil {
-		t.Fatalf("reading harry-potter:encoding: %v", err)
+		t.Fatalf("reading harry:encoding: %v", err)
 	}
 	if encoding != "1" {
-		t.Errorf("harry-potter:encoding = %q, want 1", encoding)
+		t.Errorf("harry:encoding = %q, want 1", encoding)
 	}
 	snapshots := runHostCommand(ctx, t, h, "/sbin/zfs", "list", "-H", "-o", "name", "-t", "snapshot", imageDataset)
 	requireQuickstartOutput(t, snapshots, imageDataset+"@base")
@@ -301,7 +301,7 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 	requireQuickstartExit(t, psWeb, "ps with a published port")
 	requireQuickstartOutput(t, psWeb.stdout, "web", fmt.Sprintf("%d->80/tcp", hostPort))
 
-	webRules := runHostCommand(ctx, t, h, "/sbin/pfctl", "-a", "harry-potter/"+webID, "-sn")
+	webRules := runHostCommand(ctx, t, h, "/sbin/pfctl", "-a", "harry/"+webID, "-sn")
 	requireQuickstartOutput(t, webRules,
 		webAddress,
 		fmt.Sprintf("%d", hostPort),
@@ -319,10 +319,10 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 	stopWeb := runQuickstartCLI(ctx, t, cli, configPath, "stop", "web")
 	requireQuickstartExit(t, stopWeb, "stop web")
 	assertPublishedPortClosed(ctx, t, h, hostPort)
-	if rules := runHostCommand(ctx, t, h, "/sbin/pfctl", "-a", "harry-potter/"+webID, "-sn"); strings.TrimSpace(rules) != "" {
+	if rules := runHostCommand(ctx, t, h, "/sbin/pfctl", "-a", "harry/"+webID, "-sn"); strings.TrimSpace(rules) != "" {
 		t.Fatalf("stopped jail anchor still has NAT rules:\n%s", rules)
 	}
-	if rules := runHostCommand(ctx, t, h, "/sbin/pfctl", "-a", "harry-potter/"+webID, "-sr"); strings.TrimSpace(rules) != "" {
+	if rules := runHostCommand(ctx, t, h, "/sbin/pfctl", "-a", "harry/"+webID, "-sr"); strings.TrimSpace(rules) != "" {
 		t.Fatalf("stopped jail anchor still has filter rules:\n%s", rules)
 	}
 
@@ -384,7 +384,7 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 	if len(portsFile.Addresses) != 0 || len(portsFile.Ports) != 0 {
 		t.Fatalf("allocations still exist after rm: %+v", portsFile)
 	}
-	rules, err := h.host.Run(ctx, "/sbin/pfctl", "-a", "harry-potter/"+id, "-sr")
+	rules, err := h.host.Run(ctx, "/sbin/pfctl", "-a", "harry/"+id, "-sr")
 	if err != nil {
 		t.Fatalf("reading the jail sub-anchor: %v", err)
 	}
@@ -589,21 +589,21 @@ func waitForPublishedPort(ctx context.Context, t *testing.T, h *harness, port in
 func logPublishedPortDiagnostics(ctx context.Context, t *testing.T, h *harness, jailName, jailID, jailAddress string) {
 	t.Helper()
 	manual := "rdr pass on em0 inet proto tcp from any to any port 12345 -> " + jailAddress + " port 80\n"
-	result, err := h.host.RunInput(ctx, strings.NewReader(manual), "/sbin/pfctl", "-a", "harry-potter/manual", "-f", "-")
+	result, err := h.host.RunInput(ctx, strings.NewReader(manual), "/sbin/pfctl", "-a", "harry/manual", "-f", "-")
 	t.Logf("manual pf load: err=%v exit=%d stdout=%s stderr=%s", err, result.ExitCode, result.Stdout, result.Stderr)
 	commands := [][]string{
 		{"/usr/sbin/jls", "-v"},
 		{"/sbin/pfctl", "-sA"},
-		{"/sbin/pfctl", "-a", "harry-potter", "-sA"},
-		{"/sbin/pfctl", "-a", "harry-potter/" + jailID, "-sn"},
-		{"/sbin/pfctl", "-a", "harry-potter/manual", "-sn"},
+		{"/sbin/pfctl", "-a", "harry", "-sA"},
+		{"/sbin/pfctl", "-a", "harry/" + jailID, "-sn"},
+		{"/sbin/pfctl", "-a", "harry/manual", "-sn"},
 		{"/sbin/pfctl", "-sn"},
 		{"/sbin/pfctl", "-sr"},
 		{"/sbin/ifconfig"},
 		{"/usr/bin/fetch", "-q", "-o", "-", "http://" + jailAddress + ":80/"},
 		{"/usr/sbin/jexec", jailName, "/bin/ps", "aux"},
 		{"/usr/sbin/jexec", jailName, "/usr/bin/sockstat", "-4", "-l"},
-		{"/usr/sbin/jexec", jailName, "/bin/cat", "/.harry-potter-exit"},
+		{"/usr/sbin/jexec", jailName, "/bin/cat", "/.harry-exit"},
 	}
 	for _, command := range commands {
 		result, err := h.host.Run(ctx, command[0], command[1:]...)

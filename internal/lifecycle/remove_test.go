@@ -20,7 +20,7 @@ func removeJail(id, name string, state jail.State) jail.Jail {
 		Name:       name,
 		State:      state,
 		Dataset:    "zroot/azkaban/jails/" + id,
-		ConfigPath: "/var/db/harry-potter/jails/" + id + ".conf",
+		ConfigPath: "/var/db/harry/jails/" + id + ".conf",
 	}
 }
 
@@ -278,7 +278,7 @@ func TestRemoveReportsConfigFileError(t *testing.T) {
 
 func TestRemoveIgnoresMissingConfigFile(t *testing.T) {
 	record := removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
-	record.LogPath = "/var/log/harry-potter/logs/a1b2c3d4e5.log"
+	record.LogPath = "/var/log/harry/logs/a1b2c3d4e5.log"
 	service, _, _, _ := newRemoveFixture(record)
 	service.removeFile = func(path string) error {
 		if strings.HasSuffix(path, ".log") {
@@ -294,7 +294,7 @@ func TestRemoveIgnoresMissingConfigFile(t *testing.T) {
 
 func TestRemoveReportsLogFileError(t *testing.T) {
 	record := removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
-	record.LogPath = "/var/log/harry-potter/logs/a1b2c3d4e5.log"
+	record.LogPath = "/var/log/harry/logs/a1b2c3d4e5.log"
 	service, _, _, _ := newRemoveFixture(record)
 	boom := errors.New("log")
 	service.removeFile = func(path string) error {

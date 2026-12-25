@@ -115,7 +115,7 @@ func TestApplyRedirectsLoadsTheJailAnchor(t *testing.T) {
 	}
 	calls := fake.Calls()
 	if len(calls) != 1 || calls[0].Name != DefaultPFCTLBinary ||
-		strings.Join(calls[0].Args, " ") != "-a harry-potter/a1b2c3d4e5 -f -" {
+		strings.Join(calls[0].Args, " ") != "-a harry/a1b2c3d4e5 -f -" {
 		t.Fatalf("calls = %+v", calls)
 	}
 }
@@ -128,7 +128,7 @@ func TestApplyRedirectsFlushesWhenThereAreNoRules(t *testing.T) {
 		t.Fatalf("ApplyRedirects error: %v", err)
 	}
 	calls := fake.Calls()
-	if len(calls) != 1 || strings.Join(calls[0].Args, " ") != "-a harry-potter/a1b2c3d4e5 -F all" {
+	if len(calls) != 1 || strings.Join(calls[0].Args, " ") != "-a harry/a1b2c3d4e5 -F all" {
 		t.Fatalf("calls = %+v", calls)
 	}
 }
@@ -148,7 +148,7 @@ func TestApplyRedirectsIsRepeatable(t *testing.T) {
 		t.Fatalf("calls = %+v, want two", calls)
 	}
 	for _, call := range calls {
-		if strings.Join(call.Args, " ") != "-a harry-potter/a1b2c3d4e5 -f -" {
+		if strings.Join(call.Args, " ") != "-a harry/a1b2c3d4e5 -f -" {
 			t.Errorf("call = %+v", call)
 		}
 	}
@@ -192,9 +192,9 @@ func TestApplyRedirectsReportsFailures(t *testing.T) {
 
 func TestPruneRedirectsFlushesOnlyUnknownJailAnchors(t *testing.T) {
 	fake := runner.NewFake(
-		runner.Response{Stdout: []byte(`harry-potter/a1b2c3d4e5
+		runner.Response{Stdout: []byte(`harry/a1b2c3d4e5
 ffffffffff
-harry-potter/bad
+harry/bad
 other
 `)},
 		runner.Response{},
@@ -203,10 +203,10 @@ other
 		t.Fatalf("PruneRedirects error: %v", err)
 	}
 	calls := fake.Calls()
-	if len(calls) != 2 || strings.Join(calls[0].Args, " ") != "-a harry-potter -sA" {
+	if len(calls) != 2 || strings.Join(calls[0].Args, " ") != "-a harry -sA" {
 		t.Fatalf("calls = %+v", calls)
 	}
-	if strings.Join(calls[1].Args, " ") != "-a harry-potter/ffffffffff -F all" {
+	if strings.Join(calls[1].Args, " ") != "-a harry/ffffffffff -F all" {
 		t.Errorf("prune call = %+v", calls[1])
 	}
 }
@@ -241,7 +241,7 @@ func TestPruneRedirectsReportsFailures(t *testing.T) {
 	}
 
 	adapter = NewPF(runner.NewFake(
-		runner.Response{Stdout: []byte("harry-potter/ffffffffff\n")},
+		runner.Response{Stdout: []byte("harry/ffffffffff\n")},
 		runner.Response{ExitCode: capturedExitCode(t, "pfctl-syntax-error.exit"), Stderr: capturedFixture(t, "pfctl-syntax-error.txt")},
 	))
 	if err := adapter.PruneRedirects(context.Background(), nil); !errors.Is(err, ErrPFSyntax) {
@@ -258,7 +258,7 @@ func TestRemoveRedirectsFlushesTheJailAnchor(t *testing.T) {
 	}
 	calls := fake.Calls()
 	if len(calls) != 1 || calls[0].Name != DefaultPFCTLBinary ||
-		strings.Join(calls[0].Args, " ") != "-a harry-potter/a1b2c3d4e5 -F all" {
+		strings.Join(calls[0].Args, " ") != "-a harry/a1b2c3d4e5 -F all" {
 		t.Fatalf("calls = %+v", calls)
 	}
 }
@@ -351,7 +351,7 @@ func TestListRedirectsFromTheCapturedFixture(t *testing.T) {
 	}
 	calls := fake.Calls()
 	if len(calls) != 1 || calls[0].Name != DefaultPFCTLBinary ||
-		strings.Join(calls[0].Args, " ") != "-P -a harry-potter/a1b2c3d4e5 -sn" {
+		strings.Join(calls[0].Args, " ") != "-P -a harry/a1b2c3d4e5 -sn" {
 		t.Fatalf("calls = %+v", calls)
 	}
 }

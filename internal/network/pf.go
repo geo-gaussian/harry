@@ -14,7 +14,7 @@ import (
 const DefaultPFCTLBinary = "/sbin/pfctl"
 
 // DefaultAnchor is the parent anchor the operator includes in /etc/pf.conf.
-const DefaultAnchor = "harry-potter"
+const DefaultAnchor = "harry"
 
 // hostLoopbackInterface carries host-local traffic to a published port.
 const hostLoopbackInterface = "lo0"
@@ -36,7 +36,7 @@ var (
 	redirectPattern = regexp.MustCompile(`^rdr(?:\s+pass)?\s+on\s+(\S+)\s+inet\s+proto\s+(tcp|udp)\s+from\s+\S+\s+to\s+(\S+)\s+port\s+=?\s*(\d+)\s+->\s+(\S+)\s+port\s+=?\s*(\d+)(?:\s.*)?$`)
 )
 
-// PFAdapter verifies the harry-potter pf anchor and manages jail redirects.
+// PFAdapter verifies the harry pf anchor and manages jail redirects.
 type PFAdapter struct {
 	runner            runner.CommandRunner
 	binary            string
@@ -120,14 +120,14 @@ anchor %q`, anchor+"/*", anchor+"/*")
 // is reachable from the host itself and from the LAN (R-12). A loopback host
 // address publishes only the host-local rule; any other address publishes only
 // that address on the external interface.
-// ApplyRedirects replaces the rules inside harry-potter/<jailID>. Applying the
+// ApplyRedirects replaces the rules inside harry/<jailID>. Applying the
 // same rules twice is idempotent because pfctl replaces the anchor contents.
-// PruneRedirects flushes every harry-potter/<jailID> sub-anchor whose jail is
+// PruneRedirects flushes every harry/<jailID> sub-anchor whose jail is
 // not in keep. A disabled pf has no rules to prune.
 // RemoveRedirects flushes the per-jail filter and translation rules inside
-// harry-potter/<jailID>.
+// harry/<jailID>.
 // A disabled pf means there are no rules to remove, so that is not an error.
-// ListRedirects reads the translation rules inside harry-potter/<jailID>.
+// ListRedirects reads the translation rules inside harry/<jailID>.
 // pfctl -sn lists NAT and rdr rules; the filter rules that -sr shows are not
 // redirects. A missing anchor has no redirects, while a disabled pf is
 // reported so the operator can restore it.

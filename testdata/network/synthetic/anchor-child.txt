@@ -1,1 +1,1 @@
-harry-potter/test
+harry/test

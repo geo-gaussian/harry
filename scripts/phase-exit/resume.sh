@@ -19,9 +19,9 @@ resume_cycle() {
   require_output "inet "
 
   if ! /sbin/zpool list -H -o name "$pool" >/dev/null 2>&1; then
-    [ -f /tmp/harry-potter-test.img ] ||
-      die "pool $pool is absent and /tmp/harry-potter-test.img is missing; cannot reattach"
-    run_ok /sbin/mdconfig -a -t vnode -f /tmp/harry-potter-test.img
+    [ -f /tmp/harry-test.img ] ||
+      die "pool $pool is absent and /tmp/harry-test.img is missing; cannot reattach"
+    run_ok /sbin/mdconfig -a -t vnode -f /tmp/harry-test.img
     run_ok /sbin/zpool import "$pool"
   fi
 
@@ -47,14 +47,14 @@ resume_cycle() {
   require_not_output "freebsd:14.5-RELEASE"
   require_not_output "phase2-exit:"
   run_ok /usr/sbin/jls
-  require_not_output "azkaban/jails"
+  require_not_output "harry/jails"
   run_ok /sbin/zfs list -r -H -o name "$dataset"
   require_output "$dataset"
-  require_output "$dataset/potions"
+  require_output "$dataset/images"
   require_output "$dataset/jails"
   require_output "$dataset/layers"
   require_output "$dataset/build"
-  if printf '%s\n' "$last_output" | grep -Eq "^$dataset/(potions|jails|layers|build)/"; then
+  if printf '%s\n' "$last_output" | grep -Eq "^$dataset/(images|jails|layers|build)/"; then
     die "datasets remain below $dataset"
   fi
   run_ok /sbin/ifconfig "$lo_if"
@@ -63,7 +63,7 @@ resume_cycle() {
     require_not_output "$jail_address"
   fi
   execute /sbin/pfctl -sA
-  if printf '%s\n' "$last_output" | grep -Eq 'harry-potter/[0-9a-f]{10}'; then
+  if printf '%s\n' "$last_output" | grep -Eq 'harry/[0-9a-f]{10}'; then
     die "per-jail pf anchors remain"
   fi
   for state_file in jails.json ports.json images.json builds.json; do

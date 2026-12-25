@@ -18,7 +18,7 @@ func ContentDigest(entries []ContextEntry) string {
 	ordered := append([]ContextEntry(nil), entries...)
 	sort.Slice(ordered, func(i, j int) bool { return ordered[i].Path < ordered[j].Path })
 	digest := sha256.New()
-	writeField(digest, []byte("harry-potter-context-v1"))
+	writeField(digest, []byte("harry-context-v1"))
 	writeCount(digest, len(ordered))
 	for _, entry := range ordered {
 		writeField(digest, []byte(entry.Path))
@@ -64,7 +64,7 @@ type LayerInput struct {
 	ContentDigest string
 }
 
-// LayerIdentity returns the deterministic harry-potter-layer-v1 identity.
+// LayerIdentity returns the deterministic harry-layer-v1 identity.
 func LayerIdentity(input LayerInput) (string, error) {
 	kind := strings.ToUpper(input.Instruction.Kind)
 	if input.Parent == "" {
@@ -99,7 +99,7 @@ func LayerIdentity(input LayerInput) (string, error) {
 		}
 	}
 	digest := sha256.New()
-	writeField(digest, []byte("harry-potter-layer-v1"))
+	writeField(digest, []byte("harry-layer-v1"))
 	writeField(digest, []byte(input.Parent))
 	writeField(digest, []byte(input.Mode))
 	writeField(digest, []byte(kind))

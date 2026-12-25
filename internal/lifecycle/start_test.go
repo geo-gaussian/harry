@@ -115,7 +115,7 @@ func TestStartMultipleTargetsAndAttach(t *testing.T) {
 	if !f.jails.execAttached || f.jails.removeCalls != 1 || f.release.calls != 1 {
 		t.Errorf("attach exec=%v removes=%d releases=%d", f.jails.execAttached, f.jails.removeCalls, f.release.calls)
 	}
-	script, _ := os.ReadFile(filepath.Join(f.datasets.mountpoint, ".harry-potter-start"))
+	script, _ := os.ReadFile(filepath.Join(f.datasets.mountpoint, ".harry-start"))
 	if !strings.Contains(string(script), "sleep 3600") {
 		t.Errorf("script=%q", script)
 	}

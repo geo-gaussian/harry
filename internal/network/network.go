@@ -38,9 +38,9 @@ type LoopbackManager interface {
 	EnsureLoopback(ctx context.Context, ifName, cidr string, dryRun bool) (Report, error)
 }
 
-// Manager manages the jail address block and the harry-potter pf anchor.
+// Manager manages the jail address block and the harry pf anchor.
 //
-// Lifecycle rules are loaded only into harry-potter/<jail-id> and removed with
+// Lifecycle rules are loaded only into harry/<jail-id> and removed with
 // pfctl -a ... -F all. The lifecycle manager never runs pfctl -F or edits
 // /etc/pf.conf; only host-setup uses PFConfigManager to validate and reload the
 // delimited managed block.

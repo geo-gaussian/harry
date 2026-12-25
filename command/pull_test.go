@@ -72,12 +72,12 @@ func TestPullPrintsTheImageAndDataset(t *testing.T) {
 	resetPull(t)
 	service := &stubPullService{record: jail.Image{
 		Identity: "freebsd:14.5-RELEASE@sha256:" + strings.Repeat("a", 64),
-		Dataset:  "zroot/azkaban/potions/freebsd_3A14.5-RELEASE_40sha256_3Aaaaa",
+		Dataset:  "zroot/harry/images/freebsd_3A14.5-RELEASE_40sha256_3Aaaaa",
 	}}
 	pullFactory = func() (pullService, image.PullOptions, error) {
 		return service, image.PullOptions{
 			Mirror:      "https://download.freebsd.org/releases",
-			DatasetRoot: "zroot/azkaban",
+			DatasetRoot: "zroot/harry",
 			DataDir:     "/var/db/harry",
 		}, nil
 	}
@@ -92,7 +92,7 @@ func TestPullPrintsTheImageAndDataset(t *testing.T) {
 	}
 
 	want := "freebsd:14.5-RELEASE@sha256:aaaaaaaaaaaa\n" +
-		"zroot/azkaban/potions/freebsd_3A14.5-RELEASE_40sha256_3Aaaaa\n"
+		"zroot/harry/images/freebsd_3A14.5-RELEASE_40sha256_3Aaaaa\n"
 	if stdout.String() != want {
 		t.Errorf("stdout =\n%s\nwant\n%s", stdout.String(), want)
 	}
@@ -102,7 +102,7 @@ func TestPullPrintsTheImageAndDataset(t *testing.T) {
 	if service.options.Mirror != "https://download.freebsd.org/releases" {
 		t.Errorf("Mirror = %q", service.options.Mirror)
 	}
-	if service.options.DatasetRoot != "zroot/azkaban" || service.options.DataDir != "/var/db/harry" {
+	if service.options.DatasetRoot != "zroot/harry" || service.options.DataDir != "/var/db/harry" {
 		t.Errorf("options = %+v", service.options)
 	}
 	if service.options.Progress != stderr {
@@ -114,7 +114,7 @@ func TestPullTopLevelShorthandUsesTheHandler(t *testing.T) {
 	resetPull(t)
 	service := &stubPullService{record: jail.Image{
 		Identity: "freebsd:14.5-RELEASE@sha256:" + strings.Repeat("b", 64),
-		Dataset:  "zroot/azkaban/potions/image",
+		Dataset:  "zroot/harry/images/image",
 	}}
 	pullFactory = func() (pullService, image.PullOptions, error) {
 		return service, image.PullOptions{}, nil
@@ -221,7 +221,7 @@ func TestPullFactoryUsesTheConfiguration(t *testing.T) {
 	if options.Mirror != "https://download.freebsd.org/releases" {
 		t.Errorf("Mirror = %q", options.Mirror)
 	}
-	if options.DatasetRoot != "zroot/azkaban" {
+	if options.DatasetRoot != "zroot/harry" {
 		t.Errorf("DatasetRoot = %q", options.DatasetRoot)
 	}
 	if options.DataDir != "/var/db/harry" {
@@ -243,7 +243,7 @@ func TestPullReconcilesBeforePulling(t *testing.T) {
 	resetPull(t)
 	reconciler := &stubReconciler{}
 	reconcileFactory = func() (reconcileService, error) { return reconciler, nil }
-	service := &stubPullService{record: jail.Image{Identity: "freebsd:14.5-RELEASE", Dataset: "zroot/azkaban/potions/freebsd"}}
+	service := &stubPullService{record: jail.Image{Identity: "freebsd:14.5-RELEASE", Dataset: "zroot/harry/images/freebsd"}}
 	pullFactory = func() (pullService, image.PullOptions, error) { return service, image.PullOptions{}, nil }
 
 	if err := runPull(pullCommand, []string{"freebsd:14.5-RELEASE"}); err != nil {

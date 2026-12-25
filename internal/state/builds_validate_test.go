@@ -18,7 +18,7 @@ func validBuildRecord() jail.BuildRecord {
 		Parent:         "sha256:" + strings.Repeat("b", 64),
 		WorkingDataset: "zroot/azkaban/build/a1b2c3d4e5",
 		JailName:       "hp-build-a1b2c3d4e5",
-		JailConfigPath: "/var/db/harry-potter/build/a1b2c3d4e5.conf",
+		JailConfigPath: "/var/db/harry/build/a1b2c3d4e5.conf",
 		Address:        "10.0.0.9",
 		StartedAt:      schemaNow,
 		UpdatedAt:      schemaNow.Add(time.Second),
@@ -154,7 +154,7 @@ func TestBuildsFileValidation(t *testing.T) {
 			first, second := validBuildRecord(), validBuildRecord()
 			second.ID = "b1b2c3d4e5"
 			second.JailName = "hp-build-b1b2c3d4e5"
-			second.JailConfigPath = "/var/db/harry-potter/build/b1b2c3d4e5.conf"
+			second.JailConfigPath = "/var/db/harry/build/b1b2c3d4e5.conf"
 			second.Address = "10.0.0.10"
 			f.Builds = []jail.BuildRecord{first, second}
 			return f
@@ -164,7 +164,7 @@ func TestBuildsFileValidation(t *testing.T) {
 			first, second := validBuildRecord(), validBuildRecord()
 			second.ID = "b1b2c3d4e5"
 			second.WorkingDataset = "zroot/azkaban/build/b1b2c3d4e5"
-			second.JailConfigPath = "/var/db/harry-potter/build/b1b2c3d4e5.conf"
+			second.JailConfigPath = "/var/db/harry/build/b1b2c3d4e5.conf"
 			second.Address = "10.0.0.10"
 			f.Builds = []jail.BuildRecord{first, second}
 			return f
@@ -185,7 +185,7 @@ func TestBuildsFileValidation(t *testing.T) {
 			second.ID = "b1b2c3d4e5"
 			second.WorkingDataset = "zroot/azkaban/build/b1b2c3d4e5"
 			second.JailName = "hp-build-b1b2c3d4e5"
-			second.JailConfigPath = "/var/db/harry-potter/build/b1b2c3d4e5.conf"
+			second.JailConfigPath = "/var/db/harry/build/b1b2c3d4e5.conf"
 			f.Builds = []jail.BuildRecord{first, second}
 			return f
 		}(), want: ErrStateCorrupt},
@@ -195,7 +195,7 @@ func TestBuildsFileValidation(t *testing.T) {
 			second.ID = "b1b2c3d4e5"
 			second.WorkingDataset = "zroot/azkaban/build/b1b2c3d4e5"
 			second.JailName = "hp-build-b1b2c3d4e5"
-			second.JailConfigPath = "/var/db/harry-potter/build/b1b2c3d4e5.conf"
+			second.JailConfigPath = "/var/db/harry/build/b1b2c3d4e5.conf"
 			second.Address = "10.0.0.10"
 			f.Builds = []jail.BuildRecord{first, second}
 			return f

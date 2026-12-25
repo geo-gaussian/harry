@@ -136,6 +136,6 @@ func resolvedLaunchIDs(options LaunchOptions) (int, int, bool) {
 
 func wrapWorkDir(workDir string, command []string) []string {
 	script := strings.TrimSpace(execScriptTemplate)
-	wrapped := []string{"/bin/sh", "-c", script, "harry-potter", workDir}
+	wrapped := []string{"/bin/sh", "-c", script, "harry", workDir}
 	return append(wrapped, command...)
 }

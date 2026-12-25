@@ -489,15 +489,15 @@ func (e *failureEnvironment) pull(t *testing.T, ctx context.Context) {
 		t.Fatal("the E2E image seed is not prepared")
 	}
 	record := e.h.seed.image
-	target := e.datasetRoot + "/potions/" + path.Base(record.Dataset)
+	target := e.datasetRoot + "/images/" + path.Base(record.Dataset)
 	datasets := zfs.New(e.h.host)
 	if err := datasets.Clone(ctx, record.Dataset+"@"+record.Snapshot, target); err != nil {
 		t.Fatalf("cloning the seed image to %s: %v", target, err)
 	}
-	if err := datasets.SetProperty(ctx, target, "harry-potter:identity", record.Identity); err != nil {
+	if err := datasets.SetProperty(ctx, target, "harry:identity", record.Identity); err != nil {
 		t.Fatalf("recording the identity on %s: %v", target, err)
 	}
-	if err := datasets.SetProperty(ctx, target, "harry-potter:encoding", strconv.Itoa(record.EncodingVersion)); err != nil {
+	if err := datasets.SetProperty(ctx, target, "harry:encoding", strconv.Itoa(record.EncodingVersion)); err != nil {
 		t.Fatalf("recording the encoding version on %s: %v", target, err)
 	}
 	if err := datasets.SetProperty(ctx, target, "mountpoint", "/"+target); err != nil {
@@ -610,12 +610,12 @@ func (e *failureEnvironment) assertNoJailAnchor(t *testing.T, ctx context.Contex
 	t.Helper()
 	if id == "" {
 		output := runHostCommand(ctx, t, e.h, "/sbin/pfctl", "-sA")
-		if regexp.MustCompile(`harry-potter/[0-9a-f]{10}`).MatchString(output) {
+		if regexp.MustCompile(`harry/[0-9a-f]{10}`).MatchString(output) {
 			t.Fatalf("unexpected jail anchor:\n%s", output)
 		}
 		return
 	}
-	result, err := e.h.host.Run(ctx, "/sbin/pfctl", "-a", "harry-potter/"+id, "-sr")
+	result, err := e.h.host.Run(ctx, "/sbin/pfctl", "-a", "harry/"+id, "-sr")
 	if err != nil {
 		t.Fatalf("reading the jail anchor: %v", err)
 	}

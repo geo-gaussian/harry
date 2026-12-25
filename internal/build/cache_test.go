@@ -74,9 +74,9 @@ func cacheFixture(t *testing.T) (*Cache, *cacheStore, *cacheZFS, jail.Layer) {
 		Layers:        []jail.Layer{layer},
 	}}
 	properties := map[string]string{
-		"harry-potter:layer":  layer.Identity,
-		"harry-potter:parent": layer.Parent,
-		"harry-potter:mode":   layer.Mode,
+		"harry:layer":  layer.Identity,
+		"harry:parent": layer.Parent,
+		"harry:mode":   layer.Mode,
 	}
 	datasets := &cacheZFS{exists: true, properties: properties}
 	return NewCache(store, datasets, "zroot/azkaban"), store, datasets, layer
@@ -135,9 +135,9 @@ func TestCacheLookupHitMissAndDangling(t *testing.T) {
 		key   string
 		value string
 	}{
-		{key: "harry-potter:layer", value: "wrong"},
-		{key: "harry-potter:parent", value: "wrong"},
-		{key: "harry-potter:mode", value: "wrong"},
+		{key: "harry:layer", value: "wrong"},
+		{key: "harry:parent", value: "wrong"},
+		{key: "harry:mode", value: "wrong"},
 	} {
 		cache, _, datasets, layer = cacheFixture(t)
 		datasets.properties[property.key] = property.value
@@ -146,7 +146,7 @@ func TestCacheLookupHitMissAndDangling(t *testing.T) {
 		}
 	}
 	cache, _, datasets, layer = cacheFixture(t)
-	datasets.getErrAt = "harry-potter:parent"
+	datasets.getErrAt = "harry:parent"
 	datasets.getErr = errors.New("get")
 	if _, _, err := cache.Lookup(ctx, layer.Identity); err == nil || !strings.Contains(err.Error(), "get") {
 		t.Errorf("Lookup get error = %v", err)
@@ -311,7 +311,7 @@ func TestPlanRuntimeDirectiveInvalidationAndLegacySkippedReuse(t *testing.T) {
 		Identity: legacyID, Parent: base, Mode: "docker", Dataset: dataset, Snapshot: "layer",
 	}}}}
 	datasets := &cacheZFS{exists: true, properties: map[string]string{
-		"harry-potter:layer": legacyID, "harry-potter:parent": base, "harry-potter:mode": "docker",
+		"harry:layer": legacyID, "harry:parent": base, "harry:mode": "docker",
 	}}
 	decision, err := NewCache(store, datasets, "zroot/azkaban").Decide(context.Background(),
 		PlannedLayer{Identity: planned[0].Identity}, false)

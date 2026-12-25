@@ -48,7 +48,7 @@ func TestWrapCommandAppliesMetadataDeterministically(t *testing.T) {
 			name:    "root workdir",
 			command: []string{"/bin/echo", "hi"},
 			options: LaunchOptions{WorkDir: "/app"},
-			want:    []string{"/bin/sh", "-c", script, "harry-potter", "/app", "/bin/echo", "hi"},
+			want:    []string{"/bin/sh", "-c", script, "harry", "/app", "/bin/echo", "hi"},
 		},
 		{
 			name:    "root slash workdir is default",
@@ -74,7 +74,7 @@ func TestWrapCommandAppliesMetadataDeterministically(t *testing.T) {
 			want: []string{
 				"/usr/bin/env", "HOME=/home/app",
 				"/usr/sbin/chroot", "-u", "1000", "-g", "1001", "/",
-				"/bin/sh", "-c", script, "harry-potter", "/work", "/bin/echo", "hi",
+				"/bin/sh", "-c", script, "harry", "/work", "/bin/echo", "hi",
 			},
 		},
 		{
@@ -88,7 +88,7 @@ func TestWrapCommandAppliesMetadataDeterministically(t *testing.T) {
 			},
 			want: []string{
 				"/usr/bin/env", "A=1",
-				"/bin/sh", "-c", script, "harry-potter", "/work", "/bin/echo", "hi",
+				"/bin/sh", "-c", script, "harry", "/work", "/bin/echo", "hi",
 			},
 		},
 	}
@@ -141,9 +141,9 @@ func TestRenderStartScriptWithMetadata(t *testing.T) {
 	text := string(script)
 	for _, want := range []string{
 		"/usr/bin/env", "MODE=prod", "QUOTE=a", "/usr/sbin/chroot",
-		"-u", "1001", "-g", "1002", "/bin/sh", "'harry-potter'", "/app",
-		"/app/server", "rm -f /.harry-potter-exit",
-		"echo \"$status\" > /.harry-potter-exit",
+		"-u", "1001", "-g", "1002", "/bin/sh", "'harry'", "/app",
+		"/app/server", "rm -f /.harry-exit",
+		"echo \"$status\" > /.harry-exit",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("script missing %q:\n%s", want, text)

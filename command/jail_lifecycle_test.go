@@ -90,7 +90,7 @@ func resetLifecycle(t *testing.T) {
 	resetLifecycleCommands()
 	reconcileFactory = func() (reconcileService, error) { return &stubReconciler{}, nil }
 	createFactory = func() (createService, lifecycle.RunOptions, error) {
-		return &stubCreateService{}, lifecycle.RunOptions{DatasetRoot: "zroot/azkaban"}, nil
+		return &stubCreateService{}, lifecycle.RunOptions{DatasetRoot: "zroot/harry"}, nil
 	}
 	startFactory = func() (startService, lifecycle.StartOptions, error) {
 		return &stubStartService{}, lifecycle.StartOptions{}, nil
@@ -121,7 +121,7 @@ func TestCreatePassesOptionsAndPrintsIdentity(t *testing.T) {
 	resetLifecycle(t)
 	service := &stubCreateService{record: jail.Jail{ID: "a1b2c3d4e5", Name: "demo"}}
 	createFactory = func() (createService, lifecycle.RunOptions, error) {
-		return service, lifecycle.RunOptions{DatasetRoot: "zroot/azkaban"}, nil
+		return service, lifecycle.RunOptions{DatasetRoot: "zroot/harry"}, nil
 	}
 	for flag, value := range map[string]string{
 		"name": "demo", "hostname": "demo.example", "ip": "10.0.0.9", "publish": "8080:80",
@@ -365,7 +365,7 @@ func TestLifecycleFactories(t *testing.T) {
 	reconcileFactory = func() (reconcileService, error) { return &stubReconciler{}, nil }
 
 	create, options, err := createFactory()
-	if err != nil || create == nil || options.DatasetRoot != "zroot/azkaban" || options.DevfsRuleset != "10" {
+	if err != nil || create == nil || options.DatasetRoot != "zroot/harry" || options.DevfsRuleset != "10" {
 		t.Fatalf("createFactory = %v, %+v, %v", create, options, err)
 	}
 	start, startOptions, err := startFactory()

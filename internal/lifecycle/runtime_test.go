@@ -66,7 +66,7 @@ func TestRunBuiltImageAppliesMetadata(t *testing.T) {
 	if len(fixture.datasets.clones) != 1 || fixture.datasets.clones[0] != wantClone {
 		t.Errorf("clones = %v, want %q", fixture.datasets.clones, wantClone)
 	}
-	script, err := os.ReadFile(filepath.Join(fixture.datasets.mountpoint, ".harry-potter-start"))
+	script, err := os.ReadFile(filepath.Join(fixture.datasets.mountpoint, ".harry-start"))
 	if err != nil {
 		t.Fatalf("reading start script: %v", err)
 	}

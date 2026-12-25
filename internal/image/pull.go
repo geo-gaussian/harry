@@ -26,7 +26,7 @@ const (
 	// SnapshotName is the read-only snapshot that run clones.
 	SnapshotName = "base"
 	// imageSubdirectory holds image datasets below the configured root.
-	imageSubdirectory = "potions"
+	imageSubdirectory = "images"
 	archiveName       = "base.txz"
 )
 
@@ -256,10 +256,10 @@ func (p *Puller) pullDataset(ctx context.Context, options PullOptions, parsed ja
 	if err := p.extractor.Extract(ctx, temporaryPath, mountpoint); err != nil {
 		return jail.Image{}, fmt.Errorf("pull: extracting %s into %s: %w", temporaryPath, mountpoint, err)
 	}
-	if err := p.datasets.SetProperty(ctx, dataset, "harry-potter:identity", identity); err != nil {
+	if err := p.datasets.SetProperty(ctx, dataset, "harry:identity", identity); err != nil {
 		return jail.Image{}, fmt.Errorf("pull: recording the identity on %s: %w", dataset, err)
 	}
-	if err := p.datasets.SetProperty(ctx, dataset, "harry-potter:encoding", strconv.Itoa(encode.Version)); err != nil {
+	if err := p.datasets.SetProperty(ctx, dataset, "harry:encoding", strconv.Itoa(encode.Version)); err != nil {
 		return jail.Image{}, fmt.Errorf("pull: recording the encoding version on %s: %w", dataset, err)
 	}
 	if err := p.datasets.Snapshot(ctx, dataset, SnapshotName); err != nil {

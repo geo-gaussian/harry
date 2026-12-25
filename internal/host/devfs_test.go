@@ -13,7 +13,7 @@ import (
 
 func TestCheckDevfsRulesetAcceptsTheNamedSet(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "devfs.rules")
-	contents := "[harry-potter=10]\nadd include $devfsrules_hide_all\n"
+	contents := "[harry=10]\nadd include $devfsrules_hide_all\n"
 	if err := os.WriteFile(path, []byte(contents), 0o644); err != nil {
 		t.Fatalf("write rules: %v", err)
 	}
@@ -27,7 +27,7 @@ func TestCheckDevfsRulesetNamesTheMissingSet(t *testing.T) {
 	cases := map[string]string{
 		"empty":         "",
 		"unrelated":     "[other=10]\n",
-		"malformed set": "[harry-potter=x]\n",
+		"malformed set": "[harry=x]\n",
 		"no set header": "add include $devfsrules_hide_all\n",
 	}
 	for name, contents := range cases {
@@ -41,7 +41,7 @@ func TestCheckDevfsRulesetNamesTheMissingSet(t *testing.T) {
 			if !errors.Is(err, ErrDevfsRulesetMissing) {
 				t.Fatalf("CheckDevfsRuleset error = %v, want ErrDevfsRulesetMissing", err)
 			}
-			if !strings.Contains(err.Error(), "[harry-potter=10]") {
+			if !strings.Contains(err.Error(), "[harry=10]") {
 				t.Errorf("error %q does not name a set to add", err)
 			}
 		})
@@ -75,7 +75,7 @@ func TestCheckDevfsRulesetReportsAReadError(t *testing.T) {
 
 func TestDevfsRulesetNumber(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "devfs.rules")
-	contents := "# other rules\n[other=4]\n[harry-potter=12]\nadd include $devfsrules_hide_all\n"
+	contents := "# other rules\n[other=4]\n[harry=12]\nadd include $devfsrules_hide_all\n"
 	if err := os.WriteFile(path, []byte(contents), 0o644); err != nil {
 		t.Fatalf("write rules: %v", err)
 	}
@@ -93,7 +93,7 @@ func TestDevfsRulesetNumberReportsMissingSets(t *testing.T) {
 	cases := map[string]string{
 		"empty":         "",
 		"unrelated":     "[other=10]\n",
-		"malformed set": "[harry-potter=x]\n",
+		"malformed set": "[harry=x]\n",
 	}
 	for name, contents := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -135,7 +135,7 @@ func TestUpdateDevfsRulesCreatesReusesAndUpdatesTheBlock(t *testing.T) {
 	if err != nil {
 		t.Fatalf("UpdateDevfsRules error: %v", err)
 	}
-	if number != 10 || !strings.Contains(updated, "[harry-potter=10]") {
+	if number != 10 || !strings.Contains(updated, "[harry=10]") {
 		t.Errorf("UpdateDevfsRules = %q, number %d", updated, number)
 	}
 	same, number, err := UpdateDevfsRules(updated)
@@ -152,13 +152,13 @@ func TestUpdateDevfsRulesCreatesReusesAndUpdatesTheBlock(t *testing.T) {
 		t.Errorf("UpdateDevfsRules used = %q, number %d", updated, number)
 	}
 
-	manual := "[harry-potter=7]\nadd include $devfsrules_hide_all\n"
+	manual := "[harry=7]\nadd include $devfsrules_hide_all\n"
 	same, number, err = UpdateDevfsRules(manual)
 	if err != nil || same != manual || number != 7 {
 		t.Errorf("UpdateDevfsRules manual = %q, %d, %v", same, number, err)
 	}
 
-	stale := ManagedBegin + "\n[harry-potter=9]\n" + ManagedEnd + "\n"
+	stale := ManagedBegin + "\n[harry=9]\n" + ManagedEnd + "\n"
 	updated, number, err = UpdateDevfsRules(stale)
 	if err != nil {
 		t.Fatalf("UpdateDevfsRules stale error: %v", err)
@@ -174,16 +174,16 @@ func TestUpdateDevfsRulesRejectsConflicts(t *testing.T) {
 		content string
 	}{
 		{name: "duplicate marker", content: ManagedBegin + "\n" + ManagedBegin + "\n" + ManagedEnd + "\n"},
-		{name: "same number different names", content: "[other=10]\n[harry-potter=10]\n"},
-		{name: "duplicate same name", content: "[harry-potter=10]\n[harry-potter=10]\n"},
-		{name: "multiple harry numbers", content: "[harry-potter=10]\n[harry-potter=11]\n"},
+		{name: "same number different names", content: "[other=10]\n[harry=10]\n"},
+		{name: "duplicate same name", content: "[harry=10]\n[harry=10]\n"},
+		{name: "multiple harry numbers", content: "[harry=10]\n[harry=11]\n"},
 		{
 			name:    "harry outside managed block",
-			content: ManagedBegin + "\n[harry-potter=10]\n" + ManagedEnd + "\n" + "[harry-potter=11]\n",
+			content: ManagedBegin + "\n[harry=10]\n" + ManagedEnd + "\n" + "[harry=11]\n",
 		},
 		{
 			name:    "harry outside block without inside header",
-			content: ManagedBegin + "\n[other=10]\n" + ManagedEnd + "\n" + "[harry-potter=11]\n",
+			content: ManagedBegin + "\n[other=10]\n" + ManagedEnd + "\n" + "[harry=11]\n",
 		},
 	}
 	for _, testCase := range cases {

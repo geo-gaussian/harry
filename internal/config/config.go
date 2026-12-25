@@ -16,7 +16,7 @@ const (
 	DefaultLogDir      = "/var/log/harry"
 	DefaultTemplateDir = "/var/db/harry/templates"
 	DefaultZFSPool     = "zroot"
-	DefaultZFSDataset  = "zroot/azkaban"
+	DefaultZFSDataset  = "zroot/harry"
 
 	DefaultLoopbackInterface = "lo1"
 	DefaultLoopbackSubnet    = "10.0.0.0/24"

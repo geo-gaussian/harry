@@ -21,6 +21,7 @@ func TestCleanBreakDefaults(t *testing.T) {
 		"DefaultDataDir":     {DefaultDataDir, "/var/db/harry"},
 		"DefaultLogDir":      {DefaultLogDir, "/var/log/harry"},
 		"DefaultTemplateDir": {DefaultTemplateDir, "/var/db/harry/templates"},
+		"DefaultZFSDataset":  {DefaultZFSDataset, "zroot/harry"},
 		"EnvPrefix":          {EnvPrefix, "HARRY"},
 	}
 	for name, testCase := range cases {

@@ -516,7 +516,7 @@ func testHostSetupRollback(t *testing.T, h *harness) {
 		t.Fatalf("reading updated pf.conf: %v", err)
 	}
 	requireQuickstartOutput(t, string(contents),
-		host.ManagedBegin, `rdr-anchor "harry-potter/*"`, `anchor "harry-potter/*"`, "pass all")
+		host.ManagedBegin, `rdr-anchor "harry/*"`, `anchor "harry/*"`, "pass all")
 	backup, err := os.ReadFile(backupPath)
 	if err != nil || string(backup) != validBaseline {
 		t.Fatalf("pf backup = %q, %v; want the pre-change baseline", backup, err)
@@ -525,10 +525,10 @@ func testHostSetupRollback(t *testing.T, h *harness) {
 		t.Fatalf("host-setup left temporary files: %v", matches)
 	}
 	anchors := runHostCommand(ctx, t, h, "/sbin/pfctl", "-sA")
-	requireQuickstartOutput(t, anchors, "harry-potter")
+	requireQuickstartOutput(t, anchors, "harry")
 	second := runQuickstartCLI(ctx, t, cli, env.config, "host-setup", "-y")
 	requireQuickstartExit(t, second, "idempotent host-setup")
-	requireQuickstartOutput(t, second.stdout, "check: pf anchor: harry-potter")
+	requireQuickstartOutput(t, second.stdout, "check: pf anchor: harry")
 	if strings.Contains(second.stdout, "change:") {
 		t.Fatalf("second host-setup reported changes:\n%s", second.stdout)
 	}

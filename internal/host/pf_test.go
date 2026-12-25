@@ -10,7 +10,7 @@ import (
 )
 
 func TestUpdatePFConfCreatesAndMaintainsTheBlock(t *testing.T) {
-	updated, changed, err := UpdatePFConf("", "harry-potter")
+	updated, changed, err := UpdatePFConf("", "harry")
 	if err != nil {
 		t.Fatalf("UpdatePFConf error: %v", err)
 	}
@@ -18,14 +18,14 @@ func TestUpdatePFConfCreatesAndMaintainsTheBlock(t *testing.T) {
 		t.Fatal("UpdatePFConf reported no change for an empty file")
 	}
 	want := ManagedBegin + "\n" +
-		"rdr-anchor \"harry-potter/*\"\n" +
-		"anchor \"harry-potter/*\"\n" +
+		"rdr-anchor \"harry/*\"\n" +
+		"anchor \"harry/*\"\n" +
 		ManagedEnd + "\n"
 	if updated != want {
 		t.Errorf("UpdatePFConf =\n%s\nwant\n%s", updated, want)
 	}
 
-	same, changed, err := UpdatePFConf(updated, "harry-potter")
+	same, changed, err := UpdatePFConf(updated, "harry")
 	if err != nil {
 		t.Fatalf("UpdatePFConf idempotent error: %v", err)
 	}
@@ -34,7 +34,7 @@ func TestUpdatePFConfCreatesAndMaintainsTheBlock(t *testing.T) {
 	}
 
 	operator := "# operator config\nset skip on lo0\n\npass in all\n"
-	updated, changed, err = UpdatePFConf(operator, "harry-potter")
+	updated, changed, err = UpdatePFConf(operator, "harry")
 	if err != nil {
 		t.Fatalf("UpdatePFConf operator error: %v", err)
 	}
@@ -49,7 +49,7 @@ func TestUpdatePFConfCreatesAndMaintainsTheBlock(t *testing.T) {
 	}
 
 	commentsOnly := "# comment\nset limit states 100\n"
-	updated, changed, err = UpdatePFConf(commentsOnly, "harry-potter")
+	updated, changed, err = UpdatePFConf(commentsOnly, "harry")
 	if err != nil || !changed {
 		t.Fatalf("UpdatePFConf comments-only = %q, %v, %v", updated, changed, err)
 	}
@@ -59,9 +59,9 @@ func TestUpdatePFConfCreatesAndMaintainsTheBlock(t *testing.T) {
 
 	// Exact anchor lines outside the managed block are accepted when both are
 	// present, including with trailing comments.
-	existing := "# keep\n" + "rdr-anchor \"harry-potter/*\" # translation\n" +
-		"anchor \"harry-potter/*\"\n"
-	unchanged, changed, err := UpdatePFConf(existing, "harry-potter")
+	existing := "# keep\n" + "rdr-anchor \"harry/*\" # translation\n" +
+		"anchor \"harry/*\"\n"
+	unchanged, changed, err := UpdatePFConf(existing, "harry")
 	if err != nil {
 		t.Fatalf("UpdatePFConf existing anchors error: %v", err)
 	}
@@ -80,24 +80,24 @@ func TestUpdatePFConfRejectsConflicts(t *testing.T) {
 		{name: "invalid anchor space", content: "", anchor: "bad anchor"},
 		{name: "invalid anchor quote", content: "", anchor: `bad"anchor`},
 		{name: "invalid anchor hash", content: "", anchor: "bad#anchor"},
-		{name: "partial rdr anchor", content: "rdr-anchor \"harry-potter/*\"\npass all\n", anchor: "harry-potter"},
-		{name: "partial filter anchor", content: "anchor \"harry-potter/*\"\npass all\n", anchor: "harry-potter"},
+		{name: "partial rdr anchor", content: "rdr-anchor \"harry/*\"\npass all\n", anchor: "harry"},
+		{name: "partial filter anchor", content: "anchor \"harry/*\"\npass all\n", anchor: "harry"},
 		{
 			name: "duplicate rdr anchor",
-			content: "rdr-anchor \"harry-potter/*\"\n" + "rdr-anchor \"harry-potter/*\"\n" +
-				"anchor \"harry-potter/*\"\n",
-			anchor: "harry-potter",
+			content: "rdr-anchor \"harry/*\"\n" + "rdr-anchor \"harry/*\"\n" +
+				"anchor \"harry/*\"\n",
+			anchor: "harry",
 		},
 		{
 			name: "anchor outside block",
-			content: ManagedBegin + "\n" + "rdr-anchor \"harry-potter/*\"\nanchor \"harry-potter/*\"\n" +
-				ManagedEnd + "\nanchor \"harry-potter/*\"\n",
-			anchor: "harry-potter",
+			content: ManagedBegin + "\n" + "rdr-anchor \"harry/*\"\nanchor \"harry/*\"\n" +
+				ManagedEnd + "\nanchor \"harry/*\"\n",
+			anchor: "harry",
 		},
-		{name: "duplicate begin", content: ManagedBegin + "\n" + ManagedBegin + "\n" + ManagedEnd + "\n", anchor: "harry-potter"},
-		{name: "duplicate end", content: ManagedBegin + "\n" + ManagedEnd + "\n" + ManagedEnd + "\n", anchor: "harry-potter"},
-		{name: "reversed markers", content: ManagedEnd + "\n" + ManagedBegin + "\n", anchor: "harry-potter"},
-		{name: "orphan begin", content: ManagedBegin + "\n", anchor: "harry-potter"},
+		{name: "duplicate begin", content: ManagedBegin + "\n" + ManagedBegin + "\n" + ManagedEnd + "\n", anchor: "harry"},
+		{name: "duplicate end", content: ManagedBegin + "\n" + ManagedEnd + "\n" + ManagedEnd + "\n", anchor: "harry"},
+		{name: "reversed markers", content: ManagedEnd + "\n" + ManagedBegin + "\n", anchor: "harry"},
+		{name: "orphan begin", content: ManagedBegin + "\n", anchor: "harry"},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -110,18 +110,18 @@ func TestUpdatePFConfRejectsConflicts(t *testing.T) {
 }
 
 func TestUpdatePFConfReplacesTheBlockAndFindsEveryFilterKeyword(t *testing.T) {
-	stale := "# keep\n" + ManagedBegin + "\n" + "rdr-anchor \"harry-potter/*\"\n" + ManagedEnd + "\npass all\n"
-	updated, changed, err := UpdatePFConf(stale, "harry-potter")
+	stale := "# keep\n" + ManagedBegin + "\n" + "rdr-anchor \"harry/*\"\n" + ManagedEnd + "\npass all\n"
+	updated, changed, err := UpdatePFConf(stale, "harry")
 	if err != nil {
 		t.Fatalf("UpdatePFConf error: %v", err)
 	}
-	if !changed || !strings.Contains(updated, "anchor \"harry-potter/*\"\n"+ManagedEnd) {
+	if !changed || !strings.Contains(updated, "anchor \"harry/*\"\n"+ManagedEnd) {
 		t.Errorf("UpdatePFConf did not replace the stale block:\n%s", updated)
 	}
 
 	for _, keyword := range []string{"block in", "pass in", "match all", "anchor \"other/*\"", "antispoof for em0"} {
 		content := "set skip on lo0\n" + keyword + "\n"
-		updated, changed, err := UpdatePFConf(content, "harry-potter")
+		updated, changed, err := UpdatePFConf(content, "harry")
 		if err != nil || !changed {
 			t.Fatalf("UpdatePFConf(%q) = %v, %v", keyword, changed, err)
 		}
@@ -183,7 +183,7 @@ func TestPFConfPlanValidateAndReload(t *testing.T) {
 	if _, _, err := manager.Plan(dir); err == nil {
 		t.Error("Plan returned no error for an unreadable path")
 	}
-	if err := os.WriteFile(path, []byte("rdr-anchor \"harry-potter/*\"\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("rdr-anchor \"harry/*\"\n"), 0o644); err != nil {
 		t.Fatalf("write conflict: %v", err)
 	}
 	if _, _, err := manager.Plan(path); !errors.Is(err, ErrManagedConflict) {

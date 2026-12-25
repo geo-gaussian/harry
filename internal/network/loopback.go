@@ -18,8 +18,8 @@ const (
 	DefaultNetstatBinary  = "/usr/bin/netstat"
 	DefaultNetifPath      = "/etc/rc.conf.d/netif"
 
-	managedBegin = "# BEGIN harry-potter"
-	managedEnd   = "# END harry-potter"
+	managedBegin = "# BEGIN harry"
+	managedEnd   = "# END harry"
 )
 
 // Error classes reported by the loopback adapter.
@@ -188,7 +188,7 @@ func UpdateNetif(contents, ifName, cidr string) (string, bool, error) {
 	lines := splitContents(contents)
 	begin, end := blockBounds(lines)
 	if (begin == -1) != (end == -1) || (begin != -1 && end < begin) {
-		return "", false, fmt.Errorf("%w: the harry-potter block is incomplete", ErrNetifConflict)
+		return "", false, fmt.Errorf("%w: the harry block is incomplete", ErrNetifConflict)
 	}
 
 	externalCloned := ""
