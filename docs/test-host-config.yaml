@@ -1,18 +1,18 @@
 # Example configuration for the dedicated FreeBSD test host.
 #
-# Copy this file to ~/.harry-potter/test-host.yaml and pass it explicitly:
-#   hp --config ~/.harry-potter/test-host.yaml host-setup
+# Copy this file to ~/.harry/test-host.yaml and pass it explicitly:
+#   harry --config ~/.harry/test-host.yaml host-setup
 #
 # Adjust external_interface and loopback_subnet for the host. Never point
 # data_dir or zfs.dataset at a production path.
 
-data_dir: /var/db/harry-potter-test
-log_dir: /var/log/harry-potter-test
+data_dir: /var/db/harry-test
+log_dir: /var/log/harry-test
 
 zfs:
   enabled: true
   pool: hp-test
-  dataset: hp-test/azkaban
+  dataset: hp-test/harry
 
 network:
   # Dedicated loopback for jail addressing. Change the subnet if it overlaps
@@ -27,5 +27,5 @@ stop:
   timeout_seconds: 10
 
 templates:
-  dir: /var/db/harry-potter-test/templates
+  dir: /var/db/harry-test/templates
   mirror: https://download.freebsd.org/releases
