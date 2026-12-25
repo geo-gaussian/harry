@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/geo-gaussian/harry/internal/build"
 	"github.com/geo-gaussian/harry/internal/image"
 	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/state"
@@ -61,11 +62,12 @@ type ImportOptions struct {
 	Stdin       io.Reader
 }
 
-// Service commits and diffs jails and exports their filesystems.
+// Service commits, diffs, exports and imports jail images.
 type Service interface {
 	Commit(ctx context.Context, options CommitOptions) (jail.Image, error)
 	Diff(ctx context.Context, jailID string) ([]DiffEntry, error)
 	Export(ctx context.Context, jailID string, w io.Writer) error
+	Import(ctx context.Context, options ImportOptions) (jail.Image, error)
 }
 
 // DatasetManager is the ZFS subset needed by jailimage operations.
@@ -87,6 +89,7 @@ type Operations struct {
 	lstat    func(string) (os.FileInfo, error)
 	readLink func(string) (string, error)
 	open     func(string) (io.ReadCloser, error)
+	archives build.ArchiveHandler
 }
 
 // New returns a jail image service.
@@ -95,7 +98,8 @@ func New(store state.Store, datasets DatasetManager, jails jail.Manager) *Operat
 		store: store, datasets: datasets, jails: jails,
 		now: time.Now, readFile: os.ReadFile, readDir: os.ReadDir,
 		lstat: os.Lstat, readLink: os.Readlink,
-		open: func(name string) (io.ReadCloser, error) { return os.Open(name) },
+		open:     func(name string) (io.ReadCloser, error) { return os.Open(name) },
+		archives: build.NewArchiveHandler(),
 	}
 }
 
