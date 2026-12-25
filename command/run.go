@@ -9,6 +9,7 @@ import (
 	"github.com/geo-gaussian/harry/internal/host"
 	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/lifecycle"
+	"github.com/geo-gaussian/harry/internal/limits"
 	"github.com/geo-gaussian/harry/internal/network"
 	"github.com/geo-gaussian/harry/internal/runner"
 	"github.com/geo-gaussian/harry/internal/state"
@@ -53,6 +54,7 @@ func lifecycleRunner(withReconciler bool) (*lifecycle.Runner, lifecycle.RunOptio
 		store,
 	).WithRedirects(network.NewPF(hostRunner).WithExternalInterface(cfg.Network.ExternalInterface)).
 		WithMounts(volume.NewHostMounter(hostRunner)).
+		WithLimits(limits.New(hostRunner)).
 		WithNetworkRelease(lifecycle.NewNetworkRelease(
 			network.NewLoopback(hostRunner),
 			network.NewPF(hostRunner),
@@ -107,6 +109,14 @@ func runJail(invoked *cobra.Command, args []string) error {
 	publish, _ := invoked.Flags().GetStringSlice("publish")
 	volumes, _ := invoked.Flags().GetStringSlice("volume")
 	volumesFrom, _ := invoked.Flags().GetStringSlice("volumes-from")
+	resources, err := readResourceFlags(invoked)
+	if err != nil {
+		return err
+	}
+	restart, err := readRestartFlag(invoked)
+	if err != nil {
+		return err
+	}
 
 	reconciler, err := reconcileFactory()
 	if err != nil {
@@ -126,6 +136,8 @@ func runJail(invoked *cobra.Command, args []string) error {
 	options.Publish = publish
 	options.Volumes = volumes
 	options.VolumesFrom = volumesFrom
+	options.Resources = resources
+	options.RestartPolicy = restart
 	options.Attach = !detach
 	options.RuntimeMode = mode
 	options.Command = args[1:]
@@ -159,6 +171,12 @@ func rejectRunFlags(invoked *cobra.Command) error {
 		"publish":     true,
 		"runtime":     true,
 		"tty":         true,
+		"cpus":        true,
+		"cpuset-cpus": true,
+		"memory":      true,
+		"memory-swap": true,
+		"pids-limit":  true,
+		"restart":     true,
 	}
 	supported["volume"], supported["volumes-from"] = true, true
 	unsupported := ""

@@ -7,6 +7,7 @@ import (
 	"github.com/geo-gaussian/harry/internal/config"
 	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/lifecycle"
+	"github.com/geo-gaussian/harry/internal/limits"
 	"github.com/geo-gaussian/harry/internal/network"
 	"github.com/geo-gaussian/harry/internal/runner"
 	"github.com/geo-gaussian/harry/internal/state"
@@ -51,6 +52,7 @@ var removeFactory = func() (removeService, error) {
 		store,
 		release,
 	)
+	remove.WithLimits(limits.New(hostRunner))
 	return remove.WithVolumeCleanup(volumes.CleanupJail), nil
 }
 

@@ -11,6 +11,7 @@ import (
 	"github.com/geo-gaussian/harry/internal/config"
 	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/lifecycle"
+	"github.com/geo-gaussian/harry/internal/limits"
 	"github.com/geo-gaussian/harry/internal/network"
 	"github.com/geo-gaussian/harry/internal/runner"
 	"github.com/geo-gaussian/harry/internal/state"
@@ -43,7 +44,8 @@ var pruneFactory = func() (pruneService, error) {
 		cfg.Network.LoopbackInterface,
 		cfg.Network.LoopbackSubnet,
 	)
-	remover := lifecycle.NewRemove(reconciler, jail.New(hostRunner), zfs.New(hostRunner), store, release)
+	remover := lifecycle.NewRemove(reconciler, jail.New(hostRunner), zfs.New(hostRunner), store, release).
+		WithLimits(limits.New(hostRunner))
 	return lifecycle.NewPrune(reconciler, remover), nil
 }
 
