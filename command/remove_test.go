@@ -5,20 +5,23 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/geo-gaussian/harry/internal/lifecycle"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
 )
 
 type stubRemoveService struct {
-	err   error
-	refs  []string
-	calls int
+	err     error
+	refs    []string
+	calls   int
+	options lifecycle.RemoveOptions
 }
 
-func (s *stubRemoveService) RemoveAll(_ context.Context, refs []string) error {
+func (s *stubRemoveService) RemoveAllWithOptions(_ context.Context, refs []string, options lifecycle.RemoveOptions) error {
 	s.calls++
 	s.refs = append([]string(nil), refs...)
+	s.options = options
 	return s.err
 }
 
@@ -58,12 +61,14 @@ func TestRemovePassesReferences(t *testing.T) {
 	resetRemove(t)
 	service := &stubRemoveService{}
 	removeFactory = func() (removeService, error) { return service, nil }
+	_ = removeCommand.Flags().Set("volumes", "true")
 
 	if err := runRemove(removeCommand, []string{"one", "two"}); err != nil {
 		t.Fatalf("runRemove error: %v", err)
 	}
-	if service.calls != 1 || len(service.refs) != 2 || service.refs[0] != "one" || service.refs[1] != "two" {
-		t.Errorf("refs = %v calls=%d", service.refs, service.calls)
+	if service.calls != 1 || len(service.refs) != 2 || service.refs[0] != "one" || service.refs[1] != "two" ||
+		!service.options.Volumes {
+		t.Errorf("refs = %v calls=%d options=%+v", service.refs, service.calls, service.options)
 	}
 }
 

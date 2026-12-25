@@ -19,6 +19,7 @@ import (
 type volumeAdminService interface {
 	Create(ctx context.Context, options volume.CreateOptions) (jail.Volume, error)
 	RemoveAll(ctx context.Context, refs []string) ([]jail.Volume, error)
+	Prune(ctx context.Context, options volume.PruneOptions) (volume.PruneReport, error)
 }
 
 // volumeAdminFactory is a seam so command tests never touch host storage.

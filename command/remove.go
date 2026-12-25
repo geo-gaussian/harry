@@ -10,6 +10,7 @@ import (
 	"github.com/geo-gaussian/harry/internal/network"
 	"github.com/geo-gaussian/harry/internal/runner"
 	"github.com/geo-gaussian/harry/internal/state"
+	"github.com/geo-gaussian/harry/internal/volume"
 	"github.com/geo-gaussian/harry/internal/zfs"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
@@ -17,7 +18,7 @@ import (
 
 // removeService is the part of lifecycle.RemoveService the command needs.
 type removeService interface {
-	RemoveAll(ctx context.Context, refs []string) error
+	RemoveAllWithOptions(ctx context.Context, refs []string, options lifecycle.RemoveOptions) error
 }
 
 // removeFactory is a seam so command tests never touch the host.
@@ -42,31 +43,32 @@ var removeFactory = func() (removeService, error) {
 		cfg.Network.LoopbackInterface,
 		cfg.Network.LoopbackSubnet,
 	)
-	return lifecycle.NewRemove(
+	volumes := volume.New(store, zfs.New(hostRunner), cfg.ZFS.Dataset)
+	remove := lifecycle.NewRemove(
 		reconciler,
 		jail.New(hostRunner),
 		zfs.New(hostRunner),
 		store,
 		release,
-	), nil
+	)
+	return remove.WithVolumeCleanup(volumes.CleanupJail), nil
 }
 
 func runRemove(invoked *cobra.Command, args []string) error {
 	if err := rejectRemoveFlags(invoked); err != nil {
 		return err
 	}
+	volumes, _ := invoked.Flags().GetBool("volumes")
 	service, err := removeFactory()
 	if err != nil {
 		return err
 	}
-	return service.RemoveAll(invoked.Context(), args)
+	return service.RemoveAllWithOptions(invoked.Context(), args, lifecycle.RemoveOptions{Volumes: volumes})
 }
 
 func rejectRemoveFlags(invoked *cobra.Command) error {
-	for _, name := range []string{"force", "volumes"} {
-		if invoked.Flags().Changed(name) {
-			return fmt.Errorf("%s: --%s is not supported in Phase 1", invoked.Name(), name)
-		}
+	if invoked.Flags().Changed("force") {
+		return fmt.Errorf("%s: --force is not supported", invoked.Name())
 	}
 	return nil
 }

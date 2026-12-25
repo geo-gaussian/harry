@@ -464,3 +464,30 @@ func TestRemoveReportsReleaseFailure(t *testing.T) {
 		t.Error("record was purged after a failed release")
 	}
 }
+
+func TestRemoveVolumeCleanupOptionsAndFailure(t *testing.T) {
+	record := removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
+	service, _, _, _ := newRemoveFixture(record)
+	calls := 0
+	var cleaned jail.Jail
+	service.WithVolumeCleanup(func(_ context.Context, target jail.Jail) error {
+		calls++
+		cleaned = target
+		return nil
+	})
+	removed, err := service.removeWithOptions(context.Background(), "demo", "jail.rm", RemoveOptions{Volumes: true})
+	if err != nil || calls != 1 || cleaned.ID != record.ID || removed.ID != record.ID {
+		t.Fatalf("cleanup removed=%+v calls=%d cleaned=%+v err=%v", removed, calls, cleaned, err)
+	}
+	service, _, _, _ = newRemoveFixture(record)
+	service.WithVolumeCleanup(func(context.Context, jail.Jail) error { return errors.New("unexpected cleanup") })
+	if err := service.RemoveAllWithOptions(context.Background(), []string{"demo"}, RemoveOptions{}); err != nil {
+		t.Fatalf("RemoveAllWithOptions error: %v", err)
+	}
+	boom := errors.New("cleanup")
+	service, _, _, _ = newRemoveFixture(record)
+	service.WithVolumeCleanup(func(context.Context, jail.Jail) error { return boom })
+	if removed, err := service.removeWithOptions(context.Background(), "demo", "jail.rm", RemoveOptions{Volumes: true}); !errors.Is(err, boom) || removed.ID != record.ID {
+		t.Fatalf("cleanup removed=%+v error=%v, want boom", removed, err)
+	}
+}
