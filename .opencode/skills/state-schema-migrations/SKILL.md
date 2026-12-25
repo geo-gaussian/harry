@@ -2,7 +2,7 @@
 name: state-schema-migrations
 description: Use when changing persisted state schemas, validators, migrations, atomic state file writes, locking, event logs or compatibility and corruption tests.
 license: BSD-3-Clause
-compatibility: Requires a harry-potter checkout with Go and repository checks; tests must not require host privileges or mutate developer state directories.
+compatibility: Requires a harry checkout with Go and repository checks; tests must not require host privileges or mutate developer state directories.
 ---
 
 # 🗃️ State Schema and Migration Workflow

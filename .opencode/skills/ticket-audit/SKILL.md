@@ -2,7 +2,7 @@
 name: ticket-audit
 description: Use when creating or updating GitHub tickets, checking ticket readiness, board fields, phase hierarchy, task traceability or phase carry-over notes, or running the ticket audit.
 license: BSD-3-Clause
-compatibility: Requires a harry-potter checkout and authenticated GitHub CLI with project scope for audit commands; read-only against issues, pull requests and the project board.
+compatibility: Requires a harry checkout and authenticated GitHub CLI with project scope for audit commands; read-only against issues, pull requests and the project board.
 ---
 
 # 🎫 Ticket and Board Audit Workflow

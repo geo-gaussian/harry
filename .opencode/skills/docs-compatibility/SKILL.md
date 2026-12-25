@@ -2,7 +2,7 @@
 name: docs-compatibility
 description: Use when updating README, architecture, CLI reference, Docker compatibility tables or badges, or auditing documentation links, British English, heading styles and generated documentation checks.
 license: BSD-3-Clause
-compatibility: Requires a harry-potter checkout with Go, Node.js, pnpm and the repository documentation checks; documentation checks are read-only against local files.
+compatibility: Requires a harry checkout with Go, Node.js, pnpm and the repository documentation checks; documentation checks are read-only against local files.
 ---
 
 # 📚 Documentation and Compatibility Workflow

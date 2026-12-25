@@ -257,13 +257,13 @@ func TestDocumentedExamples(t *testing.T) {
 	}
 	references := 0
 	for _, block := range referenceBlocks {
-		if block.Language != "sh" || !strings.Contains(block.Content, "hp build") {
+		if block.Language != "sh" || !strings.Contains(block.Content, "harry build") {
 			continue
 		}
 		references++
 		output := runDocumentedShellExample(ctx, t, block, contextDir, binDir, true)
 		wants := []string{"built demo:"}
-		if strings.Contains(block.Content, "hp history") {
+		if strings.Contains(block.Content, "harry history") {
 			wants = append(wants, "LAYER", "ENV <redacted>")
 		}
 		requireDocExampleOutput(t, block, output, wants...)

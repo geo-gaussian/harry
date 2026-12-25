@@ -2,7 +2,7 @@
 name: host-adapters
 description: Use when implementing or changing runner, jail, ZFS, network or host-probe adapters, fake seams, golden fixture tests, error classification, adapter coverage or host-safety boundaries.
 license: BSD-3-Clause
-compatibility: Requires a harry-potter checkout with Go and repository checks; privileged adapter or E2E verification requires an isolated FreeBSD 14.5 guest or dedicated test host.
+compatibility: Requires a harry checkout with Go and repository checks; privileged adapter or E2E verification requires an isolated FreeBSD 14.5 guest or dedicated test host.
 ---
 
 # 🔌 Host Adapter Workflow
