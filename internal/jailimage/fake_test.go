@@ -2,9 +2,10 @@ package jailimage
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -17,14 +18,31 @@ import (
 
 type fakeStore struct {
 	state.Store
-	loadJailsErr  error
-	loadJailsFile *state.JailsFile
-	loadImagesErr error
+	lockErr         error
+	loadJailsErr    error
+	loadJailsFile   *state.JailsFile
+	loadImagesErr   error
+	loadImagesErrAt int
+	loadImagesCalls int
+	saveImagesErr   error
+	saveImagesAt    int
+	saveImagesCalls int
+	saveImagesHook  func(int, state.ImagesFile) error
+	appendErr       error
+	appends         int
+	events          []state.Event
 }
 
 func newFakeStore(t *testing.T) *fakeStore {
 	t.Helper()
 	return &fakeStore{Store: state.New(t.TempDir())}
+}
+
+func (s *fakeStore) Lock(ctx context.Context) (state.Unlock, error) {
+	if s.lockErr != nil {
+		return nil, s.lockErr
+	}
+	return s.Store.Lock(ctx)
 }
 
 func (s *fakeStore) LoadJails(ctx context.Context) (state.JailsFile, error) {
@@ -38,60 +56,192 @@ func (s *fakeStore) LoadJails(ctx context.Context) (state.JailsFile, error) {
 }
 
 func (s *fakeStore) LoadImages(ctx context.Context) (state.ImagesFile, error) {
-	if s.loadImagesErr != nil {
+	s.loadImagesCalls++
+	if s.loadImagesErr != nil && (s.loadImagesErrAt == 0 || s.loadImagesErrAt == s.loadImagesCalls) {
 		return state.ImagesFile{}, s.loadImagesErr
 	}
 	return s.Store.LoadImages(ctx)
 }
 
+func (s *fakeStore) SaveImages(ctx context.Context, file state.ImagesFile) error {
+	s.saveImagesCalls++
+	if s.saveImagesHook != nil {
+		if err := s.saveImagesHook(s.saveImagesCalls, file); err != nil {
+			return err
+		}
+	}
+	if s.saveImagesErr != nil && (s.saveImagesAt == 0 || s.saveImagesAt == s.saveImagesCalls) {
+		return s.saveImagesErr
+	}
+	return s.Store.SaveImages(ctx, file)
+}
+
+func (s *fakeStore) AppendEvent(ctx context.Context, event state.Event) error {
+	s.appends++
+	if s.appendErr != nil {
+		return s.appendErr
+	}
+	if err := s.Store.AppendEvent(ctx, event); err != nil {
+		return err
+	}
+	s.events = append(s.events, event)
+	return nil
+}
+
 type fakeDatasets struct {
-	snapshots         map[string]bool
-	datasets          map[string]bool
-	mountpoints       map[string]string
-	mounted           map[string]string
-	diff              []zfs.DiffEntry
-	diffErr           error
-	existsErr         error
-	snapshotExistsErr error
-	getErrAt          string
-	getErr            error
-	calls             []string
+	snapshots           map[string]bool
+	datasets            map[string]bool
+	mountpoints         map[string]string
+	mounted             map[string]string
+	diff                []zfs.DiffEntry
+	diffErr             error
+	existsErr           error
+	snapshotExistsErr   error
+	snapshotExistsErrAt string
+	getErrAt            string
+	getErr              error
+	ensureErr           error
+	snapshotErr         error
+	destroySnapshotErr  error
+	cloneErr            error
+	sendReceiveErr      error
+	layerSnapshotErr    error
+	setPropertyErrAt    string
+	setPropertyErr      error
+	destroyErr          error
+	destroyAt           string
+	calls               []string
+	properties          map[string]string
 }
 
 func newFakeDatasets() *fakeDatasets {
 	return &fakeDatasets{
 		snapshots: map[string]bool{}, datasets: map[string]bool{},
 		mountpoints: map[string]string{}, mounted: map[string]string{},
+		properties: map[string]string{},
 	}
 }
 
 func (f *fakeDatasets) record(call string) { f.calls = append(f.calls, call) }
-func (f *fakeDatasets) EnsureDataset(context.Context, string) (bool, error) {
-	return true, nil
+
+func (f *fakeDatasets) EnsureDataset(_ context.Context, name string) (bool, error) {
+	f.record("ensure:" + name)
+	if f.ensureErr != nil {
+		return false, f.ensureErr
+	}
+	created := !f.datasets[name]
+	f.datasets[name] = true
+	return created, nil
 }
+
 func (f *fakeDatasets) Exists(_ context.Context, name string) (bool, error) {
 	f.record("exists:" + name)
 	return f.datasets[name], f.existsErr
 }
-func (f *fakeDatasets) List(context.Context) ([]string, error)         { return nil, nil }
-func (f *fakeDatasets) Snapshot(context.Context, string, string) error { return nil }
+
+func (f *fakeDatasets) List(context.Context) ([]string, error) { return nil, nil }
+
+func (f *fakeDatasets) Snapshot(_ context.Context, dataset, snapshot string) error {
+	f.record("snapshot:" + dataset + "@" + snapshot)
+	if f.snapshotErr != nil {
+		return f.snapshotErr
+	}
+	if f.layerSnapshotErr != nil && snapshot == "layer" {
+		return f.layerSnapshotErr
+	}
+	key := dataset + "@" + snapshot
+	if f.snapshots[key] {
+		return zfs.ErrExists
+	}
+	f.snapshots[key] = true
+	return nil
+}
+
 func (f *fakeDatasets) SnapshotExists(_ context.Context, dataset, snapshot string) (bool, error) {
 	key := dataset + "@" + snapshot
 	f.record("snapshot-exists:" + key)
-	return f.snapshots[key], f.snapshotExistsErr
+	if f.snapshotExistsErr != nil && (f.snapshotExistsErrAt == "" || f.snapshotExistsErrAt == key) {
+		return false, f.snapshotExistsErr
+	}
+	return f.snapshots[key], nil
 }
+
 func (f *fakeDatasets) ListSnapshots(context.Context, string) ([]string, error) { return nil, nil }
-func (f *fakeDatasets) Clone(context.Context, string, string) error             { return nil }
-func (f *fakeDatasets) Diff(context.Context, string, string) ([]string, error)  { return nil, nil }
+
+func (f *fakeDatasets) Clone(_ context.Context, snapshot, target string) error {
+	f.record("clone:" + snapshot + "->" + target)
+	if f.cloneErr != nil {
+		return f.cloneErr
+	}
+	if !f.snapshots[snapshot] {
+		return zfs.ErrNotFound
+	}
+	if f.datasets[target] {
+		return zfs.ErrExists
+	}
+	f.datasets[target] = true
+	return nil
+}
+
+func (f *fakeDatasets) Diff(context.Context, string, string) ([]string, error) { return nil, nil }
+
+func (f *fakeDatasets) SendReceive(_ context.Context, snapshot, target string) error {
+	f.record("send-receive:" + snapshot + "->" + target)
+	if f.sendReceiveErr != nil {
+		return f.sendReceiveErr
+	}
+	if !f.snapshots[snapshot] {
+		return zfs.ErrNotFound
+	}
+	if f.datasets[target] {
+		return zfs.ErrExists
+	}
+	f.datasets[target] = true
+	if index := strings.Index(snapshot, "@"); index >= 0 {
+		f.snapshots[target+snapshot[index:]] = true
+	}
+	return nil
+}
+
 func (f *fakeDatasets) DiffEntries(context.Context, string, string) ([]zfs.DiffEntry, error) {
 	return append([]zfs.DiffEntry(nil), f.diff...), f.diffErr
 }
-func (f *fakeDatasets) Mount(context.Context, string) error                   { return nil }
-func (f *fakeDatasets) Unmount(context.Context, string, bool) error           { return nil }
-func (f *fakeDatasets) Destroy(context.Context, string, bool) error           { return nil }
-func (f *fakeDatasets) DestroySnapshot(context.Context, string, string) error { return nil }
-func (f *fakeDatasets) SendReceive(context.Context, string, string) error     { return nil }
-func (f *fakeDatasets) Rename(context.Context, string, string) error          { return nil }
+
+func (f *fakeDatasets) Mount(context.Context, string) error         { return nil }
+func (f *fakeDatasets) Unmount(context.Context, string, bool) error { return nil }
+
+func (f *fakeDatasets) Destroy(_ context.Context, dataset string, _ bool) error {
+	f.record("destroy:" + dataset)
+	if f.destroyErr != nil && (f.destroyAt == "" || f.destroyAt == dataset) {
+		return f.destroyErr
+	}
+	if !f.datasets[dataset] {
+		return zfs.ErrNotFound
+	}
+	delete(f.datasets, dataset)
+	for key := range f.snapshots {
+		if strings.HasPrefix(key, dataset+"@") {
+			delete(f.snapshots, key)
+		}
+	}
+	return nil
+}
+
+func (f *fakeDatasets) DestroySnapshot(_ context.Context, dataset, snapshot string) error {
+	f.record("destroy-snapshot:" + dataset + "@" + snapshot)
+	if f.destroySnapshotErr != nil {
+		return f.destroySnapshotErr
+	}
+	key := dataset + "@" + snapshot
+	if !f.snapshots[key] {
+		return zfs.ErrNotFound
+	}
+	delete(f.snapshots, key)
+	return nil
+}
+
+func (f *fakeDatasets) Rename(context.Context, string, string) error { return nil }
+
 func (f *fakeDatasets) GetProperty(_ context.Context, dataset, key string) (string, error) {
 	f.record("get:" + dataset + ":" + key)
 	if f.getErrAt == key && f.getErr != nil {
@@ -109,14 +259,31 @@ func (f *fakeDatasets) GetProperty(_ context.Context, dataset, key string) (stri
 		return "", nil
 	}
 }
-func (f *fakeDatasets) SetProperty(context.Context, string, string, string) error { return nil }
 
-type fakeJails struct{}
+func (f *fakeDatasets) SetProperty(_ context.Context, dataset, key, value string) error {
+	f.record("set:" + dataset + ":" + key)
+	if f.setPropertyErrAt == key && f.setPropertyErr != nil {
+		return f.setPropertyErr
+	}
+	f.properties[dataset+"|"+key] = value
+	return nil
+}
+
+type fakeJails struct {
+	execResult runner.Result
+	execErr    error
+	execHook   func(string, []string) (runner.Result, error)
+	calls      [][]string
+}
 
 func (f *fakeJails) Start(context.Context, jail.Params) (int, error) { return 0, nil }
 func (f *fakeJails) List(context.Context) ([]jail.Runtime, error)    { return nil, nil }
-func (f *fakeJails) Exec(context.Context, string, []string, bool) (runner.Result, error) {
-	return runner.Result{}, nil
+func (f *fakeJails) Exec(_ context.Context, ref string, command []string, _ bool) (runner.Result, error) {
+	f.calls = append(f.calls, append([]string{ref}, command...))
+	if f.execHook != nil {
+		return f.execHook(ref, command)
+	}
+	return f.execResult, f.execErr
 }
 func (f *fakeJails) Stop(context.Context, string, string, time.Duration) error { return nil }
 func (f *fakeJails) Remove(context.Context, string) error                      { return nil }
@@ -188,10 +355,19 @@ func newCommitFixture(t *testing.T, configure func(*commitFixture)) *commitFixtu
 	return fixture
 }
 
-func (f *commitFixture) setDiff(entries ...zfs.DiffEntry) { f.datasets.diff = entries }
-
-func (f *commitFixture) diffPath(relative string) string {
-	return fmt.Sprintf("%s/%s", strings.TrimRight(f.root, "/"), strings.TrimLeft(relative, "/"))
+func (f *commitFixture) setDiff(paths ...zfs.DiffEntry) {
+	f.datasets.diff = paths
 }
 
-var errBoom = fmt.Errorf("boom")
+func (f *commitFixture) diffPath(relative string) string {
+	return filepath.Join(f.root, filepath.FromSlash(strings.TrimPrefix(relative, "/")))
+}
+
+func noError(t *testing.T, err error, label string) {
+	t.Helper()
+	if err != nil {
+		t.Fatalf("%s: %v", label, err)
+	}
+}
+
+var errBoom = errors.New("boom")
