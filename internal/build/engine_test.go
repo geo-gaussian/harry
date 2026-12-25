@@ -189,7 +189,7 @@ func TestBuildNoCacheRebuildsAndReusesEqualSnapshot(t *testing.T) {
 		t.Errorf("no-cache identity=%q creates=%d", second.Identity, len(h.publisher.createCalls)-creates)
 	}
 	if len(h.publisher.destroyCalls) != 1 ||
-		h.publisher.destroyCalls[0] != "zroot/azkaban/build/a1b2c3d4e5" {
+		h.publisher.destroyCalls[0] != "zroot/harry/build/a1b2c3d4e5" {
 		t.Errorf("destroy calls = %v", h.publisher.destroyCalls)
 	}
 	if imagesAfter := h.loadsImages(t); len(imagesAfter.Layers) != len(imagesBefore.Layers) {
@@ -367,7 +367,7 @@ func TestEngineBuildLockedFailures(t *testing.T) {
 			arrange: func(t *testing.T, h *engineHarness) {
 				record := jail.BuildRecord{
 					ID: "b1b2c3d4e5", SourcePath: "/ctx/Jailfile", Mode: "bsd", Step: 0,
-					Parent: h.base.Digest, WorkingDataset: "zroot/azkaban/build/b1b2c3d4e5",
+					Parent: h.base.Digest, WorkingDataset: "zroot/harry/build/b1b2c3d4e5",
 					JailName:       "hp-build-b1b2c3d4e5",
 					JailConfigPath: filepath.Join(h.dataDir, "build", "b1b2c3d4e5.conf"),
 					StartedAt:      engineFixedTime, UpdatedAt: engineFixedTime,
@@ -383,7 +383,7 @@ func TestEngineBuildLockedFailures(t *testing.T) {
 		{
 			name: "prepare datasets",
 			arrange: func(_ *testing.T, h *engineHarness) {
-				h.zfs.fail("ensure:zroot/azkaban/layers", boom)
+				h.zfs.fail("ensure:zroot/harry/layers", boom)
 			},
 			errPart: "preparing build dataset",
 		},

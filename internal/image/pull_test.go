@@ -265,7 +265,7 @@ func newPullFixtureWithManifest(t *testing.T, archive []byte, manifest string) *
 		archive:    archive,
 		options: PullOptions{
 			Mirror:       server.URL,
-			DatasetRoot:  "zroot/azkaban",
+			DatasetRoot:  "zroot/harry",
 			DataDir:      t.TempDir(),
 			Architecture: "amd64",
 		},
@@ -327,7 +327,7 @@ func TestPullRegistersAnImage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Encode error: %v", err)
 	}
-	if image.Dataset != "zroot/azkaban/images/"+encoded {
+	if image.Dataset != "zroot/harry/images/"+encoded {
 		t.Errorf("Dataset = %q", image.Dataset)
 	}
 

@@ -69,7 +69,7 @@ func (h *engineHarness) seedBaseImage(t *testing.T) jail.Image {
 	digest := "sha256:" + strings.Repeat("a", 64)
 	base := jail.Image{
 		Identity: "freebsd:14.5-RELEASE@" + digest, Repository: "freebsd", Tag: "14.5-RELEASE",
-		Digest: digest, Kind: jail.ImagePulled, Dataset: "zroot/azkaban/potions/base",
+		Digest: digest, Kind: jail.ImagePulled, Dataset: "zroot/harry/images/base",
 		Snapshot: "base", EncodingVersion: 1, SizeBytes: 1024,
 		Architecture: "amd64", Release: "14.5-RELEASE", CreatedAt: engineFixedTime,
 	}
@@ -111,7 +111,7 @@ func (h *engineHarness) publishLayer(_ context.Context, workDataset, layerDatase
 func (h *engineHarness) options(tag string) Options {
 	return Options{
 		ContextDir: h.contextDir, Tag: tag,
-		DatasetRoot: "zroot/azkaban", DataDir: h.dataDir,
+		DatasetRoot: "zroot/harry", DataDir: h.dataDir,
 	}
 }
 
@@ -196,7 +196,7 @@ func (h *engineHarness) directSession(planned plannedBuild) *buildSession {
 	return &buildSession{
 		e: h.engine, ctx: context.Background(), options: h.options("demo:latest"),
 		planned: planned, repo: "demo", tag: "latest", id: "a1b2c3d4e5",
-		workingDataset: "zroot/azkaban/build/a1b2c3d4e5", jailName: "hp-build-a1b2c3d4e5",
+		workingDataset: "zroot/harry/build/a1b2c3d4e5", jailName: "hp-build-a1b2c3d4e5",
 		configPath:     filepath.Join(h.dataDir, "build", "a1b2c3d4e5.conf"),
 		parentSnapshot: h.base.Dataset + "@" + h.base.Snapshot,
 	}

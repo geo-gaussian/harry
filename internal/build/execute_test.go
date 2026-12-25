@@ -58,7 +58,7 @@ func TestExecuteStepFailureBranches(t *testing.T) {
 			name:     "working mountpoint error",
 			jailfile: "basic.jailfile",
 			arrange: func(_ *testing.T, h *engineHarness) {
-				h.zfs.fail("get:zroot/azkaban/build/a1b2c3d4e5:mountpoint", boom)
+				h.zfs.fail("get:zroot/harry/build/a1b2c3d4e5:mountpoint", boom)
 			},
 			errPart: "reading working mountpoint", wantBoom: true,
 		},
@@ -413,7 +413,7 @@ func TestLegacySkippedInstructionBranches(t *testing.T) {
 	if err := session.applyInstruction(skipped, jail.ImageConfig{}, t.TempDir()); err != nil {
 		t.Errorf("skipped applyInstruction error = %v", err)
 	}
-	layer := jail.Layer{Identity: "layer", Dataset: "zroot/azkaban/layers/layer", Snapshot: "layer"}
+	layer := jail.Layer{Identity: "layer", Dataset: "zroot/harry/layers/layer", Snapshot: "layer"}
 	if err := session.reuseStep(0, PlannedLayer{Skipped: true}, layer, false); err != nil {
 		t.Fatalf("reuseStep error: %v", err)
 	}
@@ -544,7 +544,7 @@ func TestCompareRebuildAndPublishNewErrorBranches(t *testing.T) {
 
 func TestPublishFailureOwnershipCleanup(t *testing.T) {
 	boom := errors.New("publish")
-	working := "zroot/azkaban/build/a1b2c3d4e5"
+	working := "zroot/harry/build/a1b2c3d4e5"
 	t.Run("rename failure leaves destination untouched", func(t *testing.T) {
 		h := newEngineHarness(t)
 		h.useFixture(t, "basic.jailfile")
@@ -569,7 +569,7 @@ func TestPublishFailureOwnershipCleanup(t *testing.T) {
 		}
 		cleanedLayer := false
 		for _, call := range h.publisher.destroyCalls {
-			if strings.HasPrefix(call, "zroot/azkaban/layers/") {
+			if strings.HasPrefix(call, "zroot/harry/layers/") {
 				cleanedLayer = true
 			}
 		}

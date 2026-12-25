@@ -67,7 +67,7 @@ func cacheFixture(t *testing.T) (*Cache, *cacheStore, *cacheZFS, jail.Layer) {
 	layer := jail.Layer{
 		Identity: identity, Parent: "sha256:" + strings.Repeat("b", 64),
 		Mode: "docker", Instruction: "COPY app /app", Snapshot: "layer",
-		Dataset: "zroot/azkaban/layers/" + strings.Repeat("a", 64),
+		Dataset: "zroot/harry/layers/" + strings.Repeat("a", 64),
 	}
 	store := &cacheStore{images: state.ImagesFile{
 		SchemaVersion: state.ImagesSchemaVersion,
@@ -79,7 +79,7 @@ func cacheFixture(t *testing.T) (*Cache, *cacheStore, *cacheZFS, jail.Layer) {
 		"harry:mode":   layer.Mode,
 	}
 	datasets := &cacheZFS{exists: true, properties: properties}
-	return NewCache(store, datasets, "zroot/azkaban"), store, datasets, layer
+	return NewCache(store, datasets, "zroot/harry"), store, datasets, layer
 }
 
 func TestCacheLookupHitMissAndDangling(t *testing.T) {
@@ -303,7 +303,7 @@ func TestPlanRuntimeDirectiveInvalidationAndLegacySkippedReuse(t *testing.T) {
 	if err != nil || legacyID == planned[0].Identity {
 		t.Fatalf("legacy skipped identity = %q, %v; supported = %q", legacyID, err, planned[0].Identity)
 	}
-	dataset, err := LayerDataset("zroot/azkaban", legacyID)
+	dataset, err := LayerDataset("zroot/harry", legacyID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -313,7 +313,7 @@ func TestPlanRuntimeDirectiveInvalidationAndLegacySkippedReuse(t *testing.T) {
 	datasets := &cacheZFS{exists: true, properties: map[string]string{
 		"harry:layer": legacyID, "harry:parent": base, "harry:mode": "docker",
 	}}
-	decision, err := NewCache(store, datasets, "zroot/azkaban").Decide(context.Background(),
+	decision, err := NewCache(store, datasets, "zroot/harry").Decide(context.Background(),
 		PlannedLayer{Identity: planned[0].Identity}, false)
 	if err != nil || decision.Action != CacheExecute || decision.Existing != nil {
 		t.Errorf("legacy skipped layer decision = %+v, %v", decision, err)

@@ -96,7 +96,7 @@ func TestCleanupFailureResourceBranches(t *testing.T) {
 		{
 			name: "uncommitted layer success",
 			arrange: func(h *engineHarness, s *buildSession) {
-				s.uncommittedLayer = "zroot/azkaban/layers/abc"
+				s.uncommittedLayer = "zroot/harry/layers/abc"
 			},
 			check: func(t *testing.T, s *buildSession) {
 				if s.uncommittedLayer != "" {
@@ -107,7 +107,7 @@ func TestCleanupFailureResourceBranches(t *testing.T) {
 		{
 			name: "uncommitted layer error leaves residue",
 			arrange: func(h *engineHarness, s *buildSession) {
-				s.uncommittedLayer = "zroot/azkaban/layers/abc"
+				s.uncommittedLayer = "zroot/harry/layers/abc"
 				s.recordSaved = true
 				h.publisher.destroyErr = boom
 			},

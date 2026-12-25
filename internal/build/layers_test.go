@@ -22,22 +22,22 @@ func newLayerPublisherFixture() (*zfsLayerPublisher, *fakeEngineZFS) {
 func TestPrepareBuildDatasets(t *testing.T) {
 	ctx := context.Background()
 	datasets := newFakeEngineZFS()
-	layers, builds, err := prepareBuildDatasets(ctx, datasets, "zroot/azkaban/")
-	if err != nil || layers != "zroot/azkaban/layers" || builds != "zroot/azkaban/build" {
+	layers, builds, err := prepareBuildDatasets(ctx, datasets, "zroot/harry/")
+	if err != nil || layers != "zroot/harry/layers" || builds != "zroot/harry/build" {
 		t.Fatalf("prepareBuildDatasets = %q, %q, %v", layers, builds, err)
 	}
-	if !datasets.datasets["zroot/azkaban/layers"] || !datasets.datasets["zroot/azkaban/build"] {
+	if !datasets.datasets["zroot/harry/layers"] || !datasets.datasets["zroot/harry/build"] {
 		t.Errorf("datasets = %+v", datasets.datasets)
 	}
 	boom := errors.New("ensure")
-	datasets.fail("ensure:zroot/azkaban/layers", boom)
-	if _, _, err := prepareBuildDatasets(ctx, datasets, "zroot/azkaban"); !errors.Is(err, boom) ||
+	datasets.fail("ensure:zroot/harry/layers", boom)
+	if _, _, err := prepareBuildDatasets(ctx, datasets, "zroot/harry"); !errors.Is(err, boom) ||
 		!strings.Contains(err.Error(), "preparing build dataset") {
 		t.Errorf("layers error = %v", err)
 	}
 	datasets = newFakeEngineZFS()
-	datasets.fail("ensure:zroot/azkaban/build", boom)
-	if _, _, err := prepareBuildDatasets(ctx, datasets, "zroot/azkaban"); !errors.Is(err, boom) {
+	datasets.fail("ensure:zroot/harry/build", boom)
+	if _, _, err := prepareBuildDatasets(ctx, datasets, "zroot/harry"); !errors.Is(err, boom) {
 		t.Errorf("build error = %v", err)
 	}
 }
