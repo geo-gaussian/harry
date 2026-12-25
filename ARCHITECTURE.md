@@ -70,7 +70,7 @@ implementation is pending.
   ephemeral build-jail adapter and leases, `run` applies built-image metadata
   and command composition, and the remaining operations return a not-implemented
   error.
-- `internal/config/` resolves flags, `HARRY_POTTER_*` environment variables, the
+- `internal/config/` resolves flags, `HARRY_*` environment variables, the
   YAML configuration file and built-in defaults; `internal/image/` resolves,
   downloads, verifies and extracts base archives; `internal/lifecycle/` creates,
   starts, stops, lists, reconciles, records, executes commands in and removes
@@ -262,7 +262,7 @@ is independent of the addressing mode.
 
 State lives as `jails.json`, `images.json`, `volumes.json`, `builds.json`,
 `ports.json` and an append-only `events.jsonl` under the configured data
-directory (`/var/db/harry-potter` by default), avoiding a database or cgo
+directory (`/var/db/harry` by default), avoiding a database or cgo
 dependency. Phase 3 uses `jails.json` `schema_version: 2`, `images.json`
 `schema_version: 3` and `volumes.json` `schema_version: 1`, while `builds.json`,
 `ports.json` and `events.jsonl` remain `schema_version: 1`. Readers accept

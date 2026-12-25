@@ -91,7 +91,7 @@ func TestRunStartsDetached(t *testing.T) {
 	runFactory = func() (runService, lifecycle.RunOptions, error) {
 		return service, lifecycle.RunOptions{
 			DatasetRoot:  "zroot/azkaban",
-			DataDir:      "/var/db/harry-potter",
+			DataDir:      "/var/db/harry",
 			Subnet:       "10.0.0.0/24",
 			DevfsRuleset: "10",
 		}, nil
@@ -419,8 +419,8 @@ func TestRunFactoryUsesTheConfiguration(t *testing.T) {
 	if service == nil {
 		t.Fatal("runFactory returned no service")
 	}
-	if options.DatasetRoot != "zroot/azkaban" || options.DataDir != "/var/db/harry-potter" ||
-		options.LogDir != "/var/log/harry-potter" {
+	if options.DatasetRoot != "zroot/azkaban" || options.DataDir != "/var/db/harry" ||
+		options.LogDir != "/var/log/harry" {
 		t.Errorf("options = %+v", options)
 	}
 	if options.Subnet != "10.0.0.0/24" || options.DevfsRuleset != "10" {

@@ -10,11 +10,11 @@ import (
 )
 
 const (
-	DefaultConfigDir   = ".harry-potter"
+	DefaultConfigDir   = ".harry"
 	DefaultConfigFile  = "config.yaml"
-	DefaultDataDir     = "/var/db/harry-potter"
-	DefaultLogDir      = "/var/log/harry-potter"
-	DefaultTemplateDir = "/var/db/harry-potter/templates"
+	DefaultDataDir     = "/var/db/harry"
+	DefaultLogDir      = "/var/log/harry"
+	DefaultTemplateDir = "/var/db/harry/templates"
 	DefaultZFSPool     = "zroot"
 	DefaultZFSDataset  = "zroot/azkaban"
 
@@ -27,7 +27,9 @@ const (
 
 	// EnvPrefix is the prefix for every environment override, so a setting
 	// resolves as flag, environment variable, configuration file, default.
-	EnvPrefix = "HARRY_POTTER"
+	// The clean-break harry names have no legacy harry-potter or
+	// HARRY_POTTER_* fallback; the migration guide records the manual move.
+	EnvPrefix = "HARRY"
 )
 
 type Config struct {
@@ -91,7 +93,7 @@ func Default() *Config {
 
 // Load resolves the configuration from v. The caller has already pointed v at
 // the configuration file and read it, so the built-in defaults, the file,
-// HARRY_POTTER_* environment variables and any flag bound with BindPFlag are
+// HARRY_* environment variables and any flag bound with BindPFlag are
 // applied in that precedence order.
 func Load(v *viper.Viper) (*Config, error) {
 	setDefaults(v)

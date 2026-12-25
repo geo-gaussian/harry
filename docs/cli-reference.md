@@ -6,7 +6,7 @@ planned interface and return a not-implemented error.
 
 ## 🌍 Global Flags
 
-- `--config string` — config file (default: $HOME/.harry-potter/config.yaml)
+- `--config string` — config file (default: $HOME/.harry/config.yaml)
 - `--verbose` — enable verbose output
 
 ## 🧭 Commands

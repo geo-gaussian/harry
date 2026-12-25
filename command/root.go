@@ -98,7 +98,7 @@ func rootPreRun(cmd *cobra.Command, _ []string) error {
 
 func init() {
 	cobra.OnInitialize(initConfig)
-	rootCommand.PersistentFlags().StringVar(&configFile, "config", "", "config file (default: $HOME/.harry-potter/config.yaml)")
+	rootCommand.PersistentFlags().StringVar(&configFile, "config", "", "config file (default: $HOME/.harry/config.yaml)")
 	rootCommand.PersistentFlags().Bool("verbose", false, "enable verbose output")
 }
 
