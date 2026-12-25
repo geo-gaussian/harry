@@ -32,7 +32,7 @@ var imageImportCommand = &cobra.Command{
 	Use:   "import [OPTIONS] file|URL|- [REPOSITORY[:TAG]]",
 	Short: "Import the contents from a tarball to create a filesystem image",
 	Args:  cobra.RangeArgs(1, 2),
-	RunE:  notImplemented,
+	RunE:  runImport,
 }
 
 var imageInspectCommand = &cobra.Command{

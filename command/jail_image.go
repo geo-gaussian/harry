@@ -3,6 +3,10 @@ package command
 import (
 	"context"
 	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/geo-gaussian/harry/internal/config"
 	"github.com/geo-gaussian/harry/internal/format"
@@ -24,6 +28,27 @@ type diffService interface {
 	Diff(ctx context.Context, jailID string) ([]jailimage.DiffEntry, error)
 }
 
+type exportService interface {
+	Export(ctx context.Context, jailID string, w io.Writer) error
+}
+
+type importService interface {
+	Import(ctx context.Context, options jailimage.ImportOptions) (jail.Image, error)
+}
+
+type exportFile interface {
+	io.Writer
+	Close() error
+	Name() string
+}
+
+var (
+	createExportTemp = func(dir, pattern string) (exportFile, error) {
+		return os.CreateTemp(dir, pattern)
+	}
+	renameExportFile = os.Rename
+)
+
 var commitFactory = func() (commitService, jailimage.CommitOptions, error) {
 	cfg, err := config.Load(viper.GetViper())
 	if err != nil {
@@ -41,6 +66,25 @@ var diffFactory = func() (diffService, error) {
 	}
 	hostRunner := runner.New()
 	return jailimage.New(state.New(cfg.DataDir), zfs.New(hostRunner), jail.New(hostRunner)), nil
+}
+
+var exportFactory = func() (exportService, error) {
+	cfg, err := config.Load(viper.GetViper())
+	if err != nil {
+		return nil, err
+	}
+	hostRunner := runner.New()
+	return jailimage.New(state.New(cfg.DataDir), zfs.New(hostRunner), jail.New(hostRunner)), nil
+}
+
+var importFactory = func() (importService, jailimage.ImportOptions, error) {
+	cfg, err := config.Load(viper.GetViper())
+	if err != nil {
+		return nil, jailimage.ImportOptions{}, err
+	}
+	hostRunner := runner.New()
+	service := jailimage.New(state.New(cfg.DataDir), zfs.New(hostRunner), jail.New(hostRunner))
+	return service, jailimage.ImportOptions{DatasetRoot: cfg.ZFS.Dataset}, nil
 }
 
 func diffColumns() []format.Column {
@@ -73,6 +117,33 @@ func rejectDiffFlags(invoked *cobra.Command) error {
 	})
 	if unsupported != "" {
 		return fmt.Errorf("diff: --%s is not supported", unsupported)
+	}
+	return nil
+}
+
+func rejectExportFlags(invoked *cobra.Command) error {
+	unsupported := ""
+	invoked.Flags().Visit(func(flag *pflag.Flag) {
+		if flag.Changed && flag.Name != "output" && !globalFlag(flag.Name) && unsupported == "" {
+			unsupported = flag.Name
+		}
+	})
+	if unsupported != "" {
+		return fmt.Errorf("export: --%s is not supported", unsupported)
+	}
+	return nil
+}
+
+func rejectImportFlags(invoked *cobra.Command) error {
+	supported := map[string]bool{"change": true, "message": true}
+	unsupported := ""
+	invoked.Flags().Visit(func(flag *pflag.Flag) {
+		if flag.Changed && !supported[flag.Name] && !globalFlag(flag.Name) && unsupported == "" {
+			unsupported = flag.Name
+		}
+	})
+	if unsupported != "" {
+		return fmt.Errorf("import: --%s is not supported in Phase 3", unsupported)
 	}
 	return nil
 }
@@ -130,4 +201,81 @@ func runDiff(invoked *cobra.Command, args []string) error {
 		return err
 	}
 	return renderStructured(invoked.OutOrStdout(), invoked.Name(), formatValue, diffColumns(), entries)
+}
+
+func runExport(invoked *cobra.Command, args []string) error {
+	if err := rejectExportFlags(invoked); err != nil {
+		return err
+	}
+	if len(args) != 1 || args[0] == "" {
+		return fmt.Errorf("export requires one jail")
+	}
+	output, _ := invoked.Flags().GetString("output")
+	if invoked.Flags().Changed("output") && strings.TrimSpace(output) == "" {
+		return fmt.Errorf("export: --output requires a path")
+	}
+	service, err := exportFactory()
+	if err != nil {
+		return err
+	}
+	if output == "" {
+		return service.Export(invoked.Context(), args[0], invoked.OutOrStdout())
+	}
+	return writeExportFile(output, func(w io.Writer) error {
+		return service.Export(invoked.Context(), args[0], w)
+	})
+}
+
+func writeExportFile(path string, write func(io.Writer) error) error {
+	temp, err := createExportTemp(filepath.Dir(path), "."+filepath.Base(path)+".tmp-*")
+	if err != nil {
+		return fmt.Errorf("creating temporary export file for %s: %w", path, err)
+	}
+	name := temp.Name()
+	published := false
+	defer func() {
+		if !published {
+			_ = temp.Close()
+			_ = os.Remove(name)
+		}
+	}()
+	if err := write(temp); err != nil {
+		return fmt.Errorf("exporting to %s: %w", path, err)
+	}
+	if err := temp.Close(); err != nil {
+		return fmt.Errorf("closing temporary export file for %s: %w", path, err)
+	}
+	if err := renameExportFile(name, path); err != nil {
+		return fmt.Errorf("publishing export file %s: %w", path, err)
+	}
+	published = true
+	return nil
+}
+
+func runImport(invoked *cobra.Command, args []string) error {
+	if err := rejectImportFlags(invoked); err != nil {
+		return err
+	}
+	if len(args) < 1 || len(args) > 2 || args[0] == "" {
+		return fmt.Errorf("import requires a local archive or - and an optional repository[:tag]")
+	}
+	message, _ := invoked.Flags().GetString("message")
+	changes, _ := invoked.Flags().GetStringSlice("change")
+	service, options, err := importFactory()
+	if err != nil {
+		return err
+	}
+	options.Source = args[0]
+	if len(args) == 2 {
+		options.Tag = args[1]
+	}
+	options.Message = message
+	options.Changes = changes
+	options.Stdin = invoked.InOrStdin()
+	record, err := service.Import(invoked.Context(), options)
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintln(invoked.OutOrStdout(), record.Identity)
+	return err
 }

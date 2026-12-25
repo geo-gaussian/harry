@@ -35,6 +35,8 @@ var mutatingCommands = map[string]bool{
 	"pull":       true,
 	"run":        true,
 	"exec":       true,
+	"export":     true,
+	"import":     true,
 	"stop":       true,
 	"update":     true,
 	"prune":      true,

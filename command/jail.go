@@ -56,7 +56,7 @@ var jailExportCommand = &cobra.Command{
 	Use:   "export [OPTIONS] JAIL",
 	Short: "Export a jail's filesystem as a tar archive",
 	Args:  cobra.ExactArgs(1),
-	RunE:  notImplemented,
+	RunE:  runExport,
 }
 
 var jailInspectCommand = &cobra.Command{
