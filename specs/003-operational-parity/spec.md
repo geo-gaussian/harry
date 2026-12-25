@@ -9,7 +9,7 @@
 [BRD.md](../../BRD.md)
 
 ## 🎯 Overview
-Phase 3 completes the operational surface of harry-potter so the CLI behaves
+Phase 3 completes the operational surface of harry so the CLI behaves
 like a dependable local jail runtime rather than only a container creation and
 build tool. Operators can create, start, inspect, pause, copy into, wait for,
 rename, prune and remove jails; read logs, statistics, events and host usage;
@@ -79,7 +79,7 @@ recorded as resolved under **❓ Decisions**.
 - **Structured output** — the shared table, JSON or Go-template representation
   produced by listing and inspection commands.
 - **Named volume** — an operator-named persistent storage object managed by
-  harry-potter and mountable into jails by name.
+  harry and mountable into jails by name.
 - **Anonymous volume** — a generated persistent storage object created for a
   declared `VOLUME` path when no explicit mount is supplied.
 - **Bind mount** — an explicit host directory mounted into a jail path.

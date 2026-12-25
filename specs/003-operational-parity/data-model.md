@@ -29,7 +29,7 @@ versioned; no database or daemon is added.
 └── logs/<jail-id>.log  # captured combined stdout/stderr
 
 <datasetRoot>/
-├── potions/<encoded-image>@base
+├── images/<encoded-image>@base
 ├── layers/<layer-id>@layer
 ├── build/<working-id>
 ├── jails/<jail-id>

@@ -22,7 +22,7 @@ managed blocks in `/etc/pf.conf`, `/etc/devfs.rules` and
 `/etc/rc.conf.d/netif` with retained backups, validation, rollback and
 confirmation, and refuses conflicting or partial managed blocks. All other
 commands never edit those files. Port redirects and filter rules are written
-only inside the `harry-potter` anchor tree (`harry-potter/<jail-id>`), removed on
+only inside the `harry` anchor tree (`harry/<jail-id>`), removed on
 `stop` and `rm`, and disabled `pf` or a missing parent anchor is reported
 clearly.
 

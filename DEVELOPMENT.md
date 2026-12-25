@@ -3,7 +3,7 @@
 ## 🧰 Setup
 
 Install Git, Make, and Go 1.27.4, as specified by `go.mod`. Build from
-the repository root with `make build`. This writes `bin/harry-potter`, which is
+the repository root with `make build`. This writes `bin/harry`, which is
 ignored by Git.
 
 For spelling checks, install Node.js 24 or later and pnpm 12.21.0, then run
@@ -280,11 +280,11 @@ scripts/test-env.sh teardown
 
 The script refuses to run outside FreeBSD, refuses a pool that does not start
 with `hp-test`, refuses a dataset outside that pool and refuses an anchor that
-does not start with `harry-potter/test`. The defaults are pool `hp-test`,
-dataset `hp-test/azkaban`, image `/tmp/harry-potter-test.img`, size `2g` and
-anchor `harry-potter/test`. Override them with `HP_TEST_POOL`,
+does not start with `harry/test`. The defaults are pool `hp-test`,
+dataset `hp-test/harry`, image `/tmp/harry-test.img`, size `2g` and
+anchor `harry/test`. Override them with `HP_TEST_POOL`,
 `HP_TEST_DATASET`, `HP_TEST_IMAGE`, `HP_TEST_DISK_SIZE` and `HP_TEST_ANCHOR`.
-It writes `/var/run/harry-potter-test.env` so `teardown` can detach the
+It writes `/var/run/harry-test.env` so `teardown` can detach the
 `md(4)` device.
 
 The script does not edit `/etc/pf.conf` and does not enable `pf` unless
@@ -376,7 +376,7 @@ The operator prepares the isolated host by following
 environment, upgrade to `14.5-RELEASE`, create the bhyve guest, run
 `hp host-setup` so it owns the managed `/etc/pf.conf` and `/etc/devfs.rules`
 blocks, confirm SSH afterwards and console access, and point
-`~/.harry-potter/test-host.yaml` at `hp-test`. The example configuration is
+`~/.harry/test-host.yaml` at `hp-test`. The example configuration is
 [docs/test-host-config.yaml](./docs/test-host-config.yaml). Run
 `scripts/quality-checks/test-host.sh` on the host as root and record its output in the
 ticket before using the environment. The script is not a substitute for the

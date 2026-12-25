@@ -32,7 +32,7 @@ module, daemon, container runtime or OCI dependency.
 **Storage**: versioned JSON under `data_dir` (`jails.json` v2, `images.json`
 v3, `volumes.json` v1, `builds.json`/`ports.json` v1 and append-only
 `events.jsonl`), per-jail log files under `log_dir`, and ZFS datasets under
-`<datasetRoot>` (`volumes/`, `layers/`, `potions/`, `jails/`, `build/`).
+`<datasetRoot>` (`volumes/`, `layers/`, `images/`, `jails/`, `build/`).
 
 **Testing**: focused unit/adapter tests with fake seams and golden fixtures,
 existing per-package 100% statement coverage gate, race-enabled tests, E2E

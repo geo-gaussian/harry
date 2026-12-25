@@ -1,15 +1,15 @@
-# 🧭 harry-potter Constitution
+# 🧭 harry Constitution
 
 ## 🧱 Core Principles
 
 ### 🛡️ I. Host Safety First
 
 The host is never left broken. All `pf` rules MUST be written only inside the
-`harry-potter` anchor. Only `host-setup` MAY modify `/etc/pf.conf` and
+`harry` anchor. Only `host-setup` MAY modify `/etc/pf.conf` and
 `/etc/devfs.rules`, and then only to manage tightly scoped, delimited
-`harry-potter` blocks that preserve unrelated lines; every other command MUST
+`harry` blocks that preserve unrelated lines; every other command MUST
 NOT edit either file. `host-setup` MUST create one retained
-`<path>.pre-harry-potter` backup before its first change, validate a candidate
+`<path>.pre-harry` backup before its first change, validate a candidate
 `/etc/pf.conf` with `pfctl -nf` before atomic replacement, reload `pfctl` or
 `devfs` only after validation, restore or roll back on validation or reload
 failure, and never write files under `--dry-run`. It MUST report the exact

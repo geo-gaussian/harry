@@ -1,4 +1,4 @@
-# 🧙 harry-potter
+# 🧙 harry
 
 [![CodeCov](https://codecov.io/gh/geo-gaussian/harry/branch/main/graph/badge.svg)](https://codecov.io/gh/geo-gaussian/harry)
 [![Release](https://img.shields.io/github/v/release/geo-gaussian/harry)](https://github.com/geo-gaussian/harry/releases)
@@ -98,7 +98,7 @@ The MVP release is v0.1.0, covering Phases 1 and 2; Phase 3 is specified and
 planned under [specs/003-operational-parity](specs/003-operational-parity/), and
 later phases remain planned and require their own reviewed specifications. See
 [BRD.md](./BRD.md) for requirements, acceptance criteria, and the rationale for
-this order. Work is tracked in GitHub issues and the `harry-potter CLI` project
+this order. Work is tracked in GitHub issues and the `harry CLI` project
 board.
 
 ## 📦 Installation

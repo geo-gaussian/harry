@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Report a problem with harry-potter
+about: Report a problem with harry
 title: ''
 labels: ''
 assignees: ''

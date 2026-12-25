@@ -13,7 +13,7 @@ is a normative choice rather than a definition.
 ## 🔥 Firewall and Networking
 
 - **Anchor** — a named subsection of a `pf` ruleset, loaded and replaced with
-  `pfctl -a`. Every rule this project writes lives inside the `harry-potter`
+  `pfctl -a`. Every rule this project writes lives inside the `harry`
   anchor or a per-jail sub-anchor beneath it; `/etc/pf.conf` is never edited.
 - **Loopback alias** — the Phase 1 addressing model: each jail is given an
   address on a dedicated loopback interface, by default `lo1` with
@@ -23,8 +23,8 @@ is a normative choice rather than a definition.
   the command line as `-p <host_port>:<jail_port>`.
 - **`rdr`** — a `pf` rule that rewrites the destination of incoming packets.
   Port mapping is implemented as an `rdr` rule inside the anchor.
-- **Sub-anchor** — an anchor nested beneath `harry-potter`, one per jail,
-  named `harry-potter/<jail-id>`. Flushing it removes exactly one jail's rules
+- **Sub-anchor** — an anchor nested beneath `harry`, one per jail,
+  named `harry/<jail-id>`. Flushing it removes exactly one jail's rules
   and leaves the others in place.
 
 ## 🧱 FreeBSD and Jails
@@ -87,8 +87,8 @@ is a normative choice rather than a definition.
   running jail's root is a clone of the snapshot of the image it was created
   from, which is why jail writes never touch the image.
 - **Dataset** — a ZFS filesystem or volume, addressed by a path such as
-  `zroot/azkaban/jails/<jail-id>`. The project uses datasets for base images
-  under `potions/` and for jail clones under `jails/`.
+  `zroot/harry/jails/<jail-id>`. The project uses datasets for base images
+  under `images/` and for jail clones under `jails/`.
 - **Encoded dataset name** — the reversible byte escape that turns an image
   identity into a single dataset path component. Characters outside the
   whitelist become `_` plus two hexadecimal digits, and `encoding_version`
@@ -97,7 +97,7 @@ is a normative choice rather than a definition.
   hash of its parent, its instruction and any copied files, so an unchanged
   rebuild reuses it instead of repeating the work (Phase 2).
 - **Pool** — a `zpool`, the set of disks that datasets live in. The dataset
-  root comes from configuration and defaults to `zroot/azkaban`.
+  root comes from configuration and defaults to `zroot/harry`.
 - **Snapshot** — a read-only point-in-time copy of a dataset, written
   `dataset@name`. A base image is snapshotted as `@base`, and each cached build
   layer is its own snapshot.
