@@ -77,7 +77,7 @@ func TestDocumentedCommandExamplesValidate(t *testing.T) {
 		}
 	}
 	if count == 0 {
-		t.Fatal("no documented hp command examples found")
+		t.Fatal("no documented command examples found")
 	}
 }
 
@@ -97,7 +97,7 @@ func documentedLogicalLines(content string) []string {
 
 func documentedBinary(token string) bool {
 	switch filepath.Base(token) {
-	case "hp", "harry", "potter", "harry-potter":
+	case "hp", "harry":
 		return true
 	default:
 		return false

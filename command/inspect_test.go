@@ -84,8 +84,8 @@ func observeImageFixture() jail.Image {
 
 func observeVolumeOutputFixture() volumeOutputRecord {
 	return volumeOutputRecord{
-		Name: "data", ID: "dddddddddd", Driver: "zfs", Dataset: "tank/azkaban/volumes/dddddddddd",
-		Mountpoint: "/tank/azkaban/volumes/dddddddddd", SizeBytes: 1024, Scope: "local",
+		Name: "data", ID: "dddddddddd", Driver: "zfs", Dataset: "tank/harry/volumes/dddddddddd",
+		Mountpoint: "/tank/harry/volumes/dddddddddd", SizeBytes: 1024, Scope: "local",
 		InUse: true, References: []string{"a1b2c3d4e5"},
 	}
 }
