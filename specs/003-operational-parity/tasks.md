@@ -69,7 +69,7 @@
 
 **Goal**: US6 delivers commit, diff, export and safe archive import with the Phase 2 identity model.
 
-- [ ] T023 Implement commit and diff jail-to-image operations — files: internal/jailimage/commit.go, internal/jailimage/diff.go, command/jail_image.go and tests; requirements: FR-157, FR-158, FR-159, FR-162, US6; ticket: #361; depends on: T001, T005, T015
+- [x] T023 Implement commit and diff jail-to-image operations — files: internal/jailimage/commit.go, internal/jailimage/diff.go, command/jail_image.go and tests; requirements: FR-157, FR-158, FR-159, FR-162, US6; ticket: #361; depends on: T001, T005, T015
 - [ ] T024 Implement export and import with safe archive handling — files: internal/jailimage/export.go, internal/jailimage/import.go, command/jail_image.go and tests; requirements: FR-158, FR-160, FR-161, FR-162, US6; ticket: #362; depends on: T001, T005, T023
 - [ ] T025 Add jail-to-image E2E and failure coverage — files: e2e/jail_image_test.go and fixtures; requirements: FR-157, FR-158, FR-159, FR-160, FR-161, FR-162, FR-168, SC-033, US6; ticket: #363; depends on: T023, T024
 

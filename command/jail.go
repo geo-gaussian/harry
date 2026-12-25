@@ -21,7 +21,7 @@ var jailCommitCommand = &cobra.Command{
 	Use:   "commit [OPTIONS] JAIL [REPOSITORY[:TAG]]",
 	Short: "Create a new image from a jail's changes",
 	Args:  cobra.RangeArgs(1, 2),
-	RunE:  notImplemented,
+	RunE:  runCommit,
 }
 
 var jailCopyCommand = &cobra.Command{
@@ -42,7 +42,7 @@ var jailDiffCommand = &cobra.Command{
 	Use:   "diff JAIL",
 	Short: "Inspect changes to files or directories on a jail's filesystem",
 	Args:  cobra.ExactArgs(1),
-	RunE:  notImplemented,
+	RunE:  runDiff,
 }
 
 var jailExecCommand = &cobra.Command{
@@ -303,6 +303,7 @@ func init() {
 	jailCopyCommand.Flags().BoolP("archive", "a", false, "Archive mode (copy all uid/gid information)")
 	jailCopyCommand.Flags().BoolP("follow-link", "L", false, "Always follow symbolic link in SRC_PATH")
 	jailCopyCommand.Flags().BoolP("quiet", "q", false, "Suppress progress output during copy")
+	jailDiffCommand.Flags().String("format", "", "Format output using a custom template")
 
 	jailExportCommand.Flags().StringP("output", "o", "", "Write to a file, instead of STDOUT")
 

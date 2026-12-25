@@ -15,7 +15,7 @@ var commitCommand = &cobra.Command{
 	Use:   "commit [OPTIONS] JAIL [REPOSITORY[:TAG]]",
 	Short: jailCommitCommand.Short,
 	Args:  cobra.RangeArgs(1, 2),
-	RunE:  notImplemented,
+	RunE:  runCommit,
 }
 
 var copyCommand = &cobra.Command{
@@ -36,7 +36,7 @@ var diffCommand = &cobra.Command{
 	Use:   "diff JAIL",
 	Short: jailDiffCommand.Short,
 	Args:  cobra.ExactArgs(1),
-	RunE:  notImplemented,
+	RunE:  runDiff,
 }
 
 var eventsCommand = &cobra.Command{
@@ -195,6 +195,7 @@ func configureJailShorthands() {
 	commitCommand.Flags().StringSliceP("change", "c", nil, "Apply a Jailfile instruction to the created image")
 	commitCommand.Flags().StringP("message", "m", "", "Commit message")
 	commitCommand.Flags().BoolP("pause", "p", true, "Pause jail during commit")
+	diffCommand.Flags().String("format", "", "Format output using a custom template")
 
 	copyCommand.Flags().BoolP("archive", "a", false, "Archive mode (copy all uid/gid information)")
 	copyCommand.Flags().BoolP("follow-link", "L", false, "Always follow symbol link in SRC_PATH")
