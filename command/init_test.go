@@ -78,7 +78,7 @@ func TestInitWritesStarterAndGuidance(t *testing.T) {
 	}
 	for _, want := range []string{
 		"wrote Jailfile\n",
-		"next: hp build -t <repository>:<tag> .\n",
+		"next: harry build -t <repository>:<tag> .\n",
 	} {
 		if !strings.Contains(output, want) {
 			t.Errorf("output %q missing %q", output, want)
@@ -94,7 +94,7 @@ func TestInitWritesStarterAndGuidance(t *testing.T) {
 	for _, directive := range []string{
 		"FROM", "ENV", "RUN", "COPY", "ADD", "EXPOSE", "WORKDIR", "USER",
 		"SHELL", "LABEL", "MAINTAINER", "ENTRYPOINT", "CMD",
-		"--chown", "--chmod", "--exclude", "hp build -t <repository>:<tag> .",
+		"--chown", "--chmod", "--exclude", "harry build -t <repository>:<tag> .",
 	} {
 		if !strings.Contains(string(written), directive) {
 			t.Errorf("starter Jailfile missing %q", directive)

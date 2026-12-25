@@ -28,7 +28,7 @@ func TestPhase2BuildSelectionAndPolicy(t *testing.T) {
 		dir := t.TempDir()
 		first := runPhase2CLIDir(ctx, t, cli, env.config, dir, "init")
 		requireQuickstartExit(t, first, "init")
-		requireQuickstartOutput(t, first.stdout, "wrote Jailfile", "next: hp build -t <repository>:<tag> .")
+		requireQuickstartOutput(t, first.stdout, "wrote Jailfile", "next: harry build -t <repository>:<tag> .")
 		starter, err := os.ReadFile(filepath.Join(dir, "Jailfile"))
 		if err != nil {
 			t.Fatalf("reading starter Jailfile: %v", err)

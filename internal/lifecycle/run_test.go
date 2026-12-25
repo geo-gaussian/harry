@@ -516,8 +516,8 @@ func TestRunRejectsAMissingImage(t *testing.T) {
 	fixture.store.images.Images = nil
 
 	_, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options)
-	if !errors.Is(err, ErrImageNotRegistered) || !strings.Contains(err.Error(), "hp pull") {
-		t.Fatalf("Run error = %v, want ErrImageNotRegistered naming hp pull", err)
+	if !errors.Is(err, ErrImageNotRegistered) || !strings.Contains(err.Error(), "harry pull") {
+		t.Fatalf("Run error = %v, want ErrImageNotRegistered naming harry pull", err)
 	}
 	if fixture.datasets.clones != nil || fixture.jails.starts != 0 {
 		t.Error("a missing image created resources")

@@ -24,7 +24,7 @@
 
 ## 🧾 Command Semantics
 
-### `hp volume create [OPTIONS] [VOLUME]`
+### `harry volume create [OPTIONS] [VOLUME]`
 
 Creates a named volume (generated name when omitted), validates the name,
 initializes the managed dataset/mountpoint and records it. Duplicate names,
@@ -33,25 +33,25 @@ record/partial dataset left. Supports `-d/--driver` (local/ZFS only),
 `--label` and `-o/--opt` (validated local options only; unsupported driver or
 option fails).
 
-### `hp volume inspect [OPTIONS] VOLUME...`
+### `harry volume inspect [OPTIONS] VOLUME...`
 
 Returns name, ID, driver, dataset/mountpoint, size, anonymous flag, labels,
 scope, creation time and in-use references in table or structured output;
 missing targets fail explicitly and preserve argument order.
 
-### `hp volume ls [OPTIONS]`
+### `harry volume ls [OPTIONS]`
 
 Lists volumes with optional `--filter` (including `dangling=true`) and shared
 format contract; `-q/--quiet` prints names only; ordering is deterministic.
 
-### `hp volume rm [-f] VOLUME...`
+### `harry volume rm [-f] VOLUME...`
 
 Removes selected unreferenced volumes and their managed storage. Any volume
 referenced by a jail, inherited through `--volumes-from`, or currently mounted is
 refused; `-f/--force` still never deletes live/in-use data. Missing targets are
 reported per item without deleting other valid targets silently.
 
-### `hp volume prune [-a|--all] [--filter] [-f|--force]`
+### `harry volume prune [-a|--all] [--filter] [-f|--force]`
 
 Removes unused volumes selected by the filter. By default only unreferenced
 anonymous volumes are eligible; `-a/--all` includes unreferenced named volumes.
@@ -105,7 +105,7 @@ Precedence at a destination: **explicit target mount > inherited
   `volume prune -a` after becoming unused.
 - `system prune --volumes` removes only unused anonymous volumes selected by
   prune rules; without `--volumes` it leaves volumes intact, and unreferenced
-  named volumes remain until `hp volume rm` or `hp volume prune -a`.
+  named volumes remain until `harry volume rm` or `harry volume prune -a`.
 - Mount setup failure after clone creation unmounts partial mounts and destroys
   the clone; no partial jail is marked created/running. Unsupported host
   ownership changes remain an explicit error, never an implicit recursive

@@ -16,7 +16,7 @@ publication.
 
 ## 🛠️ Command Contracts
 
-### `hp commit [OPTIONS] JAIL [REPOSITORY[:TAG]]`
+### `harry commit [OPTIONS] JAIL [REPOSITORY[:TAG]]`
 
 - Accepts `-a/--author`, repeatable `-c/--change`, `-m/--message` and
   `-p/--pause`. `REPOSITORY[:TAG]` defaults as documented for image naming.
@@ -33,7 +33,7 @@ publication.
   before publication. History records the message/author with secrets
   redacted.
 
-### `hp diff JAIL`
+### `harry diff JAIL`
 
 Compares the jail root filesystem against its image snapshot and reports
 `added`, `changed` and `deleted` entries with paths and kinds in table or
@@ -41,7 +41,7 @@ structured output. It is read-only, handles concurrent changes through a
 consistent snapshot or explicit error, and fails explicitly when the parent
 snapshot/layer is unavailable.
 
-### `hp export [-o|--output FILE] JAIL`
+### `harry export [-o|--output FILE] JAIL`
 
 Writes a normalized safe tar stream (stdout by default, atomic `-o` file path)
 of the jail root filesystem. Regular files, directories, permitted symlinks,
@@ -52,7 +52,7 @@ virtual filesystems (`devfs`/`proc`-like mount points) are excluded from tar
 content. Read/write failures exit non-zero and `-o` leaves no claimed-complete
 partial artefact.
 
-### `hp import [OPTIONS] FILE|- [REPOSITORY[:TAG]]`
+### `harry import [OPTIONS] FILE|- [REPOSITORY[:TAG]]`
 
 Accepts local uncompressed, gzip or bzip2 tar files or stdin only, detected by
 content; remote URLs are explicitly rejected until Phase 5 and other

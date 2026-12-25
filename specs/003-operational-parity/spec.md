@@ -118,14 +118,14 @@ after removal or pruning.
 **Acceptance Scenarios**:
 
 1. **Given** a local image and no existing jail name, **When** the operator
-   runs `hp create --name demo image`, **Then** a created but not running jail
-   is recorded, inspectable and visible in `hp ps -a`.
-2. **Given** a created jail, **When** the operator runs `hp start demo`,
+   runs `harry create --name demo image`, **Then** a created but not running jail
+   is recorded, inspectable and visible in `harry ps -a`.
+2. **Given** a created jail, **When** the operator runs `harry start demo`,
    pauses and unpauses it, renames it and restarts it, **Then** each operation
    reports the resulting state, `ps` reflects it and existing configuration and
    resources are preserved.
 3. **Given** a jail whose image declares `STOPSIGNAL SIGQUIT`, **When** the
-   operator runs `hp stop demo` without `--signal`, **Then** the jail receives
+   operator runs `harry stop demo` without `--signal`, **Then** the jail receives
    `SIGQUIT`, the configured stop timeout is honoured and an explicit
    `--signal` overrides the image value.
 4. **Given** a running or stopped jail, **When** the operator uses `cp`,
@@ -133,7 +133,7 @@ after removal or pruning.
    **Then** files, stream behaviour, exit codes, process lists, signals and
    cleanup match the command contract.
 5. **Given** stopped jails and unrelated running jails, **When** the operator
-   runs `hp jail prune` with and without confirmation, **Then** only eligible
+   runs `harry jail prune` with and without confirmation, **Then** only eligible
    stopped jails and their owned resources are removed and running jails are
    untouched.
 
@@ -154,17 +154,17 @@ background process started.
 **Acceptance Scenarios**:
 
 1. **Given** a jail writing to standard output and error, **When** the operator
-   runs `hp logs` with follow, tail, timestamp, since and until options,
+   runs `harry logs` with follow, tail, timestamp, since and until options,
    **Then** the selected records are returned in the documented order and follow
    mode terminates cleanly when the jail or stream ends.
-2. **Given** running and stopped jails, **When** the operator runs `hp stats`
+2. **Given** running and stopped jails, **When** the operator runs `harry stats`
    once and in streaming mode, **Then** live CPU, memory and process figures or
    an explicit unavailable status are shown from host queries without a daemon.
 3. **Given** completed lifecycle and volume actions, **When** the operator runs
-   `hp system events` with filters and time bounds, **Then** matching
+   `harry system events` with filters and time bounds, **Then** matching
    append-only events are streamed or returned in order.
 4. **Given** images, jails and volumes on the host, **When** the operator runs
-   `hp system df` and `hp system info`, **Then** usage and host/runtime details
+   `harry system df` and `harry system info`, **Then** usage and host/runtime details
    are reported, unavailable optional capabilities are identified explicitly and
    secret data is not disclosed.
 
@@ -213,7 +213,7 @@ ownership and in-use rules.
 **Acceptance Scenarios**:
 
 1. **Given** no volume named `data`, **When** the operator runs
-   `hp volume create data`, **Then** the volume is listed and inspectable and a
+   `harry volume create data`, **Then** the volume is listed and inspectable and a
    jail can mount it at a requested path; a duplicate create fails explicitly.
 2. **Given** an image declaring `VOLUME /var/lib/app`, **When** the operator
    runs a jail without an explicit mount at that target, **Then** an anonymous
@@ -246,7 +246,7 @@ jail, and verify unsupported or invalid changes fail before mutation.
 **Acceptance Scenarios**:
 
 1. **Given** a running jail without limits, **When** the operator updates CPU,
-   memory or process limits with `hp update`, **Then** the new values are
+   memory or process limits with `harry update`, **Then** the new values are
    enforced and reported and the old limits are replaced cleanly.
 2. **Given** malformed, negative or unsupported limit values, **When** the
    operator creates, runs or updates a jail, **Then** the command fails before
@@ -270,14 +270,14 @@ digests, history and rejection of unsafe archives and mount paths.
 **Acceptance Scenarios**:
 
 1. **Given** a jail created from an image, **When** files are changed and the
-   operator runs `hp commit` with a tag and optional metadata changes,
+   operator runs `harry commit` with a tag and optional metadata changes,
    **Then** a new image with a new layer identity and inherited metadata is
    created, the source jail is unchanged and `history` records the commit.
-2. **Given** a modified jail, **When** the operator runs `hp diff`, **Then**
+2. **Given** a modified jail, **When** the operator runs `harry diff`, **Then**
    added, changed and deleted paths relative to the jail's image are reported
    in table or structured output without modifying the jail.
-3. **Given** a jail or local tar archive, **When** the operator runs `hp export`
-   and `hp import`, **Then** a safe round trip preserves regular files,
+3. **Given** a jail or local tar archive, **When** the operator runs `harry export`
+   and `harry import`, **Then** a safe round trip preserves regular files,
    directories, modes, ownership where applicable and the resulting image uses
    the documented digest and history model; traversal, special files and
    oversized/invalid archives are rejected before publication.
@@ -329,11 +329,11 @@ and verify only eligible unused resources disappear and running jails remain.
 **Acceptance Scenarios**:
 
 1. **Given** stopped and running jails, **When** the operator runs
-   `hp jail prune` and `hp system prune` without confirmation on a terminal,
+   `harry jail prune` and `harry system prune` without confirmation on a terminal,
    **Then** a prompt is shown and declining leaves state unchanged; `-f`/`--force`
    performs the documented removal.
 2. **Given** unused volumes and a running jail's volume, **When** the operator
-   runs `hp volume prune` or `hp system prune --volumes`, **Then** only unused
+   runs `harry volume prune` or `harry system prune --volumes`, **Then** only unused
    volumes are removed and in-use or explicitly protected volumes remain.
 3. **Given** prune operations across multiple resource types, **When** removal
    succeeds or partially fails, **Then** the command reports reclaimed resources
@@ -363,7 +363,7 @@ exit report, while running the repository quality checks and documentation audit
    verified matrix and no historical reviewed specification is rewritten.
 
 ### 👤 User Story 10 — Follow build progress live (Priority: P2)
-An operator runs `hp build` and sees Docker-style build output on stdout while the build runs: planned and executing steps with safe summaries, cache hit/miss/rebuild decisions, skipped/deferred directive warnings and completion or failure status. `--quiet`/`-q` suppresses normal build output and prints only the final image identity/digest on success, and `--progress` accepts `auto`, `plain`, `tty` and `rawjson`.
+An operator runs `harry build` and sees Docker-style build output on stdout while the build runs: planned and executing steps with safe summaries, cache hit/miss/rebuild decisions, skipped/deferred directive warnings and completion or failure status. `--quiet`/`-q` suppresses normal build output and prints only the final image identity/digest on success, and `--progress` accepts `auto`, `plain`, `tty` and `rawjson`.
 
 **Why this priority**: silent builds hide long-running steps and cache behaviour, and operators need live feedback plus quiet and machine-readable modes without a daemon or TUI dependency.
 
@@ -371,7 +371,7 @@ An operator runs `hp build` and sees Docker-style build output on stdout while t
 
 **Acceptance Scenarios**:
 
-1. **Given** a cache miss, **When** `hp build` runs, **Then** stdout shows each step as it starts and completes with its safe summary and cache decision before the next step, ending with the normal build result.
+1. **Given** a cache miss, **When** `harry build` runs, **Then** stdout shows each step as it starts and completes with its safe summary and cache decision before the next step, ending with the normal build result.
 2. **Given** cached layers or `--no-cache`, **When** the build runs, **Then** hit/reuse or forced rebuild decisions appear live for each affected step, and skipped/deferred directive warnings appear when determined rather than only at completion.
 3. **Given** `--quiet`/`-q`, **When** the build succeeds, **Then** progress, selection and warning output are suppressed and only the final image identity/digest is printed to stdout; errors remain on stderr and `--quiet` takes precedence over `--progress`.
 4. **Given** `--progress auto|plain|tty|rawjson`, **When** the build runs, **Then** the selected rendering is used, `rawjson` emits valid newline-delimited JSON records for progress, warnings and the final result with no human text on stdout, and an invalid value fails before any host mutation.

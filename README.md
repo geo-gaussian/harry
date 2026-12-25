@@ -8,18 +8,18 @@
 **harry** (`harry`, alias `hp`) is a Go command-line tool for a FreeBSD jail manager. It aims to provide a unified interface for jail lifecycle, images, networks, volumes, and system monitoring.
 
 > **Status:** MVP **v0.1.0** was released on 19 December 2026; see
-> [CHANGELOG.md](./CHANGELOG.md). `hp host-setup`, `hp pull`, `hp build`,
-> `hp init`, `hp tag`, `hp history`, `hp run -d`, `hp ps`, `hp exec`, `hp stop`,
-> `hp rm`, `hp images`, `hp rmi` and `run -p` are implemented. The Phase 1 lifecycle and
+> [CHANGELOG.md](./CHANGELOG.md). `harry host-setup`, `harry pull`, `harry build`,
+> `harry init`, `harry tag`, `harry history`, `harry run -d`, `harry ps`, `harry exec`, `harry stop`,
+> `harry rm`, `harry images`, `harry rmi` and `run -p` are implemented. The Phase 1 lifecycle and
 > port flows plus the Phase 2 build, profile, cache, tag/history, built-image
 > and clean-host ownership flows passed the FreeBSD 14.5 E2E suite and the
 > clean-host phase-exit checklist on `amd64` and `arm64`; the side-by-side
 > evidence is in the
 > [Phase 2 exit report](specs/002-declarative-builds/quickstart.md#-phase-2-exit-report).
-> `hp init` writes the commented starter `Jailfile` and
-> refuses case-insensitive overwrite without `--force`. `hp host-setup` owns its
+> `harry init` writes the commented starter `Jailfile` and
+> refuses case-insensitive overwrite without `--force`. `harry host-setup` owns its
 > delimited `/etc/pf.conf` and `/etc/devfs.rules` blocks with backups,
-> validation, rollback and confirmation. `hp build` selects a `Jailfile` or
+> validation, rollback and confirmation. `harry build` selects a `Jailfile` or
 > Dockerfile deterministically, supports strict Docker and BSD modes, applies
 > the supported directives and `COPY`/`ADD` modifiers, caches immutable ZFS
 > layers, issues deferred-directive warnings and rejects Phase 6 syntax before
@@ -124,59 +124,59 @@ The canonical binary is `harry`. One handy `hp` symlink is created at install ti
 
 ## 🚀 Quick Start
 
-`hp host-setup`, `hp pull`, `hp init`, `hp build`, `hp tag`, `hp history`,
-`hp run -d`, `hp ps`, `hp exec`, `hp stop`, `hp rm`, `hp images`, `hp rmi`,
+`harry host-setup`, `harry pull`, `harry init`, `harry build`, `harry tag`, `harry history`,
+`harry run -d`, `harry ps`, `harry exec`, `harry stop`, `harry rm`, `harry images`, `harry rmi`,
 `run -p`, attached `run -i` and `exec -i` work. `--rm`, logs and the remaining
 commands in these examples describe the intended interface, not working
 operations. Start with a prepared FreeBSD host.
 
 ```sh
 # Prepare the host: datasets, loopback, pf and devfs managed blocks
-hp host-setup
+harry host-setup
 
 # Pull a base image
-hp pull freebsd:14.5-RELEASE
+harry pull freebsd:14.5-RELEASE
 
 # Run a jail interactively
-hp run -it freebsd:14.5-RELEASE /bin/sh
+harry run -it freebsd:14.5-RELEASE /bin/sh
 
 # Run a jail in the background with a name
-hp run -d --name web01 --ip 10.0.0.10 freebsd:14.5-RELEASE /usr/local/sbin/nginx
+harry run -d --name web01 --ip 10.0.0.10 freebsd:14.5-RELEASE /usr/local/sbin/nginx
 
 # Publish jail port 80 on host port 8080
-hp run -d --name web -p 8080:80 freebsd:14.5-RELEASE /usr/local/sbin/nginx
+harry run -d --name web -p 8080:80 freebsd:14.5-RELEASE /usr/local/sbin/nginx
 fetch -qo - http://127.0.0.1:8080/
 
 # List running jails
-hp ps
+harry ps
 
 # Tail logs from a running jail (Phase 3)
-hp logs -f web01
+harry logs -f web01
 
 # Execute a command inside a running jail
-hp exec web01 pkg install -y curl
+harry exec web01 pkg install -y curl
 
 # Stop and remove the jail
-hp stop web01
-hp rm web01
+harry stop web01
+harry rm web01
 
 # List local images and remove an unreferenced one with its snapshots
-hp images
-hp rmi freebsd:14.5-RELEASE
+harry images
+harry rmi freebsd:14.5-RELEASE
 
 # Scaffold a Jailfile in the current directory
-hp init
+harry init
 
 # Build a custom image from a Jailfile, inspect history and add a tag
-hp build -t myapp:latest .
-hp history myapp:latest
-hp tag myapp:latest myapp:v1
+harry build -t myapp:latest .
+harry history myapp:latest
+harry tag myapp:latest myapp:v1
 
 # Rebuild without reusing cached layers
-hp build --no-cache -t myapp:latest .
+harry build --no-cache -t myapp:latest .
 
 # Show system-wide disk usage (Phase 3)
-hp system df
+harry system df
 ```
 
 Phase 1 covers `host-setup`, `pull`, `run` (including `-p`), `ps`, `exec`,
@@ -186,7 +186,7 @@ later phases; see [BRD.md](./BRD.md).
 
 ## 🛠️ Management commands
 
-This section describes the full target interface. `hp host-setup` prepares the
+This section describes the full target interface. `harry host-setup` prepares the
 host and must run first. Implemented commands are `host-setup`, `pull`, `init`,
 `build`, `tag`, `history`, `run`, `ls`/`ps`, `exec`, `stop`, `rm`, `images` and
 `rmi`; the remaining commands follow in later phases as described in
@@ -197,31 +197,31 @@ host and must run first. Implemented commands are `host-setup`, `pull`, `init`,
 Aliases: `container`, `pot`
 
 ```
-hp jail attach    Attach to a running jail's stdio
-hp jail commit    Create an image from a jail's current state
-hp jail cp        Copy files between host and jail
-hp jail create    Create a jail without starting it
-hp jail diff      Show filesystem changes in a jail
-hp jail exec      Run a command in a running jail
-hp jail export    Export a jail filesystem as a tar archive
-hp jail inspect   Show detailed jail information
-hp jail kill      Send a signal to a running jail
-hp jail logs      Fetch jail log output
-hp jail ls        List jails
-hp jail pause     Suspend all processes in a jail
-hp jail port      List port mappings for a jail
-hp jail prune     Remove all stopped jails
-hp jail rename    Rename a jail
-hp jail restart   Restart a jail
-hp jail rm        Remove one or more jails
-hp jail run       Create and start a jail from an image
-hp jail start     Start a stopped jail
-hp jail stats     Live resource usage statistics
-hp jail stop      Stop a running jail
-hp jail top       Show processes running inside a jail
-hp jail unpause   Resume a paused jail
-hp jail update    Update resource limits of a running jail
-hp jail wait      Wait for a jail to exit
+harry jail attach    Attach to a running jail's stdio
+harry jail commit    Create an image from a jail's current state
+harry jail cp        Copy files between host and jail
+harry jail create    Create a jail without starting it
+harry jail diff      Show filesystem changes in a jail
+harry jail exec      Run a command in a running jail
+harry jail export    Export a jail filesystem as a tar archive
+harry jail inspect   Show detailed jail information
+harry jail kill      Send a signal to a running jail
+harry jail logs      Fetch jail log output
+harry jail ls        List jails
+harry jail pause     Suspend all processes in a jail
+harry jail port      List port mappings for a jail
+harry jail prune     Remove all stopped jails
+harry jail rename    Rename a jail
+harry jail restart   Restart a jail
+harry jail rm        Remove one or more jails
+harry jail run       Create and start a jail from an image
+harry jail start     Start a stopped jail
+harry jail stats     Live resource usage statistics
+harry jail stop      Stop a running jail
+harry jail top       Show processes running inside a jail
+harry jail unpause   Resume a paused jail
+harry jail update    Update resource limits of a running jail
+harry jail wait      Wait for a jail to exit
 ```
 
 ### 🖼️ `image` — manage images
@@ -231,49 +231,49 @@ hp jail wait      Wait for a jail to exit
 prune, import, save and load remain later-phase commands.
 
 ```
-hp image build         Build an image from a Jailfile
-hp image history       Show layer history of an image
-hp image import        Import a tarball as a new image
-hp image inspect       Show detailed image information
-hp image load          Load an image from a tar archive or stdin
-hp image ls            List locally available images
-hp image prune         Remove unused images
-hp image pull          Pull an image from a registry
-hp image push          Push an image to a registry
-hp image rm            Remove one or more images
-hp image save          Save images to a tar archive
-hp image tag           Create a new tag for an image
+harry image build         Build an image from a Jailfile
+harry image history       Show layer history of an image
+harry image import        Import a tarball as a new image
+harry image inspect       Show detailed image information
+harry image load          Load an image from a tar archive or stdin
+harry image ls            List locally available images
+harry image prune         Remove unused images
+harry image pull          Pull an image from a registry
+harry image push          Push an image to a registry
+harry image rm            Remove one or more images
+harry image save          Save images to a tar archive
+harry image tag           Create a new tag for an image
 ```
 
 ### 🌐 `network` — manage networks
 
 ```
-hp network connect     Connect a jail to a network
-hp network create      Create a virtual network
-hp network disconnect  Disconnect a jail from a network
-hp network inspect     Show detailed network information
-hp network ls          List networks
-hp network prune       Remove unused networks
-hp network rm          Remove one or more networks
+harry network connect     Connect a jail to a network
+harry network create      Create a virtual network
+harry network disconnect  Disconnect a jail from a network
+harry network inspect     Show detailed network information
+harry network ls          List networks
+harry network prune       Remove unused networks
+harry network rm          Remove one or more networks
 ```
 
 ### 💾 `volume` — manage volumes
 
 ```
-hp volume create       Create a named volume
-hp volume inspect      Show detailed volume information
-hp volume ls           List volumes
-hp volume prune        Remove unused volumes
-hp volume rm           Remove one or more volumes
+harry volume create       Create a named volume
+harry volume inspect      Show detailed volume information
+harry volume ls           List volumes
+harry volume prune        Remove unused volumes
+harry volume rm           Remove one or more volumes
 ```
 
 ### ⚙️ `system` — system-wide operations
 
 ```
-hp system df           Show disk usage by images, jails, and volumes
-hp system events       Stream real-time jail events
-hp system info         Display host and runtime information
-hp system prune        Remove all unused resources
+harry system df           Show disk usage by images, jails, and volumes
+harry system events       Stream real-time jail events
+harry system info         Display host and runtime information
+harry system prune        Remove all unused resources
 ```
 
 ## ⚡ Top-level shorthands
@@ -281,16 +281,16 @@ hp system prune        Remove all unused resources
 Every frequently used command is also available directly at the top level, without the management group prefix:
 
 ```
-hp attach      hp commit      hp cp          hp create
-hp diff        hp events      hp exec        hp export
-hp history     hp images      hp import      hp info
-hp inspect     hp kill        hp load        hp login
-hp logout      hp logs        hp pause       hp port
-hp ps          hp pull        hp push        hp rename
-hp restart     hp rm          hp rmi         hp run
-hp save        hp search      hp start       hp stats
-hp stop        hp tag         hp top         hp unpause
-hp update      hp wait        hp build       hp volumes
+harry attach      harry commit      harry cp          harry create
+harry diff        harry events      harry exec        harry export
+harry history     harry images      harry import      harry info
+harry inspect     harry kill        harry load        harry login
+harry logout      harry logs        harry pause       harry port
+harry ps          harry pull        harry push        harry rename
+harry restart     harry rm          harry rmi         harry run
+harry save        harry search      harry start       harry stats
+harry stop        harry tag         harry top         harry unpause
+harry update      harry wait        harry build       harry volumes
 ```
 
 ## 📄 Jailfile
@@ -308,7 +308,7 @@ modifier, profile and runtime-composition reference with examples; the
 [compatibility reference](docs/docker-compatibility.md) tracks status by
 domain.
 
-`hp build` uses `-f/--file` when given, then searches case-insensitively and
+`harry build` uses `-f/--file` when given, then searches case-insensitively and
 deterministically for `Jailfile`, `Potfile` and `Dockerfile`
 without relying on filesystem order. `Dockerfile`, `*.docker`, `*.dockerfiles`
 and `*.dockerfile` select strict Docker mode; the Jailfile family, BSD suffixes
@@ -318,12 +318,12 @@ shares the Dockerfile grammar and runtime rules while applying stricter safety
 in the documented areas and reserving room for FreeBSD-specific extensions.
 Known Phase 3 standalone directives (`VOLUME`, `STOPSIGNAL`, `HEALTHCHECK`)
 warn and skip with a final summary; structural Phase 6 syntax fails naming its
-phase. Unknown or malformed syntax always fails. `hp init` scaffolds a
+phase. Unknown or malformed syntax always fails. `harry init` scaffolds a
 commented starter `Jailfile` in the current directory, analogous to
 `docker init`, and refuses case-insensitive overwrite without `--force`. The
 following example assumes `app.conf` and `sites.tar.gz` (a local gzip tar
 archive) are in the build context and the base image has been pulled with
-`hp pull freebsd:14.5-RELEASE`:
+`harry pull freebsd:14.5-RELEASE`:
 
 ```dockerfile
 FROM freebsd:14.5-RELEASE

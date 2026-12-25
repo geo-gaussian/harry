@@ -80,8 +80,8 @@ HEALTHCHECK NONE
   clearing inherited metadata. Child image inspection and `history` expose the
   normalized values; secrets/ENV values remain redacted.
 - Image state persists these fields in `ImageConfig` (`volumes`, `stop_signal`,
-  `healthcheck`, `healthcheck_cleared`) per [state.md](./state.md); `hp inspect`,
-  `hp volume`, jail creation and `hp stop`/`restart` consume the normalized
+  `healthcheck`, `healthcheck_cleared`) per [state.md](./state.md); `harry inspect`,
+  `harry volume`, jail creation and `harry stop`/`restart` consume the normalized
   values as defined in the volumes/lifecycle contracts. Inspection exposes the
   active healthcheck or its explicit cleared state.
 - `VOLUME` application to jails follows explicit mount > `--volumes-from` >

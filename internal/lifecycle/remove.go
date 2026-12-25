@@ -61,7 +61,7 @@ func (s *RemoveService) removeWithAction(ctx context.Context, ref, action string
 		return jail.Jail{}, err
 	}
 	if target.State == jail.StateRunning {
-		return jail.Jail{}, fmt.Errorf("%w: %s; run hp stop %s first", ErrJailRunning, ref, ref)
+		return jail.Jail{}, fmt.Errorf("%w: %s; run harry stop %s first", ErrJailRunning, ref, ref)
 	}
 
 	if err := s.removeJail(ctx, target); err != nil {
