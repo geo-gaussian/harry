@@ -76,6 +76,10 @@ func TestRootCommandPersistentFlags(t *testing.T) {
 			t.Errorf("persistent flag --%s not registered on rootCommand", flag)
 		}
 	}
+	configFlag := rootCommand.PersistentFlags().Lookup("config")
+	if configFlag == nil || configFlag.Usage != "config file (default: $HOME/.harry/config.yaml)" {
+		t.Errorf("config flag usage = %q", configFlag.Usage)
+	}
 }
 
 func TestRootCommandManagementSubcommands(t *testing.T) {
@@ -135,7 +139,7 @@ func TestInitConfigWithHomeDirectory(t *testing.T) {
 	resetRootState(t)
 
 	home := t.TempDir()
-	configDir := filepath.Join(home, ".harry-potter")
+	configDir := filepath.Join(home, ".harry")
 	if err := os.MkdirAll(configDir, 0o700); err != nil {
 		t.Fatalf("create config directory: %v", err)
 	}
@@ -300,7 +304,7 @@ func TestInitConfigReportsAMissingExplicitFile(t *testing.T) {
 func TestInitConfigReportsADefaultConfigFailure(t *testing.T) {
 	resetRootState(t)
 	home := t.TempDir()
-	configDir := filepath.Join(home, ".harry-potter")
+	configDir := filepath.Join(home, ".harry")
 	if err := os.MkdirAll(configDir, 0o700); err != nil {
 		t.Fatalf("create config directory: %v", err)
 	}

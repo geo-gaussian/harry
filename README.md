@@ -355,17 +355,20 @@ runs a single foreground process and stops the jail when that process exits.
 
 ## 🔧 Configuration
 
-The CLI reads `~/.harry-potter/config.yaml` on startup and refuses to run when
-the file is invalid. Settings resolve as command-line flag, `HARRY_POTTER_*`
-environment variable, configuration file, built-in default. The following
+The CLI reads `~/.harry/config.yaml` on startup and refuses to run when
+the file is invalid. Settings resolve as command-line flag, `HARRY_`
+environment variable, configuration file, built-in default. These names are a
+clean break from the earlier `harry-potter` paths and `HARRY_POTTER_*` prefix:
+move the configuration, state, log and template paths and environment variables
+manually; no legacy fallback is provided. The following
 illustrates the settings; `host-setup`, `pull`, `build`, `run`, `ps`, `exec`,
 `stop`, `rm`, `images`, `rmi`, `tag` and `history` apply them, and the remaining
 commands do not yet use them. ZFS is required for the runtime, so `zfs.enabled`
 is not intended to be disabled:
 
 ```yaml
-data_dir: /var/db/harry-potter
-log_dir: /var/log/harry-potter
+data_dir: /var/db/harry
+log_dir: /var/log/harry
 
 zfs:
   enabled: true
@@ -384,7 +387,7 @@ stop:
   timeout_seconds: 10
 
 templates:
-  dir: /var/db/harry-potter/templates
+  dir: /var/db/harry/templates
   mirror: https://download.freebsd.org/releases
 ```
 

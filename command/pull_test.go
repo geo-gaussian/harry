@@ -78,7 +78,7 @@ func TestPullPrintsTheImageAndDataset(t *testing.T) {
 		return service, image.PullOptions{
 			Mirror:      "https://download.freebsd.org/releases",
 			DatasetRoot: "zroot/azkaban",
-			DataDir:     "/var/db/harry-potter",
+			DataDir:     "/var/db/harry",
 		}, nil
 	}
 
@@ -102,7 +102,7 @@ func TestPullPrintsTheImageAndDataset(t *testing.T) {
 	if service.options.Mirror != "https://download.freebsd.org/releases" {
 		t.Errorf("Mirror = %q", service.options.Mirror)
 	}
-	if service.options.DatasetRoot != "zroot/azkaban" || service.options.DataDir != "/var/db/harry-potter" {
+	if service.options.DatasetRoot != "zroot/azkaban" || service.options.DataDir != "/var/db/harry" {
 		t.Errorf("options = %+v", service.options)
 	}
 	if service.options.Progress != stderr {
@@ -224,7 +224,7 @@ func TestPullFactoryUsesTheConfiguration(t *testing.T) {
 	if options.DatasetRoot != "zroot/azkaban" {
 		t.Errorf("DatasetRoot = %q", options.DatasetRoot)
 	}
-	if options.DataDir != "/var/db/harry-potter" {
+	if options.DataDir != "/var/db/harry" {
 		t.Errorf("DataDir = %q", options.DataDir)
 	}
 }

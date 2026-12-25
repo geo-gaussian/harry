@@ -15,6 +15,21 @@ func TestDefaultConfigDir(t *testing.T) {
 	}
 }
 
+func TestCleanBreakDefaults(t *testing.T) {
+	cases := map[string]struct{ got, want string }{
+		"DefaultConfigDir":   {DefaultConfigDir, ".harry"},
+		"DefaultDataDir":     {DefaultDataDir, "/var/db/harry"},
+		"DefaultLogDir":      {DefaultLogDir, "/var/log/harry"},
+		"DefaultTemplateDir": {DefaultTemplateDir, "/var/db/harry/templates"},
+		"EnvPrefix":          {EnvPrefix, "HARRY"},
+	}
+	for name, testCase := range cases {
+		if testCase.got != testCase.want {
+			t.Errorf("%s = %q, want %q", name, testCase.got, testCase.want)
+		}
+	}
+}
+
 func TestDefaultConstants(t *testing.T) {
 	cases := map[string]string{
 		"DefaultConfigDir":         DefaultConfigDir,
@@ -89,7 +104,7 @@ func TestDir(t *testing.T) {
 		t.Fatal("Dir() returned empty string")
 	}
 	home, _ := os.UserHomeDir()
-	want := filepath.Join(home, DefaultConfigDir)
+	want := filepath.Join(home, ".harry")
 	if dir != want {
 		t.Errorf("Dir() = %q, want %q", dir, want)
 	}
@@ -162,7 +177,7 @@ network:
 func TestLoadEnvironmentOverridesTheFile(t *testing.T) {
 	v := viper.New()
 	readConfigFile(t, v, "network:\n  loopback_interface: lo2\n")
-	t.Setenv("HARRY_POTTER_NETWORK_LOOPBACK_INTERFACE", "lo9")
+	t.Setenv("HARRY_NETWORK_LOOPBACK_INTERFACE", "lo9")
 
 	cfg, err := Load(v)
 	if err != nil {
@@ -176,7 +191,7 @@ func TestLoadEnvironmentOverridesTheFile(t *testing.T) {
 func TestLoadFlagOverridesTheEnvironment(t *testing.T) {
 	v := viper.New()
 	readConfigFile(t, v, "network:\n  loopback_interface: lo2\n")
-	t.Setenv("HARRY_POTTER_NETWORK_LOOPBACK_INTERFACE", "lo9")
+	t.Setenv("HARRY_NETWORK_LOOPBACK_INTERFACE", "lo9")
 
 	flags := pflag.NewFlagSet("test", pflag.ContinueOnError)
 	flags.String("loopback-interface", "", "loopback interface")
@@ -193,6 +208,20 @@ func TestLoadFlagOverridesTheEnvironment(t *testing.T) {
 	}
 	if cfg.Network.LoopbackInterface != "lo7" {
 		t.Errorf("LoopbackInterface = %q, want the flag value %q", cfg.Network.LoopbackInterface, "lo7")
+	}
+}
+
+func TestLoadIgnoresLegacyEnvironmentPrefix(t *testing.T) {
+	v := viper.New()
+	readConfigFile(t, v, "network:\n  loopback_interface: lo2\n")
+	t.Setenv("HARRY_POTTER_NETWORK_LOOPBACK_INTERFACE", "lo9")
+
+	cfg, err := Load(v)
+	if err != nil {
+		t.Fatalf("Load error: %v", err)
+	}
+	if cfg.Network.LoopbackInterface != "lo2" {
+		t.Errorf("LoopbackInterface = %q, want the file value %q", cfg.Network.LoopbackInterface, "lo2")
 	}
 }
 
