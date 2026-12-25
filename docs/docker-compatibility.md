@@ -33,18 +33,16 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 
 ## 🛠️ Build Files, Profiles and Warnings
 
-- Build-file precedence is `-f/--file`, then `Jailfile`, `Potfile`,
-  `Potionfile` and `Dockerfile`. Discovery is case-insensitive ASCII and
-  deterministic: logical-name order first, then exact canonical spelling,
-  then byte-wise lexicographic order; it never relies on filesystem directory
-  order, warns on multiple case variants and reports the selected path and
-  mode.
+- Build-file precedence is `-f/--file`, then `Jailfile`, `Potfile` and
+  `Dockerfile`. Discovery is case-insensitive ASCII and deterministic:
+  logical-name order first, then exact canonical spelling, then byte-wise
+  lexicographic order; it never relies on filesystem directory order, warns on
+  multiple case variants and reports the selected path and mode.
 - Strict Docker mode applies to `Dockerfile`, `*.docker`, `*.dockerfiles` and
   `*.dockerfile` (case-insensitive). BSD mode applies to `Jailfile`, `Potfile`,
-  `Potionfile`, `*.jail`, `*.pot`, `*.potion`, `*.jailfile`, `*.potfile`,
-  `*.potionfile` and every unknown name or extension. `--strict-docker-mode`
-  and `--strict-bsd-mode` override filename classification and cannot be used
-  together.
+  `*.jail`, `*.pot`, `*.jailfile`, `*.potfile` and every unknown name or
+  extension. `--strict-docker-mode` and `--strict-bsd-mode` override filename
+  classification and cannot be used together.
 - BSD mode shares the Dockerfile grammar and runtime composition rules for
   supported syntax while applying stricter safety where it differs: rejecting
   absolute and `..` source paths, rejecting escapes above the image root,

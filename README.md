@@ -309,7 +309,7 @@ modifier, profile and runtime-composition reference with examples; the
 domain.
 
 `hp build` uses `-f/--file` when given, then searches case-insensitively and
-deterministically for `Jailfile`, `Potfile`, `Potionfile` and `Dockerfile`
+deterministically for `Jailfile`, `Potfile` and `Dockerfile`
 without relying on filesystem order. `Dockerfile`, `*.docker`, `*.dockerfiles`
 and `*.dockerfile` select strict Docker mode; the Jailfile family, BSD suffixes
 and unknown names select BSD mode. `--strict-docker-mode` and

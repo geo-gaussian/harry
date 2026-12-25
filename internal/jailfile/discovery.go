@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-var buildFileOrder = []string{"Jailfile", "Potfile", "Potionfile", "Dockerfile"}
+var buildFileOrder = []string{"Jailfile", "Potfile", "Dockerfile"}
 
 // ErrModeConflict reports mutually exclusive strict mode flags.
 var ErrModeConflict = errors.New("--strict-docker-mode and --strict-bsd-mode cannot be combined")
