@@ -334,9 +334,12 @@ The harness creates a unique file-backed pool, dataset, state file and test
 anchor per run, pulls the base image once into a seed dataset, reuses a clone
 of that seed for the failure and crash-recovery subtests, exercises real ZFS
 snapshot, clone and destroy operations plus jail start, exec and remove, runs
-the documented Phase 1 quickstart through the built CLI, exercises Phase 2
-scaffold, discovery, modes, modifiers, cache, command-matrix, tag/history/rmi,
-built-image lifecycle and network RUN scenarios, injects pull, clone, start,
+the documented Phase 1 quickstart flow through the built CLI, validates the
+documented Jailfile examples and Phase 2 quickstart shell examples together in
+one shared environment so repeated documented builds reuse cached layers, and
+exercises Phase 2 scaffold, discovery, modes, modifiers, cache, command-matrix,
+tag/history/rmi, built-image lifecycle and network RUN scenarios, injects
+pull, clone, start,
 exec, stop, destroy, working-clone, apply, snapshot, rename, publish,
 build-jail start/resolver/network, host-setup rollback and interrupted-build
 failures (including stale build and orphan recovery) and asserts no orphaned
