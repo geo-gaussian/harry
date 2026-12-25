@@ -86,10 +86,13 @@ func runVolumeList(invoked *cobra.Command, args []string) error {
 	if len(args) != 0 {
 		return fmt.Errorf("volume ls does not accept arguments")
 	}
-	for _, name := range []string{"cluster", "filter"} {
-		if invoked.Flags().Changed(name) {
-			return fmt.Errorf("%s: --%s is not supported", invoked.Name(), name)
-		}
+	if invoked.Flags().Changed("cluster") {
+		return fmt.Errorf("%s: --cluster is not supported", invoked.Name())
+	}
+	filterValue, _ := invoked.Flags().GetString("filter")
+	filter, err := parseVolumeFilter(filterValue)
+	if err != nil {
+		return err
 	}
 	formatValue, _ := invoked.Flags().GetString("format")
 	if err := validateFormatValue(invoked.Name(), formatValue); err != nil {
@@ -104,6 +107,7 @@ func runVolumeList(invoked *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	outputs = filterVolumeOutputs(outputs, filter)
 	if quiet {
 		names := make([]nameOutput, 0, len(outputs))
 		values := make([]string, 0, len(outputs))
@@ -147,7 +151,7 @@ var volumeCreateCommand = &cobra.Command{
 	Use:   "create [OPTIONS] [VOLUME]",
 	Short: "Create a volume",
 	Args:  cobra.MaximumNArgs(1),
-	RunE:  notImplemented,
+	RunE:  runVolumeCreate,
 }
 
 var volumeInspectCommand = &cobra.Command{
@@ -176,7 +180,14 @@ var volumeRemoveCommand = &cobra.Command{
 	Aliases: []string{"remove"},
 	Short:   "Remove one or more volumes",
 	Args:    cobra.MinimumNArgs(1),
-	RunE:    notImplemented,
+	RunE:    runVolumeRemove,
+}
+
+func addVolumeListFlags(target *cobra.Command) {
+	target.Flags().String("cluster", "", "Display only cluster volumes and use cluster volume list formatting")
+	target.Flags().StringP("filter", "f", "", "Provide filter values (e.g. 'dangling=true')")
+	target.Flags().String("format", "", "Format output using a custom template")
+	target.Flags().BoolP("quiet", "q", false, "Only display volume names")
 }
 
 func init() {
@@ -186,10 +197,7 @@ func init() {
 
 	volumeInspectCommand.Flags().StringP("format", "f", "", "Format output using a custom template")
 
-	volumeListCommand.Flags().String("cluster", "", "Display only cluster volumes and use cluster volume list formatting")
-	volumeListCommand.Flags().StringP("filter", "f", "", "Provide filter values (e.g. 'dangling=true')")
-	volumeListCommand.Flags().String("format", "", "Format output using a custom template")
-	volumeListCommand.Flags().BoolP("quiet", "q", false, "Only display volume names")
+	addVolumeListFlags(volumeListCommand)
 
 	volumePruneCommand.Flags().BoolP("all", "a", false, "Remove all unused volumes, not just anonymous ones")
 	volumePruneCommand.Flags().String("filter", "", "Provide filter values (e.g. 'label=<label>')")

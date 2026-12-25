@@ -292,7 +292,7 @@ hp ps          hp pull        hp push        hp rename
 hp restart     hp rm          hp rmi         hp run
 hp save        hp search      hp start       hp stats
 hp stop        hp tag         hp top         hp unpause
-hp update      hp wait        hp build
+hp update      hp wait        hp build       hp volumes
 ```
 
 `hp potions` and `hp rmp` are documented synonyms for `hp images` and
