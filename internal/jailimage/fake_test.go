@@ -100,12 +100,21 @@ type fakeDatasets struct {
 	snapshotExistsErrAt string
 	getErrAt            string
 	getErr              error
+	getHook             func(dataset, key string) (string, error)
 	ensureErr           error
+	ensureErrAt         string
+	ensureHook          func(name string)
 	snapshotErr         error
 	destroySnapshotErr  error
 	cloneErr            error
+	cloneHook           func(snapshot, target string)
 	sendReceiveErr      error
 	layerSnapshotErr    error
+	mountErr            error
+	mountErrAt          string
+	mountHook           func(dataset string)
+	unmountErr          error
+	unmountErrAt        string
 	setPropertyErrAt    string
 	setPropertyErr      error
 	destroyErr          error
@@ -126,11 +135,14 @@ func (f *fakeDatasets) record(call string) { f.calls = append(f.calls, call) }
 
 func (f *fakeDatasets) EnsureDataset(_ context.Context, name string) (bool, error) {
 	f.record("ensure:" + name)
-	if f.ensureErr != nil {
+	if f.ensureErr != nil && (f.ensureErrAt == "" || f.ensureErrAt == name) {
 		return false, f.ensureErr
 	}
 	created := !f.datasets[name]
 	f.datasets[name] = true
+	if f.ensureHook != nil {
+		f.ensureHook(name)
+	}
 	return created, nil
 }
 
@@ -180,6 +192,9 @@ func (f *fakeDatasets) Clone(_ context.Context, snapshot, target string) error {
 		return zfs.ErrExists
 	}
 	f.datasets[target] = true
+	if f.cloneHook != nil {
+		f.cloneHook(snapshot, target)
+	}
 	return nil
 }
 
@@ -207,8 +222,26 @@ func (f *fakeDatasets) DiffEntries(context.Context, string, string) ([]zfs.DiffE
 	return append([]zfs.DiffEntry(nil), f.diff...), f.diffErr
 }
 
-func (f *fakeDatasets) Mount(context.Context, string) error         { return nil }
-func (f *fakeDatasets) Unmount(context.Context, string, bool) error { return nil }
+func (f *fakeDatasets) Mount(_ context.Context, dataset string) error {
+	f.record("mount:" + dataset)
+	if f.mountErr != nil && (f.mountErrAt == "" || f.mountErrAt == dataset) {
+		return f.mountErr
+	}
+	f.mounted[dataset] = "yes"
+	if f.mountHook != nil {
+		f.mountHook(dataset)
+	}
+	return nil
+}
+
+func (f *fakeDatasets) Unmount(_ context.Context, dataset string, _ bool) error {
+	f.record("unmount:" + dataset)
+	if f.unmountErr != nil && (f.unmountErrAt == "" || f.unmountErrAt == dataset) {
+		return f.unmountErr
+	}
+	f.mounted[dataset] = "no"
+	return nil
+}
 
 func (f *fakeDatasets) Destroy(_ context.Context, dataset string, _ bool) error {
 	f.record("destroy:" + dataset)
@@ -244,6 +277,15 @@ func (f *fakeDatasets) Rename(context.Context, string, string) error { return ni
 
 func (f *fakeDatasets) GetProperty(_ context.Context, dataset, key string) (string, error) {
 	f.record("get:" + dataset + ":" + key)
+	if f.getHook != nil {
+		value, err := f.getHook(dataset, key)
+		if err != nil {
+			return "", err
+		}
+		if value != "" {
+			return value, nil
+		}
+	}
 	if f.getErrAt == key && f.getErr != nil {
 		return "", f.getErr
 	}
@@ -343,7 +385,8 @@ func newCommitFixture(t *testing.T, configure func(*commitFixture)) *commitFixtu
 		ops: &Operations{
 			store: store, datasets: datasets, jails: jails,
 			now:      func() time.Time { return time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC) },
-			readFile: os.ReadFile, lstat: os.Lstat, readLink: os.Readlink,
+			readFile: os.ReadFile, readDir: os.ReadDir,
+			lstat: os.Lstat, readLink: os.Readlink,
 			open: func(name string) (io.ReadCloser, error) { return os.Open(name) },
 		},
 		store: store, datasets: datasets, jails: jails, record: record, base: base,
