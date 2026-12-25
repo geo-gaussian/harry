@@ -3,7 +3,7 @@
 
 repo_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 config=${HP_EXIT_CONFIG:-${HOME:-/root}/.harry-potter/test-host.yaml}
-cli=${HP_EXIT_CLI:-bin/harry-potter}
+cli=${HP_EXIT_CLI:-bin/harry}
 port=${HP_EXIT_PORT:-8080}
 artefacts=${HP_EXIT_ARTEFACTS:-$repo_root/artefacts/phase-exit}
 yes=${HP_EXIT_YES:-0}

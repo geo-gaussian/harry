@@ -421,7 +421,7 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 func e2eCLIPath() (string, error) {
 	path := os.Getenv("HP_E2E_CLI")
 	if path == "" {
-		path = "bin/harry-potter"
+		path = "bin/harry"
 	}
 	if !filepath.IsAbs(path) {
 		path = filepath.Join(testHarness.root, path)

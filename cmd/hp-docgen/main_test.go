@@ -11,7 +11,7 @@ import (
 func TestParseOptions(t *testing.T) {
 	var stderr bytes.Buffer
 	opts, help, err := parseOptions(nil, &stderr)
-	if err != nil || help || opts.markdown != "docs/cli-reference.md" || opts.manDir != "bin/man/man1" || opts.binary != "hp" {
+	if err != nil || help || opts.markdown != "docs/cli-reference.md" || opts.manDir != "bin/man/man1" || opts.binary != "harry" {
 		t.Fatalf("defaults = %+v help=%v err=%v", opts, help, err)
 	}
 
@@ -122,14 +122,14 @@ func TestGenerateAndWriteErrors(t *testing.T) {
 	if _, err := generate(root, options{
 		markdown: filepath.Join(blocking, "docs.md"),
 		manDir:   filepath.Join(dir, "ok-man"),
-		binary:   "hp",
+		binary:   "harry",
 	}); err == nil {
 		t.Fatal("expected a generation markdown error")
 	}
 	if _, err := generate(root, options{
 		markdown: filepath.Join(dir, "ok.md"),
 		manDir:   blocking,
-		binary:   "hp",
+		binary:   "harry",
 	}); err == nil {
 		t.Fatal("expected a generation man error")
 	}

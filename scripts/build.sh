@@ -1,5 +1,6 @@
 #!/bin/sh
 
+# Build harry from the current module into the requested output path.
 set -eu
 
 module=${1:?module path required}

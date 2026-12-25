@@ -105,7 +105,7 @@ func TestVersionCommandPrintsFullVersion(t *testing.T) {
 	})
 
 	for _, want := range []string{
-		"harry-potter:",
+		"harry:",
 		"Version:      " + Version,
 		"Go version:   " + runtime.Version(),
 		"OS/Arch:      " + runtime.GOOS + "/" + runtime.GOARCH,

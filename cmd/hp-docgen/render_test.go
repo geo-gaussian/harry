@@ -57,16 +57,16 @@ func TestSortedCommandsOrderingAndHidden(t *testing.T) {
 }
 
 func TestRenderMarkdown(t *testing.T) {
-	markdown := renderMarkdown(testCommandTree(), "hp")
+	markdown := renderMarkdown(testCommandTree(), "harry")
 	for _, want := range []string{
 		"# 📚 CLI Reference",
 		"## 🌍 Global Flags",
 		"- `--config string` — config file",
 		"## 🧭 Commands",
-		"- `hp beta [OPTIONS] ARG | OTHER` (aliases: b, beta-alias) — Beta command; flags: `-a, --all` show all; `-f, --file string` input file",
-		"- `hp empty`",
-		"### 🧩 `hp group` — Group command",
-		"- `hp group sub` — Subcommand",
+		"- `harry beta [OPTIONS] ARG | OTHER` (aliases: b, beta-alias) — Beta command; flags: `-a, --all` show all; `-f, --file string` input file",
+		"- `harry empty`",
+		"### 🧩 `harry group` — Group command",
+		"- `harry group sub` — Subcommand",
 	} {
 		if !strings.Contains(markdown, want) {
 			t.Errorf("markdown missing %q:\n%s", want, markdown)
@@ -86,19 +86,19 @@ func TestRenderMarkdownWithoutGlobalFlags(t *testing.T) {
 }
 
 func TestRenderManPages(t *testing.T) {
-	pages := renderManPages(testCommandTree(), "hp")
+	pages := renderManPages(testCommandTree(), "harry")
 	if len(pages) != 5 {
 		t.Fatalf("pages = %d", len(pages))
 	}
-	for _, name := range []string{"hp.1", "hp-beta.1", "hp-empty.1", "hp-group.1", "hp-group-sub.1"} {
+	for _, name := range []string{"harry.1", "harry-beta.1", "harry-empty.1", "harry-group.1", "harry-group-sub.1"} {
 		if _, ok := pages[name]; !ok {
 			t.Errorf("missing page %s", name)
 		}
 	}
-	root := pages["hp.1"]
+	root := pages["harry.1"]
 	for _, want := range []string{
-		".TH HP 1",
-		".SH SYNOPSIS\n.B hp [command]",
+		".TH HARRY 1",
+		".SH SYNOPSIS\n.B harry [command]",
 		".SH OPTIONS",
 		"\\&.It starts with a dot",
 		".SH COMMANDS",
@@ -108,12 +108,12 @@ func TestRenderManPages(t *testing.T) {
 			t.Errorf("root page missing %q:\n%s", want, root)
 		}
 	}
-	beta := pages["hp-beta.1"]
-	if !strings.Contains(beta, ".SH SEE ALSO\n.BR hp (1)") || !strings.Contains(beta, ".B hp beta [OPTIONS] ARG | OTHER") {
+	beta := pages["harry-beta.1"]
+	if !strings.Contains(beta, ".SH SEE ALSO\n.BR harry (1)") || !strings.Contains(beta, ".B harry beta [OPTIONS] ARG | OTHER") {
 		t.Errorf("beta page = %s", beta)
 	}
-	if !strings.Contains(pages["hp-empty.1"], "hp-empty \\- hp empty") {
-		t.Errorf("empty page = %s", pages["hp-empty.1"])
+	if !strings.Contains(pages["harry-empty.1"], "harry-empty \\- harry empty") {
+		t.Errorf("empty page = %s", pages["harry-empty.1"])
 	}
 }
 

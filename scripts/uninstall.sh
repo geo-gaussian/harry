@@ -1,5 +1,6 @@
 #!/bin/sh
 
+# Remove harry and its installed shorthand aliases from the destination.
 set -eu
 
 destination=${1:?destination directory required}

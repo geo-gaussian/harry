@@ -18,11 +18,11 @@
 #
 # Environment:
 #   HP_EXIT_CONFIG          test configuration (default /root/.harry-potter/test-host.yaml)
-#   HP_EXIT_CLI             CLI binary (default bin/harry-potter)
+#   HP_EXIT_CLI             CLI binary (default bin/harry)
 #   HP_EXIT_ROLLBACK_BE     retained rollback boot environment (auto-detected when unset)
 #   HP_EXIT_PORT            published host port (default 8080; built-image smoke uses port+1)
 #   HP_EXIT_ARTEFACTS       transcript directory (default artefacts/phase-exit)
-#   HP_EXIT_SKIP_BUILD      set to 1 to reuse bin/harry-potter
+#   HP_EXIT_SKIP_BUILD      set to 1 to reuse bin/harry
 #   HP_EXIT_LAN_CONFIRMED   set to 1 after the second LAN host fetch succeeds
 #   HP_EXIT_YES             set to 1 to skip clean confirmation and SSH prompt
 

@@ -118,7 +118,7 @@ func collectManPages(cmd *cobra.Command, binary, path string, pages map[string]s
 
 func renderManPage(cmd *cobra.Command, binary, path, pageName string) string {
 	var builder strings.Builder
-	fmt.Fprintf(&builder, ".TH %s 1 \"\" \"harry-potter\" \"User Commands\"\n", strings.ToUpper(pageName))
+	fmt.Fprintf(&builder, ".TH %s 1 \"\" \"harry\" \"User Commands\"\n", strings.ToUpper(pageName))
 	builder.WriteString(".SH NAME\n")
 	short := oneLine(cmd.Short)
 	if short == "" {
@@ -158,7 +158,7 @@ func renderManPage(cmd *cobra.Command, binary, path, pageName string) string {
 		}
 	}
 	if path != binary {
-		builder.WriteString(".SH SEE ALSO\n.BR hp (1)\n")
+		builder.WriteString(".SH SEE ALSO\n.BR harry (1)\n")
 	}
 	return builder.String()
 }

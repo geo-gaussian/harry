@@ -8,7 +8,7 @@
 #
 # Environment:
 #   HP_E2E_BINARY     prebuilt FreeBSD test binary (default: go test ./e2e)
-#   HP_E2E_CLI        CLI binary (default bin/harry-potter, built if absent)
+#   HP_E2E_CLI        CLI binary (default bin/harry, built if absent)
 #   HP_E2E_ATTEMPTS   attempts before failing (default 2; timeouts are not retried)
 #   HP_E2E_TIMEOUT    Go test timeout (default 15m)
 #   HP_E2E_ARTEFACTS  log and diagnostics directory (default artefacts/e2e)
@@ -85,7 +85,7 @@ cleanup_stale() {
 cd "$repo_root"
 
 if [ -z "${HP_E2E_CLI:-}" ]; then
-  HP_E2E_CLI=bin/harry-potter
+  HP_E2E_CLI=bin/harry
   if [ ! -x "$HP_E2E_CLI" ]; then
     command -v go >/dev/null 2>&1 || die "go is not installed and HP_E2E_CLI is not set"
     mkdir -p bin
