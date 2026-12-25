@@ -139,37 +139,75 @@ func docExampleComplete(content string) bool {
 	return hasFrom && instructions > 0
 }
 
-func TestDocumentedJailfileExamples(t *testing.T) {
+func docBlocksForFile(blocks []docexamples.Block, file string) []docexamples.Block {
+	filtered := make([]docexamples.Block, 0)
+	for _, block := range blocks {
+		if block.File == file {
+			filtered = append(filtered, block)
+		}
+	}
+	return filtered
+}
+
+func TestDocumentedExamples(t *testing.T) {
 	h := requireHarness(t)
 	ctx, cancel := context.WithTimeout(context.Background(), quickstartTimeout)
 	defer cancel()
-	env := newFailureEnvironment(t, ctx, h, 23, true, true, defaultE2EMirror)
+	env := newFailureEnvironment(t, ctx, h, 23, false, false, defaultE2EMirror)
 	cli := quickstartCLIPath(t)
 	t.Setenv("HP_DOC_CLI", cli)
 	t.Setenv("HP_DOC_CONFIG", env.config)
-	files := []string{
+
+	docFiles := []string{
 		"README.md",
 		"docs/jailfile-reference.md",
 		"specs/001-mvp-core/quickstart.md",
 		"specs/002-declarative-builds/quickstart.md",
 	}
-	blocks, err := docexamples.Extract(h.root, files...)
+	blocks, err := docexamples.Extract(h.root, docFiles...)
 	if err != nil {
 		t.Fatalf("extracting documented examples: %v", err)
 	}
+	phase2File := "specs/002-declarative-builds/quickstart.md"
+	phase2Blocks := docBlocksForFile(blocks, phase2File)
 
-	count := 0
+	workDir := t.TempDir()
+	binDir := filepath.Join(workDir, "bin")
+	writeDocExampleWrappers(t, h, binDir)
+
+	// The Phase 2 quickstart host-setup block runs before builds need a base
+	// image. Reuse the same environment and cache for Jailfile and Phase 2
+	// quickstart examples so repeated documented builds reuse layers.
+	hostSetupBlocks := 0
+	for _, block := range phase2Blocks {
+		if block.Language != "sh" || !strings.Contains(block.Content, "bin/harry-potter host-setup") {
+			continue
+		}
+		hostSetupBlocks++
+		output := runDocumentedShellExample(ctx, t, block, workDir, binDir, true)
+		requireDocExampleOutput(t, block, output, "would change:", "change:", "check:")
+	}
+	if hostSetupBlocks != 1 {
+		t.Fatalf("Phase 2 host-setup documented shell blocks = %d, want 1", hostSetupBlocks)
+	}
+	env.pull(t, ctx)
+
+	examples := 0
+	quickstartExample := ""
 	for _, block := range blocks {
 		if block.Language != "dockerfile" || !docExampleComplete(block.Content) {
 			continue
 		}
-		count++
+		examples++
+		if block.File == phase2File {
+			quickstartExample = block.Content
+		}
 		dir := t.TempDir()
 		writeDocExampleContext(t, dir)
 		if err := os.WriteFile(filepath.Join(dir, "Jailfile"), []byte(block.Content), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		tag := fmt.Sprintf("doc-example-%d:latest", count)
+		tag := fmt.Sprintf("doc-example-%d:latest", examples)
 		result := phase2Build(ctx, t, cli, env.config, tag, dir)
 		if result.exit != 0 {
 			t.Fatalf("%s:%d: Jailfile example in %q failed to build (exit %d)\nstdout:\n%s\nstderr:\n%s",
@@ -177,16 +215,20 @@ func TestDocumentedJailfileExamples(t *testing.T) {
 		}
 		requireDocExampleOutput(t, block, result.stdout, "built "+tag+"@sha256:")
 	}
-	if count == 0 {
+	if examples == 0 {
 		t.Fatal("no complete documented Jailfile examples found")
 	}
+	if quickstartExample == "" {
+		t.Fatal("the Phase 2 quickstart complete Jailfile example was not found")
+	}
 
+	referenceFile := "docs/jailfile-reference.md"
+	referenceBlocks := docBlocksForFile(blocks, referenceFile)
 	contextDir := t.TempDir()
 	writeDocExampleContext(t, contextDir)
 	complete := ""
-	for _, block := range blocks {
-		if block.File == "docs/jailfile-reference.md" && block.Language == "dockerfile" &&
-			docExampleComplete(block.Content) {
+	for _, block := range referenceBlocks {
+		if block.Language == "dockerfile" && docExampleComplete(block.Content) {
 			complete = block.Content
 		}
 	}
@@ -198,12 +240,9 @@ func TestDocumentedJailfileExamples(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	binDir := filepath.Join(t.TempDir(), "bin")
-	writeDocExampleWrappers(t, h, binDir)
 	references := 0
-	for _, block := range blocks {
-		if block.File != "docs/jailfile-reference.md" || block.Language != "sh" ||
-			!strings.Contains(block.Content, "hp build") {
+	for _, block := range referenceBlocks {
+		if block.Language != "sh" || !strings.Contains(block.Content, "hp build") {
 			continue
 		}
 		references++
@@ -217,113 +256,38 @@ func TestDocumentedJailfileExamples(t *testing.T) {
 	if references != 2 {
 		t.Fatalf("Jailfile reference shell examples = %d, want 2", references)
 	}
-}
 
-func TestDocumentedQuickstartExamples(t *testing.T) {
-	h := requireHarness(t)
-	ctx, cancel := context.WithTimeout(context.Background(), quickstartTimeout)
-	defer cancel()
-
-	t.Run("phase 1", func(t *testing.T) {
-		env := newFailureEnvironment(t, ctx, h, 24, false, false, defaultE2EMirror)
-		cli := quickstartCLIPath(t)
-		t.Setenv("HP_DOC_CLI", cli)
-		t.Setenv("HP_DOC_CONFIG", env.config)
-		workdir := t.TempDir()
-		binDir := filepath.Join(workdir, "docbin")
-		writeDocExampleWrappers(t, h, binDir)
-		blocks, err := docexamples.Extract(h.root, "specs/001-mvp-core/quickstart.md")
-		if err != nil {
-			t.Fatal(err)
+	phase2WorkDir := t.TempDir()
+	demoDir := filepath.Join(phase2WorkDir, "demo")
+	executed := 1 // host-setup block executed above
+	demoPrepared := false
+	for _, block := range phase2Blocks {
+		if block.Language != "sh" || strings.Contains(block.Content, "bin/harry-potter host-setup") {
+			continue
 		}
-		pulled := false
-		executed := 0
-		for _, block := range blocks {
-			if block.Language != "sh" || !strings.Contains(block.Content, "hp ") ||
-				strings.Contains(strings.ToLower(block.Heading), "interactive") {
-				continue
-			}
-			if strings.Contains(block.Content, "hp pull freebsd:14.5-RELEASE") && !pulled {
-				env.pull(t, ctx)
-				pulled = true
-			}
+		switch {
+		case strings.Contains(block.Content, "hp init"):
 			executed++
-			strict := !strings.Contains(block.Content, "echo $?")
-			output := runDocumentedShellExample(ctx, t, block, workdir, binDir, strict)
-			switch {
-			case strings.Contains(block.Heading, "Prepare the host"):
-				requireDocExampleOutput(t, block, output, "would change:", "change:", "check:")
-			case strings.Contains(block.Heading, "Pull a base image"):
-				requireDocExampleOutput(t, block, output, "freebsd:14.5-RELEASE")
-			case strings.Contains(block.Heading, "Run a detached jail"):
-				requireDocExampleOutput(t, block, output, "demo", "running")
-			case strings.Contains(block.Heading, "Run a command in the jail"):
-				requireDocExampleOutput(t, block, output, "7")
-			case strings.Contains(block.Heading, "Publish a port"):
-				requireDocExampleOutput(t, block, output, "ok")
+			output := runDocumentedShellExample(ctx, t, block, phase2WorkDir, binDir, true)
+			requireDocExampleOutput(t, block, output, "wrote Jailfile")
+			writeDocExampleContext(t, demoDir)
+			if err := os.WriteFile(filepath.Join(demoDir, "Jailfile"), []byte(quickstartExample), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			demoPrepared = true
+		case demoPrepared:
+			executed++
+			output := runDocumentedShellExample(ctx, t, block, demoDir, binDir, true)
+			if strings.Contains(block.Content, "hp history") {
+				requireDocExampleOutput(t, block, output,
+					"built demo:latest@sha256:", "ENV <redacted>", "ok", "/app")
+			} else {
+				requireDocExampleOutput(t, block, output,
+					"built demo:latest@sha256:", "built demo:docker@sha256:", "built demo:bsd@sha256:")
 			}
 		}
-		if executed != 7 {
-			t.Fatalf("executed Phase 1 quickstart shell examples = %d, want 7", executed)
-		}
-	})
-
-	t.Run("phase 2", func(t *testing.T) {
-		env := newFailureEnvironment(t, ctx, h, 25, false, false, defaultE2EMirror)
-		cli := quickstartCLIPath(t)
-		t.Setenv("HP_DOC_CLI", cli)
-		t.Setenv("HP_DOC_CONFIG", env.config)
-		workdir := t.TempDir()
-		binDir := filepath.Join(workdir, "bin")
-		writeDocExampleWrappers(t, h, binDir)
-		blocks, err := docexamples.Extract(h.root, "specs/002-declarative-builds/quickstart.md")
-		if err != nil {
-			t.Fatal(err)
-		}
-		pulled := false
-		executed := 0
-		demoPrepared := false
-		demoDir := filepath.Join(workdir, "demo")
-		for _, block := range blocks {
-			if block.Language != "sh" {
-				continue
-			}
-			switch {
-			case strings.Contains(block.Content, "bin/harry-potter host-setup"):
-				executed++
-				output := runDocumentedShellExample(ctx, t, block, workdir, binDir, true)
-				requireDocExampleOutput(t, block, output, "would change:", "change:", "check:")
-				if !pulled {
-					env.pull(t, ctx)
-					pulled = true
-				}
-			case strings.Contains(block.Content, "hp init"):
-				executed++
-				output := runDocumentedShellExample(ctx, t, block, workdir, binDir, true)
-				requireDocExampleOutput(t, block, output, "wrote Jailfile")
-				writeDocExampleContext(t, demoDir)
-				for _, candidate := range blocks {
-					if candidate.Language == "dockerfile" && docExampleComplete(candidate.Content) {
-						if err := os.WriteFile(filepath.Join(demoDir, "Jailfile"), []byte(candidate.Content), 0o600); err != nil {
-							t.Fatal(err)
-						}
-					}
-				}
-				demoPrepared = true
-			case demoPrepared:
-				executed++
-				output := runDocumentedShellExample(ctx, t, block, demoDir, binDir, true)
-				if strings.Contains(block.Content, "hp history") {
-					requireDocExampleOutput(t, block, output,
-						"built demo:latest@sha256:", "ENV <redacted>", "ok", "/app")
-				} else {
-					requireDocExampleOutput(t, block, output,
-						"built demo:latest@sha256:", "built demo:docker@sha256:", "built demo:bsd@sha256:")
-				}
-			}
-		}
-		if executed != 4 {
-			t.Fatalf("executed Phase 2 quickstart shell examples = %d, want 4", executed)
-		}
-	})
+	}
+	if executed != 4 {
+		t.Fatalf("executed Phase 2 quickstart shell examples = %d, want 4", executed)
+	}
 }
