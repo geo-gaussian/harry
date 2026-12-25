@@ -365,8 +365,10 @@ clean break: the `harry` pf anchor, `# BEGIN harry`/`# END harry` managed blocks
 `.pre-harry` backups, `.harry.tmp` temporary files, the `harry` devfs ruleset
 and the `zroot/harry/images` dataset layout replace the v0.1.0 names. v0.1.0
 host blocks, anchors, rulesets and datasets require manual migration with
-backups; nothing is deleted or renamed automatically. The following
-illustrates the settings; `host-setup`, `pull`, `build`, `run`, `ps`, `exec`,
+backups; nothing is deleted or renamed automatically. Follow the
+[v0.1.0 to v0.2.0 migration guide](docs/migration-v0.1-to-v0.2.md) for exact
+backup, verification and rollback steps. The following illustrates the
+settings; `host-setup`, `pull`, `build`, `run`, `ps`, `exec`,
 `stop`, `rm`, `images`, `rmi`, `tag` and `history` apply them, and the remaining
 commands do not yet use them. ZFS is required for the runtime, so `zfs.enabled`
 is not intended to be disabled:

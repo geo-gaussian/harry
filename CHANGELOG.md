@@ -1,8 +1,52 @@
 # 📜 Changelog
 
-All notable changes to harry-potter are recorded in this file. Product releases
+All notable changes to harry are recorded in this file. Product releases
 use annotated `vMAJOR.MINOR.PATCH` Git tags; spike evidence uses the separate
 protected `spike/HP-NNN` tags.
+
+## 🚀 v0.2.0 - Unreleased
+
+Clean-break rename from `harry-potter` to `harry`. See the
+[v0.1.0 to v0.2.0 migration guide](docs/migration-v0.1-to-v0.2.md) for the
+manual host, configuration and dataset migration steps. No legacy path,
+environment, host-block or dataset fallback is provided, and no old files,
+blocks, anchors, rulesets or datasets are deleted automatically.
+
+### ⚠️ Breaking Changes
+
+- **CLI and repository identity:** the canonical binary is `harry`; `hp` is the
+  only installed shorthand alias. The `harry-potter` and `potter` binary names
+  are removed, as are the documented `potions` and `rmp` synonyms. The
+  repository and Go module move to `geo-gaussian/harry` and
+  `github.com/geo-gaussian/harry`.
+- **Configuration and environment:** configuration moves to
+  `~/.harry/config.yaml`, state to `/var/db/harry`, logs to `/var/log/harry`
+  and templates to `/var/db/harry/templates`. Environment overrides use the
+  `HARRY_*` prefix; `HARRY_POTTER_*` variables are ignored.
+- **Host contract:** the `pf` anchor and `devfs` ruleset are `harry`, managed
+  blocks use `# BEGIN harry`/`# END harry`, backups use `.pre-harry`, temporary
+  files use `.harry.tmp`, generated headers name `harry`, entry-point markers
+  are `/.harry-start` and `/.harry-exit`, and ZFS properties use `harry:*`.
+  v0.1.0 host blocks, anchors, rulesets and backups require manual removal with
+  backups.
+- **Storage and build identity:** the default dataset root moves from
+  `zroot/azkaban` to `zroot/harry`, and image storage moves from `potions/` to
+  `images/`. `harry-layer-v1`, `harry-context-v1` and the `harry:*` properties
+  invalidate v0.1.0 layer hashes and cached records; images must be re-pulled
+  and built again into `zroot/harry/images`. Old datasets are never deleted or
+  renamed automatically.
+- **Build files and tests:** `Potionfile`, `.potion` and `.potionfile` are
+  retired in favour of `Jailfile`, `Potfile`, `.pot`, `.potfile` and
+  `Dockerfile`. Test-host defaults, fixture names and E2E identifiers move to
+  `harry`, `harry-test`, `harry-e2e`, `harry/test` and `hp-test/harry`.
+
+### 📚 Documentation
+
+- Added the [v0.1.0 to v0.2.0 migration guide](docs/migration-v0.1-to-v0.2.md)
+  with backup, verification and rollback steps.
+- Updated active documentation, templates, compatibility references and
+  project skills for the clean-break identifiers; historical v0.1.0 release
+  notes, reviewed specifications and spike evidence remain as records.
 
 ## 🚀 v0.1.0 - 2026-12-19
 
