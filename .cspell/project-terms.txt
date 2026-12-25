@@ -92,3 +92,6 @@ ONLN
 ncpu
 
 TNNN
+rshared
+rslave
+rprivate
