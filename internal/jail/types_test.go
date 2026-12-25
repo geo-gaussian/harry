@@ -70,7 +70,7 @@ func TestJailJSONRoundtrip(t *testing.T) {
 		Address:       "10.0.0.2",
 		Command:       []string{"/bin/sh"},
 		RestartPolicy: RestartAlways,
-		Dataset:       "zroot/azkaban/test-jail",
+		Dataset:       "zroot/harry/test-jail",
 		ConfigPath:    "/var/db/harry/test-jail.json",
 		CreatedAt:     now,
 	}
@@ -119,7 +119,7 @@ func TestImageJSONRoundtrip(t *testing.T) {
 		SizeBytes:       123456789,
 		Architecture:    "amd64",
 		Release:         "14.5-RELEASE-p5",
-		Dataset:         "zroot/azkaban/potions/freebsd_3A14.5-RELEASE_40sha256_3A0000",
+		Dataset:         "zroot/harry/images/freebsd_3A14.5-RELEASE_40sha256_3A0000",
 		Snapshot:        "base",
 		EncodingVersion: 1,
 		CreatedAt:       time.Now().UTC().Truncate(time.Second),
