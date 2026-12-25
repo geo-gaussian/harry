@@ -5,7 +5,7 @@
 [![Docker-compatible features](https://img.shields.io/badge/Docker--compatible_features-33%2F74_%2845%25%29-blue)](docs/docker-compatibility.md)
 [![License: BSD 3-Clause](https://img.shields.io/badge/License-BSD_3--Clause-blue.svg)](LICENSE)
 
-**harry-potter** (`hp`, `harry`, `potter`) is a Go command-line tool for a FreeBSD jail manager. It aims to provide a unified interface for jail lifecycle, images, networks, volumes, and system monitoring.
+**harry** (`harry`, alias `hp`) is a Go command-line tool for a FreeBSD jail manager. It aims to provide a unified interface for jail lifecycle, images, networks, volumes, and system monitoring.
 
 > **Status:** MVP **v0.1.0** was released on 19 December 2026; see
 > [CHANGELOG.md](./CHANGELOG.md). `hp host-setup`, `hp pull`, `hp build`,
@@ -107,7 +107,7 @@ board.
 git clone https://github.com/geo-gaussian/harry.git
 cd harry
 make build
-make install   # installs harry-potter and creates hp, harry, potter symlinks in /usr/local/bin
+make install   # installs harry and creates the hp symlink in /usr/local/bin
 ```
 
 GitHub is the canonical repository for the MVP release, and the Go module path
@@ -116,13 +116,11 @@ the MVP release; the module path and import paths change with it.
 
 ### 🔗 Command aliases
 
-The binary is installed as `harry-potter`. Three symlinks pointing to the same binary are created at install time:
+The canonical binary is `harry`. One handy `hp` symlink is created at install time:
 
-| Alias    | Resolves to    |
-|----------|----------------|
-| `hp`     | `harry-potter` |
-| `harry`  | `harry-potter` |
-| `potter` | `harry-potter` |
+| Alias    | Resolves to |
+|----------|-------------|
+| `hp`     | `harry`     |
 
 ## 🚀 Quick Start
 
@@ -295,10 +293,6 @@ hp stop        hp tag         hp top         hp unpause
 hp update      hp wait        hp build       hp volumes
 ```
 
-`hp potions` and `hp rmp` are documented synonyms for `hp images` and
-`hp rmi`. They are reserved for the Harry Potter theme and are not
-implemented yet.
-
 ## 📄 Jailfile
 
 A `Jailfile` defines the steps to build a jail image, analogous to a
@@ -408,7 +402,7 @@ current structure and planned architecture; [CONTRIBUTING.md](./CONTRIBUTING.md)
 and [AGENTS.md](./AGENTS.md) provide contributor and agent guidance.
 
 ```sh
-make build   # compile to bin/harry-potter
+make build   # compile to bin/harry
 make tidy    # go mod tidy
 make fmt     # gofmt
 make vet     # go vet

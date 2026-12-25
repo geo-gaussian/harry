@@ -50,8 +50,8 @@ var (
 	exitProcess = os.Exit
 	rootCommand = &cobra.Command{
 		Use:   binaryName(),
-		Short: "harry-potter — FreeBSD jail lifecycle manager",
-		Long: `harry-potter is a command-line tool for managing FreeBSD jails.
+		Short: "harry — FreeBSD jail lifecycle manager",
+		Long: `harry is a command-line tool for managing FreeBSD jails.
 
 It provides a unified interface for creating, configuring, and operating
 jails, virtual networks, ZFS-backed snapshots, and base system templates.`,

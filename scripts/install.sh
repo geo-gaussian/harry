@@ -1,5 +1,6 @@
 #!/bin/sh
 
+# Install harry and the requested shorthand aliases into the destination.
 set -eu
 
 binary_path=${1:?source binary required}

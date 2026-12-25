@@ -1,5 +1,5 @@
-BINARY     := harry-potter
-ALIASES    := hp harry potter
+BINARY     := harry
+ALIASES    := hp
 MODULE     := github.com/geo-gaussian/harry
 DESTDIR    ?= /usr/local/bin
 

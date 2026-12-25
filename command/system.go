@@ -35,14 +35,14 @@ var systemFactory = func() (systemService, error) {
 
 var systemCommand = &cobra.Command{
 	Use:   "system",
-	Short: "Manage harry-potter",
+	Short: "Manage harry",
 }
 
 // ── subcommands ──────────────────────────────────────────────────────────────
 
 var systemDiskUsageCommand = &cobra.Command{
 	Use:   "df [OPTIONS]",
-	Short: "Show harry-potter disk usage",
+	Short: "Show harry disk usage",
 	Args:  cobra.NoArgs,
 	RunE:  runSystemDF,
 }

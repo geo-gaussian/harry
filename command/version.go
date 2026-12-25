@@ -15,14 +15,14 @@ var (
 
 var versionCommand = &cobra.Command{
 	Use:   "version [OPTIONS]",
-	Short: "Show the harry-potter version information",
+	Short: "Show the harry version information",
 	Run: func(invoked *cobra.Command, _ []string) {
 		short, _ := invoked.Flags().GetBool("short")
 		if short {
 			fmt.Println(Version)
 			return
 		}
-		fmt.Printf("harry-potter:\n")
+		fmt.Printf("harry:\n")
 		fmt.Printf(" Version:      %s\n", Version)
 		fmt.Printf(" Go version:   %s\n", runtime.Version())
 		fmt.Printf(" Git commit:   %s\n", Commit)

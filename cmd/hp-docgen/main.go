@@ -30,7 +30,7 @@ func parseOptions(args []string, stderr io.Writer) (options, bool, error) {
 	var opts options
 	flags.StringVar(&opts.markdown, "markdown", "docs/cli-reference.md", "path for the generated Markdown reference")
 	flags.StringVar(&opts.manDir, "man-dir", "bin/man/man1", "directory for the generated man pages")
-	flags.StringVar(&opts.binary, "binary", "hp", "top-level command name used in the documentation")
+	flags.StringVar(&opts.binary, "binary", "harry", "top-level command name used in the documentation")
 	flags.Usage = func() {
 		fmt.Fprintln(stderr, "usage: hp-docgen [--markdown FILE] [--man-dir DIR] [--binary NAME]")
 	}
