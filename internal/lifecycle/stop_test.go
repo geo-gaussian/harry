@@ -137,10 +137,10 @@ func TestStopRejectsAmbiguousReference(t *testing.T) {
 
 func TestStopUnmountsEntryPointDevfs(t *testing.T) {
 	record := stopJail("a1b2c3d4e5", "demo", jail.StateRunning)
-	record.Dataset = "zroot/azkaban/jails/a1b2c3d4e5"
+	record.Dataset = "zroot/harry/jails/a1b2c3d4e5"
 	store := &fakeRunStore{jails: state.JailsFile{SchemaVersion: state.SchemaVersion, Jails: []jail.Jail{record}}}
 	jails := &fakeRunJail{}
-	datasets := &fakeRunZFS{mountpoint: "/zroot/azkaban/jails/a1b2c3d4e5"}
+	datasets := &fakeRunZFS{mountpoint: "/zroot/harry/jails/a1b2c3d4e5"}
 	service := NewStop(&stubReconciler{records: []jail.Jail{record}}, jails, datasets, store, &fakeNetworkRelease{})
 	service.now = func() time.Time { return stopNow }
 	service.sleep = func(time.Duration) {}
@@ -148,7 +148,7 @@ func TestStopUnmountsEntryPointDevfs(t *testing.T) {
 	if _, err := service.Stop(context.Background(), "demo", StopOptions{Signal: "SIGTERM", Timeout: time.Second}); err != nil {
 		t.Fatalf("Stop error: %v", err)
 	}
-	if len(jails.unmounted) != 2 || jails.unmounted[0] != "/zroot/azkaban/jails/a1b2c3d4e5/dev" {
+	if len(jails.unmounted) != 2 || jails.unmounted[0] != "/zroot/harry/jails/a1b2c3d4e5/dev" {
 		t.Errorf("unmounted = %v, want stale devfs cleared", jails.unmounted)
 	}
 }

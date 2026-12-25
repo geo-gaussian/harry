@@ -319,7 +319,7 @@ func testRunImage() jail.Image {
 		Repository: "freebsd",
 		Tag:        "14.5-RELEASE",
 		Digest:     "sha256:" + strings.Repeat("a", 64),
-		Dataset:    "zroot/azkaban/potions/image",
+		Dataset:    "zroot/harry/images/image",
 		Snapshot:   "base",
 	}
 }
@@ -365,7 +365,7 @@ func newRunFixture(t *testing.T) *runFixture {
 		release:   release,
 		store:     store,
 		options: RunOptions{
-			DatasetRoot:       "zroot/azkaban",
+			DatasetRoot:       "zroot/harry",
 			DataDir:           t.TempDir(),
 			LogDir:            t.TempDir(),
 			Subnet:            "10.0.0.0/24",

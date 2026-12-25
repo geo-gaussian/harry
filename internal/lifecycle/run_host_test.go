@@ -43,7 +43,7 @@ func TestRunStartsAJail(t *testing.T) {
 	if record.Address != "10.0.0.2" {
 		t.Errorf("address = %q, want 10.0.0.2", record.Address)
 	}
-	if record.Dataset != "zroot/azkaban/jails/a1b2c3d4e5" {
+	if record.Dataset != "zroot/harry/jails/a1b2c3d4e5" {
 		t.Errorf("dataset = %q", record.Dataset)
 	}
 	if record.ConfigPath != filepath.Join(fixture.options.DataDir, "jails", "a1b2c3d4e5.conf") {
@@ -65,7 +65,7 @@ func TestRunStartsAJail(t *testing.T) {
 		t.Errorf("CreatedAt = %v", record.CreatedAt)
 	}
 
-	wantClone := "zroot/azkaban/potions/image@base -> zroot/azkaban/jails/a1b2c3d4e5"
+	wantClone := "zroot/harry/images/image@base -> zroot/harry/jails/a1b2c3d4e5"
 	if len(fixture.datasets.clones) != 1 || fixture.datasets.clones[0] != wantClone {
 		t.Errorf("clones = %v, want %q", fixture.datasets.clones, wantClone)
 	}

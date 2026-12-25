@@ -119,7 +119,7 @@ func migrationDatasetsPaths(t *testing.T) (oldDataset, newDataset string) {
 	if err != nil {
 		t.Fatalf("encoding %q: %v", migrationIdentity, err)
 	}
-	return "zroot/azkaban/potions/" + component, "zroot/azkaban/potions/version-two"
+	return "zroot/harry/images/" + component, "zroot/harry/images/version-two"
 }
 
 func saveMigrationImages(t *testing.T, store Store, records ...jail.Image) {
@@ -528,7 +528,7 @@ func TestImagesSchemaMigrationFromV1(t *testing.T) {
 	dir := t.TempDir()
 	store := New(dir)
 	ctx := context.Background()
-	v1 := `{"schema_version":1,"images":[{"identity":"freebsd:14.5-RELEASE@sha256:0000","dataset":"zroot/azkaban/potions/image","snapshot":"base","labels":{"legacy":"yes"}}]}`
+	v1 := `{"schema_version":1,"images":[{"identity":"freebsd:14.5-RELEASE@sha256:0000","dataset":"zroot/harry/images/image","snapshot":"base","labels":{"legacy":"yes"}}]}`
 	path := filepath.Join(dir, ImagesName)
 	if err := os.WriteFile(path, []byte(v1), 0o600); err != nil {
 		t.Fatalf("write v1: %v", err)

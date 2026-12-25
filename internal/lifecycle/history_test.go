@@ -18,22 +18,22 @@ func TestImagesHistoryBuiltImage(t *testing.T) {
 	base := jail.Image{
 		Identity: "freebsd:14.5-RELEASE@" + baseDigest, Repository: "freebsd",
 		Tag: "14.5-RELEASE", Digest: baseDigest, Kind: jail.ImagePulled,
-		Dataset: "zroot/azkaban/potions/base", Snapshot: "base",
+		Dataset: "zroot/harry/images/base", Snapshot: "base",
 	}
 	layerOne := "sha256:" + strings.Repeat("b", 64)
 	layerTwo := "sha256:" + strings.Repeat("c", 64)
 	built := jail.Image{
 		Identity: "demo:latest@" + layerTwo, Repository: "demo", Tag: "latest",
 		Digest: layerTwo, Kind: jail.ImageBuilt, BaseImage: baseDigest,
-		Layers: []string{layerOne, layerTwo}, Dataset: "zroot/azkaban/layers/c", Snapshot: "layer",
+		Layers: []string{layerOne, layerTwo}, Dataset: "zroot/harry/layers/c", Snapshot: "layer",
 	}
 	store := &fakeRunStore{images: state.ImagesFile{
 		Images: []jail.Image{base, built},
 		Layers: []jail.Layer{
 			{Identity: layerOne, Parent: baseDigest, Mode: "docker", Instruction: "COPY app /app",
-				Dataset: "zroot/azkaban/layers/b", Snapshot: "layer"},
+				Dataset: "zroot/harry/layers/b", Snapshot: "layer"},
 			{Identity: layerTwo, Parent: layerOne, Mode: "docker", Instruction: "ENV SECRET=value",
-				Dataset: "zroot/azkaban/layers/c", Snapshot: "layer"},
+				Dataset: "zroot/harry/layers/c", Snapshot: "layer"},
 		},
 	}}
 	service := NewImages(store, &fakeRunZFS{}, &stubReconciler{})
@@ -75,12 +75,12 @@ func TestImagesHistoryPulledImageAndBaseFallback(t *testing.T) {
 	built := jail.Image{
 		Identity: "demo:latest@" + missingBaseLayer, Repository: "demo", Tag: "latest",
 		Digest: missingBaseLayer, Kind: jail.ImageBuilt, BaseImage: missingBase,
-		Layers: []string{missingBaseLayer}, Dataset: "zroot/azkaban/layers/d", Snapshot: "layer",
+		Layers: []string{missingBaseLayer}, Dataset: "zroot/harry/layers/d", Snapshot: "layer",
 	}
 	store := &fakeRunStore{images: state.ImagesFile{
 		Images: []jail.Image{pulled, legacy, built},
 		Layers: []jail.Layer{{Identity: missingBaseLayer, Parent: digest, Mode: "docker",
-			Instruction: "RUN echo hi", Dataset: "zroot/azkaban/layers/d", Snapshot: "layer"}},
+			Instruction: "RUN echo hi", Dataset: "zroot/harry/layers/d", Snapshot: "layer"}},
 	}}
 	service := NewImages(store, &fakeRunZFS{}, nil)
 
@@ -106,7 +106,7 @@ func TestImagesHistoryRejectsMissingImageAndLayer(t *testing.T) {
 	built := jail.Image{
 		Identity: "demo:latest@" + layer, Repository: "demo", Tag: "latest",
 		Digest: layer, Kind: jail.ImageBuilt, BaseImage: "sha256:" + testDigestA,
-		Layers: []string{layer}, Dataset: "zroot/azkaban/layers/e", Snapshot: "layer",
+		Layers: []string{layer}, Dataset: "zroot/harry/layers/e", Snapshot: "layer",
 	}
 	service := NewImages(&fakeRunStore{images: state.ImagesFile{Images: []jail.Image{built}}}, &fakeRunZFS{}, nil)
 	if _, err := service.History(context.Background(), "missing"); !errors.Is(err, image.ErrImageNotFound) {
@@ -161,18 +161,18 @@ func TestImagesHistoryExposesLayerMetadata(t *testing.T) {
 	base := jail.Image{
 		Identity: "freebsd:14.5-RELEASE@" + baseDigest, Repository: "freebsd",
 		Tag: "14.5-RELEASE", Digest: baseDigest, Kind: jail.ImagePulled,
-		Dataset: "zroot/azkaban/potions/base", Snapshot: "base", CreatedAt: created.Add(-time.Hour),
+		Dataset: "zroot/harry/images/base", Snapshot: "base", CreatedAt: created.Add(-time.Hour),
 	}
 	built := jail.Image{
 		Identity: "demo:latest@" + layerDigest, Repository: "demo", Tag: "latest",
 		Digest: layerDigest, Kind: jail.ImageBuilt, BaseImage: baseDigest,
-		Layers: []string{layerDigest}, Dataset: "zroot/azkaban/layers/b", Snapshot: "layer",
+		Layers: []string{layerDigest}, Dataset: "zroot/harry/layers/b", Snapshot: "layer",
 	}
 	store := &fakeRunStore{images: state.ImagesFile{
 		Images: []jail.Image{base, built},
 		Layers: []jail.Layer{{
 			Identity: layerDigest, Parent: baseDigest, Mode: "docker", Instruction: "ENV SECRET=value",
-			Dataset: "zroot/azkaban/layers/b", Snapshot: "layer", CreatedAt: created,
+			Dataset: "zroot/harry/layers/b", Snapshot: "layer", CreatedAt: created,
 			Skipped: true, SkipPhase: "3",
 		}},
 	}}

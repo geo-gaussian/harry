@@ -24,7 +24,7 @@ func builtRunImage() jail.Image {
 	image.Kind = jail.ImageBuilt
 	image.BaseImage = "sha256:" + strings.Repeat("a", 64)
 	image.Layers = []string{image.Digest}
-	image.Dataset = "zroot/azkaban/layers/" + strings.Repeat("d", 64)
+	image.Dataset = "zroot/harry/layers/" + strings.Repeat("d", 64)
 	image.Snapshot = "layer"
 	image.Config = jail.ImageConfig{
 		Env:        map[string]string{"APP": "demo"},
@@ -62,7 +62,7 @@ func TestRunBuiltImageAppliesMetadata(t *testing.T) {
 		params.GroupID == nil || *params.UserID != 1000 || *params.GroupID != 1001 {
 		t.Errorf("params = %+v", params)
 	}
-	wantClone := image.Dataset + "@" + image.Snapshot + " -> zroot/azkaban/jails/a1b2c3d4e5"
+	wantClone := image.Dataset + "@" + image.Snapshot + " -> zroot/harry/jails/a1b2c3d4e5"
 	if len(fixture.datasets.clones) != 1 || fixture.datasets.clones[0] != wantClone {
 		t.Errorf("clones = %v, want %q", fixture.datasets.clones, wantClone)
 	}
@@ -183,7 +183,7 @@ func TestAttachRollsBackWhenCommandWrappingFails(t *testing.T) {
 		record: jail.Jail{
 			ID:         "a1b2c3d4e5",
 			Name:       "hp-a1b2c3d4e5",
-			Dataset:    "zroot/azkaban/jails/a1b2c3d4e5",
+			Dataset:    "zroot/harry/jails/a1b2c3d4e5",
 			ConfigPath: filepath.Join(fixture.options.DataDir, "jails", "a1b2c3d4e5.conf"),
 		},
 		launch: jail.LaunchOptions{WorkDir: "relative"},

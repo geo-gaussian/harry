@@ -37,14 +37,14 @@ func runningRecord() jail.Jail {
 		State:       jail.StateRunning,
 		RuntimeMode: jail.RuntimeEntryPoint,
 		JID:         4,
-		Dataset:     "zroot/azkaban/jails/a1b2c3d4e5",
+		Dataset:     "zroot/harry/jails/a1b2c3d4e5",
 	}
 }
 
 func TestReconcilePrunesOrphanedAllocations(t *testing.T) {
 	reconciler, store, jails, datasets := newReconcileFixture(runningRecord())
 	jails.list = []jail.Runtime{{JID: 4, Name: "demo"}}
-	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
+	datasets.datasets = []string{"zroot/harry/jails/a1b2c3d4e5"}
 	store.ports = state.PortsFile{
 		SchemaVersion: state.SchemaVersion,
 		Addresses: []state.AddressAllocation{
@@ -120,7 +120,7 @@ func TestReconcileReportsAllocationSaveFailure(t *testing.T) {
 func TestReconcileLeavesConsistentRunningRecordAlone(t *testing.T) {
 	reconciler, store, jails, datasets := newReconcileFixture(runningRecord())
 	jails.list = []jail.Runtime{{JID: 4, Name: "demo"}}
-	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
+	datasets.datasets = []string{"zroot/harry/jails/a1b2c3d4e5"}
 
 	records, err := reconciler.Reconcile(context.Background())
 	if err != nil {
@@ -136,7 +136,7 @@ func TestReconcileLeavesConsistentRunningRecordAlone(t *testing.T) {
 
 func TestReconcileMarksMissingJailStopped(t *testing.T) {
 	reconciler, store, _, datasets := newReconcileFixture(runningRecord())
-	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
+	datasets.datasets = []string{"zroot/harry/jails/a1b2c3d4e5"}
 
 	records, err := reconciler.Reconcile(context.Background())
 	if err != nil {
@@ -160,7 +160,7 @@ func TestReconcileMarksMissingJailStopped(t *testing.T) {
 
 func TestReconcileWithoutAnExitFileMarksStopped(t *testing.T) {
 	reconciler, _, _, datasets := newReconcileFixture(runningRecord())
-	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
+	datasets.datasets = []string{"zroot/harry/jails/a1b2c3d4e5"}
 	datasets.mountpoint = t.TempDir()
 
 	records, err := reconciler.Reconcile(context.Background())
@@ -174,7 +174,7 @@ func TestReconcileWithoutAnExitFileMarksStopped(t *testing.T) {
 
 func TestReconcileRecordsEntryPointExitCode(t *testing.T) {
 	reconciler, store, jails, datasets := newReconcileFixture(runningRecord())
-	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
+	datasets.datasets = []string{"zroot/harry/jails/a1b2c3d4e5"}
 	datasets.mountpoint = t.TempDir()
 	if err := os.WriteFile(filepath.Join(datasets.mountpoint, ".harry-exit"), []byte("7\n"), 0o600); err != nil {
 		t.Fatalf("writing the exit status: %v", err)
@@ -206,7 +206,7 @@ func TestReconcileRecordsEntryPointExitCode(t *testing.T) {
 
 func TestReconcileDoesNotRemoveAReplacementJail(t *testing.T) {
 	reconciler, _, jails, datasets := newReconcileFixture(runningRecord())
-	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
+	datasets.datasets = []string{"zroot/harry/jails/a1b2c3d4e5"}
 	datasets.mountpoint = t.TempDir()
 	if err := os.WriteFile(filepath.Join(datasets.mountpoint, ".harry-exit"), []byte("7\n"), 0o600); err != nil {
 		t.Fatalf("writing the exit status: %v", err)
@@ -227,7 +227,7 @@ func TestReconcileDoesNotRemoveAReplacementJail(t *testing.T) {
 
 func TestReconcileAcceptsExitCodeZero(t *testing.T) {
 	reconciler, _, _, datasets := newReconcileFixture(runningRecord())
-	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
+	datasets.datasets = []string{"zroot/harry/jails/a1b2c3d4e5"}
 	datasets.mountpoint = t.TempDir()
 	if err := os.WriteFile(filepath.Join(datasets.mountpoint, ".harry-exit"), []byte("0\n"), 0o600); err != nil {
 		t.Fatalf("writing the exit status: %v", err)
@@ -246,7 +246,7 @@ func TestReconcileIgnoresAMalformedExitCode(t *testing.T) {
 	for _, value := range []string{"not-a-number", "-1", "256", ""} {
 		t.Run(value, func(t *testing.T) {
 			reconciler, _, _, datasets := newReconcileFixture(runningRecord())
-			datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
+			datasets.datasets = []string{"zroot/harry/jails/a1b2c3d4e5"}
 			datasets.mountpoint = t.TempDir()
 			if err := os.WriteFile(filepath.Join(datasets.mountpoint, ".harry-exit"), []byte(value), 0o600); err != nil {
 				t.Fatalf("writing the exit status: %v", err)
@@ -267,7 +267,7 @@ func TestReconcileIgnoresTheExitFileForRunControl(t *testing.T) {
 	record := runningRecord()
 	record.RuntimeMode = jail.RuntimeRunControl
 	reconciler, _, _, datasets := newReconcileFixture(record)
-	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
+	datasets.datasets = []string{"zroot/harry/jails/a1b2c3d4e5"}
 	datasets.mountpoint = t.TempDir()
 	if err := os.WriteFile(filepath.Join(datasets.mountpoint, ".harry-exit"), []byte("7\n"), 0o600); err != nil {
 		t.Fatalf("writing the exit status: %v", err)
@@ -284,7 +284,7 @@ func TestReconcileIgnoresTheExitFileForRunControl(t *testing.T) {
 
 func TestReconcileReportsAnExitFileReadFailure(t *testing.T) {
 	reconciler, _, _, datasets := newReconcileFixture(runningRecord())
-	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
+	datasets.datasets = []string{"zroot/harry/jails/a1b2c3d4e5"}
 	datasets.mountpoint = t.TempDir()
 	boom := errors.New("read failed")
 	reconciler.readFile = func(string) ([]byte, error) { return nil, boom }
@@ -296,7 +296,7 @@ func TestReconcileReportsAnExitFileReadFailure(t *testing.T) {
 
 func TestReconcileReportsAMountpointFailure(t *testing.T) {
 	reconciler, _, _, datasets := newReconcileFixture(runningRecord())
-	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
+	datasets.datasets = []string{"zroot/harry/jails/a1b2c3d4e5"}
 	boom := errors.New("mountpoint failed")
 	datasets.getErrAt = "mountpoint"
 	datasets.getErr = boom
@@ -328,7 +328,7 @@ func TestReconcileClearsTheExitCodeWhenAJailIsRunningAgain(t *testing.T) {
 	record.ExitCode = &exitCode
 	reconciler, _, jails, datasets := newReconcileFixture(record)
 	jails.list = []jail.Runtime{{JID: 4, Name: "demo"}}
-	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
+	datasets.datasets = []string{"zroot/harry/jails/a1b2c3d4e5"}
 
 	records, err := reconciler.Reconcile(context.Background())
 	if err != nil {
@@ -382,7 +382,7 @@ func TestReconcilePromotesStoppedRecord(t *testing.T) {
 	record.FinishedAt = &finished
 	reconciler, store, jails, datasets := newReconcileFixture(record)
 	jails.list = []jail.Runtime{{JID: 7, Name: "demo"}}
-	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
+	datasets.datasets = []string{"zroot/harry/jails/a1b2c3d4e5"}
 
 	records, err := reconciler.Reconcile(context.Background())
 	if err != nil {
@@ -425,7 +425,7 @@ func TestReconcileLeavesPartialAlone(t *testing.T) {
 func TestReconcileMatchesByJID(t *testing.T) {
 	reconciler, _, jails, datasets := newReconcileFixture(runningRecord())
 	jails.list = []jail.Runtime{{JID: 5, Name: "demo"}}
-	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
+	datasets.datasets = []string{"zroot/harry/jails/a1b2c3d4e5"}
 
 	records, err := reconciler.Reconcile(context.Background())
 	if err != nil {
@@ -442,7 +442,7 @@ func TestReconcileMatchesNameWhenJIDUnknown(t *testing.T) {
 	record.JID = 0
 	reconciler, _, jails, datasets := newReconcileFixture(record)
 	jails.list = []jail.Runtime{{JID: 9, Name: "demo"}}
-	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
+	datasets.datasets = []string{"zroot/harry/jails/a1b2c3d4e5"}
 
 	records, err := reconciler.Reconcile(context.Background())
 	if err != nil {
@@ -456,7 +456,7 @@ func TestReconcileMatchesNameWhenJIDUnknown(t *testing.T) {
 func TestReconcileIgnoresUnrelatedJail(t *testing.T) {
 	reconciler, _, jails, datasets := newReconcileFixture(runningRecord())
 	jails.list = []jail.Runtime{{JID: 4, Name: "other"}}
-	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
+	datasets.datasets = []string{"zroot/harry/jails/a1b2c3d4e5"}
 
 	records, err := reconciler.Reconcile(context.Background())
 	if err != nil {
@@ -470,7 +470,7 @@ func TestReconcileIgnoresUnrelatedJail(t *testing.T) {
 func TestReconcileMatchesRuntimeWithUnknownJID(t *testing.T) {
 	reconciler, _, jails, datasets := newReconcileFixture(runningRecord())
 	jails.list = []jail.Runtime{{JID: 0, Name: "demo"}}
-	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
+	datasets.datasets = []string{"zroot/harry/jails/a1b2c3d4e5"}
 
 	records, err := reconciler.Reconcile(context.Background())
 	if err != nil {
@@ -489,7 +489,7 @@ func TestReconcileKeepsExistingStartedAt(t *testing.T) {
 	record.StartedAt = &started
 	reconciler, _, jails, datasets := newReconcileFixture(record)
 	jails.list = []jail.Runtime{{JID: 7, Name: "demo"}}
-	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
+	datasets.datasets = []string{"zroot/harry/jails/a1b2c3d4e5"}
 
 	records, err := reconciler.Reconcile(context.Background())
 	if err != nil {
@@ -505,7 +505,7 @@ func TestReconcileKeepsExistingFinishedAt(t *testing.T) {
 	finished := reconcileNow.Add(-time.Hour)
 	record.FinishedAt = &finished
 	reconciler, _, _, datasets := newReconcileFixture(record)
-	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
+	datasets.datasets = []string{"zroot/harry/jails/a1b2c3d4e5"}
 
 	records, err := reconciler.Reconcile(context.Background())
 	if err != nil {
@@ -563,7 +563,7 @@ func TestReconcileRejectsSaveFailure(t *testing.T) {
 
 func TestReconcileRejectsEventFailure(t *testing.T) {
 	reconciler, store, _, datasets := newReconcileFixture(runningRecord())
-	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
+	datasets.datasets = []string{"zroot/harry/jails/a1b2c3d4e5"}
 	store.appendErr = errors.New("append")
 
 	if _, err := reconciler.Reconcile(context.Background()); err == nil {
@@ -590,7 +590,7 @@ func TestReconcileEmptyState(t *testing.T) {
 func TestReconcilePrunesStaleAnchors(t *testing.T) {
 	reconciler, _, jails, datasets := newReconcileFixture(runningRecord())
 	jails.list = []jail.Runtime{{JID: 4, Name: "demo"}}
-	datasets.datasets = []string{"zroot/azkaban/jails/a1b2c3d4e5"}
+	datasets.datasets = []string{"zroot/harry/jails/a1b2c3d4e5"}
 	pruner := &fakeRedirectPruner{}
 	reconciler.WithRedirects(pruner)
 
@@ -706,7 +706,7 @@ func TestReconcileMigratesImagesWithTheBinaryEncoder(t *testing.T) {
 	if err != nil {
 		t.Fatalf("encoding %q: %v", identity, err)
 	}
-	dataset := "zroot/azkaban/potions/" + component
+	dataset := "zroot/harry/images/" + component
 	store := &fakeRunStore{
 		images: state.ImagesFile{
 			SchemaVersion: state.SchemaVersion,

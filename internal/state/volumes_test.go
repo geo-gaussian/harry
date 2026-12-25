@@ -17,8 +17,8 @@ func validVolume() jail.Volume {
 		ID:         "d1e2f3a4b5",
 		Name:       "data",
 		Driver:     "zfs",
-		Dataset:    "zroot/azkaban/volumes/data",
-		Mountpoint: "/zroot/azkaban/volumes/data",
+		Dataset:    "zroot/harry/volumes/data",
+		Mountpoint: "/zroot/harry/volumes/data",
 		SizeBytes:  1048576,
 		Options:    map[string]string{"compression": "lz4"},
 		Labels:     map[string]string{"example.env": "dev"},
@@ -39,8 +39,8 @@ func TestVolumesFileValidate(t *testing.T) {
 
 	duplicateID := validVolume()
 	duplicateID.Name = "other"
-	duplicateID.Dataset = "zroot/azkaban/volumes/other"
-	duplicateID.Mountpoint = "/zroot/azkaban/volumes/other"
+	duplicateID.Dataset = "zroot/harry/volumes/other"
+	duplicateID.Mountpoint = "/zroot/harry/volumes/other"
 
 	duplicateDataset := validVolume()
 	duplicateDataset.ID = "e1e2f3a4b5"
@@ -63,29 +63,29 @@ func TestVolumesFileValidate(t *testing.T) {
 			validVolume(),
 			mutableVolume(func(v *jail.Volume) {
 				v.ID = "e1e2f3a4b5"
-				v.Dataset = "zroot/azkaban/volumes/other"
-				v.Mountpoint = "/zroot/azkaban/volumes/other"
+				v.Dataset = "zroot/harry/volumes/other"
+				v.Mountpoint = "/zroot/harry/volumes/other"
 			}),
 		}}, want: ErrStateCorrupt},
 		{name: "unknown driver", file: VolumesFile{SchemaVersion: 1, Volumes: []jail.Volume{mutableVolume(func(v *jail.Volume) { v.Driver = "other" })}}, want: ErrStateCorrupt},
 		{name: "unknown scope", file: VolumesFile{SchemaVersion: 1, Volumes: []jail.Volume{mutableVolume(func(v *jail.Volume) { v.Scope = "global" })}}, want: ErrStateCorrupt},
 		{name: "empty dataset", file: VolumesFile{SchemaVersion: 1, Volumes: []jail.Volume{mutableVolume(func(v *jail.Volume) { v.Dataset = "" })}}, want: ErrStateCorrupt},
-		{name: "absolute dataset", file: VolumesFile{SchemaVersion: 1, Volumes: []jail.Volume{mutableVolume(func(v *jail.Volume) { v.Dataset = "/zroot/azkaban/volumes/data" })}}, want: ErrStateCorrupt},
-		{name: "unclean dataset", file: VolumesFile{SchemaVersion: 1, Volumes: []jail.Volume{mutableVolume(func(v *jail.Volume) { v.Dataset = "zroot/azkaban/volumes/../data" })}}, want: ErrStateCorrupt},
-		{name: "control dataset", file: VolumesFile{SchemaVersion: 1, Volumes: []jail.Volume{mutableVolume(func(v *jail.Volume) { v.Dataset = "zroot/azkaban/volumes/da\nta" })}}, want: ErrStateCorrupt},
+		{name: "absolute dataset", file: VolumesFile{SchemaVersion: 1, Volumes: []jail.Volume{mutableVolume(func(v *jail.Volume) { v.Dataset = "/zroot/harry/volumes/data" })}}, want: ErrStateCorrupt},
+		{name: "unclean dataset", file: VolumesFile{SchemaVersion: 1, Volumes: []jail.Volume{mutableVolume(func(v *jail.Volume) { v.Dataset = "zroot/harry/volumes/../data" })}}, want: ErrStateCorrupt},
+		{name: "control dataset", file: VolumesFile{SchemaVersion: 1, Volumes: []jail.Volume{mutableVolume(func(v *jail.Volume) { v.Dataset = "zroot/harry/volumes/da\nta" })}}, want: ErrStateCorrupt},
 		{name: "dataset without volume root", file: VolumesFile{SchemaVersion: 1, Volumes: []jail.Volume{mutableVolume(func(v *jail.Volume) {
-			v.Dataset = "zroot/azkaban/jails/data"
-			v.Mountpoint = "/zroot/azkaban/jails/data"
+			v.Dataset = "zroot/harry/jails/data"
+			v.Mountpoint = "/zroot/harry/jails/data"
 		})}}, want: ErrStateCorrupt},
 		{name: "dataset root component", file: VolumesFile{SchemaVersion: 1, Volumes: []jail.Volume{mutableVolume(func(v *jail.Volume) { v.Dataset = "." })}}, want: ErrStateCorrupt},
-		{name: "dataset root relative", file: VolumesFile{SchemaVersion: 1, Volumes: []jail.Volume{mutableVolume(func(v *jail.Volume) { v.Dataset = "zroot/azkaban/volumes" })}}, want: ErrStateCorrupt},
+		{name: "dataset root relative", file: VolumesFile{SchemaVersion: 1, Volumes: []jail.Volume{mutableVolume(func(v *jail.Volume) { v.Dataset = "zroot/harry/volumes" })}}, want: ErrStateCorrupt},
 		{name: "duplicate dataset", file: VolumesFile{SchemaVersion: 1, Volumes: []jail.Volume{validVolume(), duplicateDataset}}, want: ErrStateCorrupt},
 		{name: "empty mountpoint", file: VolumesFile{SchemaVersion: 1, Volumes: []jail.Volume{mutableVolume(func(v *jail.Volume) { v.Mountpoint = "" })}}, want: ErrStateCorrupt},
 		{name: "root mountpoint", file: VolumesFile{SchemaVersion: 1, Volumes: []jail.Volume{mutableVolume(func(v *jail.Volume) { v.Mountpoint = "/" })}}, want: ErrStateCorrupt},
-		{name: "relative mountpoint", file: VolumesFile{SchemaVersion: 1, Volumes: []jail.Volume{mutableVolume(func(v *jail.Volume) { v.Mountpoint = "zroot/azkaban/volumes/data" })}}, want: ErrStateCorrupt},
-		{name: "unclean mountpoint", file: VolumesFile{SchemaVersion: 1, Volumes: []jail.Volume{mutableVolume(func(v *jail.Volume) { v.Mountpoint = "/zroot/azkaban/volumes/../data" })}}, want: ErrStateCorrupt},
-		{name: "control mountpoint", file: VolumesFile{SchemaVersion: 1, Volumes: []jail.Volume{mutableVolume(func(v *jail.Volume) { v.Mountpoint = "/zroot/azkaban/volumes/da\nta" })}}, want: ErrStateCorrupt},
-		{name: "mismatched mountpoint", file: VolumesFile{SchemaVersion: 1, Volumes: []jail.Volume{mutableVolume(func(v *jail.Volume) { v.Mountpoint = "/zroot/azkaban/volumes/other" })}}, want: ErrStateCorrupt},
+		{name: "relative mountpoint", file: VolumesFile{SchemaVersion: 1, Volumes: []jail.Volume{mutableVolume(func(v *jail.Volume) { v.Mountpoint = "zroot/harry/volumes/data" })}}, want: ErrStateCorrupt},
+		{name: "unclean mountpoint", file: VolumesFile{SchemaVersion: 1, Volumes: []jail.Volume{mutableVolume(func(v *jail.Volume) { v.Mountpoint = "/zroot/harry/volumes/../data" })}}, want: ErrStateCorrupt},
+		{name: "control mountpoint", file: VolumesFile{SchemaVersion: 1, Volumes: []jail.Volume{mutableVolume(func(v *jail.Volume) { v.Mountpoint = "/zroot/harry/volumes/da\nta" })}}, want: ErrStateCorrupt},
+		{name: "mismatched mountpoint", file: VolumesFile{SchemaVersion: 1, Volumes: []jail.Volume{mutableVolume(func(v *jail.Volume) { v.Mountpoint = "/zroot/harry/volumes/other" })}}, want: ErrStateCorrupt},
 		{name: "negative size", file: VolumesFile{SchemaVersion: 1, Volumes: []jail.Volume{mutableVolume(func(v *jail.Volume) { v.SizeBytes = -1 })}}, want: ErrStateCorrupt},
 		{name: "invalid label key", file: VolumesFile{SchemaVersion: 1, Volumes: []jail.Volume{mutableVolume(func(v *jail.Volume) { v.Labels = map[string]string{"-bad": "x"} })}}, want: ErrStateCorrupt},
 		{name: "label control", file: VolumesFile{SchemaVersion: 1, Volumes: []jail.Volume{mutableVolume(func(v *jail.Volume) { v.Labels = map[string]string{"ok": "bad\nvalue"} })}}, want: ErrStateCorrupt},

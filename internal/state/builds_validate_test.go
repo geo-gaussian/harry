@@ -16,7 +16,7 @@ func validBuildRecord() jail.BuildRecord {
 		Mode:           "bsd",
 		Step:           2,
 		Parent:         "sha256:" + strings.Repeat("b", 64),
-		WorkingDataset: "zroot/azkaban/build/a1b2c3d4e5",
+		WorkingDataset: "zroot/harry/build/a1b2c3d4e5",
 		JailName:       "hp-build-a1b2c3d4e5",
 		JailConfigPath: "/var/db/harry/build/a1b2c3d4e5.conf",
 		Address:        "10.0.0.9",
@@ -163,7 +163,7 @@ func TestBuildsFileValidation(t *testing.T) {
 			f := valid
 			first, second := validBuildRecord(), validBuildRecord()
 			second.ID = "b1b2c3d4e5"
-			second.WorkingDataset = "zroot/azkaban/build/b1b2c3d4e5"
+			second.WorkingDataset = "zroot/harry/build/b1b2c3d4e5"
 			second.JailConfigPath = "/var/db/harry/build/b1b2c3d4e5.conf"
 			second.Address = "10.0.0.10"
 			f.Builds = []jail.BuildRecord{first, second}
@@ -173,7 +173,7 @@ func TestBuildsFileValidation(t *testing.T) {
 			f := valid
 			first, second := validBuildRecord(), validBuildRecord()
 			second.ID = "b1b2c3d4e5"
-			second.WorkingDataset = "zroot/azkaban/build/b1b2c3d4e5"
+			second.WorkingDataset = "zroot/harry/build/b1b2c3d4e5"
 			second.JailName = "hp-build-b1b2c3d4e5"
 			second.Address = "10.0.0.10"
 			f.Builds = []jail.BuildRecord{first, second}
@@ -183,7 +183,7 @@ func TestBuildsFileValidation(t *testing.T) {
 			f := valid
 			first, second := validBuildRecord(), validBuildRecord()
 			second.ID = "b1b2c3d4e5"
-			second.WorkingDataset = "zroot/azkaban/build/b1b2c3d4e5"
+			second.WorkingDataset = "zroot/harry/build/b1b2c3d4e5"
 			second.JailName = "hp-build-b1b2c3d4e5"
 			second.JailConfigPath = "/var/db/harry/build/b1b2c3d4e5.conf"
 			f.Builds = []jail.BuildRecord{first, second}
@@ -193,7 +193,7 @@ func TestBuildsFileValidation(t *testing.T) {
 			f := valid
 			first, second := validBuildRecord(), validBuildRecord()
 			second.ID = "b1b2c3d4e5"
-			second.WorkingDataset = "zroot/azkaban/build/b1b2c3d4e5"
+			second.WorkingDataset = "zroot/harry/build/b1b2c3d4e5"
 			second.JailName = "hp-build-b1b2c3d4e5"
 			second.JailConfigPath = "/var/db/harry/build/b1b2c3d4e5.conf"
 			second.Address = "10.0.0.10"

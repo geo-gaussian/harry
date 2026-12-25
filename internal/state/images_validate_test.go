@@ -18,7 +18,7 @@ func validLayer(hexChar, parent string) jail.Layer {
 		Parent:      parent,
 		Mode:        "docker",
 		Instruction: "COPY app /app",
-		Dataset:     "zroot/azkaban/layers/" + id,
+		Dataset:     "zroot/harry/layers/" + id,
 		Snapshot:    "layer",
 		SizeBytes:   10,
 		CreatedAt:   schemaNow,
@@ -32,7 +32,7 @@ func validPulledImage() jail.Image {
 		Tag:             "14.5-RELEASE",
 		Digest:          "sha256:" + strings.Repeat("a", 64),
 		Kind:            jail.ImagePulled,
-		Dataset:         "zroot/azkaban/potions/freebsd",
+		Dataset:         "zroot/harry/images/freebsd",
 		Snapshot:        "base",
 		EncodingVersion: 1,
 	}
@@ -94,7 +94,7 @@ func TestImagesFileValidationV2(t *testing.T) {
 	}
 	base := validPulledImage()
 	digestParent := validLayer("d", base.Digest)
-	digestParent.Dataset = "zroot/azkaban/layers/" + strings.Repeat("d", 64)
+	digestParent.Dataset = "zroot/harry/layers/" + strings.Repeat("d", 64)
 	if err := (ImagesFile{SchemaVersion: 2, Images: []jail.Image{base}, Layers: []jail.Layer{digestParent}}).validate("x"); err != nil {
 		t.Fatalf("layer with image digest parent error: %v", err)
 	}
@@ -235,7 +235,7 @@ func TestImagesFileValidationV2(t *testing.T) {
 		{name: "image unclean dataset", file: func() ImagesFile {
 			f := valid
 			f.Images = append([]jail.Image(nil), valid.Images...)
-			f.Images[0].Dataset = "zroot/../potions/image"
+			f.Images[0].Dataset = "zroot/../images/image"
 			return f
 		}()},
 		{name: "built missing base", file: func() ImagesFile {
