@@ -49,6 +49,10 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 	if strings.TrimSpace(options.Interface) == "" {
 		return runPlan{}, fmt.Errorf("%w: loopback interface is required", ErrInvalidOptions)
 	}
+	resourceLimits, restartPolicy, err := prepareRunLimits(r.limits, options)
+	if err != nil {
+		return runPlan{}, err
+	}
 
 	mode := options.RuntimeMode
 	if mode == "" {
@@ -183,7 +187,8 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 		Address:       address,
 		Command:       resolved.command,
 		Ports:         portBindings(allocations),
-		RestartPolicy: jail.RestartNo,
+		RestartPolicy: restartPolicy,
+		Resources:     resourceLimits.ResourceConfig(),
 		Dataset:       dataset,
 		ConfigPath:    configPath,
 		LogPath:       logPath,
@@ -249,16 +254,17 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 	}
 
 	return runPlan{
-		record:        record,
-		image:         recordImage,
-		interfaceName: options.Interface,
-		addressCIDR:   addressCIDR,
-		devfsRuleset:  options.DevfsRuleset,
-		allow:         jailAllowances(allocations),
-		startScript:   resolved.startScript,
-		launch:        resolved.launch,
-		attach:        options.Attach,
-		redirects:     redirectsFor(allocations, address),
+		record:         record,
+		image:          recordImage,
+		interfaceName:  options.Interface,
+		addressCIDR:    addressCIDR,
+		devfsRuleset:   options.DevfsRuleset,
+		allow:          jailAllowances(allocations),
+		startScript:    resolved.startScript,
+		launch:         resolved.launch,
+		attach:         options.Attach,
+		redirects:      redirectsFor(allocations, address),
+		resourceLimits: resourceLimits,
 
 		createdVolumes: createdVolumes,
 	}, nil

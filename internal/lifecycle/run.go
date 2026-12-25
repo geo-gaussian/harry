@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/geo-gaussian/harry/internal/jail"
+	"github.com/geo-gaussian/harry/internal/limits"
 	"github.com/geo-gaussian/harry/internal/network"
 	"github.com/geo-gaussian/harry/internal/state"
 	"github.com/geo-gaussian/harry/internal/zfs"
@@ -51,8 +52,10 @@ type RunOptions struct {
 	ExternalInterface string
 	DevfsRuleset      string
 
-	Volumes     []string
-	VolumesFrom []string
+	Volumes       []string
+	VolumesFrom   []string
+	Resources     jail.ResourceConfig
+	RestartPolicy jail.RestartPolicy
 }
 
 // StartOptions controls one start invocation.
@@ -93,6 +96,7 @@ type Runner struct {
 	addresses    addressManager
 	redirects    redirectManager
 	mounts       mountManager
+	limits       limits.Controller
 	release      NetworkReleaser
 	reconciler   ReconcileService
 	store        state.Store
@@ -136,6 +140,12 @@ func (r *Runner) WithMounts(mounts mountManager) *Runner {
 	return r
 }
 
+// WithLimits returns the runner configured to apply and clear resource limits.
+func (r *Runner) WithLimits(controller limits.Controller) *Runner {
+	r.limits = controller
+	return r
+}
+
 // WithNetworkRelease returns the runner configured to release host resources
 // after an attached command exits.
 func (r *Runner) WithNetworkRelease(release NetworkReleaser) *Runner {
@@ -171,6 +181,8 @@ type runPlan struct {
 
 	mounted        bool
 	createdVolumes []jail.Volume
+	resourceLimits limits.CanonicalLimits
+	limitsApplied  bool
 }
 
 // Run resolves the image, reserves an address and a creating record, clones

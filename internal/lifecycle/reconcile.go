@@ -137,49 +137,56 @@ func (r *Reconciler) Reconcile(ctx context.Context) ([]jail.Jail, error) {
 				changedState = true
 			}
 		}
-		if !changedState {
+		previous := record.State
+		clearedApplied := next != jail.StateRunning && next != jail.StatePaused &&
+			record.AppliedResources != (jail.ResourceConfig{})
+		if clearedApplied {
+			record.AppliedResources = jail.ResourceConfig{}
+		}
+		if !changedState && !clearedApplied {
 			continue
 		}
-
-		previous := record.State
-		if next != jail.StateRunning && next != jail.StatePaused {
-			unmountDatasetDevfs(ctx, r.jails, r.datasets, record.Dataset)
+		if changedState {
+			if next != jail.StateRunning && next != jail.StatePaused {
+				unmountDatasetDevfs(ctx, r.jails, r.datasets, record.Dataset)
+			}
+			record.State = next
+			switch next {
+			case jail.StateRunning:
+				record.JID = runtime.JID
+				record.ExitCode = nil
+				record.FinishedAt = nil
+				if record.StartedAt == nil {
+					started := r.now().UTC()
+					record.StartedAt = &started
+				}
+			case jail.StateExited:
+				record.JID = 0
+				if record.FinishedAt == nil {
+					finished := r.now().UTC()
+					record.FinishedAt = &finished
+				}
+			case jail.StateStopped, jail.StateError:
+				record.JID = 0
+				record.ExitCode = nil
+				if record.FinishedAt == nil {
+					finished := r.now().UTC()
+					record.FinishedAt = &finished
+				}
+			case jail.StatePartial:
+				record.JID = 0
+			}
 		}
-		record.State = next
-		switch next {
-		case jail.StateRunning:
-			record.JID = runtime.JID
-			record.ExitCode = nil
-			record.FinishedAt = nil
-			if record.StartedAt == nil {
-				started := r.now().UTC()
-				record.StartedAt = &started
-			}
-		case jail.StateExited:
-			record.JID = 0
-			if record.FinishedAt == nil {
-				finished := r.now().UTC()
-				record.FinishedAt = &finished
-			}
-		case jail.StateStopped, jail.StateError:
-			record.JID = 0
-			record.ExitCode = nil
-			if record.FinishedAt == nil {
-				finished := r.now().UTC()
-				record.FinishedAt = &finished
-			}
-		case jail.StatePartial:
-			record.JID = 0
-		}
 
+		detail := map[string]any{"from": string(previous), "to": string(next)}
+		if clearedApplied {
+			detail["applied_resources"] = "cleared"
+		}
 		events = append(events, state.Event{
 			Action:  "jail.reconcile",
 			Subject: record.ID,
 			Outcome: state.OutcomeWarning,
-			Detail: map[string]any{
-				"from": string(previous),
-				"to":   string(next),
-			},
+			Detail:  detail,
 		})
 		jailsChanged = true
 	}

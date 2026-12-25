@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/geo-gaussian/harry/internal/jail"
+	"github.com/geo-gaussian/harry/internal/limits"
 	"github.com/geo-gaussian/harry/internal/state"
 )
 
@@ -22,6 +23,7 @@ type jailRenamer interface {
 type LifecycleService struct {
 	reconciler   ReconcileService
 	jails        jail.Manager
+	limits       limits.Controller
 	store        state.Store
 	sleep        func(time.Duration)
 	pollInterval time.Duration
@@ -40,6 +42,12 @@ func NewLifecycle(reconciler ReconcileService, jails jail.Manager, store state.S
 		readFile:     os.ReadFile,
 		writeFile:    os.WriteFile,
 	}
+}
+
+// WithLimits configures the resource-limit controller used by update.
+func (s *LifecycleService) WithLimits(controller limits.Controller) *LifecycleService {
+	s.limits = controller
+	return s
 }
 
 func (s *LifecycleService) recordEvent(ctx context.Context, event state.Event) error {

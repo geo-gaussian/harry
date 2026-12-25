@@ -33,9 +33,9 @@ func (r *Runner) start(ctx context.Context, plan runPlan) (jail.Jail, error) {
 			fmt.Errorf("starting jail %s: %w", record.Name, err))
 	}
 
-	running, err := r.markRunning(ctx, record.ID, jid, "jail.create", "jail.start")
+	running, err := r.finishRunStart(ctx, &plan, jid)
 	if err != nil {
-		return jail.Jail{}, r.rollback(ctx, plan, true, cloned, true, err)
+		return jail.Jail{}, err
 	}
 	if len(plan.redirects) > 0 {
 		if _, err := r.redirects.ApplyRedirects(ctx, record.ID, plan.redirects); err != nil {
@@ -179,6 +179,7 @@ func (r *Runner) markExited(ctx context.Context, target jail.Jail, code int) (ja
 		}
 		record.State = jail.StateExited
 		record.JID = 0
+		record.AppliedResources = jail.ResourceConfig{}
 		record.ExitCode = &code
 		finished := r.now().UTC()
 		record.FinishedAt = &finished
@@ -213,7 +214,7 @@ func (r *Runner) checkMounted(ctx context.Context, dataset string) error {
 	return nil
 }
 
-func (r *Runner) markRunning(ctx context.Context, id string, jid int, actions ...string) (jail.Jail, error) {
+func (r *Runner) markRunning(ctx context.Context, id string, jid int, applied jail.ResourceConfig, actions ...string) (jail.Jail, error) {
 	unlock, err := r.store.Lock(ctx)
 	if err != nil {
 		return jail.Jail{}, fmt.Errorf("locking state: %w", err)
@@ -234,6 +235,7 @@ func (r *Runner) markRunning(ctx context.Context, id string, jid int, actions ..
 		started := r.now().UTC()
 		record.State = jail.StateRunning
 		record.JID = jid
+		record.AppliedResources = applied
 		record.StartedAt = &started
 		record.FinishedAt = nil
 		record.ExitCode = nil
@@ -255,6 +257,7 @@ func (r *Runner) markRunning(ctx context.Context, id string, jid int, actions ..
 func (r *Runner) rollback(ctx context.Context, plan runPlan, aliasAdded, cloned, started bool, cause error) error {
 	record := plan.record
 	failures := []error{cause}
+	failures = r.clearRollbackLimits(ctx, plan, failures)
 	if started {
 		if err := r.jails.Remove(ctx, record.Name); err != nil {
 			failures = append(failures, fmt.Errorf("removing jail %s: %w", record.Name, err))
