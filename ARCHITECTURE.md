@@ -9,9 +9,9 @@ system inspection. The MVP release v0.1.0 delivers Phase 1 and Phase 2; the
 later phases remain planned. [BRD.md](./BRD.md) is the phased requirements
 baseline for that goal.
 
-The repository is a Go CLI with `hp host-setup`, `hp pull`, `hp init`,
-`hp build`, `hp tag`, `hp history`, `hp run -d`, `hp ps`, `hp exec`, `hp stop`,
-`hp rm`, `hp images`, `hp rmi` and `run -p` implemented and unit-tested. The
+The repository is a Go CLI with `harry host-setup`, `harry pull`, `harry init`,
+`harry build`, `harry tag`, `harry history`, `harry run -d`, `harry ps`, `harry exec`, `harry stop`,
+`harry rm`, `harry images`, `harry rmi` and `run -p` implemented and unit-tested. The
 Phase 1 core lifecycle, entry-point exit detection, run-control service
 boot/shutdown, interactive stdio, crash recovery, image hygiene and port
 publishing are exercised by the FreeBSD 14.5 E2E job and the pinned hardware
@@ -52,7 +52,7 @@ implementation is pending.
 
 | Area | State |
 | :--- | :--- |
-| `init`, build-file discovery, profiles and warnings | `hp init` writes the starter `Jailfile` and refuses case-insensitive overwrite; deterministic discovery, strict Docker/BSD modes, explicit mode flags, deferred warning/skip summaries and Phase 6 rejection are unit-tested and E2E-verified |
+| `init`, build-file discovery, profiles and warnings | `harry init` writes the starter `Jailfile` and refuses case-insensitive overwrite; deterministic discovery, strict Docker/BSD modes, explicit mode flags, deferred warning/skip summaries and Phase 6 rejection are unit-tested and E2E-verified |
 | Build engine, cache and layer lifecycle | Canonical hash/cache decisions, ZFS layer snapshots, working clones, `--no-cache` reload/conflict handling, failure cleanup and stale-build reconciliation are unit-tested and E2E-verified; cache misses and hits are deterministic |
 | Build jails and network `RUN` | Ephemeral `hp-build-<id>` jails, temporary resolver handling, ephemeral address leases, bounded output redaction and network-dependent RUN cache miss/hit are E2E-verified on FreeBSD 14.5 `amd64` and `arm64`; shared host networking remains until Phase 4 |
 | Extended directives, modifiers and command matrix | `WORKDIR`, `USER`, `SHELL`, `LABEL`, `MAINTAINER`, `ENV`, `EXPOSE`, `COPY`/`ADD` `--chown`/`--chmod`/`--exclude`, local tar/gzip/bzip2 `ADD`, metadata filesystem effects and the full `ENTRYPOINT`/`CMD` matrix are unit-tested and E2E-verified |
@@ -88,9 +88,9 @@ implementation is pending.
   handling, copy/modifiers, canonical layer hashing, cache decisions, layer
   publication/cleanup and the build engine; `internal/state/` and
   `internal/encode/` hold the JSON store, event log and dataset-name codec.
-  `hp host-setup`, `hp pull`, `hp init`, `hp build`, `hp tag`, `hp history`,
-  `hp create`, `hp run -d`, `hp start`, `hp restart`, `hp ps`, `hp exec`,
-  `hp stop`, `hp rm`, `hp images` and `hp rmi` are wired; the remaining
+  `harry host-setup`, `harry pull`, `harry init`, `harry build`, `harry tag`, `harry history`,
+  `harry create`, `harry run -d`, `harry start`, `harry restart`, `harry ps`, `harry exec`,
+  `harry stop`, `harry rm`, `harry images` and `harry rmi` are wired; the remaining
   operations still return not-implemented.
 - `.specify/` contains the Spec Kit templates, scripts, and workflow;
   `.github/skills/` contains the Copilot skills. Feature specifications will

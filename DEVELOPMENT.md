@@ -374,7 +374,7 @@ keys and troubleshooting.
 The operator prepares the isolated host by following
 [the test-host runbook](./docs/test-host.md): create and retain a rollback boot
 environment, upgrade to `14.5-RELEASE`, create the bhyve guest, run
-`hp host-setup` so it owns the managed `/etc/pf.conf` and `/etc/devfs.rules`
+`harry host-setup` so it owns the managed `/etc/pf.conf` and `/etc/devfs.rules`
 blocks, confirm SSH afterwards and console access, and point
 `~/.harry/test-host.yaml` at `hp-test`. The example configuration is
 [docs/test-host-config.yaml](./docs/test-host-config.yaml). Run
@@ -530,7 +530,7 @@ README, `SECURITY.md` and the BRD status, and bumps the version default in
 `command/version.go`. After the pull request merges, tag the merge commit and
 publish the GitHub release with the versioned FreeBSD `amd64` and `arm64`
 binaries built from that tag and a `SHA256SUMS` file; `scripts/build.sh` injects
-the nearest tag into `hp version`. Release notes mirror the `CHANGELOG.md`
+the nearest tag into `harry version`. Release notes mirror the `CHANGELOG.md`
 entry and follow the documentation style rules.
 
 ## 📬 Pull Request Lifecycle

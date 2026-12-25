@@ -106,7 +106,7 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 	recordImage, err := image.Lookup(images.Images, ref)
 	if err != nil {
 		if errors.Is(err, image.ErrImageNotFound) {
-			return runPlan{}, fmt.Errorf("%w: %s; run hp pull %s", ErrImageNotRegistered, ref, ref)
+			return runPlan{}, fmt.Errorf("%w: %s; run harry pull %s", ErrImageNotRegistered, ref, ref)
 		}
 		return runPlan{}, err
 	}

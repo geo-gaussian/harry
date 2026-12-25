@@ -155,7 +155,7 @@ warning/skip policy, and include normalized directive values with the persisted
 cleared marker in metadata and canonical layer hashes. `VOLUME` is cumulative;
 `STOPSIGNAL` is last-value-wins and normalized to a valid signal; `HEALTHCHECK`
 last-definition-wins with `NONE` clearing inherited metadata and recording
-`healthcheck_cleared`. `hp inspect` and `history` expose normalized metadata
+`healthcheck_cleared`. `harry inspect` and `history` expose normalized metadata
 without secrets; no recognized standalone directive remains skipped after
 Phase 3, while the warning channel remains for future deferred syntax and
 existing modifier warnings.

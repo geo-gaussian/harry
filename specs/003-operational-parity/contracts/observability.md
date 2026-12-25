@@ -26,7 +26,7 @@ created. Query failures degrade explicitly; missing data is never fabricated.
 - Missing log directory creation failures fail jail start before declaring
   running; write failures are recorded/reported without silently losing status.
 
-### `hp logs [OPTIONS] JAIL`
+### `harry logs [OPTIONS] JAIL`
 
 - Default prints all available captured output from the beginning; `-f/--follow`
   streams new lines until the stream ends or the jail is removed, with
@@ -43,7 +43,7 @@ created. Query failures degrade explicitly; missing data is never fabricated.
 
 ## 📊 Statistics Contract
 
-### `hp stats [OPTIONS] [JAIL...]`
+### `harry stats [OPTIONS] [JAIL...]`
 
 - No arguments selects running jails; `-a/--all` includes stopped/created/paused
   jails where data is available; named targets preserve argument order and
@@ -58,7 +58,7 @@ created. Query failures degrade explicitly; missing data is never fabricated.
 
 ## 🗓️ Event Stream Contract
 
-### `hp system events` / `hp events [OPTIONS]`
+### `harry system events` / `harry events [OPTIONS]`
 
 - Reads `events.jsonl` append-only in order; supports `-f/--filter`, `--since`,
   `--until` and the shared format contract. Malformed or truncated trailing
@@ -71,7 +71,7 @@ created. Query failures degrade explicitly; missing data is never fabricated.
 
 ## 💾 Host Inspection Contract
 
-### `hp system df [OPTIONS]`
+### `harry system df [OPTIONS]`
 
 Reports disk usage sections for images, jails, layers/snapshots and volumes
 where determinable, using host ZFS/disk queries. Sections include totals and
@@ -79,20 +79,20 @@ breakdowns; unavailable host data is marked explicitly. It is read-only and
 supports shared formatting. No partial section is reported as a successful full
 answer; exit non-zero when the primary query cannot be fulfilled.
 
-### `hp system info [OPTIONS]`
+### `harry system info [OPTIONS]`
 
 Reports version, FreeBSD release/architecture, runtime mode/capabilities, CPU/
 memory capacity and available ZFS/jail/pf/resource-controller facilities.
 Reports explicit unavailable markers for missing optional controls, omits
 sensitive host details/secrets and supports shared formatting.
 
-### `hp system prune [OPTIONS]`
+### `harry system prune [OPTIONS]`
 
 - Removes eligible stopped jails, unused images and, with `--volumes`, unused
   anonymous volumes; `--all`, `--filter` and `-f/--force` follow confirmation
   rules. Running jails, in-use volumes, referenced images and unreferenced named
-  volumes are protected; named volumes require `hp volume prune -a` or
-  `hp volume rm`.
+  volumes are protected; named volumes require `harry volume prune -a` or
+  `harry volume rm`.
 - Each resource removal is reported individually with reclaimed totals and
   errors; partial failures leave unrelated resources intact and record events.
 

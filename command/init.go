@@ -51,7 +51,7 @@ func runInit(invoked *cobra.Command, args []string) error {
 	}
 	output := invoked.OutOrStdout()
 	fmt.Fprintf(output, "wrote %s\n", name)
-	fmt.Fprintln(output, "next: hp build -t <repository>:<tag> .")
+	fmt.Fprintln(output, "next: harry build -t <repository>:<tag> .")
 	return nil
 }
 

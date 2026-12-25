@@ -109,17 +109,17 @@ perform_phase2_builds() {
   mkdir -p "$phase2_init_dir"
 
   execute_in_dir "$phase2_init_dir" "$cli" --config "$phase2_config" init
-  [ "$last_code" -eq 0 ] || die "hp init failed"
+  [ "$last_code" -eq 0 ] || die "harry init failed"
   require_output "wrote Jailfile"
-  require_output "next: hp build"
-  [ -f "$phase2_init_dir/Jailfile" ] || die "hp init did not write Jailfile"
+  require_output "next: harry build"
+  [ -f "$phase2_init_dir/Jailfile" ] || die "harry init did not write Jailfile"
   execute_in_dir "$phase2_init_dir" "$cli" --config "$phase2_config" init
   if [ "$last_code" -eq 0 ]; then
-    die "hp init overwrote an existing Jailfile"
+    die "harry init overwrote an existing Jailfile"
   fi
   require_output "already exists"
   execute_in_dir "$phase2_init_dir" "$cli" --config "$phase2_config" init --force
-  [ "$last_code" -eq 0 ] || die "hp init --force failed"
+  [ "$last_code" -eq 0 ] || die "harry init --force failed"
 
   run_ok "$cli" --config "$config" build -t phase2-exit:selection "$phase2_selection_dir"
   require_output "using $phase2_selection_dir/Jailfile (bsd mode)"

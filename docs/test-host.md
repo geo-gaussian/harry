@@ -345,7 +345,7 @@ Supported host matrix:
 
 | Host | Status | Notes |
 | :--- | :--- | :--- |
-| Apple Silicon arm64 host with QEMU HVF and `vagrant-qemu` 0.8.0 | Verified | Boot, clean reset, SSH/scp/rsync/root provisioning, `scripts/test-env.sh`, ZFS, `jail`, `pf`, `lo1`, manual `hp` and the full Phase 2 E2E suite passed in 4m16s; see the [HP-081 spike page](./spikes/hp-081.md). |
+| Apple Silicon arm64 host with QEMU HVF and `vagrant-qemu` 0.8.0 | Verified | Boot, clean reset, SSH/scp/rsync/root provisioning, `scripts/test-env.sh`, ZFS, `jail`, `pf`, `lo1`, manual `harry` and the full Phase 2 E2E suite passed in 4m16s; see the [HP-081 spike page](./spikes/hp-081.md). |
 | Linux hosts | Not in the supported matrix | No Linux host test was run in the spike; use a native arm64/Graviton host for arm64 verification when available, otherwise fall back to the verified Apple Silicon or Windows arm64 QEMU hosts. |
 | Windows arm64 hosts with QEMU WHPX (native) | Verified | Box build and provenance, clean boot and reset, SSH/rsync/root provisioning, `scripts/test-env.sh` and the full Phase 2 E2E suite passed on attempt 1 in 677.637s (894s wall time); WSL2/Prism was not pursued because of performance; see the [HP-081 spike page](./spikes/hp-081.md). |
 | FreeBSD hosts | Not in the supported matrix | QEMU+Vagrant on a FreeBSD host was not tested; use the bhyve guest workflow above for local FreeBSD E2E, and fall back to the verified Apple Silicon or Windows arm64 QEMU hosts for arm64 verification when a native arm64 FreeBSD/Graviton host is unavailable. |
@@ -379,8 +379,8 @@ anchors are refused without edits. Every other command never edits
 Keep the console session open. Review the plan and apply it:
 
 ```sh
-hp --config ~/.harry/test-host.yaml host-setup --dry-run
-hp --config ~/.harry/test-host.yaml host-setup
+harry --config ~/.harry/test-host.yaml host-setup --dry-run
+harry --config ~/.harry/test-host.yaml host-setup
 ```
 
 From a second terminal, open a new SSH session and verify that it still works.
@@ -464,9 +464,9 @@ zfs:
 Use the test configuration explicitly:
 
 ```sh
-hp --config ~/.harry/test-host.yaml host-setup --dry-run
-hp --config ~/.harry/test-host.yaml host-setup
-hp --config ~/.harry/test-host.yaml pull freebsd:14.5-RELEASE
+harry --config ~/.harry/test-host.yaml host-setup --dry-run
+harry --config ~/.harry/test-host.yaml host-setup
+harry --config ~/.harry/test-host.yaml pull freebsd:14.5-RELEASE
 ```
 
 `host-setup` shows the exact plan and asks for confirmation by default (even
@@ -587,7 +587,7 @@ On the host, the manual procedure is:
 ```sh
 cd ~/harry
 make build
-hp=bin/harry
+harry=bin/harry
 cfg=~/.harry/test-host.yaml
 freebsd-version -kru
 uname -K -U -m
@@ -599,14 +599,14 @@ Save the checker output from the Verification section. An expected host is
 ### 🛠️ Host setup and image
 
 ```sh
-$hp --config "$cfg" host-setup --dry-run
-$hp --config "$cfg" host-setup
-$hp --config "$cfg" host-setup
+$harry --config "$cfg" host-setup --dry-run
+$harry --config "$cfg" host-setup
+$harry --config "$cfg" host-setup
 ifconfig lo1
 pfctl -sA
 
-$hp --config "$cfg" pull freebsd:14.5-RELEASE
-$hp --config "$cfg" images
+$harry --config "$cfg" pull freebsd:14.5-RELEASE
+$harry --config "$cfg" images
 zfs list -t snapshot -o name
 ```
 
@@ -615,7 +615,7 @@ Use the image dataset path printed by `pull`:
 ```sh
 zfs get -H -o value harry:identity <image-dataset>
 zfs get -H -o value harry:encoding <image-dataset>
-$hp --config "$cfg" pull freebsd:14.5-RELEASE
+$harry --config "$cfg" pull freebsd:14.5-RELEASE
 ```
 
 Expected: the dry run lists the missing datasets (including `layers` and
@@ -638,62 +638,62 @@ that flow for recovery or a manual run:
 init_dir=/tmp/hp-phase2-init
 rm -rf "$init_dir"
 mkdir -p "$init_dir"
-(cd "$init_dir" && "$hp" --config "$cfg" init)
-(cd "$init_dir" && "$hp" --config "$cfg" init) || echo "refused existing Jailfile"
-(cd "$init_dir" && "$hp" --config "$cfg" init --force)
+(cd "$init_dir" && "$harry" --config "$cfg" init)
+(cd "$init_dir" && "$harry" --config "$cfg" init) || echo "refused existing Jailfile"
+(cd "$init_dir" && "$harry" --config "$cfg" init --force)
 
-$hp --config "$cfg" build -t phase2-exit:selection e2e/testdata/phase2/selection/precedence
-$hp --config "$cfg" rmi phase2-exit:selection
-$hp --config "$cfg" build -t phase2-exit:explicit \
+$harry --config "$cfg" build -t phase2-exit:selection e2e/testdata/phase2/selection/precedence
+$harry --config "$cfg" rmi phase2-exit:selection
+$harry --config "$cfg" build -t phase2-exit:explicit \
   -f e2e/testdata/phase2/selection/explicit/custom.docker e2e/testdata/phase2/selection/explicit
-$hp --config "$cfg" rmi phase2-exit:explicit
-$hp --config "$cfg" build -t phase2-exit:strict --strict-docker-mode \
+$harry --config "$cfg" rmi phase2-exit:explicit
+$harry --config "$cfg" build -t phase2-exit:strict --strict-docker-mode \
   e2e/testdata/phase2/selection/precedence
-$hp --config "$cfg" rmi phase2-exit:strict
-$hp --config "$cfg" build -t phase2-exit:conflict --strict-docker-mode --strict-bsd-mode \
+$harry --config "$cfg" rmi phase2-exit:strict
+$harry --config "$cfg" build -t phase2-exit:conflict --strict-docker-mode --strict-bsd-mode \
   e2e/testdata/phase2/selection/precedence || echo "conflicting mode flags rejected"
 
 ctx=/tmp/hp-phase2-context
 rm -rf "$ctx"
 cp -R e2e/testdata/phase2/context "$ctx"
-$hp --config "$cfg" build -t phase2-exit:app "$ctx"
-$hp --config "$cfg" build -t phase2-exit:app "$ctx"
+$harry --config "$cfg" build -t phase2-exit:app "$ctx"
+$harry --config "$cfg" build -t phase2-exit:app "$ctx"
 printf 'ignored change\n' >> "$ctx/payload/app.tmp"
-$hp --config "$cfg" build -t phase2-exit:app "$ctx"
+$harry --config "$cfg" build -t phase2-exit:app "$ctx"
 printf 'changed\n' > "$ctx/files/a.txt"
-$hp --config "$cfg" build -t phase2-exit:app-v2 "$ctx"
-$hp --config "$cfg" build --no-cache -t phase2-exit:app-v2 "$ctx"
-$hp --config "$cfg" tag phase2-exit:app-v2 phase2-exit:alias
-$hp --config "$cfg" history phase2-exit:app-v2
-$hp --config "$cfg" run -i --name phase2-exit-app phase2-exit:app-v2
-$hp --config "$cfg" rm phase2-exit-app
-$hp --config "$cfg" rmi phase2-exit:alias
-$hp --config "$cfg" rmi phase2-exit:app-v2
-$hp --config "$cfg" rmi phase2-exit:app
+$harry --config "$cfg" build -t phase2-exit:app-v2 "$ctx"
+$harry --config "$cfg" build --no-cache -t phase2-exit:app-v2 "$ctx"
+$harry --config "$cfg" tag phase2-exit:app-v2 phase2-exit:alias
+$harry --config "$cfg" history phase2-exit:app-v2
+$harry --config "$cfg" run -i --name phase2-exit-app phase2-exit:app-v2
+$harry --config "$cfg" rm phase2-exit-app
+$harry --config "$cfg" rmi phase2-exit:alias
+$harry --config "$cfg" rmi phase2-exit:app-v2
+$harry --config "$cfg" rmi phase2-exit:app
 
-$hp --config "$cfg" build -t phase2-exit:deferred e2e/testdata/phase2/deferred
-$hp --config "$cfg" rmi phase2-exit:deferred
-$hp --config "$cfg" build -t phase2-exit:phase6 e2e/testdata/phase2/invalid/phase6 || echo "Phase 6 rejected"
-$hp --config "$cfg" build -t phase2-exit:fail e2e/testdata/phase2/failure/run-only || echo "failed RUN rejected"
+$harry --config "$cfg" build -t phase2-exit:deferred e2e/testdata/phase2/deferred
+$harry --config "$cfg" rmi phase2-exit:deferred
+$harry --config "$cfg" build -t phase2-exit:phase6 e2e/testdata/phase2/invalid/phase6 || echo "Phase 6 rejected"
+$harry --config "$cfg" build -t phase2-exit:fail e2e/testdata/phase2/failure/run-only || echo "failed RUN rejected"
 
 printf 'HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok' > /tmp/hp-phase2-probe.txt
 nc -4 -l 18999 < /tmp/hp-phase2-probe.txt &
 probe_pid=$!
-$hp --config "$cfg" build -t phase2-exit:network e2e/testdata/phase2/network
+$harry --config "$cfg" build -t phase2-exit:network e2e/testdata/phase2/network
 kill "$probe_pid" 2>/dev/null || true
-$hp --config "$cfg" build -t phase2-exit:network e2e/testdata/phase2/network
-$hp --config "$cfg" rmi phase2-exit:network
+$harry --config "$cfg" build -t phase2-exit:network e2e/testdata/phase2/network
+$harry --config "$cfg" rmi phase2-exit:network
 rm -f /tmp/hp-phase2-probe.txt
 
-$hp --config "$cfg" build -t phase2-exit:web e2e/testdata/phase2/web
-$hp --config "$cfg" run -d --name phase2-exit-web -p 8081:80 phase2-exit:web
+$harry --config "$cfg" build -t phase2-exit:web e2e/testdata/phase2/web
+$harry --config "$cfg" run -d --name phase2-exit-web -p 8081:80 phase2-exit:web
 fetch -q -o - http://127.0.0.1:8081/
-$hp --config "$cfg" ps
-$hp --config "$cfg" exec phase2-exit-web /bin/sh -c 'test -x /usr/local/bin/server.sh && echo ok'
-$hp --config "$cfg" stop phase2-exit-web
+$harry --config "$cfg" ps
+$harry --config "$cfg" exec phase2-exit-web /bin/sh -c 'test -x /usr/local/bin/server.sh && echo ok'
+$harry --config "$cfg" stop phase2-exit-web
 fetch -q -o - http://127.0.0.1:8081/ || echo "closed on host"
-$hp --config "$cfg" rm phase2-exit-web
-$hp --config "$cfg" rmi phase2-exit:web
+$harry --config "$cfg" rm phase2-exit-web
+$harry --config "$cfg" rmi phase2-exit:web
 zfs list -H -o name -r hp-test/harry/layers
 zfs list -H -o name -r hp-test/harry/build
 rm -rf "$ctx" "$init_dir"
@@ -728,29 +728,29 @@ Expected:
 ### 🚀 Lifecycle
 
 ```sh
-$hp --config "$cfg" run -d --name demo freebsd:14.5-RELEASE /bin/sh -c 'sleep 300'
-$hp --config "$cfg" ps
-$hp --config "$cfg" exec demo /bin/sh -c 'exit 7'; echo $?
-$hp --config "$cfg" run -d --name oneshot freebsd:14.5-RELEASE /bin/sh -c 'exit 3'
-$hp --config "$cfg" ps -a
-$hp --config "$cfg" rm oneshot
+$harry --config "$cfg" run -d --name demo freebsd:14.5-RELEASE /bin/sh -c 'sleep 300'
+$harry --config "$cfg" ps
+$harry --config "$cfg" exec demo /bin/sh -c 'exit 7'; echo $?
+$harry --config "$cfg" run -d --name oneshot freebsd:14.5-RELEASE /bin/sh -c 'exit 3'
+$harry --config "$cfg" ps -a
+$harry --config "$cfg" rm oneshot
 
-printf 'hello\n' | $hp --config "$cfg" run -i --name interactive \
+printf 'hello\n' | $harry --config "$cfg" run -i --name interactive \
   freebsd:14.5-RELEASE /bin/sh -c 'read line; echo $line; exit 5'; echo $?
-$hp --config "$cfg" rm interactive
+$harry --config "$cfg" rm interactive
 
-$hp --config "$cfg" run -d --name rc --runtime rc freebsd:14.5-RELEASE
-$hp --config "$cfg" exec rc /usr/sbin/sysrc -f /etc/rc.conf cron_enable=YES
-$hp --config "$cfg" exec rc /usr/sbin/service cron status
+$harry --config "$cfg" run -d --name rc --runtime rc freebsd:14.5-RELEASE
+$harry --config "$cfg" exec rc /usr/sbin/sysrc -f /etc/rc.conf cron_enable=YES
+$harry --config "$cfg" exec rc /usr/sbin/service cron status
 jexec rc /bin/ps -ax | grep cron
-$hp --config "$cfg" stop rc
-$hp --config "$cfg" rm rc
+$harry --config "$cfg" stop rc
+$harry --config "$cfg" rm rc
 
-$hp --config "$cfg" rm demo
-$hp --config "$cfg" stop demo
-$hp --config "$cfg" exec demo /bin/sh -c 'true'
-$hp --config "$cfg" rm demo
-$hp --config "$cfg" rm demo
+$harry --config "$cfg" rm demo
+$harry --config "$cfg" stop demo
+$harry --config "$cfg" exec demo /bin/sh -c 'true'
+$harry --config "$cfg" rm demo
+$harry --config "$cfg" rm demo
 ```
 
 Expected: `demo` has an id, is listed running with an address, and `exit 7`
@@ -766,7 +766,7 @@ Save the main rulesets before publishing:
 ```sh
 pfctl -sr > /tmp/hp-pf-sr-before
 pfctl -sn > /tmp/hp-pf-sn-before
-id=$($hp --config "$cfg" run -d --name web -p 8080:80 freebsd:14.5-RELEASE \
+id=$($harry --config "$cfg" run -d --name web -p 8080:80 freebsd:14.5-RELEASE \
   /bin/sh -c 'while true; do printf "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok" | /usr/bin/nc -4 -l 80; done')
 ext=$(awk '/^[[:space:]]*external_interface:/ {print $2}' "$cfg")
 host_ip=$(ifconfig "$ext" | awk '/inet / {print $2}')
@@ -793,26 +793,26 @@ then confirm the port is refused from both the host and the second host and the
 sub-anchor is empty:
 
 ```sh
-$hp --config "$cfg" stop web
+$harry --config "$cfg" stop web
 fetch -q -o - http://127.0.0.1:8080/ || echo "closed on host"
 pfctl -a "harry/$id" -sn
-$hp --config "$cfg" rm web
+$harry --config "$cfg" rm web
 pfctl -a "harry/$id" -sn
 ```
 
 ### 🔁 Reconciliation and state survival
 
-Each `hp` invocation is a new CLI process, so the `ps` and `exec` checks above
+Each `harry` invocation is a new CLI process, so the `ps` and `exec` checks above
 already demonstrate that state survives a CLI restart. Exercise out-of-band
 removal and a reboot as well.
 
 Out-of-band removal:
 
 ```sh
-$hp --config "$cfg" run -d --name oob freebsd:14.5-RELEASE /bin/sh -c 'sleep 300'
+$harry --config "$cfg" run -d --name oob freebsd:14.5-RELEASE /bin/sh -c 'sleep 300'
 jail -r oob
-$hp --config "$cfg" ps -a
-$hp --config "$cfg" rm oob
+$harry --config "$cfg" ps -a
+$harry --config "$cfg" rm oob
 ```
 
 Expected: `ps -a` reports `oob` stopped or in error, never running; `rm` cleans
@@ -822,7 +822,7 @@ Prepare the reboot check, then reboot the host from the console or with
 `shutdown -r now`:
 
 ```sh
-$hp --config "$cfg" run -d --name reboot-demo freebsd:14.5-RELEASE /bin/sh -c 'sleep 300'
+$harry --config "$cfg" run -d --name reboot-demo freebsd:14.5-RELEASE /bin/sh -c 'sleep 300'
 shutdown -r now
 ```
 
@@ -835,8 +835,8 @@ fails while the dataset is absent:
 ifconfig lo1
 mdconfig -a -t vnode -f /tmp/harry-test.img
 zpool import hp-test
-$hp --config "$cfg" ps -a
-$hp --config "$cfg" rm reboot-demo
+$harry --config "$cfg" ps -a
+$harry --config "$cfg" rm reboot-demo
 ```
 
 Expected: `lo1` still shows the configured block without re-running
@@ -846,9 +846,9 @@ and `rm` leaves no clone or allocation.
 ### 🧹 Final teardown and residue
 
 ```sh
-$hp --config "$cfg" rmi freebsd:14.5-RELEASE
-$hp --config "$cfg" ps -a
-$hp --config "$cfg" images
+$harry --config "$cfg" rmi freebsd:14.5-RELEASE
+$harry --config "$cfg" ps -a
+$harry --config "$cfg" images
 jls
 zfs list -r -o name hp-test/harry
 ifconfig lo1
