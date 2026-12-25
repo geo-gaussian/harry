@@ -207,6 +207,10 @@ type ImageExtension struct {
 	Config    ImageConfig `json:"config,omitempty"`
 }
 
+// ScratchParent is the fixed parent identity of a single-layer imported image.
+// It names no dataset and begins a new layer chain.
+const ScratchParent = "scratch"
+
 // Image is a FreeBSD base system template or a custom-built jail image.
 type Image struct {
 	ID              string            `json:"id,omitempty"`

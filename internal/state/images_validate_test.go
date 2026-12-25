@@ -98,6 +98,18 @@ func TestImagesFileValidationV2(t *testing.T) {
 	if err := (ImagesFile{SchemaVersion: 2, Images: []jail.Image{base}, Layers: []jail.Layer{digestParent}}).validate("x"); err != nil {
 		t.Fatalf("layer with image digest parent error: %v", err)
 	}
+	scratchLayer := validLayer("e", jail.ScratchParent)
+	scratchLayer.Instruction = "IMPORT"
+	scratchImage := jail.Image{
+		Identity:   "imported:latest@" + scratchLayer.Identity,
+		Repository: "imported", Tag: "latest", Digest: scratchLayer.Identity,
+		Kind: jail.ImageBuilt, BaseImage: jail.ScratchParent, Layers: []string{scratchLayer.Identity},
+		Dataset: scratchLayer.Dataset, Snapshot: scratchLayer.Snapshot,
+	}
+	if err := (ImagesFile{SchemaVersion: ImagesSchemaVersion,
+		Images: []jail.Image{scratchImage}, Layers: []jail.Layer{scratchLayer}}).validate("x"); err != nil {
+		t.Fatalf("imported scratch layer validation error: %v", err)
+	}
 
 	cases := []struct {
 		name string
