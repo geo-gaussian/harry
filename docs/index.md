@@ -4,9 +4,10 @@ title: harry
 
 # 🧙 harry
 
-FreeBSD jail lifecycle manager. The canonical command is `harry` (`hp` is its shorthand alias). Phases 1 and 2 are delivered in the MVP
-release: prepare a host, pull an official FreeBSD image, build cached images
-and run jails.
+FreeBSD jail lifecycle manager. The canonical command is `harry` (`hp` is its shorthand alias). Phases 1, 2 and 3 are delivered in this checkout:
+prepare a host, pull an official FreeBSD image, build cached images with live
+progress, run and manage jails, inspect logs and host usage, persist volumes,
+apply limits and move jail state to and from images without a daemon.
 
 > **Source of truth:** the repository. This site is a readable index; issues,
 > specifications, tags and releases remain authoritative.
@@ -23,6 +24,11 @@ profiles, layer caching, extended directives and modifiers, and built-image
 lifecycle. The implementation is verified by unit tests, the FreeBSD 14.5
 `amd64` E2E job and the clean-host `amd64`/`arm64` Phase 2 exit report in the
 [Phase 2 quickstart](https://github.com/geo-gaussian/harry/blob/main/specs/002-declarative-builds/quickstart.md#-phase-2-exit-report).
+Phase 3 operational parity adds the complete lifecycle, no-daemon
+observability, shared structured output, volumes and mounts, resource limits,
+jail-to-image transfer, runtime directives, pruning and live build progress;
+its validation flow and clean-host exit evidence are in the
+[Phase 3 quickstart](https://github.com/geo-gaussian/harry/blob/main/specs/003-operational-parity/quickstart.md).
 See the
 [Docker compatibility reference](https://github.com/geo-gaussian/harry/blob/main/docs/docker-compatibility.md),
 [BRD](https://github.com/geo-gaussian/harry/blob/main/BRD.md),
@@ -31,7 +37,6 @@ See the
 [Phase 3 specification and plan](https://github.com/geo-gaussian/harry/tree/main/specs/003-operational-parity),
 [Phase 2 milestone](https://github.com/geo-gaussian/harry/milestone/2) and
 the [releases page](https://github.com/geo-gaussian/harry/releases).
-Phase 3 remains planned until its implementation and evidence are recorded.
 
 ## 🧪 Spike Evidence
 

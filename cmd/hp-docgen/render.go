@@ -54,8 +54,9 @@ func renderMarkdown(root *cobra.Command, binary string) string {
 	var builder strings.Builder
 	builder.WriteString("# 📚 CLI Reference\n\n")
 	builder.WriteString("This reference is generated from the Cobra command tree by `make docs`. Do not edit it by hand;\n")
-	builder.WriteString("update the command definitions and run `make docs`. Commands not yet implemented describe the\n")
-	builder.WriteString("planned interface and return a not-implemented error.\n\n")
+	builder.WriteString("update the command definitions and run `make docs`. Commands and flags registered as\n")
+	builder.WriteString("placeholders for later phases remain visible here and fail explicitly before mutation;\n")
+	builder.WriteString("the [Docker compatibility](./docker-compatibility.md) reference records verified status.\n\n")
 	builder.WriteString("## 🌍 Global Flags\n\n")
 	flags := visibleFlags(root.PersistentFlags())
 	if len(flags) == 0 {

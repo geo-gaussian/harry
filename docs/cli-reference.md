@@ -1,8 +1,9 @@
 # 📚 CLI Reference
 
 This reference is generated from the Cobra command tree by `make docs`. Do not edit it by hand;
-update the command definitions and run `make docs`. Commands not yet implemented describe the
-planned interface and return a not-implemented error.
+update the command definitions and run `make docs`. Commands and flags registered as
+placeholders for later phases remain visible here and fail explicitly before mutation;
+the [Docker compatibility](./docker-compatibility.md) reference records verified status.
 
 ## 🌍 Global Flags
 
