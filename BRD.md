@@ -1,8 +1,8 @@
 # 📋 Business Requirements
 
 **Project:** harry (binary `harry`, alias `hp`)
-**Document version:** 2.3 (v0.2.0 release)
-**Status:** Phases 1–3 delivered as v0.2.0
+**Document version:** 2.4 (Phase 4 and Phase 5 scope amendment)
+**Status:** Phases 1–3 delivered as v0.2.0; Phase 4 and Phase 5 scope amended
 **Date:** 26 December 2026
 
 ## 🚧 Status and Scope of This Document
@@ -24,6 +24,11 @@ resource limits, jail-to-image transfer, runtime directives, safe pruning and
 live build progress. Network, registry distribution and advanced build
 operations remain planned for later phases; do not treat their command
 scaffolds or descriptions as evidence of working behaviour.
+
+The Phase 4 and Phase 5 scopes were expanded on 26 December 2026: Phase 4 now
+delivers rootless privilege separation before virtual networking, and Phase 5
+targets generic OCI image distribution. Both remain subject to reviewed
+specifications before implementation.
 
 The **final goal** is a single Go binary that offers a Docker-like command-line
 experience for FreeBSD jails backed by OpenZFS, covering jail lifecycle,
@@ -83,15 +88,16 @@ durable state.
 
 Phases are cumulative. Phase 1 and Phase 2 constituted the v0.1.0 MVP release,
 Phase 3 is delivered in v0.2.0, and later phases are indicative and each
-requires its own reviewed specification.
+requires its own reviewed specification. The scopes of Phase 4 and Phase 5 were
+amended on 26 December 2026 as recorded in this document.
 
 | Phase | Outcome | Exit criteria |
 | :--- | :--- | :--- |
 | **Phase 1 — MVP core** | `host-setup`, base image `pull`, `run`/`ps`/`exec`/`stop`/`rm`, `images`/`rmi`, dual runtime modes, `pf` port mapping, durable state. | A jail can be pulled, run, inspected, executed into and removed on a clean FreeBSD host; state survives restart. |
 | **Phase 2 — Builds** | `init` Jailfile scaffolding, case-insensitive deterministic build-file discovery (`Jailfile`/`Potfile`/`Dockerfile`, `-f` override), strict Docker and BSD modes with explicit mode flags, `Jailfile` parsing with `WORKDIR`, bounded `ADD`, `USER`, `SHELL`, `LABEL`, deprecated `MAINTAINER` and `COPY`/`ADD` modifiers (`--chown`, octal/symbolic `--chmod`, `--exclude`), deferred-directive warnings, content-addressable ZFS layer caching, tags/history and clean-host `host-setup` ownership. | An unchanged `Jailfile` rebuild reuses every layer; a changed `COPY` invalidates only the affected layers; a clean host on `amd64` and `arm64` passes the Phase 2 exit. |
 | **Phase 3 — Operational parity** | Remaining jail lifecycle commands, logs, statistics, events, structured output, named/anonymous volumes with image `VOLUME` and `--volumes-from`, `rctl` limits, jail-to-image operations, live build progress and output controls, system inspection and pruning, and runtime directives `STOPSIGNAL` and `HEALTHCHECK`. | The README command surface is implemented or explicitly deferred, including the Phase 3 volume and runtime directives. |
-| **Phase 4 — Virtual networking** | `epair(4)`/`bridge(4)` virtual networks and VNET jails, replacing Phase 1 address aliasing; build-time `RUN --network` modifiers remain Phase 6. | Jails have their own network stack; `pf` mapping still works. |
-| **Phase 5 — Image distribution** | Registry `pull`/`push`/`login`/`logout`/`search`, image `save`/`load` and distribution of image metadata. | Images can be moved between hosts through a registry, including their metadata. |
+| **Phase 4 — Rootless privilege separation and virtual networking** | An unprivileged CLI backed by a narrow root-owned local helper service for privileged host operations, with user-private state and typed host-operation interfaces; a configuration schema refresh; and `epair(4)`/`bridge(4)` virtual networks and VNET jails built on those interfaces, replacing Phase 1 address aliasing. Phase 4's timeline is extended to deliver both workstreams; build-time `RUN --network` modifiers remain Phase 6. | A non-root operator can complete the supported jail, volume, inspection and network workflows through the helper without the CLI itself running as root; jails have their own network stack and `pf` mapping still works. |
+| **Phase 5 — OCI image distribution** | OCI-compatible registry `pull`/`push`/`login`/`logout`/`search` (where the registry exposes a compatible search API), OCI Image Layout `save`/`load`, remote `import`, and distribution of image metadata for `freebsd/amd64` and `freebsd/arm64` images, including multi-platform indexes. Generic OCI Distribution-compatible registries are supported; GHCR and Codeberg Packages are interoperability examples rather than hard-coded dependencies. OCI runtime execution and Linux images remain out of scope. | Images and metadata can be moved between hosts through any supported OCI-compatible registry or OCI Image Layout archive using digest-based identity; local registry conformance and reference-registry interoperability checks pass; unsupported platforms, media types or search APIs fail explicitly. |
 | **Phase 6 — Advanced builds** | `ARG`, `ONBUILD`, `RUN` heredocs, `RUN --mount`, `RUN --network` and similar BuildKit modifiers, `COPY --link`, remote/Git `ADD` sources, `xz`/`zstd` local tar formats, `ADD --unpack`, wildcard/JSON source forms, instruction environment substitution, multi-stage `FROM … AS`, `--target`, `COPY --from`, stage caching and cleanup, and remaining Dockerfile compatibility. | Advanced Dockerfile and BuildKit syntax is implemented with deterministic caching and clean failure semantics, and the compatibility matrix records the resulting coverage. |
 
 Every phase also requires a clean phase house at exit: the product exit criteria above are verified, `make audit-tickets` and `make audit-phase-exit PHASE=<n>` pass, active documentation and required checks are current, and every phase ticket is closed with its definition of done met or carries a narrow, phase-specific maintainer-approved carry-over. Product delivery is primary, but keeping the product healthy is a standing non-functional requirement; carry-over rules and the approval record are defined in [CONTRIBUTING.md](./CONTRIBUTING.md#-phase-exit-and-carry-overs).
@@ -132,17 +138,27 @@ Every phase also requires a clean phase house at exit: the product exit criteria
 | **FR-18** | **Resource limits** | CPU and memory limits must be applied through `rctl(8)` or jail parameters, and `update` must change limits on a running jail. |
 | **FR-19** | **Jail-to-image operations** | `commit`, `diff`, `export` and `import` must create or transfer images from jail state, using the same layer and identity model as builds. |
 
-### 🌐 Phase 4 — Virtual Networking
+### 🔐 Phase 4 — Rootless Privilege Separation and Virtual Networking
+
+Phase 4 has two coordinated deliverables within one phase: the
+privilege-separation foundation is specified and implemented first, and virtual
+networking is built on its typed host-operation boundary rather than direct
+privileged CLI calls. A timeboxed design spike must resolve the helper
+transport, caller authentication, state ownership and failure model before the
+Phase 4 specification is finalised. The phase exit covers both deliverables.
 
 | ID | Requirement | Description |
 | :--- | :--- | :--- |
-| **FR-20** | **Virtual networks** | `network create`, `connect`, `disconnect`, `inspect`, `ls`, `rm` and `prune` must manage `epair(4)`/`bridge(4)` networks and VNET jails with their own network stack, replacing Phase 1 address aliasing without changing the `pf` port-mapping behaviour. |
+| **FR-20** | **Virtual networks** | `network create`, `connect`, `disconnect`, `inspect`, `ls`, `rm` and `prune` must manage `epair(4)`/`bridge(4)` networks and VNET jails with their own network stack, replacing Phase 1 address aliasing without changing the `pf` port-mapping behaviour, through the Phase 4 privilege-separated host-operation interfaces. |
+| **FR-23** | **Rootless privilege separation** | Normal operation must use an unprivileged CLI and a narrow root-owned local helper service for privileged host operations. The helper must authenticate local callers, accept only typed, validated operations scoped to configured managed roots, and reject arbitrary host command execution and path escapes. All mutating command families from Phases 1–3 and Phase 4 virtual networking must operate through these interfaces, with user-private state, configuration, log and credential paths. The CLI must never be setuid or setgid; an explicit privileged bootstrap or repair mode remains available only where documented. |
+| **FR-25** | **Configuration schema refresh** | The Phase 4 configuration schema must use nested, unabbreviated kebab-case keys: `paths.state`, `paths.log`, `zfs.dataset`, `network.jail.interface`, `network.jail.cidr`, `network.published-interface`, `stop.timeout` as a duration string and `images.mirror`. Unused schema-only keys are removed; the phase defines a clean-break migration from v0.2.0 configuration and environment variables, and validates paths, CIDR, duration and HTTPS mirror values before mutation. |
 
-### 📦 Phase 5 — Image Distribution
+### 📦 Phase 5 — OCI Image Distribution
 
 | ID | Requirement | Description |
 | :--- | :--- | :--- |
-| **FR-21** | **Registry distribution** | `pull` (extended from Phase 1 base images), `push`, `login`, `logout`, `search`, `save` and `load` must move images between hosts through a registry, using the digest-based identity established in Phase 1. |
+| **FR-21** | **OCI registry distribution** | `pull` (extended from Phase 1 base images), `push`, `login`, `logout`, `search`, `save`, `load` and remote `import` must move FreeBSD images and their metadata between hosts through OCI-compatible registries and OCI Image Layout archives using the digest-based identity established in Phase 1. Authentication must support registry bearer-token and basic flows without exposing credentials. Any OCI Distribution-compatible registry is supported; GHCR and Codeberg Packages are verified interoperability examples rather than hard-coded dependencies. `search` must fail explicitly when a registry does not expose a compatible search API, because OCI Distribution does not standardise search. |
+| **FR-24** | **OCI image format and interoperability** | The external image format must follow pinned OCI Image Specification and OCI Distribution Specification versions recorded in the Phase 5 specification: OCI manifests, configs, layers and multi-platform image indexes for `freebsd/amd64` and `freebsd/arm64`, with deterministic, verifiable layer transfer and metadata round-tripping through `save`/`load`. ZFS snapshots and clones remain the internal storage model. Untrusted manifests, layers and registry responses must be validated for digest, platform, media type, path safety and bounded size before mutation. OCI Runtime Specification execution, Linux and Windows OCI images, Linuxulator and Docker Engine or containerd execution compatibility remain out of scope; registries may store FreeBSD images without those toolchains being able to execute or fully recognise them. |
 
 ### 🧰 Phase 6 — Advanced Builds
 
@@ -155,10 +171,14 @@ Every phase also requires a clean phase house at exit: the product exit criteria
 The following are not planned unless a later revision of this document adopts
 them explicitly:
 
-- OCI/Docker Hub image compatibility and Linuxulator integration;
+- OCI Runtime Specification execution, Linux and Windows OCI image
+  compatibility, Docker Engine or containerd execution, OCI runtime bundles and
+  Linuxulator integration; OCI image format and registry distribution for
+  FreeBSD images are in scope in Phase 5;
 - multi-container orchestration through a compose-like YAML file;
-- a background daemon with a REST or gRPC API (the CLI runs directly with
-  privilege);
+- a general-purpose background daemon with a REST or gRPC API; Phase 4's narrow
+  root-owned local privilege helper service is in scope, while the CLI itself
+  remains unprivileged and must not be installed setuid or setgid;
 - a graphical interface.
 
 ### ⚠️ Known Phase 1 Limitations
@@ -170,7 +190,7 @@ These are recorded so that they are not mistaken for defects or final design:
 - ZFS is required, not recommended, because layering depends on snapshots and
   clones;
 - resource limits and volumes were unavailable until Phase 3; both are delivered in v0.2.0;
-- base images come only from official FreeBSD mirrors until Phase 5;
+- base images come only from official FreeBSD mirrors until Phase 5 adds OCI registry distribution;
 - one host only; no clustering or scheduling.
 
 ## 🧪 Non-Functional Requirements
@@ -211,6 +231,11 @@ These are recorded so that they are not mistaken for defects or final design:
   a dedicated pool and dataset root.
 - Builds must be deterministic: identical inputs must produce identical layer
   hashes.
+- Phase 5 OCI tests must cover a local test registry in ordinary CI and
+  registry-parameterised interoperability checks against reference registries
+  (for example GHCR and Codeberg Packages) without exposing credentials;
+  save/load round-trips, digest failures, malformed layers, platform rejection
+  and authentication failures are covered.
 
 ### 📚 Documentation
 
@@ -228,6 +253,10 @@ These are recorded so that they are not mistaken for defects or final design:
   that documentation cannot drift from behaviour.
 - Documentation updated when verified behaviour changes; no capability claimed
   without evidence.
+- OCI compatibility documentation records the supported image format and
+  distribution scope, generic OCI registry support, example reference registries,
+  credential handling, and explicit limits for runtime execution, platform
+  metadata and registry-specific search APIs.
 - Project prose in British English, checked by the existing spelling gate.
 - Every project-authored Markdown heading at levels 1 to 3 starts with a
   relevant emoji, including issue bodies and pull request descriptions.
@@ -246,9 +275,19 @@ These are recorded so that they are not mistaken for defects or final design:
 - Treat image content, `Jailfile` content and user arguments as untrusted: pass
   command arguments separately, never interpolate into a shell, and verify
   downloaded archives against recorded checksums.
-- Document the privilege model: the CLI is run as root and does not drop
-  privileges; it must not be installed setuid or setgid. State files must not be
-  world-readable.
+- Document the privilege model: from Phase 4, normal operation uses an
+  unprivileged CLI and a narrow root-owned local helper service for privileged
+  host operations; the CLI must never be installed setuid or setgid. State,
+  credential and log files must remain user-private or helper-private and must
+  not be world-readable. The helper must authenticate local callers, validate
+  typed requests against configured managed roots, and reject arbitrary host
+  commands or path escapes; an explicit root bootstrap or repair mode remains
+  allowed only where documented.
+- Treat OCI manifests, layer archives and registry responses as untrusted:
+  verify content digests before use, enforce bounded download and decompression
+  sizes, reject path traversal and escaping symlinks, use TLS by default, and
+  never log registry credentials or tokens. Reject unsupported platforms and
+  media types before local state or ZFS mutation.
 - Keep secrets and host-specific data out of source, logs, examples, fixtures
   and state.
 
@@ -260,6 +299,8 @@ These are recorded so that they are not mistaken for defects or final design:
 - State must be stored as JSON files rather than in an embedded database, to
   avoid a runtime or cgo dependency. This decision may be revisited only with
   evidence that JSON is insufficient.
+- OCI registry and archive support must remain within the single compiled
+  FreeBSD binary without cgo; any new Go module is subject to dependency review.
 
 ## 🏗️ Technical Architecture Overview
 
@@ -292,11 +333,31 @@ destroys the working clone. A failed step destroys the working clone before
 returning. Cache lookup is by hash of parent identity, instruction and copied
 file contents, so a matching layer is reused without executing the step.
 
+### 📦 OCI Image Distribution Model
+
+ZFS snapshots and clones remain the internal image and layer model. Phase 5
+adds an OCI external representation: OCI manifests, configs, layers and
+multi-platform indexes are generated from and imported into the existing
+image/layer records with digest verification. OCI Image Layout archives are the
+canonical `save`/`load` form. Multi-platform indexes target `freebsd/amd64` and
+`freebsd/arm64`, and unsupported platforms, media types or runtime features fail
+explicitly.
+
+OCI Distribution-compatible registries are the network transport; generic OCI
+registries are supported, with GHCR and Codeberg Packages as reference
+interoperability examples rather than hard-coded dependencies. OCI Distribution
+does not standardise search, so `search` uses a compatible registry API where
+available and fails explicitly otherwise. Registry credentials remain in
+user-private client storage and are never sent to the Phase 4 helper service.
+The helper handles only privileged local storage materialisation, while the
+unprivileged CLI performs registry network operations.
+
 ### 🌐 Network Model and Migration Path
 
 Phase 1 assigns each jail an address on a dedicated loopback interface and
 configures it to use that address. Jails share the host network stack. Phase 4
-replaces this with `epair(4)`/`bridge(4)` and VNET jails.
+replaces this with `epair(4)`/`bridge(4)` and VNET jails through the
+privilege-separated host-operation boundary.
 
 To keep that migration contained:
 
@@ -318,6 +379,15 @@ required:
 - `CommandRunner`: executes a host command with separate arguments and returns
   stdout, stderr and an exit code, so that adapters never call `os/exec`
   directly and can be tested against a fake runner.
+- Privileged helper boundary: an authenticated local protocol of typed
+  host-operation requests for jails, ZFS, mounts, networks, `pf`, limits and
+  devfs. The root-owned helper validates each request against configured
+  managed roots and never accepts arbitrary host commands or path escapes;
+  adapters implement the same typed interfaces on the unprivileged client side.
+
+The Phase 4 specification must define the helper protocol, caller
+authentication, state ownership and failure model before implementation, using
+the design-spike verdict.
 
 The existing `internal/jail` types already model mounts, resources, network
 endpoints and repository/tag/digest image identity. Phase 1 must populate these
@@ -334,10 +404,14 @@ removes `devfs` and `nullfs` mounts first.
 
 ### 🖥️ Execution Model
 
-harry is a direct, root-privileged CLI with no daemon. Commands query the host
-for live state, write durable state through `StateStore`, and invoke host tools
-with separate arguments. A daemon may be considered only if observability or
-concurrency requirements later demand it.
+harry is a direct CLI with no general-purpose daemon. In v0.2.0 it runs as a
+root-privileged process; Phase 4 changes this model so the CLI runs unprivileged
+and delegates privileged host operations to a narrow root-owned local helper
+service through a typed local protocol. The helper owns or validates only
+configured managed resources and never exposes arbitrary command execution or
+network access. Observability remains direct and daemon-free where host
+permissions allow; missing permissions fail explicitly rather than silently
+degrading.
 
 ## 🗓️ Milestones
 
@@ -372,8 +446,10 @@ Phase 2 scope was expanded on 16 December 2026 with additional
 Docker-compatible directives, modifiers and the compatibility reference; the
 expanded scope and Phase 2 exit were delivered in v0.1.0. Phase 3 was
 specified, implemented and exited in v0.2.0, which also performs the clean-break
-rename to `harry`. Phase 6 is post-v0.2.0 and unscheduled until its own
-specification is reviewed.
+rename to `harry`. Phase 4 is expanded to deliver rootless privilege separation
+before virtual networking, and Phase 5 is scoped to generic OCI image
+distribution; both require reviewed specifications. Phase 6 is post-v0.2.0 and
+unscheduled until its own specification is reviewed.
 
 ## ⚠️ Risks and Mitigations
 
@@ -385,11 +461,15 @@ specification is reviewed.
 | Adapter fixtures drift from real FreeBSD output after an upgrade. | Stamp each fixture set with the FreeBSD version and command, pin the supported release, and refresh fixtures only as a reviewed change. |
 | Characterisation tests assert what the code does rather than what it should do. | Pair every adapter test with E2E coverage of the same behaviour and review error-classification tables by hand. |
 | Phase 1 address aliasing becomes permanent because the migration path is ignored. | Record `network_mode`, keep `NetworkManager` abstract and schedule Phase 4 explicitly. |
+| A privileged helper becomes a root escalation path or blocks existing workflows. | Keep the protocol local, typed and capability-scoped; authenticate callers; validate paths and managed roots; cover authorization, path escape and helper-unavailable failures in unit and unprivileged E2E tests; keep admin bootstrap explicit. |
+| Phase 4 expanded scope delays virtual networking or skips privilege checks. | Deliver the privilege-separation foundation first within Phase 4, build VNET networking on it, and treat both workstreams as required for the Phase 4 exit. |
 | State drifts from reality after crashes or manual changes. | Reconcile against `jls` and `zfs list` on startup; verify teardown after failure injection. |
 | Base image archives are corrupted or tampered with. | Verify SHA256 against published checksums, pin mirrors and fail closed. |
 | Development happens on a non-FreeBSD host while all behaviour is FreeBSD-only. | Mock OS boundaries locally, cross-compile in CI and verify real behaviour only in a FreeBSD environment; report unverified areas. |
 | Documentation promises commands that do not work. | Mark deferred capabilities explicitly in the README and validate documented examples in acceptance tests. |
 | Docker compatibility becomes an open-ended promise. | Record the bounded compatibility matrix and phase subset, reject unsupported syntax clearly and defer advanced syntax to Phase 6. |
+| OCI interoperability is promised beyond what registries or runtimes support. | Scope OCI to FreeBSD image format and distribution across generic OCI registries; verify a local test registry and reference interoperability examples (for example GHCR and Codeberg Packages); store platform metadata and fail explicitly on unsupported media, platforms or search APIs; do not claim Docker or containerd execution. |
+| OCI layer export or import corrupts data or breaks ZFS identity. | Generate deterministic layers, verify digests and paths before mutation, bound decompression, and cover save/load round-trips and failure injection in E2E; keep the ZFS layer model canonical. |
 | Healthcheck execution conflicts with the no-daemon CLI. | Resolved in Phase 3: `HEALTHCHECK` metadata is reported without a probe daemon. |
 | Large files slow review and hide complexity. | Enforce the documented line limits in CI with a baseline ratchet and split existing offenders through follow-up refactors. |
 
@@ -427,6 +507,27 @@ and is amended only through a reviewed change.
 - **Phase 4 to 6 contents:** indicative only; each needs its own specification
   and may be re-sequenced. Phase 6 is post-v0.2.0 and unscheduled until its
   specification is reviewed.
+- **Phase 4 scope and sequencing:** Phase 4 is expanded to include both
+  rootless privilege separation and virtual networking, and its timeline is
+  extended to cover both. The privilege-separation foundation is delivered
+  first within Phase 4 and virtual networking is built on its typed
+  host-operation boundary; Phase 4 remains one numbered phase with one exit
+  covering both deliverables. A timeboxed design spike resolves the helper
+  transport, authentication, state ownership and failure model before the
+  specification is finalised. Phase 4 default path ownership and the v0.2.0
+  migration are defined in that specification.
+- **Phase 5 OCI scope:** Phase 5 adopts the OCI Image Specification and OCI
+  Distribution Specification for FreeBSD image storage and transfer, with OCI
+  Image Layout as the canonical archive format. Any OCI Distribution-compatible
+  registry is supported; GHCR and Codeberg Packages are interoperability examples
+  rather than hard-coded dependencies. Exact specification versions and
+  registry search semantics are recorded in the reviewed Phase 5 specification.
+  OCI Runtime Specification execution, Linux and Windows images, Docker Engine
+  or containerd execution compatibility and Linuxulator remain out of scope.
+- **Long-term first-party hub:** a first-party OCI registry or image hub
+  (working name "Harry Hub") is a possible long-term direction after Phase 6;
+  it is not scheduled, and Phase 5 remains generic OCI client distribution and
+  interoperability.
 - **Docker compatibility:** Dockerfile and CLI compatibility is incremental and
   bounded by the compatibility matrix; Phase 2 covers the FR-11 subset in
   strict Docker mode and the documented BSD profile, and Phase 6 covers
