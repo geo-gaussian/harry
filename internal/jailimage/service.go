@@ -80,16 +80,18 @@ type DatasetManager interface {
 
 // Operations implements Service over state, ZFS and jail seams.
 type Operations struct {
-	store    state.Store
-	datasets DatasetManager
-	jails    jail.Manager
-	now      func() time.Time
-	readFile func(string) ([]byte, error)
-	readDir  func(string) ([]os.DirEntry, error)
-	lstat    func(string) (os.FileInfo, error)
-	readLink func(string) (string, error)
-	open     func(string) (io.ReadCloser, error)
-	archives build.ArchiveHandler
+	store      state.Store
+	datasets   DatasetManager
+	jails      jail.Manager
+	now        func() time.Time
+	readFile   func(string) ([]byte, error)
+	readDir    func(string) ([]os.DirEntry, error)
+	lstat      func(string) (os.FileInfo, error)
+	readLink   func(string) (string, error)
+	open       func(string) (io.ReadCloser, error)
+	createTemp func(string, string) (importTempFile, error)
+	removeFile func(string) error
+	archives   build.ArchiveHandler
 }
 
 // New returns a jail image service.
@@ -98,9 +100,15 @@ func New(store state.Store, datasets DatasetManager, jails jail.Manager) *Operat
 		store: store, datasets: datasets, jails: jails,
 		now: time.Now, readFile: os.ReadFile, readDir: os.ReadDir,
 		lstat: os.Lstat, readLink: os.Readlink,
-		open:     func(name string) (io.ReadCloser, error) { return os.Open(name) },
-		archives: build.NewArchiveHandler(),
+		open:       func(name string) (io.ReadCloser, error) { return os.Open(name) },
+		createTemp: createImportTemp,
+		removeFile: os.Remove,
+		archives:   build.NewArchiveHandler(),
 	}
+}
+
+func createImportTemp(dir, pattern string) (importTempFile, error) {
+	return os.CreateTemp(dir, pattern)
 }
 
 // NewService is an alias for New.

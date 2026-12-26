@@ -199,6 +199,15 @@ func importLayerExpectation(t *testing.T, raw []byte, config jail.ImageConfig) (
 	return identity, dataset
 }
 
+type closeFailImportTemp struct {
+	*os.File
+}
+
+func (f closeFailImportTemp) Close() error {
+	_ = f.File.Close()
+	return errBoom
+}
+
 func TestReadImportArchiveBranches(t *testing.T) {
 	ctx := context.Background()
 	fixture := newImportFixture(t, nil)
@@ -218,6 +227,19 @@ func TestReadImportArchiveBranches(t *testing.T) {
 		{name: "git url", options: ImportOptions{Source: "git@example.invalid:a"}, want: ErrInvalidOptions, contains: "Phase 5"},
 		{name: "stdin nil", options: ImportOptions{Source: "-"}, want: ErrInvalidOptions},
 		{name: "stdin cancelled", ctx: cancelled, options: ImportOptions{Source: "-", Stdin: bytes.NewReader(raw)}, want: context.Canceled},
+		{name: "stdin temp error", options: ImportOptions{Source: "-", Stdin: bytes.NewReader(raw)}, configure: func(f *commitFixture) {
+			f.ops.createTemp = func(string, string) (importTempFile, error) { return nil, errBoom }
+		}, want: errBoom, contains: "creating temporary import archive"},
+		{name: "stdin read error", options: ImportOptions{Source: "-", Stdin: failingReader{failRead: true}}, want: errBoom, contains: "reading import archive"},
+		{name: "stdin close error", options: ImportOptions{Source: "-", Stdin: bytes.NewReader(raw)}, configure: func(f *commitFixture) {
+			f.ops.createTemp = func(dir, pattern string) (importTempFile, error) {
+				file, err := os.CreateTemp(dir, pattern)
+				if err != nil {
+					return nil, err
+				}
+				return closeFailImportTemp{File: file}, nil
+			}
+		}, want: errBoom, contains: "closing import archive"},
 		{name: "file open error", options: ImportOptions{Source: "/missing/archive.tar"}, want: ErrSourceUnavailable},
 		{name: "file read error", options: ImportOptions{Source: "archive.tar"}, configure: func(f *commitFixture) {
 			f.ops.open = func(string) (io.ReadCloser, error) { return failingReader{failRead: true}, nil }
@@ -250,36 +272,96 @@ func TestReadImportArchiveBranches(t *testing.T) {
 			}
 		})
 	}
-	data, err := fixture.ops.readImportArchive(ctx, ImportOptions{Source: "-", Stdin: bytes.NewReader(raw)})
-	if err != nil || !bytes.Equal(data, raw) {
-		t.Errorf("stdin readImportArchive = %x, %v", data, err)
+	archive, err := fixture.ops.readImportArchive(ctx, ImportOptions{Source: "-", Stdin: bytes.NewReader(raw)})
+	if err != nil || !archive.temporary || archive.digest != build.RawDigest(raw) || archive.size != int64(len(raw)) {
+		t.Fatalf("stdin readImportArchive = %+v, %v", archive, err)
+	}
+	if data, err := os.ReadFile(archive.path); err != nil || !bytes.Equal(data, raw) {
+		t.Errorf("temporary import archive = %x, %v", data, err)
+	}
+	if err := fixture.ops.cleanupImportArchive(archive); err != nil {
+		t.Errorf("cleanupImportArchive error: %v", err)
+	}
+	if _, err := os.Stat(archive.path); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("temporary import archive remains (err=%v)", err)
+	}
+	if err := fixture.ops.cleanupImportArchive(archive); err != nil {
+		t.Errorf("second cleanupImportArchive error: %v", err)
 	}
 	path := filepath.Join(t.TempDir(), "archive.tar")
 	if err := os.WriteFile(path, raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	data, err = fixture.ops.readImportArchive(ctx, ImportOptions{Source: path})
-	if err != nil || !bytes.Equal(data, raw) {
-		t.Errorf("file readImportArchive = %x, %v", data, err)
+	archive, err = fixture.ops.readImportArchive(ctx, ImportOptions{Source: path})
+	if err != nil || archive.temporary || archive.path != path ||
+		archive.digest != build.RawDigest(raw) || archive.size != int64(len(raw)) {
+		t.Errorf("file readImportArchive = %+v, %v", archive, err)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Errorf("local import archive was removed: %v", err)
+	}
+	cleanupFailure := newImportFixture(t, func(f *commitFixture) {
+		f.ops.removeFile = func(string) error { return errBoom }
+	})
+	if err := cleanupFailure.ops.cleanupImportArchive(importArchive{path: "/tmp/temp-import"}); !errors.Is(err, errBoom) {
+		t.Errorf("cleanupImportArchive error = %v", err)
+	}
+}
+
+func TestImportReadFileBranches(t *testing.T) {
+	ctx := context.Background()
+	fixture := newImportFixture(t, nil)
+	path := filepath.Join(t.TempDir(), "archive.tar")
+	if err := os.WriteFile(path, []byte("data"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	archive := importArchive{path: path}
+	if err := fixture.ops.readImportFile(importArchive{path: path + ".missing"}, func(io.Reader) error { return nil }); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("open error = %v", err)
+	}
+	if err := fixture.ops.readImportFile(archive, func(io.Reader) error { return errBoom }); !errors.Is(err, errBoom) {
+		t.Errorf("read callback error = %v", err)
+	}
+	closeFailure := newImportFixture(t, func(f *commitFixture) {
+		f.ops.open = func(string) (io.ReadCloser, error) { return failingReader{failClose: true}, nil }
+	})
+	if err := closeFailure.ops.readImportFile(archive, func(io.Reader) error { return nil }); !errors.Is(err, errBoom) ||
+		!strings.Contains(err.Error(), "closing import archive") {
+		t.Errorf("close error = %v", err)
+	}
+	if err := ctx.Err(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestImportCleanupErrorJoined(t *testing.T) {
+	fixture := newImportFixture(t, nil)
+	captured := ""
+	fixture.ops.removeFile = func(name string) error {
+		captured = name
+		return errBoom
+	}
+	_, err := fixture.ops.Import(context.Background(), ImportOptions{
+		Source: "-", Stdin: bytes.NewReader([]byte("plain")), DatasetRoot: "tank/harry",
+	})
+	if !errors.Is(err, ErrInvalidOptions) || !errors.Is(err, errBoom) ||
+		!strings.Contains(err.Error(), "removing temporary import archive") {
+		t.Errorf("Import cleanup error = %v", err)
+	}
+	if captured != "" {
+		_ = os.Remove(captured)
 	}
 }
 
 func TestImportReadHelpersAndArchiveDatabases(t *testing.T) {
-	ctx := context.Background()
-	cancelled, cancel := context.WithCancel(ctx)
-	cancel()
-	if _, err := readImportBytes(cancelled, bytes.NewReader(nil)); !errors.Is(err, context.Canceled) {
-		t.Errorf("readImportBytes cancelled = %v", err)
-	}
-	if _, err := readImportBytes(ctx, failingReader{failRead: true}); !errors.Is(err, errBoom) {
-		t.Errorf("readImportBytes read error = %v", err)
-	}
 	old := importBounds
 	importBounds = build.ArchiveBounds{MaxArchiveBytes: 2, MaxDecompressedBytes: 1 << 20, MaxFiles: 100, MaxDepth: 10}
 	t.Cleanup(func() { importBounds = old })
-	if _, err := readImportBytes(ctx, bytes.NewReader([]byte("abc"))); !errors.Is(err, ErrInvalidOptions) ||
-		!strings.Contains(err.Error(), "maximum compressed size") {
-		t.Errorf("readImportBytes bound error = %v", err)
+	fixture := newImportFixture(t, nil)
+	if _, err := fixture.ops.readImportArchive(context.Background(), ImportOptions{
+		Source: "-", Stdin: bytes.NewReader([]byte("abc")),
+	}); !errors.Is(err, ErrInvalidOptions) || !strings.Contains(err.Error(), "maximum compressed size") {
+		t.Errorf("readImportArchive bound error = %v", err)
 	}
 	importBounds = old
 
@@ -298,7 +380,7 @@ func TestImportReadHelpersAndArchiveDatabases(t *testing.T) {
 		{name: "bzip2", data: bzip2ImportFixture(t)},
 	} {
 		t.Run("databases "+testCase.name, func(t *testing.T) {
-			passwd, group, err := archiveDatabases(testCase.data)
+			passwd, group, err := archiveDatabases(bytes.NewReader(testCase.data))
 			if err != nil {
 				t.Fatalf("archiveDatabases error: %v", err)
 			}
@@ -313,18 +395,18 @@ func TestImportReadHelpersAndArchiveDatabases(t *testing.T) {
 			}
 		})
 	}
-	if _, _, err := archiveDatabases([]byte{0x1f, 0x8b, 0x00}); err == nil || !strings.Contains(err.Error(), "gzip") {
+	if _, _, err := archiveDatabases(bytes.NewReader([]byte{0x1f, 0x8b, 0x00})); err == nil || !strings.Contains(err.Error(), "gzip") {
 		t.Errorf("corrupt gzip database error = %v", err)
 	}
-	if _, _, err := archiveDatabases([]byte("not a tar")); err == nil || !strings.Contains(err.Error(), "reading archive") {
+	if _, _, err := archiveDatabases(bytes.NewReader([]byte("not a tar"))); err == nil || !strings.Contains(err.Error(), "reading archive") {
 		t.Errorf("corrupt tar database error = %v", err)
 	}
 	truncated := makeImportTar(t, importTarSpec{name: "etc/passwd", body: strings.Repeat("x", 200)})
-	if _, _, err := archiveDatabases(truncated[:600]); err == nil || !strings.Contains(err.Error(), "passwd") {
+	if _, _, err := archiveDatabases(bytes.NewReader(truncated[:600])); err == nil || !strings.Contains(err.Error(), "passwd") {
 		t.Errorf("truncated passwd database error = %v", err)
 	}
 	truncatedGroup := makeImportTar(t, importTarSpec{name: "etc/group", body: strings.Repeat("x", 200)})
-	if _, _, err := archiveDatabases(truncatedGroup[:600]); err == nil || !strings.Contains(err.Error(), "group") {
+	if _, _, err := archiveDatabases(bytes.NewReader(truncatedGroup[:600])); err == nil || !strings.Contains(err.Error(), "group") {
 		t.Errorf("truncated group database error = %v", err)
 	}
 }

@@ -281,6 +281,25 @@ func kindFromOptions(raw []byte) ArchiveKind {
 func readArchiveInput(archive io.Reader, options ExtractOptions) ([]byte, error) {
 	profile := effectiveProfile(options.Mode, options.Profile)
 	bounds := resolveBounds(options.Bounds, profile)
+	if file, ok := archive.(*os.File); ok {
+		info, statErr := file.Stat()
+		if statErr == nil {
+			if info.Size() > bounds.MaxArchiveBytes {
+				return nil, fmt.Errorf("archive exceeds maximum compressed size %d bytes", bounds.MaxArchiveBytes)
+			}
+			offset, seekErr := file.Seek(0, io.SeekCurrent)
+			if seekErr == nil && offset == 0 {
+				if info.Size() == 0 {
+					return nil, fmt.Errorf("archive is empty")
+				}
+				data := make([]byte, info.Size())
+				if _, err := io.ReadFull(file, data); err != nil {
+					return nil, fmt.Errorf("reading archive: %w", err)
+				}
+				return data, nil
+			}
+		}
+	}
 	data, err := io.ReadAll(io.LimitReader(archive, bounds.MaxArchiveBytes+1))
 	if err != nil {
 		return nil, fmt.Errorf("reading archive: %w", err)

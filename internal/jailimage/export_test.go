@@ -103,6 +103,9 @@ func TestExportWritesFilteredNormalizedTar(t *testing.T) {
 		if err := os.Symlink("../lib/exec", filepath.Join(f.root, "bin", "sh")); err != nil {
 			t.Fatal(err)
 		}
+		if err := os.Symlink("/usr/bin/uname", filepath.Join(f.root, "bin", "uname")); err != nil {
+			t.Fatal(err)
+		}
 	})
 	out := &bytes.Buffer{}
 	if err := fixture.ops.Export(context.Background(), "demo", out); err != nil {
@@ -128,13 +131,20 @@ func TestExportWritesFilteredNormalizedTar(t *testing.T) {
 		}
 	}
 	want := []string{
-		"bin", "bin/sh", "etc", "etc/passwd", "lib", "lib/exec", "var", "var/lib", "var/lib/data",
+		"bin", "bin/sh", "bin/uname", "data", "dev", "etc", "etc/passwd",
+		"lib", "lib/exec", "proc", "var", "var/lib", "var/lib/data",
 	}
 	if strings.Join(names, "|") != strings.Join(want, "|") {
 		t.Fatalf("exported names = %v, want %v", names, want)
 	}
+	for _, excluded := range []string{"data/ignored", "dev/null", "proc/cpuinfo"} {
+		if _, ok := headers[excluded]; ok {
+			t.Errorf("exported excluded path %s", excluded)
+		}
+	}
 	if headers["etc/passwd"].Mode != 0o640 || headers["var/lib"].Mode != 0o750 ||
-		headers["bin/sh"].Typeflag != tar.TypeSymlink || headers["bin/sh"].Linkname != "../lib/exec" {
+		headers["bin/sh"].Typeflag != tar.TypeSymlink || headers["bin/sh"].Linkname != "../lib/exec" ||
+		headers["bin/uname"].Typeflag != tar.TypeSymlink || headers["bin/uname"].Linkname != "../usr/bin/uname" {
 		t.Fatalf("exported headers = %+v", headers)
 	}
 	expectedOwner := func(relative string) (int, int) {
@@ -327,6 +337,44 @@ func TestExportValidationsAndResourceErrors(t *testing.T) {
 	}
 }
 
+func TestExportPreservesHardlinks(t *testing.T) {
+	fixture := newExportFixture(t, nil)
+	if err := os.WriteFile(filepath.Join(fixture.root, "a.txt"), []byte("hardlink-data"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Link(filepath.Join(fixture.root, "a.txt"), filepath.Join(fixture.root, "b.txt")); err != nil {
+		t.Fatal(err)
+	}
+	out := &bytes.Buffer{}
+	if err := fixture.ops.Export(context.Background(), "demo", out); err != nil {
+		t.Fatalf("Export hardlinks error: %v", err)
+	}
+	reader := tar.NewReader(bytes.NewReader(out.Bytes()))
+	entries := make(map[string]*tar.Header)
+	for {
+		header, err := reader.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		entries[header.Name] = header
+		if header.Typeflag == tar.TypeReg {
+			if _, err := io.Copy(io.Discard, reader); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if entries["a.txt"].Typeflag != tar.TypeReg ||
+		entries["b.txt"].Typeflag != tar.TypeLink || entries["b.txt"].Linkname != "a.txt" {
+		t.Fatalf("hardlink headers = %+v / %+v", entries["a.txt"], entries["b.txt"])
+	}
+	if _, _, _, ok := exportInode(ownerInfo{sys: "not-a-stat"}); ok {
+		t.Error("exportInode accepted a non-stat Sys value")
+	}
+}
+
 func TestExportCollectValidationAndHelpers(t *testing.T) {
 	fixture := newExportFixture(t, nil)
 	root := t.TempDir()
@@ -346,7 +394,6 @@ func TestExportCollectValidationAndHelpers(t *testing.T) {
 	}{
 		{name: "empty", target: "", want: ErrInvalidOptions},
 		{name: "control", target: "a\nb", want: ErrInvalidOptions},
-		{name: "absolute", target: "/etc/passwd", want: ErrInvalidOptions},
 		{name: "escape", target: "../outside", want: ErrInvalidOptions},
 		{name: "read link error", target: "file", create: true, want: errBoom},
 	}
@@ -372,6 +419,44 @@ func TestExportCollectValidationAndHelpers(t *testing.T) {
 				t.Errorf("collectExportEntries error = %v, want %v", err, testCase.want)
 			}
 		})
+	}
+	for _, testCase := range []struct {
+		link   string
+		target string
+		want   string
+		valid  bool
+	}{
+		{link: "bin/uname", target: "/usr/bin/uname", want: "../usr/bin/uname", valid: true},
+		{link: "bin/sh", target: "../lib/exec", want: "../lib/exec", valid: true},
+		{link: "a/b/link", target: "../../x", want: "../../x", valid: true},
+		{link: "bin/link", target: ".", want: ".", valid: true},
+		{link: "link", target: "/", want: ".", valid: true},
+		{link: "link", target: "", valid: false},
+		{link: "link", target: "a\nb", valid: false},
+		{link: "link", target: "../outside", valid: false},
+		{link: "bin/link", target: "../../outside", valid: false},
+	} {
+		got, err := normalizeExportLink(testCase.link, testCase.target)
+		if (err == nil) != testCase.valid {
+			t.Errorf("normalizeExportLink(%q, %q) error = %v", testCase.link, testCase.target, err)
+			continue
+		}
+		if testCase.valid && got != testCase.want {
+			t.Errorf("normalizeExportLink(%q, %q) = %q, want %q", testCase.link, testCase.target, got, testCase.want)
+		}
+	}
+	absolute := newExportFixture(t, nil)
+	absoluteDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(absoluteDir, "file"), []byte("data"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("file", filepath.Join(absoluteDir, "link")); err != nil {
+		t.Fatal(err)
+	}
+	absolute.ops.readLink = func(string) (string, error) { return "/etc/passwd", nil }
+	collected, err := absolute.ops.collectExportEntries(ctx, absoluteDir, nil)
+	if err != nil || len(collected) != 2 || collected[1].linkTarget != "etc/passwd" {
+		t.Errorf("absolute symlink collected = %+v, %v", collected, err)
 	}
 	special := newExportFixture(t, nil)
 	special.ops.lstat = func(string) (os.FileInfo, error) {
