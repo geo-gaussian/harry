@@ -280,8 +280,9 @@ Recorded on 26 December 2026 by running the complete Phase 3 checklist twice
 from freshly reset clean FreeBSD `14.5-RELEASE` cloud guests for `amd64` and
 `arm64`: first the automated E2E suite, then the scripted `phase-exit` cycle.
 Evidence is tracked in
-[#372](https://github.com/geo-gaussian/harry/issues/372); no expiring workflow
-run, job or artefact link is used. Runtime, E2E and phase-exit scripts were
+[#372](https://github.com/geo-gaussian/harry/issues/372) and merged pull
+request [#523](https://github.com/geo-gaussian/harry/pull/523) (`0ee9cb2`); no
+expiring workflow run, job or artefact link is used. Runtime, E2E and phase-exit scripts were
 commit `6ace341`; the prebuilt CLI reported `Version: v0.1.0`, Go 1.27.4 and
 `Git commit: 6ace341` on both architectures. The guests had no git binary, so
 transcript branch and commit fields are `unknown`; the supplied commit is
@@ -430,8 +431,9 @@ pulled base image digest is the parent input:
   with the README badge, and the documentation audit confirmed the README,
   compatibility table, test-host runbook, CLI reference and this quickstart
   match verified behaviour.
-- `make audit-tickets` passed. Before this closing ticket merged,
-  `make audit-phase-exit PHASE=3` reported only the still-open closing ticket
-  [#372](https://github.com/geo-gaussian/harry/issues/372) and the Phase 3
-  partition epics that close with the phase exit; re-run the audit after the
-  merge to record the final phase-exit verdict.
+- After #523 merged, `make audit-tickets` and `make audit-phase-exit PHASE=3`
+  both passed with 0 open concrete tickets and 0 approved carry-overs, and the
+  Phase 3 partition epics
+  [#335](https://github.com/geo-gaussian/harry/issues/335) and
+  [#295](https://github.com/geo-gaussian/harry/issues/295) close with the
+  phase exit.
