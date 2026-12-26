@@ -5,7 +5,7 @@ source of truth for the README compatibility badge and is updated in the same
 change as every verified feature. Planned rows describe intent and are not
 evidence that a feature exists.
 
-**Last reviewed:** 25 December 2026.
+**Last reviewed:** 26 December 2026.
 
 Phase 3 rows below are planned under the approved
 [Phase 3 specification](../specs/003-operational-parity/spec.md) and contracts;
@@ -153,7 +153,7 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 | Tag an image (`tag`) | Supported | 2 | Unit-tested and E2E-verified alias creation/move/idempotence, tag/digest source resolution and omitted-tag normalisation; tags share layers without copying. |
 | Show layer history (`history`) | Supported | 2 | Unit-tested and E2E-verified ordered base-to-top chain with safe instruction summaries, redacted `ENV` values, read-only operation and omitted-tag normalisation. |
 | Shared tag and layer removal | Supported | 2 | Unit-tested and E2E-verified tag alias removal without destroying shared layers/datasets; last-reference removal refuses referencing jails and dependent built images and destroys unreachable layers top-to-bottom when safe. |
-| Jail-to-image operations (`commit`, `diff`, `export`, `import`) | Planned | 3 | Uses the same layer and identity model as builds. |
+| Jail-to-image operations (`commit`, `diff`, `export`, `import`) | Supported | 3 | Unit-tested and E2E-verified mutation, diff, commit and run, normalized export/import metadata and history, mount and virtual-filesystem exclusion, duplicate tags, unsafe archive rejection and cleanup. |
 | Registry operations (`pull`, `push`, `login`, `logout`, `search`) | Planned | 5 | Registry distribution through the Phase 5 model. |
 | Image archive transfer (`save`, `load`) | Planned | 5 | Moves images between hosts through archives. |
 
