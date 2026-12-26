@@ -93,7 +93,7 @@
 
 - [x] T030 Stream live build progress cache decisions and warnings — files: internal/build/progress.go, internal/build/session.go, internal/build/execute.go, command/build.go and tests; requirements: FR-173, FR-174, FR-177, US10; ticket: #368; depends on: T005
 - [x] T031 Implement quiet and progress output modes — files: command/build.go, internal/build/progress.go, internal/build/render.go and tests; requirements: FR-175, FR-176, FR-177, US10; ticket: #369; depends on: T030
-- [ ] T032 Add build-progress E2E and output contract coverage — files: command/build_test.go, e2e/build_output_test.go and tests; requirements: FR-173, FR-174, FR-175, FR-176, FR-177, FR-168, SC-037, US10; ticket: #370; depends on: T030, T031
+- [x] T032 Add build-progress E2E and output contract coverage — files: command/build_test.go, e2e/build_output_test.go and tests; requirements: FR-173, FR-174, FR-175, FR-176, FR-177, FR-168, SC-037, US10; ticket: #370; depends on: T030, T031
 
 ## Phase 12: User Story 9 — Verify the Phase 3 exit (Priority: P3)
 

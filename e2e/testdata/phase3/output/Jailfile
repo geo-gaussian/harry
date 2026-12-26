@@ -1,0 +1,5 @@
+FROM freebsd:14.5-RELEASE
+ENV SECRET=do-not-print
+COPY payload.txt /opt/payload.txt
+ADD archive.tar /opt/archive/
+LABEL role=output
