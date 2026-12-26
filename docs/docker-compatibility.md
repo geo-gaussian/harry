@@ -7,11 +7,10 @@ evidence that a feature exists.
 
 **Last reviewed:** 26 December 2026.
 
-Phase 3 rows below are planned under the approved
-[Phase 3 specification](../specs/003-operational-parity/spec.md) and contracts;
-they are not evidence that those features exist. Current behaviour remains the
-Phase 2 surface until implementation tasks update these rows with verified
-evidence.
+Phase 3 rows below are updated as implementation tasks complete and carry
+verified evidence. `Supported` and `Partial` rows describe implemented
+behaviour, while `Planned` rows describe intent and are not evidence that a
+feature exists.
 
 ## 📐 Status and Percentage
 
@@ -175,9 +174,9 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 | `COPY`/`ADD` `--exclude` | Supported | 2 | Repeated `filepath.Match` exclusion, deterministic content digest stability for omitted paths and build-engine cache integration are unit-tested and E2E-verified. |
 | `LABEL` | Supported | 2 | Key/value composition, inheritance, validation and build config registration are unit-tested and E2E-verified without runtime side effects; inspection and structured output remain Phase 3. |
 | `MAINTAINER` | Supported | 2 | Deprecated author metadata composition, inheritance, validation and build config registration are unit-tested and E2E-verified; inspection output remains Phase 3. |
-| `VOLUME` | Planned | 3 | Parser, cumulative metadata inheritance, layer/cache identity, managed anonymous volume application, cleanup and redacted inspection metadata are unit-tested and E2E-covered on FreeBSD 14.5; directive E2E reporting remains pending. |
-| `STOPSIGNAL` | Planned | 3 | Parser normalisation, last-wins metadata inheritance, layer/cache identity and lifecycle stop/restart signal precedence with explicit override and timeout escalation are unit-tested and E2E-verified. |
-| `HEALTHCHECK` | Planned | 3 | Parser defaults/options, `NONE` clearing, metadata inheritance, layer/cache identity and inspection reporting in table, JSON and template output are implemented and unit-tested; directive E2E remains pending. |
+| `VOLUME` | Supported | 3 | Parser, cumulative metadata inheritance, layer/cache identity, managed anonymous volume application, cleanup, redacted inspection metadata and directive E2E round-trip/error coverage are unit-tested and E2E-verified on FreeBSD 14.5. |
+| `STOPSIGNAL` | Supported | 3 | Parser normalisation, last-wins metadata inheritance, layer/cache identity, lifecycle stop/restart signal precedence, inspection metadata and directive E2E round-trip/error coverage are unit-tested and E2E-verified on FreeBSD 14.5. |
+| `HEALTHCHECK` | Supported | 3 | Parser defaults/options/bounds, `NONE` clearing, metadata inheritance, layer/cache identity, report-only table/JSON/template inspection, history redaction, no-probe runtime checks and invalid-input no-residue E2E coverage are unit-tested and E2E-verified on FreeBSD 14.5. |
 
 ## 🏗️ Build Engine and Advanced Build Features
 

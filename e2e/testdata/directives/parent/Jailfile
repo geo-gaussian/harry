@@ -1,0 +1,6 @@
+FROM freebsd:14.5-RELEASE
+ENV SECRET=do-not-print
+LABEL org.example.role=directives
+VOLUME /data /var/lib/app
+STOPSIGNAL SIGQUIT
+HEALTHCHECK --interval=1m --timeout=5s --start-period=2s --retries=0 CMD ["/bin/check", "--quiet"]
