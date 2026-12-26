@@ -1,0 +1,2 @@
+FROM prune-parent:latest
+LABEL org.example.child=yes

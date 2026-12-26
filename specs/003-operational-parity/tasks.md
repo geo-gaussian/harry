@@ -85,7 +85,7 @@
 **Goal**: US8 delivers image/system prune, filters, confirmation and in-use protection across resource types.
 
 - [x] T028 Implement image and system combined prune commands — files: internal/observe/prune.go, internal/lifecycle/prune.go, command/prune.go, command/image.go, command/system.go and tests; requirements: FR-146, FR-147, FR-151, US8; ticket: #366; depends on: T009, T013, T018
-- [ ] T029 Add prune E2E and protection failure coverage — files: e2e/prune_test.go and fixtures; requirements: FR-146, FR-147, FR-151, FR-168, SC-035, US8; ticket: #367; depends on: T028
+- [x] T029 Add prune E2E and protection failure coverage — files: e2e/prune_test.go and fixtures; requirements: FR-146, FR-147, FR-151, FR-168, SC-035, US8; ticket: #367; depends on: T028
 
 ## Phase 11: User Story 10 — Follow build progress live (Priority: P2)
 
