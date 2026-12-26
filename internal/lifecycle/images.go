@@ -25,12 +25,13 @@ type ImagesService struct {
 	store      state.Store
 	datasets   zfs.Manager
 	reconciler ReconcileService
+	now        func() time.Time
 }
 
 // NewImages returns an image service. A nil reconciler leaves the stored jail
 // records untouched before a reference check.
 func NewImages(store state.Store, datasets zfs.Manager, reconciler ReconcileService) *ImagesService {
-	return &ImagesService{store: store, datasets: datasets, reconciler: reconciler}
+	return &ImagesService{store: store, datasets: datasets, reconciler: reconciler, now: time.Now}
 }
 
 // List returns every registered image ordered by identity.
@@ -50,6 +51,10 @@ func (s *ImagesService) List(ctx context.Context) ([]jail.Image, error) {
 // A missing dataset is treated as already removed, so an interrupted pull can
 // be cleaned up.
 func (s *ImagesService) Remove(ctx context.Context, ref string) (jail.Image, error) {
+	return s.removeWithAction(ctx, ref, "image.rmi")
+}
+
+func (s *ImagesService) removeWithAction(ctx context.Context, ref, action string) (jail.Image, error) {
 	records, err := s.jails(ctx)
 	if err != nil {
 		return jail.Image{}, err
@@ -67,12 +72,12 @@ func (s *ImagesService) Remove(ctx context.Context, ref string) (jail.Image, err
 	if err != nil {
 		return jail.Image{}, fmt.Errorf("loading images: %w", err)
 	}
-	target, err := image.Lookup(images.Images, ref)
+	target, err := lookupRemovalTarget(images.Images, ref)
 	if err != nil {
 		return jail.Image{}, err
 	}
 	if hasOtherTag(images.Images, target) {
-		return s.finishImageRemoval(ctx, target, withoutImage(images.Images, target.Identity), images.Layers)
+		return s.finishImageRemoval(ctx, target, withoutImage(images.Images, target.Identity), images.Layers, action)
 	}
 	if used := referencingJails(records, target); len(used) > 0 {
 		return jail.Image{}, fmt.Errorf("%w: %s is used by %s; stop and remove those jails first",
@@ -99,17 +104,17 @@ func (s *ImagesService) Remove(ctx context.Context, ref string) (jail.Image, err
 			return jail.Image{}, fmt.Errorf("destroying %s: %w", target.Dataset, err)
 		}
 	}
-	return s.finishImageRemoval(ctx, target, remaining, withoutLayers(images.Layers, layers))
+	return s.finishImageRemoval(ctx, target, remaining, withoutLayers(images.Layers, layers), action)
 }
 
 func (s *ImagesService) finishImageRemoval(ctx context.Context, target jail.Image,
-	records []jail.Image, layers []jail.Layer) (jail.Image, error) {
+	records []jail.Image, layers []jail.Layer, action string) (jail.Image, error) {
 	images := state.ImagesFile{SchemaVersion: state.ImagesSchemaVersion, Images: records, Layers: layers}
 	if err := s.store.SaveImages(ctx, images); err != nil {
 		return jail.Image{}, fmt.Errorf("removing image %s: %w", target.Identity, err)
 	}
 	if err := s.store.AppendEvent(ctx, state.Event{
-		Action:  "image.rmi",
+		Action:  action,
 		Subject: target.Identity,
 		Outcome: state.OutcomeSuccess,
 	}); err != nil {
@@ -197,6 +202,15 @@ func (s *ImagesService) Tag(ctx context.Context, source, target string) (jail.Im
 		return jail.Image{}, fmt.Errorf("recording tag %s: %w", record.Identity, err)
 	}
 	return record, nil
+}
+
+func lookupRemovalTarget(records []jail.Image, ref string) (jail.Image, error) {
+	for _, record := range records {
+		if record.Identity == ref {
+			return record, nil
+		}
+	}
+	return image.Lookup(records, ref)
 }
 
 func (s *ImagesService) jails(ctx context.Context) ([]jail.Jail, error) {

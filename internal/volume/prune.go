@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/state"
@@ -25,9 +26,27 @@ type PruneReport struct {
 	Failed  []string
 }
 
+// PlanPrune returns volumes selected by the filter without mutating state.
+func (s *Service) PlanPrune(ctx context.Context, options PruneOptions) ([]jail.Volume, error) {
+	filter, err := parsePruneFilterAt(options.Filter, s.now())
+	if err != nil {
+		return nil, err
+	}
+	unlock, err := s.store.Lock(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("locking state: %w", err)
+	}
+	defer func() { _ = unlock() }()
+	volumes, jails, err := s.loadPruneState(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return selectPruneVolumes(volumes.Volumes, jails, options.All, filter), nil
+}
+
 // Prune removes unused volumes selected by the filter, protecting referenced volumes.
 func (s *Service) Prune(ctx context.Context, options PruneOptions) (PruneReport, error) {
-	filter, err := parsePruneFilter(options.Filter)
+	filter, err := parsePruneFilterAt(options.Filter, s.now())
 	if err != nil {
 		return PruneReport{}, err
 	}
@@ -121,11 +140,18 @@ func (s *Service) removeVolumesLocked(ctx context.Context, volumes *state.Volume
 }
 
 type pruneFilter struct {
-	dangling, name, driver, labelKey, labelValue string
-	hasLabel, hasLabelValue                      bool
+	hasUntil                bool
+	until                   time.Time
+	dangling, name, driver  string
+	labelKey, labelValue    string
+	hasLabel, hasLabelValue bool
 }
 
 func parsePruneFilter(value string) (pruneFilter, error) {
+	return parsePruneFilterAt(value, time.Now())
+}
+
+func parsePruneFilterAt(value string, now time.Time) (pruneFilter, error) {
 	if value == "" {
 		return pruneFilter{}, nil
 	}
@@ -138,6 +164,12 @@ func parsePruneFilter(value string) (pruneFilter, error) {
 	}
 	filter := pruneFilter{}
 	switch key {
+	case "until":
+		cutoff, err := parseVolumePruneUntil(raw, now)
+		if err != nil {
+			return pruneFilter{}, err
+		}
+		filter.hasUntil, filter.until = true, cutoff
 	case "dangling":
 		if raw != "true" && raw != "false" {
 			return pruneFilter{}, fmt.Errorf("%w: invalid dangling filter %q", ErrInvalidOptions, raw)
@@ -163,7 +195,23 @@ func parsePruneFilter(value string) (pruneFilter, error) {
 	return filter, nil
 }
 
+func parseVolumePruneUntil(value string, now time.Time) (time.Time, error) {
+	for _, layout := range []string{time.RFC3339Nano, time.RFC3339, "2006-01-02"} {
+		if parsed, err := time.Parse(layout, value); err == nil {
+			return parsed, nil
+		}
+	}
+	duration, err := time.ParseDuration(value)
+	if err != nil || duration <= 0 {
+		return time.Time{}, fmt.Errorf("%w: invalid until filter %q", ErrInvalidOptions, value)
+	}
+	return now.Add(-duration), nil
+}
+
 func (f pruneFilter) matches(record jail.Volume, inUse bool) bool {
+	if f.hasUntil && record.CreatedAt.After(f.until) {
+		return false
+	}
 	if f.dangling == "true" && inUse || f.dangling == "false" && !inUse {
 		return false
 	}

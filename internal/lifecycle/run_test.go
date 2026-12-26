@@ -178,6 +178,7 @@ type fakeRunZFS struct {
 	listErr        error
 	snapshotExists func(context.Context, string, string) (bool, error)
 	listSnapshots  func(context.Context, string) ([]string, error)
+	properties     map[string]string
 }
 
 var _ zfs.Manager = (*fakeRunZFS)(nil)
@@ -195,9 +196,12 @@ func (f *fakeRunZFS) Destroy(ctx context.Context, dataset string, recursive bool
 	return f.destroyErr
 }
 
-func (f *fakeRunZFS) GetProperty(_ context.Context, _, key string) (string, error) {
-	if f.getErrAt == key {
+func (f *fakeRunZFS) GetProperty(_ context.Context, dataset, key string) (string, error) {
+	if f.getErrAt == key || f.getErrAt == dataset+"|"+key {
 		return "", f.getErr
+	}
+	if value, ok := f.properties[dataset+"|"+key]; ok {
+		return value, nil
 	}
 	switch key {
 	case "mounted":
