@@ -179,4 +179,10 @@ func TestComposeRuntimeDirectiveInheritance(t *testing.T) {
 		active.Healthcheck.Command != "/bin/true" {
 		t.Errorf("reactivated runtime metadata = %+v, %v", active, err)
 	}
+	inheritedClear, err := Compose(clear, mustParse(t, "FROM x:1\nVOLUME /extra\n", ModeDocker))
+	if err != nil || inheritedClear.Healthcheck != nil || !inheritedClear.HealthcheckCleared ||
+		strings.Join(inheritedClear.Volumes, "|") != "/base|/shared|/data|/var/lib/app|/extra" ||
+		inheritedClear.StopSignal != "15" {
+		t.Errorf("inherited cleared runtime metadata = %+v, %v", inheritedClear, err)
+	}
 }

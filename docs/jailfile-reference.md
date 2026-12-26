@@ -1,11 +1,11 @@
 # 📄 Jailfile Reference
 
 A `Jailfile` describes the steps used by `harry build` to create a jail image. It
-uses Dockerfile syntax for the Phase 2 instruction subset described here, with
-an optional stricter BSD profile. The [Docker compatibility
+uses Dockerfile syntax for the supported Phase 2 and Phase 3 instruction set
+described here, with an optional stricter BSD profile. The [Docker compatibility
 reference](docker-compatibility.md) records which Docker features are
 `Supported`, `Partial`, `Planned` or `Out of scope`; this page explains how to
-write build files using the implemented Phase 2 surface.
+write build files using the implemented surface.
 
 ## 🔍 Selecting a Build File and Mode
 
@@ -59,7 +59,9 @@ Build files are UTF-8 text processed line by line:
 ## 🛠️ Supported Instructions
 
 Phase 2 supports `FROM`, `RUN`, `COPY`, `ADD`, `ENV`, `EXPOSE`, `WORKDIR`,
-`USER`, `SHELL`, `LABEL`, `MAINTAINER`, `ENTRYPOINT` and `CMD`.
+`USER`, `SHELL`, `LABEL`, `MAINTAINER`, `ENTRYPOINT` and `CMD`. Phase 3 adds
+the standalone runtime directives `VOLUME`, `STOPSIGNAL` and `HEALTHCHECK` in
+both profiles.
 
 ### 📥 FROM
 
@@ -231,6 +233,60 @@ Exec forms pass arguments separately without a shell. Shell forms use the image
 `SHELL` when configured, otherwise `/bin/sh -c`. The composition rules used by
 `harry run` are below.
 
+### 💾 VOLUME
+
+`VOLUME` records persistent-volume mount points as absolute, normalised,
+slash-separated jail paths. Shell and JSON array forms are equivalent;
+duplicates are removed while preserving first-declaration order, and relative
+paths, the root `/`, control characters, traversals and builder substitution
+fail with line and reason:
+
+```dockerfile
+VOLUME /data /var/lib/app
+VOLUME ["/logs"]
+```
+
+`VOLUME` metadata is cumulative across parent and child images. Declared
+directories are created during the build step, and creating or running a jail
+from the image applies an anonymous managed volume at each declared path unless
+an explicit mount or `--volumes-from` entry overrides that destination.
+
+### 🛑 STOPSIGNAL
+
+`STOPSIGNAL` sets the signal used by `harry stop` and `harry restart` when no
+explicit flag overrides it:
+
+```dockerfile
+STOPSIGNAL SIGTERM
+STOPSIGNAL 15
+```
+
+Signal names are case-insensitive with an optional `SIG` prefix and are stored
+canonically as uppercase names or decimal numbers. Unknown names, out-of-range
+numbers and extra tokens fail with line and reason. The last definition wins
+and is inherited by child images.
+
+### 🩺 HEALTHCHECK
+
+`HEALTHCHECK` records the command and timing metadata that inspection reports.
+Phase 3 never schedules probes or starts a background health process:
+
+```dockerfile
+HEALTHCHECK --interval=30s --timeout=5s --start-period=0s --retries=3 CMD /usr/local/bin/check
+HEALTHCHECK CMD ["/usr/local/bin/check", "--quiet"]
+HEALTHCHECK NONE
+```
+
+`--interval` and `--timeout` default to `30s` and must be positive;
+`--start-period` defaults to `0s` and must be non-negative; `--retries`
+defaults to `3` and must be a non-negative integer. Durations use Go duration
+syntax without overflow. `CMD` accepts shell form or a non-empty JSON argv
+array. `HEALTHCHECK NONE` clears inherited healthcheck metadata and records an
+explicit cleared state; a later valid `HEALTHCHECK` replaces it. Image
+inspection reports active values and explicit clearing in table, JSON and
+template output, listing records carry the full metadata in JSON and templates,
+and history exposes safe directive summaries without exposing `ENV` values.
+
 ## 📦 COPY and ADD Modifiers
 
 Modifiers apply only to `COPY` and `ADD`. Unknown modifiers fail before host
@@ -272,12 +328,11 @@ syntax in both modes; that is not a profile difference.
 
 ## 🧭 Deferred and Unsupported Syntax
 
-Phase 2 separates skipped directives from syntax it cannot safely ignore:
+The three Phase 3 runtime directives (`VOLUME`, `STOPSIGNAL`, `HEALTHCHECK`)
+are validated, inherited and reported by inspection and history rather than
+skipped; no recognised standalone directive remains deferred. The following
+rules continue to govern all other unsupported syntax:
 
-- **Known deferred standalone directives:** `VOLUME`, `STOPSIGNAL` and
-  `HEALTHCHECK` belong to Phase 3. They are skipped with a line-numbered
-  warning, the build continues, and a final summary warning states that the
-  image may differ. The skipped classification participates in layer identity.
 - **Structural Phase 6 syntax:** `ARG`, `ONBUILD`, heredocs, multiple `FROM` or
   multi-stage builds, `COPY --from`, `RUN --mount`/`--network`, `COPY --link`,
   remote or Git `ADD` sources, `xz`/`zstd` tar archives, `ADD --unpack`,
@@ -287,11 +342,6 @@ Phase 2 separates skipped directives from syntax it cannot safely ignore:
 - **Unknown or malformed input:** unknown instructions, wrong argument counts,
   malformed JSON arrays, invalid values and missing `FROM` always fail with line
   and reason.
-
-```text
-warning: line 7: VOLUME is deferred to Phase 3 and was skipped
-warning: 1 deferred directive(s) were skipped; the resulting image may differ from a Docker build
-```
 
 ## 🚀 Runtime Command Composition
 
@@ -321,13 +371,17 @@ Where the table writes `/bin/sh -c`, the image `SHELL` is used when configured.
 
 A build step computes a canonical SHA256 layer identity from the parent layer
 identity, the resolved profile, the normalised instruction and arguments,
-sorted modifiers, the skipped-directive classification and the content digest
-of copied or added context paths. Excluded paths are omitted from that digest,
-so changing an excluded file does not invalidate the cache; changing a copied
-file, a modifier, the profile or the instruction invalidates the affected layer
-and its descendants. A matching immutable layer snapshot is reused without a
-working clone or build jail; `--no-cache` executes every step and reuses an
-immutable snapshot only when the rebuilt tree is identical.
+sorted modifiers, the skipped-directive classification, normalised runtime
+directive values (including an explicit cleared healthcheck state) and the
+content digest of copied or added context paths. Excluded paths are omitted
+from that digest, so changing an excluded file does not invalidate the cache;
+changing a copied file, a modifier, a runtime directive, the profile or the
+instruction invalidates the affected layer and its descendants. Layers built
+under Phase 2 where runtime directives were skipped use a distinct identity and
+are not reused as supported directive layers. A matching immutable layer
+snapshot is reused without a working clone or build jail; `--no-cache` executes
+every step and reuses an immutable snapshot only when the rebuilt tree is
+identical.
 
 ## ✅ Complete Example
 
@@ -350,6 +404,9 @@ EXPOSE 8080/tcp
 SHELL ["/bin/sh", "-c"]
 ENTRYPOINT ["/bin/sh", "-c"]
 CMD ["echo ready"]
+VOLUME /data
+STOPSIGNAL SIGTERM
+HEALTHCHECK --interval=30s --timeout=5s CMD /bin/true
 ```
 
 Build and inspect it with:

@@ -154,6 +154,42 @@ func TestRenderHistory(t *testing.T) {
 	}
 }
 
+func TestImagesHistoryExposesRuntimeDirectiveSummaries(t *testing.T) {
+	baseDigest := "sha256:" + testDigestA
+	layerOne := "sha256:" + strings.Repeat("b", 64)
+	layerTwo := "sha256:" + strings.Repeat("c", 64)
+	layerThree := "sha256:" + strings.Repeat("d", 64)
+	base := jail.Image{
+		Identity: "freebsd:14.5-RELEASE@" + baseDigest, Repository: "freebsd",
+		Tag: "14.5-RELEASE", Digest: baseDigest, Kind: jail.ImagePulled,
+	}
+	built := jail.Image{
+		Identity: "demo:latest@" + layerThree, Repository: "demo", Tag: "latest",
+		Digest: layerThree, Kind: jail.ImageBuilt, BaseImage: baseDigest,
+		Layers: []string{layerOne, layerTwo, layerThree},
+	}
+	store := &fakeRunStore{images: state.ImagesFile{
+		Images: []jail.Image{base, built},
+		Layers: []jail.Layer{
+			{Identity: layerOne, Parent: baseDigest, Mode: "docker", Instruction: "VOLUME /data"},
+			{Identity: layerTwo, Parent: layerOne, Mode: "docker", Instruction: "STOPSIGNAL SIGQUIT"},
+			{Identity: layerThree, Parent: layerTwo, Mode: "docker", Instruction: "HEALTHCHECK NONE"},
+		},
+	}}
+	service := NewImages(store, &fakeRunZFS{}, nil)
+	entries, err := service.History(context.Background(), "demo")
+	if err != nil || len(entries) != 4 {
+		t.Fatalf("runtime history = %+v, %v", entries, err)
+	}
+	want := []string{"VOLUME /data", "STOPSIGNAL SIGQUIT", "HEALTHCHECK NONE"}
+	for index, instruction := range want {
+		entry := entries[index+1]
+		if entry.Instruction != instruction || entry.Redacted {
+			t.Errorf("runtime history entry %d = %+v, want %q", index, entry, instruction)
+		}
+	}
+}
+
 func TestImagesHistoryExposesLayerMetadata(t *testing.T) {
 	baseDigest := "sha256:" + testDigestA
 	layerDigest := "sha256:" + strings.Repeat("b", 64)

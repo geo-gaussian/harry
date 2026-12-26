@@ -122,9 +122,15 @@ func healthcheckCell(value any) string {
 	command := commandCell(map[string]any{"form": entries["form"], "args": entries["args"], "command": entries["command"]})
 	parts := []string{command}
 	for _, key := range []string{"interval", "timeout", "start_period", "retries"} {
-		if raw := cellString(entries[key]); raw != "" && raw != "0" {
-			parts = append(parts, key+"="+raw)
+		raw, present := entries[key]
+		if !present {
+			continue
 		}
+		text := cellString(raw)
+		if text == "" {
+			continue
+		}
+		parts = append(parts, key+"="+text)
 	}
 	return strings.Join(parts, " ")
 }
