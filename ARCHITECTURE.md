@@ -129,7 +129,7 @@ a not-implemented error until their later phases.
   snapshot, rename, publish, build-jail start/resolver/network, host-setup
   rollback and interrupted-build failures with residue checks, reports the
   FreeBSD version and always tears the environment down.
-- The GitHub and Forgejo builder workflows run Go checks and cross-compile
+- The GitHub and Forgejo quality-assurance workflows run Go checks and cross-compile
   FreeBSD binaries. Both also run a `vmactions/freebsd-vm` E2E job on FreeBSD
   14.5 that runs the harness in `e2e/` through `scripts/e2e.sh`; the harness
   prepares the dedicated file-backed pool and `pf` anchor, and the job uploads
@@ -141,7 +141,7 @@ a not-implemented error until their later phases.
   SHA. Pull requests whose changed paths are all explicitly allowlisted
   non-runtime paths still report that required check as successful but skip the
   E2E build, FreeBSD guest, suite and log upload; runtime code, `Makefile`,
-  `testdata`, E2E and host scripts, the builder workflows and
+  `testdata`, E2E and host scripts, the quality-assurance workflows and
   `scripts/quality-checks/e2e-scope.sh` always run E2E. Branch pushes use the
   same scope classifier over the pushed range; tag pushes and manual runs
   always execute E2E.

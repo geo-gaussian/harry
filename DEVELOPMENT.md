@@ -113,7 +113,7 @@ and any other path, mixed diff or unresolvable comparison runs E2E.
 Documentation, process and repository metadata, issue and discussion templates,
 the pull request description checker, and lint or maintainer-only scripts are
 allowlisted; runtime code, `Makefile`, `testdata`, E2E and host scripts, the
-builder workflows and the classifier itself are not. Branch pushes use the same
+quality-assurance workflows and the classifier itself are not. Branch pushes use the same
 classifier over the pushed commit range; tag pushes and manual-dispatch runs
 always execute E2E. The E2E job runs the FreeBSD-only
 harness in `e2e/` through `scripts/e2e.sh`; the harness creates
