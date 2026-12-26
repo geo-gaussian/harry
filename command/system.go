@@ -65,7 +65,8 @@ var systemInfoCommand = &cobra.Command{
 var systemPruneCommand = &cobra.Command{
 	Use:   "prune [OPTIONS]",
 	Short: "Remove unused data",
-	RunE:  notImplemented,
+	Args:  cobra.NoArgs,
+	RunE:  runSystemPrune,
 }
 
 func init() {

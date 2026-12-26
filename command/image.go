@@ -59,7 +59,8 @@ var imageListCommand = &cobra.Command{
 var imagePruneCommand = &cobra.Command{
 	Use:   "prune [OPTIONS]",
 	Short: "Remove unused images",
-	RunE:  notImplemented,
+	Args:  cobra.NoArgs,
+	RunE:  runImagePrune,
 }
 
 var imagePullCommand = &cobra.Command{
