@@ -21,7 +21,10 @@ flush_jail_anchors() {
 }
 
 stop_named_jails() {
-  for jail_name in demo oneshot interactive rc web oob reboot-demo phase2-exit-app phase2-exit-web; do
+  for jail_name in demo oneshot interactive rc web oob reboot-demo phase2-exit-app phase2-exit-web \
+    phase3-demo phase3-renamed phase3-oneshot phase3-kill phase3-prune phase3-obs phase3-vol \
+    phase3-source phase3-inherit phase3-imagevol phase3-source-image phase3-committed \
+    phase3-imported phase3-system-prune; do
     if /usr/sbin/jail -r "$jail_name" >/dev/null 2>&1; then
       say "removed leftover jail $jail_name"
     fi

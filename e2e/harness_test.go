@@ -301,7 +301,32 @@ func (h *harness) verifyTeardown(ctx context.Context) error {
 	if err := h.expectNoJail(ctx); err != nil {
 		return err
 	}
+	if err := h.expectNoTestLoopbackAddresses(ctx); err != nil {
+		return err
+	}
 	return h.expectNoMD(ctx)
+}
+
+func (h *harness) expectNoTestLoopbackAddresses(ctx context.Context) error {
+	result, err := h.host.Run(ctx, "/sbin/ifconfig")
+	if err != nil {
+		return err
+	}
+	if result.ExitCode != 0 {
+		return fmt.Errorf("reading interfaces after teardown: %s", result.Stderr)
+	}
+	for _, line := range strings.Split(string(result.Stdout), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 2 || fields[0] != "inet" {
+			continue
+		}
+		address := strings.Split(fields[1], "/")[0]
+		if strings.HasPrefix(address, "10.96.") || strings.HasPrefix(address, "10.97.") ||
+			strings.HasPrefix(address, "10.99.") {
+			return fmt.Errorf("test loopback address %s remains after teardown", address)
+		}
+	}
+	return nil
 }
 
 func (h *harness) expectCommandFailure(ctx context.Context, name string, args ...string) error {

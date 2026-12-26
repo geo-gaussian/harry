@@ -150,7 +150,7 @@ verify_clean_host() {
   fi
 
   run_ok /usr/sbin/jls
-  if printf '%s\n' "$last_output" | grep -Eq 'harry/jails|demo|reboot-demo|hp-build|phase2-exit'; then
+  if printf '%s\n' "$last_output" | grep -Eq 'harry/jails|demo|reboot-demo|hp-build|phase2-exit|phase3-'; then
     die "test jails remain"
   fi
   execute /sbin/ifconfig "$lo_if"

@@ -1,6 +1,6 @@
 #!/bin/sh
 
-# Run and clean up a hardware phase-exit cycle (Phase 1 and Phase 2 checks) on the dedicated test host.
+# Run and clean up a hardware phase-exit cycle (Phase 1, Phase 2 and Phase 3 checks) on the dedicated test host.
 #
 # Usage:
 #   scripts/phase-exit.sh prepare
@@ -11,7 +11,8 @@
 # `prepare` writes the test configuration on a clean host. `run` preflights the
 # test host, builds the CLI, resets any partial previous run, runs host-setup
 # (which owns the managed pf.conf and devfs.rules blocks), runs the host checker
-# and performs the pre-reboot hardware flow including the Phase 2 build cases.
+# and performs the pre-reboot hardware flow including the Phase 2 build and
+# Phase 3 operational parity scenarios.
 # `resume` runs after the reboot, verifies reconciliation and cleans the test
 # resources. `clean` restores the host to a clean FreeBSD 14.5 state with no
 # harry artefacts.
@@ -32,6 +33,7 @@ script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 . "$script_dir/phase-exit/common.sh"
 . "$script_dir/phase-exit/checks.sh"
 . "$script_dir/phase-exit/build.sh"
+. "$script_dir/phase-exit/phase3.sh"
 
 usage() {
   cat >&2 <<'EOF'
