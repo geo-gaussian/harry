@@ -3,6 +3,7 @@ package command
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -19,10 +20,18 @@ func newBuildFlagCommand() *cobra.Command {
 	return command
 }
 
+func withStdoutTerminal(t *testing.T, value bool) {
+	t.Helper()
+	old := stdoutIsTerminal
+	stdoutIsTerminal = func() bool { return value }
+	t.Cleanup(func() { stdoutIsTerminal = old })
+}
+
 func TestBuildModeFlagsRegistered(t *testing.T) {
 	for _, command := range []*cobra.Command{buildCommand, imageBuildCommand} {
 		for _, flag := range []string{
 			"strict-docker-mode", "strict-bsd-mode", "file", "tag", "no-cache",
+			"quiet", "progress",
 		} {
 			if !hasFlag(command, flag) {
 				t.Errorf("%s: flag --%s not registered", command.Name(), flag)
@@ -83,12 +92,19 @@ func TestParseBuildRequestFlagsAndArguments(t *testing.T) {
 	if err := command.Flags().Set("strict-docker-mode", "true"); err != nil {
 		t.Fatal(err)
 	}
+	if err := command.Flags().Set("quiet", "true"); err != nil {
+		t.Fatal(err)
+	}
+	if err := command.Flags().Set("progress", "rawjson"); err != nil {
+		t.Fatal(err)
+	}
 	request, err := parseBuildRequest(command, []string{"ctx"})
 	if err != nil {
 		t.Fatalf("parseBuildRequest error: %v", err)
 	}
 	if request.contextDir != "ctx" || request.filePath != "custom.docker" || !request.fileSet ||
-		request.tag != "demo" || !request.noCache || !request.discovery.StrictDocker {
+		request.tag != "demo" || !request.noCache || !request.quiet ||
+		request.progress != build.ProgressModeRawJSON || !request.discovery.StrictDocker {
 		t.Errorf("request = %+v", request)
 	}
 	command = newBuildFlagCommand()
@@ -96,7 +112,8 @@ func TestParseBuildRequestFlagsAndArguments(t *testing.T) {
 		t.Fatal(err)
 	}
 	request, err = parseBuildRequest(command, nil)
-	if err != nil || request.contextDir != "." || request.tag != "demo:latest" {
+	if err != nil || request.contextDir != "." || request.tag != "demo:latest" ||
+		request.quiet || request.progress != build.ProgressModeAuto {
 		t.Errorf("default request = %+v, %v", request, err)
 	}
 }
@@ -169,6 +186,22 @@ func TestParseBuildRequestErrors(t *testing.T) {
 			},
 			errPart: "exactly one --tag",
 		},
+		{
+			name: "invalid progress",
+			arrange: func(command *cobra.Command, _ *[]string) {
+				_ = command.Flags().Set("tag", "demo:latest")
+				_ = command.Flags().Set("progress", "bogus")
+			},
+			errPart: "unsupported progress mode",
+		},
+		{
+			name: "empty progress",
+			arrange: func(command *cobra.Command, _ *[]string) {
+				_ = command.Flags().Set("tag", "demo:latest")
+				_ = command.Flags().Set("progress", "")
+			},
+			errPart: "unsupported progress mode",
+		},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -188,7 +221,7 @@ func TestRejectBuildFlagsOnlyRejectsChangedUnsupportedFlags(t *testing.T) {
 		t.Errorf("default rejectBuildFlags error = %v", err)
 	}
 	for _, flag := range []string{
-		"add-host", "build-arg", "cache-from", "label", "platform", "pull", "quiet", "target",
+		"add-host", "build-arg", "cache-from", "label", "platform", "pull", "target",
 	} {
 		command = newBuildFlagCommand()
 		value := "true"
@@ -206,7 +239,7 @@ func TestRejectBuildFlagsOnlyRejectsChangedUnsupportedFlags(t *testing.T) {
 	command = newBuildFlagCommand()
 	for name, value := range map[string]string{
 		"file": "Jailfile", "tag": "demo:latest", "no-cache": "true",
-		"strict-docker-mode": "true",
+		"strict-docker-mode": "true", "quiet": "true", "progress": "plain",
 	} {
 		if err := command.Flags().Set(name, value); err != nil {
 			t.Fatalf("set --%s: %v", name, err)
@@ -250,13 +283,15 @@ func TestBuildFactoryUsesConfigurationAndFlags(t *testing.T) {
 	oldDevfs := devfsRulesetFactory
 	t.Cleanup(func() { devfsRulesetFactory = oldDevfs })
 	devfsRulesetFactory = func() (string, error) { return "10", nil }
+	withStdoutTerminal(t, true)
 
 	command := newBuildFlagCommand()
 	stdout := &bytes.Buffer{}
 	command.SetOut(stdout)
 	request := buildRequest{
 		contextDir: "ctx", filePath: "Jailfile", fileSet: true,
-		tag: "demo:v1", noCache: true,
+		tag: "demo:v1", noCache: true, quiet: true,
+		progress:  build.ProgressModeRawJSON,
 		discovery: jailfile.DiscoveryOptions{StrictDocker: true},
 	}
 	service, options, err := buildFactory(command, request)
@@ -270,8 +305,14 @@ func TestBuildFactoryUsesConfigurationAndFlags(t *testing.T) {
 		options.Tag != "demo:v1" || !options.NoCache || !options.StrictDocker || options.StrictBSD ||
 		options.DatasetRoot != "zroot/harry" || options.DataDir != "/var/db/harry" ||
 		options.Subnet != "10.0.0.0/24" || options.Loopback != "lo1" ||
-		options.DevfsRuleset != "10" || options.Progress != command.OutOrStdout() {
+		options.DevfsRuleset != "10" || options.Progress != command.OutOrStdout() ||
+		options.ProgressMode != build.ProgressModeRawJSON || !options.ProgressTerminal || !options.Quiet {
 		t.Errorf("options = %+v", options)
+	}
+	_, defaultOptions, err := buildFactory(command, buildRequest{})
+	if err != nil || defaultOptions.ProgressMode != build.ProgressModeAuto ||
+		!defaultOptions.ProgressTerminal || defaultOptions.Quiet {
+		t.Errorf("default options = %+v, %v", defaultOptions, err)
 	}
 }
 
@@ -293,6 +334,7 @@ func TestBuildFactoryReportsConfigAndDevfsErrors(t *testing.T) {
 }
 
 func TestRunBuildRendersStableOutputAndPassesOptions(t *testing.T) {
+	withStdoutTerminal(t, false)
 	reconciler := &stubReconciler{}
 	withReconcileFactory(t, func() (reconcileService, error) { return reconciler, nil })
 	identity := "demo:latest@sha256:" + strings.Repeat("a", 64)
@@ -368,6 +410,9 @@ func TestRunBuildRejectsInvalidInputBeforeSideEffects(t *testing.T) {
 			_ = command.Flags().Set("target", "stage")
 		}},
 		{name: "stdin context", arrange: func(_ *cobra.Command, args *[]string) { *args = []string{"-"} }},
+		{name: "invalid progress", arrange: func(command *cobra.Command, _ *[]string) {
+			_ = command.Flags().Set("progress", "verbose")
+		}},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -442,5 +487,109 @@ func TestRunBuildReportsReconcileAndFactoryErrors(t *testing.T) {
 	}
 	if service.calls != 1 {
 		t.Errorf("build service calls = %d, want 1", service.calls)
+	}
+}
+
+func TestRunBuildProgressModesQuietStreamingAndFailures(t *testing.T) {
+	withStdoutTerminal(t, false)
+	reconciler := &stubReconciler{}
+	withReconcileFactory(t, func() (reconcileService, error) { return reconciler, nil })
+	identity := "demo:latest@sha256:" + strings.Repeat("b", 64)
+	result := build.Result{
+		Identity: identity,
+		Warnings: []jailfile.Warning{{Line: 4, Directive: "ARG", Phase: 6, Message: "deferred"}},
+	}
+	service := &stubBuildService{result: result}
+	withBuildFactory(t, func(_ *cobra.Command, _ buildRequest) (buildService, build.Options, error) {
+		return service, build.Options{}, nil
+	})
+	newCommand := func(extra ...string) (*cobra.Command, *bytes.Buffer) {
+		command := newBuildFlagCommand()
+		if err := command.Flags().Set("tag", "demo:latest"); err != nil {
+			t.Fatal(err)
+		}
+		for index := 0; index < len(extra); index += 2 {
+			if err := command.Flags().Set(extra[index], extra[index+1]); err != nil {
+				t.Fatal(err)
+			}
+		}
+		stdout := &bytes.Buffer{}
+		command.SetOut(stdout)
+		return command, stdout
+	}
+
+	command, stdout := newCommand("progress", "rawjson")
+	if err := runBuild(command, []string{"ctx"}); err != nil {
+		t.Fatalf("rawjson runBuild error: %v", err)
+	}
+	lines := strings.Split(strings.TrimSpace(stdout.String()), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("rawjson command output = %q", stdout.String())
+	}
+	var warningRecord, resultRecord build.ProgressEvent
+	if err := json.Unmarshal([]byte(lines[0]), &warningRecord); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(lines[1]), &resultRecord); err != nil {
+		t.Fatal(err)
+	}
+	if warningRecord.Type != build.ProgressTypeWarning || resultRecord.Type != build.ProgressTypeResult ||
+		resultRecord.Identity != identity {
+		t.Errorf("rawjson command records = %+v, %+v", warningRecord, resultRecord)
+	}
+
+	command, stdout = newCommand("quiet", "true", "progress", "rawjson")
+	if err := runBuild(command, []string{"ctx"}); err != nil {
+		t.Fatalf("quiet runBuild error: %v", err)
+	}
+	if stdout.String() != "built "+identity+"\n" {
+		t.Errorf("quiet command output = %q", stdout.String())
+	}
+
+	withStdoutTerminal(t, true)
+	command, stdout = newCommand("progress", "tty")
+	if err := runBuild(command, []string{"ctx"}); err != nil {
+		t.Fatalf("tty runBuild error: %v", err)
+	}
+	if !strings.Contains(stdout.String(), "\x1b[") || !strings.Contains(stdout.String(), "built "+identity) {
+		t.Errorf("tty command output = %q", stdout.String())
+	}
+
+	withStdoutTerminal(t, false)
+	command, stdout = newCommand("progress", "tty")
+	if err := runBuild(command, []string{"ctx"}); err != nil {
+		t.Fatalf("tty fallback runBuild error: %v", err)
+	}
+	if strings.Contains(stdout.String(), "\x1b[") || !strings.Contains(stdout.String(), "built "+identity) {
+		t.Errorf("tty fallback command output = %q", stdout.String())
+	}
+
+	streamed := service.result
+	streamed.ProgressStreamed = true
+	service.result = streamed
+	command, stdout = newCommand()
+	if err := runBuild(command, []string{"ctx"}); err != nil {
+		t.Fatalf("streamed runBuild error: %v", err)
+	}
+	if stdout.Len() != 0 {
+		t.Errorf("streamed result re-rendered output: %q", stdout.String())
+	}
+
+	service.result = result
+	command, _ = newCommand()
+	command.SetOut(failingWriter{})
+	if err := runBuild(command, []string{"ctx"}); err == nil {
+		t.Fatal("runBuild output failure returned no error")
+	}
+
+	if err := renderBuildResult(&bytes.Buffer{}, build.Result{
+		Identity: identity,
+	}, buildRenderSettings{mode: build.ProgressModePlain}); err != nil {
+		t.Errorf("renderBuildResult default settings error: %v", err)
+	}
+	if err := renderBuildResult(&bytes.Buffer{}, build.Result{
+		Identity: identity,
+	}); err != nil {
+		t.Errorf("renderBuildResult plain error: %v", err)
 	}
 }

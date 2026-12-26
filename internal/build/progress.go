@@ -2,7 +2,6 @@ package build
 
 import (
 	"fmt"
-	"io"
 	"strings"
 )
 
@@ -46,26 +45,8 @@ type ProgressEvent struct {
 }
 
 func (s *buildSession) emitProgress(event ProgressEvent) error {
-	return writeProgress(s.options.Progress, event)
-}
-
-func writeProgress(w io.Writer, event ProgressEvent) error {
-	if w == nil {
-		return nil
-	}
-	line := progressLine(normalizeProgressEvent(event))
-	if line == "" {
-		return nil
-	}
-	data := []byte(line + "\n")
-	written, err := w.Write(data)
-	if err != nil {
-		return fmt.Errorf("writing build progress: %w", err)
-	}
-	if written != len(data) {
-		return fmt.Errorf("writing build progress: %w", io.ErrShortWrite)
-	}
-	return nil
+	return RenderProgress(s.options.Progress, event, s.options.ProgressMode,
+		s.options.ProgressTerminal, s.options.Quiet)
 }
 
 func normalizeProgressEvent(event ProgressEvent) ProgressEvent {

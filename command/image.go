@@ -166,6 +166,7 @@ func addImageBuildFlags(target *cobra.Command) {
 	target.Flags().StringSlice("label", nil, "Set metadata for an image")
 	target.Flags().Bool("no-cache", false, "Do not use cache when building the image")
 	target.Flags().String("platform", "", "Set platform if image is multi-platform capable")
+	target.Flags().String("progress", "auto", "Set type of progress output (auto, plain, tty, rawjson)")
 	target.Flags().Bool("pull", false, "Always attempt to pull all referenced images")
 	target.Flags().BoolP("quiet", "q", false, "Suppress the build output and print image ID on success")
 	target.Flags().StringArrayP("tag", "t", nil, "Name and optionally a tag (format: name:tag)")

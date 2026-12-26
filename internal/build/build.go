@@ -8,6 +8,16 @@ import (
 	"github.com/geo-gaussian/harry/internal/jailfile"
 )
 
+// ProgressMode selects how build progress is rendered.
+type ProgressMode string
+
+const (
+	ProgressModeAuto    ProgressMode = "auto"
+	ProgressModePlain   ProgressMode = "plain"
+	ProgressModeTTY     ProgressMode = "tty"
+	ProgressModeRawJSON ProgressMode = "rawjson"
+)
+
 // Options is everything one local build invocation needs.
 type Options struct {
 	ContextDir   string
@@ -23,6 +33,10 @@ type Options struct {
 	Loopback     string
 	DevfsRuleset string
 	Progress     io.Writer
+	ProgressMode ProgressMode
+	// ProgressTerminal reports whether stdout is a terminal for auto/tty modes.
+	ProgressTerminal bool
+	Quiet            bool
 }
 
 // Result is the stable outcome of a successful build.
@@ -31,6 +45,9 @@ type Result struct {
 	Warnings  []jailfile.Warning
 	Image     jail.Image
 	Identity  string
+
+	// ProgressStreamed reports that the build rendered its own result line.
+	ProgressStreamed bool
 }
 
 // Service builds an image from a local build context.
