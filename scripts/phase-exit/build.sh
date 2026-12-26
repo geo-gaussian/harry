@@ -198,13 +198,17 @@ perform_phase2_builds() {
   phase2_require_no_build_residue
   phase2_require_no_layer_datasets
 
-  say "== Phase 2 warnings, rejection and failure cleanup =="
-  run_ok "$cli" --config "$config" build -t phase2-exit:deferred \
+  say "== Phase 2 runtime directives, rejection and failure cleanup =="
+  run_ok "$cli" --config "$config" build -t phase2-exit:directives \
     "$repo_root/e2e/testdata/phase2/deferred"
-  require_output "warning: line 2: VOLUME is deferred to Phase 3 and was skipped"
-  require_output "warning: 3 deferred directive(s) were skipped"
-  require_output "built phase2-exit:deferred@sha256:"
-  run_ok "$cli" --config "$config" rmi phase2-exit:deferred
+  require_output "built phase2-exit:directives@sha256:"
+  require_not_output "warning: line"
+  require_not_output "skipped"
+  run_ok "$cli" --config "$config" inspect --format json phase2-exit:directives
+  require_output '"stop_signal":"SIGTERM"'
+  require_output '"/data"'
+  require_output '"healthcheck"'
+  run_ok "$cli" --config "$config" rmi phase2-exit:directives
 
   execute "$cli" --config "$config" build -t phase2-exit:phase6 \
     "$repo_root/e2e/testdata/phase2/invalid/phase6"

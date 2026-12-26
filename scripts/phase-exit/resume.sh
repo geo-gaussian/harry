@@ -39,13 +39,17 @@ resume_cycle() {
   run_ok "$cli" --config "$config" rmi freebsd:14.5-RELEASE
   expect_missing_dataset "$image_dataset"
 
-  for name in demo oneshot interactive rc web oob reboot-demo phase2-exit-app phase2-exit-web; do
-    run_ok "$cli" --config "$config" ps -a
+  run_ok "$cli" --config "$config" ps -a
+  for name in demo oneshot interactive rc web oob reboot-demo phase2-exit-app phase2-exit-web \
+    phase3-demo phase3-renamed phase3-oneshot phase3-kill phase3-prune phase3-obs phase3-vol \
+    phase3-source phase3-inherit phase3-imagevol phase3-source-image phase3-committed \
+    phase3-imported phase3-system-prune; do
     require_not_output "$name"
   done
   run_ok "$cli" --config "$config" images
   require_not_output "freebsd:14.5-RELEASE"
   require_not_output "phase2-exit:"
+  require_not_output "phase3-exit:"
   run_ok /usr/sbin/jls
   require_not_output "harry/jails"
   run_ok /sbin/zfs list -r -H -o name "$dataset"
@@ -54,7 +58,7 @@ resume_cycle() {
   require_output "$dataset/jails"
   require_output "$dataset/layers"
   require_output "$dataset/build"
-  if printf '%s\n' "$last_output" | grep -Eq "^$dataset/(images|jails|layers|build)/"; then
+  if printf '%s\n' "$last_output" | grep -Eq "^$dataset/(images|jails|layers|build|volumes)/"; then
     die "datasets remain below $dataset"
   fi
   run_ok /sbin/ifconfig "$lo_if"
@@ -66,7 +70,7 @@ resume_cycle() {
   if printf '%s\n' "$last_output" | grep -Eq 'harry/[0-9a-f]{10}'; then
     die "per-jail pf anchors remain"
   fi
-  for state_file in jails.json ports.json images.json builds.json; do
+  for state_file in jails.json ports.json images.json builds.json volumes.json; do
     [ -f "$data_dir/$state_file" ] || continue
     say "--- $data_dir/$state_file"
     cat "$data_dir/$state_file" | tee -a "$log_file"

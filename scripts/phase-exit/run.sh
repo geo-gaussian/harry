@@ -298,6 +298,7 @@ run_cycle() {
   run_host_checker
   perform_image
   perform_phase2_builds
+  perform_phase3_checks
   perform_lifecycle
   perform_port_checks
   perform_out_of_band

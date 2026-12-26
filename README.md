@@ -21,8 +21,9 @@
 > metadata, safe image, system and volume pruning and live build progress with
 > `--quiet` and `--progress`. See the
 > [Phase 3 quickstart](specs/003-operational-parity/quickstart.md) for the
-> validation flow and the [compatibility reference](docs/docker-compatibility.md)
-> for per-feature evidence.
+> validation flow and clean-host exit report, and the
+> [compatibility reference](docs/docker-compatibility.md) for per-feature
+> evidence.
 >
 > Phase 1 lifecycle and port flows and the Phase 2 build, profile, cache,
 > tag/history, built-image and clean-host ownership flows passed the FreeBSD
@@ -103,14 +104,15 @@ covered by the same FreeBSD 14.5 E2E suite and local unit and adapter tests.
 | --- | --- | --- |
 | **1 — MVP core** | `host-setup`, base image `pull`, `run`/`ps`/`exec`/`stop`/`rm`, `images`/`rmi`, dual runtime modes, `pf` port mapping, durable state. | Complete — hardware phase-exit run recorded; `--rm` remains a follow-up |
 | **2 — Builds** | `init` scaffolding, Docker-compatible Jailfile directives (`LABEL` and `MAINTAINER` included) and modifiers, Docker/BSD build modes, layer caching, tags/history, clean-host `host-setup` ownership and compatibility docs. | Complete — unit tests, FreeBSD 14.5 `amd64`/`arm64` E2E and the clean-host Phase 2 exit evidence are recorded in the [Phase 2 report](specs/002-declarative-builds/quickstart.md#-phase-2-exit-report) |
-| **3 — Operational parity** | Remaining jail commands, logs, statistics, events, structured output, volumes and `VOLUME`, `STOPSIGNAL`/`HEALTHCHECK`, `rctl` limits, jail-to-image transfer, pruning, system inspection and live build progress. | Implemented — unit, adapter and FreeBSD 14.5 E2E coverage complete; clean-host exit verification is tracked in the [Phase 3 quickstart](specs/003-operational-parity/quickstart.md) |
+| **3 — Operational parity** | Remaining jail commands, logs, statistics, events, structured output, volumes and `VOLUME`, `STOPSIGNAL`/`HEALTHCHECK`, `rctl` limits, jail-to-image transfer, pruning, system inspection and live build progress. | Complete — unit tests, FreeBSD 14.5 `amd64`/`arm64` E2E and clean-host exit evidence are recorded in the [Phase 3 exit report](specs/003-operational-parity/quickstart.md#-phase-3-exit-report) |
 | **4 — Virtual networking** | `epair(4)`/`bridge(4)` networks and VNET jails. | Planned |
 | **5 — Distribution** | Registry pull/push/login/logout/search, image save/load and metadata distribution. | Planned |
 | **6 — Advanced builds** | `ARG`, `ONBUILD`, heredocs, BuildKit modifiers, remote/Git `ADD`, `xz`/`zstd`, `--unpack`, wildcard/JSON forms, instruction substitution, multi-stage builds and remaining Dockerfile compatibility. | Planned — post-MVP, unscheduled |
 
 The MVP release is v0.1.0, covering Phases 1 and 2; Phase 3 operational parity
-is implemented under [specs/003-operational-parity](specs/003-operational-parity/),
-and later phases remain planned and require their own reviewed specifications.
+is delivered under [specs/003-operational-parity](specs/003-operational-parity/)
+with identical clean-host `amd64`/`arm64` exit evidence, and later phases remain
+planned and require their own reviewed specifications.
 See [BRD.md](./BRD.md) for requirements, acceptance criteria, and the rationale
 for this order. Work is tracked in GitHub issues and the `harry CLI` project
 board.
