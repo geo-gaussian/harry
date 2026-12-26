@@ -23,14 +23,23 @@ func (s *buildSession) run() (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	if err := s.emitDeferredSummary(); err != nil {
+		return Result{}, err
+	}
+	if err := s.emitProgress(ProgressEvent{
+		Type: ProgressTypeResult, Identity: record.Identity, Digest: record.Digest,
+	}); err != nil {
+		return Result{}, err
+	}
 	if err := s.finish(record); err != nil {
 		return Result{}, err
 	}
 	return Result{
-		Selection: s.planned.selection,
-		Warnings:  append([]jailfile.Warning(nil), s.warnings...),
-		Image:     record,
-		Identity:  record.Identity,
+		Selection:        s.planned.selection,
+		Warnings:         append([]jailfile.Warning(nil), s.warnings...),
+		Image:            record,
+		Identity:         record.Identity,
+		ProgressStreamed: s.options.Progress != nil,
 	}, nil
 }
 

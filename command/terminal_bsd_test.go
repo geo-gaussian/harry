@@ -6,4 +6,5 @@ import "testing"
 
 func TestStdinIsTerminalOS(t *testing.T) {
 	_ = stdinIsTerminalOS()
+	_ = stdoutIsTerminalOS()
 }

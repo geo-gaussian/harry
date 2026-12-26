@@ -156,7 +156,8 @@ func TestBuildProgressStreamsPlanCacheAndStepsLive(t *testing.T) {
 		"[4/5] RUN echo hi (cache miss)\n" +
 		"[4/5] RUN echo hi (success)\n" +
 		"[5/5] VOLUME /data (cache miss)\n" +
-		"[5/5] VOLUME /data (success)\n"
+		"[5/5] VOLUME /data (success)\n" +
+		"built " + result.Identity + "\n"
 	if probe.buffer.String() != want {
 		t.Errorf("progress =\n%s\nwant\n%s", probe.buffer.String(), want)
 	}
@@ -167,7 +168,9 @@ func TestBuildProgressStreamsPlanCacheAndStepsLive(t *testing.T) {
 		t.Errorf("RUN progress was not streamed around execution: cache=%d success=%d",
 			runCacheCalls, runSuccessCalls)
 	}
-	_ = result
+	if !result.ProgressStreamed {
+		t.Error("Result.ProgressStreamed = false with progress writer")
+	}
 
 	hitProbe := &progressProbe{}
 	options.Progress = hitProbe

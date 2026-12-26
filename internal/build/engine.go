@@ -85,6 +85,9 @@ func usableMountpoint(value string) bool {
 
 // Build implements Service.
 func (e *Engine) Build(ctx context.Context, options Options) (Result, error) {
+	if err := validateProgressMode(options.ProgressMode); err != nil {
+		return Result{}, fmt.Errorf("build: %w", err)
+	}
 	if err := jailfile.ValidateFlags(options.StrictDocker, options.StrictBSD); err != nil {
 		return Result{}, fmt.Errorf("build: %w", err)
 	}

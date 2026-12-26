@@ -30,6 +30,8 @@ type buildRequest struct {
 	fileSet    bool
 	tag        string
 	noCache    bool
+	quiet      bool
+	progress   build.ProgressMode
 	discovery  jailfile.DiscoveryOptions
 }
 
@@ -50,8 +52,8 @@ func buildModeOptions(invoked *cobra.Command) (jailfile.DiscoveryOptions, error)
 
 func rejectBuildFlags(invoked *cobra.Command) error {
 	supported := map[string]bool{
-		"file": true, "tag": true, "no-cache": true,
-		"strict-docker-mode": true, "strict-bsd-mode": true,
+		"file": true, "tag": true, "no-cache": true, "quiet": true,
+		"progress": true, "strict-docker-mode": true, "strict-bsd-mode": true,
 	}
 	unsupported := ""
 	invoked.Flags().Visit(func(flag *pflag.Flag) {
@@ -97,9 +99,16 @@ func parseBuildRequest(invoked *cobra.Command, args []string) (buildRequest, err
 		return buildRequest{}, fmt.Errorf("build: exactly one --tag is required")
 	}
 	noCache, _ := invoked.Flags().GetBool("no-cache")
+	quiet, _ := invoked.Flags().GetBool("quiet")
+	progressValue, _ := invoked.Flags().GetString("progress")
+	progress, err := build.ParseProgressMode(progressValue)
+	if err != nil {
+		return buildRequest{}, fmt.Errorf("build: %w", err)
+	}
 	return buildRequest{
 		contextDir: contextDir, filePath: filePath, fileSet: fileSet,
-		tag: tags[0], noCache: noCache, discovery: discovery,
+		tag: tags[0], noCache: noCache, quiet: quiet, progress: progress,
+		discovery: discovery,
 	}, nil
 }
 
@@ -119,20 +128,27 @@ var buildFactory = func(cmd *cobra.Command, request buildRequest) (buildService,
 	service := build.NewEngine(store, zfs.New(hostRunner), nil, jail.New(hostRunner)).
 		WithAddressLeases(lifecycle.NewBuildAddressLease(
 			store, addresses, cfg.Network.LoopbackInterface, cfg.Network.LoopbackSubnet))
+	progressMode := request.progress
+	if progressMode == "" {
+		progressMode = build.ProgressModeAuto
+	}
 	return service, build.Options{
-		ContextDir:   request.contextDir,
-		FilePath:     request.filePath,
-		FileSet:      request.fileSet,
-		Tag:          request.tag,
-		NoCache:      request.noCache,
-		StrictDocker: request.discovery.StrictDocker,
-		StrictBSD:    request.discovery.StrictBSD,
-		DatasetRoot:  cfg.ZFS.Dataset,
-		DataDir:      cfg.DataDir,
-		Subnet:       cfg.Network.LoopbackSubnet,
-		Loopback:     cfg.Network.LoopbackInterface,
-		DevfsRuleset: ruleset,
-		Progress:     cmd.OutOrStdout(),
+		ContextDir:       request.contextDir,
+		FilePath:         request.filePath,
+		FileSet:          request.fileSet,
+		Tag:              request.tag,
+		NoCache:          request.noCache,
+		StrictDocker:     request.discovery.StrictDocker,
+		StrictBSD:        request.discovery.StrictBSD,
+		DatasetRoot:      cfg.ZFS.Dataset,
+		DataDir:          cfg.DataDir,
+		Subnet:           cfg.Network.LoopbackSubnet,
+		Loopback:         cfg.Network.LoopbackInterface,
+		DevfsRuleset:     ruleset,
+		Progress:         cmd.OutOrStdout(),
+		ProgressMode:     progressMode,
+		ProgressTerminal: stdoutIsTerminal(),
+		Quiet:            request.quiet,
 	}, nil
 }
 
@@ -156,19 +172,24 @@ func runBuild(invoked *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	renderBuildResult(invoked.OutOrStdout(), result)
-	return nil
+	return renderBuildResult(invoked.OutOrStdout(), result, buildRenderSettings{
+		mode: request.progress, terminal: stdoutIsTerminal(), quiet: request.quiet,
+	})
 }
 
-func renderBuildResult(output io.Writer, result build.Result) {
-	deferred := 0
-	for _, warning := range result.Warnings {
-		if warning.Phase > 0 && warning.Line > 0 && warning.Directive != "" {
-			deferred++
-		}
+type buildRenderSettings struct {
+	mode     build.ProgressMode
+	terminal bool
+	quiet    bool
+}
+
+func renderBuildResult(output io.Writer, result build.Result, settings ...buildRenderSettings) error {
+	if result.ProgressStreamed {
+		return nil
 	}
-	if deferred > 0 {
-		fmt.Fprintf(output, "warning: %d deferred directive(s) were skipped; the resulting image may differ from a Docker build\n", deferred)
+	value := buildRenderSettings{}
+	if len(settings) > 0 {
+		value = settings[0]
 	}
-	fmt.Fprintf(output, "built %s\n", result.Identity)
+	return build.RenderResult(output, result, value.mode, value.terminal, value.quiet)
 }
