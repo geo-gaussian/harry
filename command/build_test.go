@@ -116,6 +116,14 @@ func TestParseBuildRequestFlagsAndArguments(t *testing.T) {
 		request.quiet || request.progress != build.ProgressModeAuto {
 		t.Errorf("default request = %+v, %v", request, err)
 	}
+	shorthand := newBuildFlagCommand()
+	if err := shorthand.Flags().Parse([]string{"-q", "--progress", "rawjson", "-t", "demo:latest"}); err != nil {
+		t.Fatalf("parse shorthand flags: %v", err)
+	}
+	request, err = parseBuildRequest(shorthand, []string{"ctx"})
+	if err != nil || !request.quiet || request.progress != build.ProgressModeRawJSON {
+		t.Errorf("shorthand request = %+v, %v", request, err)
+	}
 }
 
 func TestParseBuildRequestErrors(t *testing.T) {
@@ -576,10 +584,12 @@ func TestRunBuildProgressModesQuietStreamingAndFailures(t *testing.T) {
 	}
 
 	service.result = result
-	command, _ = newCommand()
-	command.SetOut(failingWriter{})
-	if err := runBuild(command, []string{"ctx"}); err == nil {
-		t.Fatal("runBuild output failure returned no error")
+	for _, extra := range [][]string{nil, {"quiet", "true"}, {"progress", "rawjson"}} {
+		command, _ = newCommand(extra...)
+		command.SetOut(failingWriter{})
+		if err := runBuild(command, []string{"ctx"}); err == nil {
+			t.Fatalf("runBuild output failure with %v returned no error", extra)
+		}
 	}
 
 	if err := renderBuildResult(&bytes.Buffer{}, build.Result{
