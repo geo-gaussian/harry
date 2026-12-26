@@ -12,30 +12,31 @@ apply limits and move jail state to and from images without a daemon.
 > **Source of truth:** the repository. This site is a readable index; issues,
 > specifications, tags and releases remain authoritative.
 
-## 🚀 MVP Release
+## 🚀 Releases
 
-The MVP release **v0.1.0** was published on 19 December 2026; the
+The current release **v0.2.0** was published on 26 December 2026; the
 [changelog](https://github.com/geo-gaussian/harry/blob/main/CHANGELOG.md)
-records its contents. Phase 1 (MVP core) and Phase 2 (declarative builds) are
+records its contents and the
+[v0.1.0 to v0.2.0 migration guide](https://github.com/geo-gaussian/harry/blob/main/docs/migration-v0.1-to-v0.2.md)
+covers the clean-break rename from `harry-potter` to `harry`. Phases 1–3 are
 delivered: `host-setup` owns the managed `/etc/pf.conf`, `/etc/devfs.rules` and
 `/etc/rc.conf.d/netif` blocks, `harry init` scaffolds a commented starter
-`Jailfile`, and `harry build`, `harry tag` and `harry history` support Docker/BSD
-profiles, layer caching, extended directives and modifiers, and built-image
-lifecycle. The implementation is verified by unit tests, the FreeBSD 14.5
-`amd64` E2E job and the clean-host `amd64`/`arm64` Phase 2 exit report in the
-[Phase 2 quickstart](https://github.com/geo-gaussian/harry/blob/main/specs/002-declarative-builds/quickstart.md#-phase-2-exit-report).
-Phase 3 operational parity adds the complete lifecycle, no-daemon
+`Jailfile`, `harry build`, `harry tag` and `harry history` support Docker/BSD
+profiles, layer caching, extended directives and modifiers and built-image
+lifecycle, and Phase 3 adds complete lifecycle control, no-daemon
 observability, shared structured output, volumes and mounts, resource limits,
-jail-to-image transfer, runtime directives, pruning and live build progress;
-its validation flow and clean-host `amd64`/`arm64` exit evidence are in the
-[Phase 3 quickstart](https://github.com/geo-gaussian/harry/blob/main/specs/003-operational-parity/quickstart.md#-phase-3-exit-report).
-See the
+jail-to-image transfer, runtime directives, pruning and live build progress.
+The implementation is verified by unit tests, the FreeBSD 14.5 `amd64` E2E job
+and identical clean-host `amd64`/`arm64` evidence in the
+[Phase 2](https://github.com/geo-gaussian/harry/blob/main/specs/002-declarative-builds/quickstart.md#-phase-2-exit-report)
+and [Phase 3](https://github.com/geo-gaussian/harry/blob/main/specs/003-operational-parity/quickstart.md#-phase-3-exit-report)
+exit reports. See the
 [Docker compatibility reference](https://github.com/geo-gaussian/harry/blob/main/docs/docker-compatibility.md),
 [BRD](https://github.com/geo-gaussian/harry/blob/main/BRD.md),
 [Phase 1 specification](https://github.com/geo-gaussian/harry/tree/main/specs/001-mvp-core),
 [Phase 2 specification](https://github.com/geo-gaussian/harry/tree/main/specs/002-declarative-builds),
 [Phase 3 specification and plan](https://github.com/geo-gaussian/harry/tree/main/specs/003-operational-parity),
-[Phase 2 milestone](https://github.com/geo-gaussian/harry/milestone/2) and
+[Phase 3 milestone](https://github.com/geo-gaussian/harry/milestone/4) and
 the [releases page](https://github.com/geo-gaussian/harry/releases).
 
 ## 🧪 Spike Evidence

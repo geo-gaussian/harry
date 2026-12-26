@@ -1,9 +1,9 @@
 # 📋 Business Requirements
 
 **Project:** harry (binary `harry`, alias `hp`)
-**Document version:** 2.2 (MVP release)
-**Status:** MVP baseline — Phases 1 and 2 delivered as v0.1.0
-**Date:** 19 December 2026
+**Document version:** 2.3 (v0.2.0 release)
+**Status:** Phases 1–3 delivered as v0.2.0
+**Date:** 26 December 2026
 
 ## 🚧 Status and Scope of This Document
 
@@ -12,23 +12,28 @@ MVP draft into a single phased baseline. It records the delivered MVP baseline
 and the route to the remaining intent; it supersedes the MVP draft, which was
 never an approved document either.
 
-The MVP release v0.1.0 delivers Phase 1 and Phase 2: `host-setup`, base image
+The v0.1.0 MVP release delivered Phase 1 and Phase 2: `host-setup`, base image
 `pull`, `init`, `build`, `tag`, `history`, `run`, `ps`, `exec`, `stop`, `rm`,
 `images` and `rmi`, together with dual runtime modes, `pf` port publishing,
-durable JSON state, declarative `Jailfile` builds and ZFS layer caching. Later
-jail, network, volume, system and registry operations still return a
-not-implemented error until their phases are specified and implemented; do not
-treat the command scaffold or later-phase descriptions as evidence of working
-behaviour.
+durable JSON state, declarative `Jailfile` builds and ZFS layer caching.
+
+v0.2.0 adds Phase 3 operational parity and the clean-break rename from
+`harry-potter` to `harry`: full jail lifecycle control, no-daemon
+observability, shared structured output, ZFS-backed volumes and mounts,
+resource limits, jail-to-image transfer, runtime directives, safe pruning and
+live build progress. Network, registry distribution and advanced build
+operations remain planned for later phases; do not treat their command
+scaffolds or descriptions as evidence of working behaviour.
 
 The **final goal** is a single Go binary that offers a Docker-like command-line
 experience for FreeBSD jails backed by OpenZFS, covering jail lifecycle,
-images, virtual networks, volumes and system inspection. **The MVP release
-(Phases 1 and 2) is a deliberate, smaller slice of that goal**, not a separate
-product: every part of it survives into the final product. Where the MVP
-simplifies a long-term design decision, this document records both the
-simplification and the migration path, so that the simplification is reversible
-rather than silent.
+images, virtual networks, volumes and system inspection. **The v0.1.0 MVP
+release (Phases 1 and 2) was a deliberate, smaller slice of that goal**, not a
+separate product: every part of it survives into the final product, and Phase 3
+adds the operational parity surface in v0.2.0. Where the MVP simplifies a
+long-term design decision, this document records both the simplification and
+the migration path, so that the simplification is reversible rather than
+silent.
 
 **Naming:** the project is `harry`, installed as the canonical `harry` binary
 with the `hp` shorthand alias. Identifiers use the product name or the
@@ -76,8 +81,9 @@ durable state.
 
 ## 🗺️ Phased Delivery
 
-Phases are cumulative. Phase 1 and Phase 2 together constitute the MVP release;
-later phases are indicative and each requires its own reviewed specification.
+Phases are cumulative. Phase 1 and Phase 2 constituted the v0.1.0 MVP release,
+Phase 3 is delivered in v0.2.0, and later phases are indicative and each
+requires its own reviewed specification.
 
 | Phase | Outcome | Exit criteria |
 | :--- | :--- | :--- |
@@ -163,7 +169,7 @@ These are recorded so that they are not mistaken for defects or final design:
   until Phase 4;
 - ZFS is required, not recommended, because layering depends on snapshots and
   clones;
-- resource limits and volumes are unavailable until Phase 3;
+- resource limits and volumes were unavailable until Phase 3; both are delivered in v0.2.0;
 - base images come only from official FreeBSD mirrors until Phase 5;
 - one host only; no clustering or scheduling.
 
@@ -328,7 +334,7 @@ removes `devfs` and `nullfs` mounts first.
 
 ### 🖥️ Execution Model
 
-The MVP is a direct, root-privileged CLI with no daemon. Commands query the host
+harry is a direct, root-privileged CLI with no daemon. Commands query the host
 for live state, write durable state through `StateStore`, and invoke host tools
 with separate arguments. A daemon may be considered only if observability or
 concurrency requirements later demand it.
@@ -364,8 +370,10 @@ issues and the `harry CLI` project board.
 
 Phase 2 scope was expanded on 16 December 2026 with additional
 Docker-compatible directives, modifiers and the compatibility reference; the
-expanded scope and Phase 2 exit were delivered in v0.1.0. Phase 6 is post-MVP
-and unscheduled until its own specification is reviewed.
+expanded scope and Phase 2 exit were delivered in v0.1.0. Phase 3 was
+specified, implemented and exited in v0.2.0, which also performs the clean-break
+rename to `harry`. Phase 6 is post-v0.2.0 and unscheduled until its own
+specification is reviewed.
 
 ## ⚠️ Risks and Mitigations
 
@@ -382,7 +390,7 @@ and unscheduled until its own specification is reviewed.
 | Development happens on a non-FreeBSD host while all behaviour is FreeBSD-only. | Mock OS boundaries locally, cross-compile in CI and verify real behaviour only in a FreeBSD environment; report unverified areas. |
 | Documentation promises commands that do not work. | Mark deferred capabilities explicitly in the README and validate documented examples in acceptance tests. |
 | Docker compatibility becomes an open-ended promise. | Record the bounded compatibility matrix and phase subset, reject unsupported syntax clearly and defer advanced syntax to Phase 6. |
-| Healthcheck execution conflicts with the no-daemon CLI. | Require the Phase 3 specification to define the no-daemon execution or reporting model before implementation. |
+| Healthcheck execution conflicts with the no-daemon CLI. | Resolved in Phase 3: `HEALTHCHECK` metadata is reported without a probe daemon. |
 | Large files slow review and hide complexity. | Enforce the documented line limits in CI with a baseline ratchet and split existing offenders through follow-up refactors. |
 
 ## 🤝 Requirements Process
@@ -404,7 +412,7 @@ and is amended only through a reviewed change.
 - **Host baseline:** FreeBSD `14.5-RELEASE` and its patch levels on `amd64` or
   `arm64`, with ZFS required and `pf` enabled. The reference host runs
   `14.5-RELEASE-p5`. Older releases, including `14.4-RELEASE`, are unsupported
-  for the MVP and are not tested.
+  and are not tested.
 - **Test host:** a home FreeBSD server with a boot environment, a bhyve guest
   for isolated E2E, a dedicated file-backed test pool and console access.
   Production datasets and the live `pf` ruleset are never used for testing.
@@ -416,8 +424,8 @@ and is amended only through a reviewed change.
   warning.
 - **FreeBSD CI:** `vmactions/freebsd-vm@v1` provides the per-PR E2E job; a
   bhyve guest on the home server provides the isolated phase-exit run.
-- **Phase 3 to 6 contents:** indicative only; each needs its own specification
-  and may be re-sequenced. Phase 6 is post-MVP and unscheduled until its
+- **Phase 4 to 6 contents:** indicative only; each needs its own specification
+  and may be re-sequenced. Phase 6 is post-v0.2.0 and unscheduled until its
   specification is reviewed.
 - **Docker compatibility:** Dockerfile and CLI compatibility is incremental and
   bounded by the compatibility matrix; Phase 2 covers the FR-11 subset in
@@ -428,7 +436,7 @@ and is amended only through a reviewed change.
   escape, versioned as `encoding_version: 1` on the record and in a ZFS user
   property. A later encoder bumps the version and reconciliation renames the
   dataset idempotently, so the scheme can improve without losing data.
-- **Canonical repository:** GitHub `geo-gaussian/harry` for the MVP
-  release, and the Go module path matches it. A move to Codeberg may follow
-  after the MVP release; the module path and import paths change in the same
+- **Canonical repository:** GitHub `geo-gaussian/harry` for v0.2.0 and
+  planned releases, and the Go module path matches it. A move to Codeberg may
+  follow after v0.2.0; the module path and import paths change in the same
   change if that move happens.

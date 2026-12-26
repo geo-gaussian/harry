@@ -2,20 +2,22 @@
 
 ## 🧭 Supported Versions
 
-The MVP release v0.1.0 targets and is verified on FreeBSD `14.5-RELEASE` and its
+The v0.2.0 release targets and is verified on FreeBSD `14.5-RELEASE` and its
 patch levels on `amd64` and `arm64`. Older releases, other operating systems and
-the planned Phase 3 to Phase 6 surfaces are unsupported. Security reports are
-reviewed against the latest v0.1.x release and the current `main` branch.
+the planned Phase 4 to Phase 6 surfaces are unsupported. Security reports are
+reviewed against the latest v0.2.x release and the current `main` branch.
 
-## 🧱 MVP Security Model
+## 🧱 Security Model
 
 The runtime is a root-privileged CLI with no daemon. It does not drop
 privileges and must not be installed setuid or setgid. The root command checks
 privilege before running an implemented mutating command: `host-setup`, `pull`,
-`build`, `tag`, `run`, `exec`, `stop`, `rm` and `rmi`, including their `image`
-and `jail` groups. `init` writes only a local `Jailfile` and does not require
-root; `ps`, `images`, `history` and `version` remain usable without root. A
-non-root invocation of a mutating command fails with an actionable message.
+`build`, `tag`, `run`, `exec`, `stop`, `rm` and `rmi`, the Phase 3 lifecycle,
+volume, prune and jail-to-image mutating commands, including their `image`,
+`jail`, `volume` and `system` groups. `init` writes only a local `Jailfile` and
+does not require root; `ps`, `images`, `history`, read-only inspection and
+`version` remain usable without root. A non-root invocation of a mutating
+command fails with an actionable message.
 
 Only `host-setup` manages delivered host configuration. It owns delimited
 managed blocks in `/etc/pf.conf`, `/etc/devfs.rules` and
@@ -44,17 +46,18 @@ mode `0600` under the data directory and serialised with an exclusive lock.
 
 ## ⚠️ Limitations and Safe Use
 
-The MVP is not a hardened security boundary and does not guarantee jail
+The runtime is not a hardened security boundary and does not guarantee jail
 isolation. Jails and ephemeral build jails share the host network stack; VNET
 isolation and `epair(4)`/`bridge(4)` networks arrive in Phase 4. Build `RUN`
 steps execute `Jailfile` commands inside an ephemeral build jail with temporary
 resolver handling and an address lease, so build only trusted `Jailfile`,
-context and base-image input on a shared host. Do not run privileged or
+context and base-image input on a shared host. `HEALTHCHECK` metadata is
+report-only and does not execute a probe daemon. Do not run privileged or
 destructive tests on a developer's daily host or a production pool; use an
 isolated FreeBSD guest or the dedicated test host with console access.
 
-Phase 3 to Phase 6 commands, directives and advanced Dockerfile/BuildKit syntax
-are not implemented, and their isolation, observability and volume semantics
+Phase 4 to Phase 6 commands, directives and advanced Dockerfile/BuildKit syntax
+are not implemented, and their isolation, network and distribution semantics
 will be specified and reviewed with each phase. CI checks and the E2E suite are
 regression checks, not a security audit; report suspected vulnerabilities
 privately as described below.

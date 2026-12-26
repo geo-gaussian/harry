@@ -1,11 +1,12 @@
 # 🚚 Migrating from v0.1.0 to v0.2.0
 
-v0.2.0 is a clean-break rename from `harry-potter` to `harry`. It changes the
-CLI name, configuration and state paths, environment prefix, host firewall
-blocks, `devfs` ruleset, ZFS properties, dataset layout, layer hashes and
-project test identifiers. There is **no automatic migration, legacy fallback or
-automatic deletion**: old files, blocks, anchors, rulesets and datasets remain
-until you remove them explicitly.
+v0.2.0 is a clean-break rename from `harry-potter` to `harry` and the first
+release including Phase 3 operational parity. It changes the CLI name,
+configuration and state paths, environment prefix, host firewall blocks,
+`devfs` ruleset, ZFS properties, dataset layout, layer hashes and project test
+identifiers. There is **no automatic migration, legacy fallback or automatic
+deletion**: old files, blocks, anchors, rulesets and datasets remain until you
+remove them explicitly.
 
 Read this guide completely before changing a host. Keep a console session open
 before changing `pf`, `devfs` or networking. Run these commands as root on the

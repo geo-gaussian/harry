@@ -5,9 +5,9 @@
 harry aims to offer a Docker-like command-line experience for managing
 FreeBSD jails and related resources, backed by OpenZFS. The long-term product
 covers jail lifecycle, images, virtual networks, volumes, resource limits and
-system inspection. The MVP release v0.1.0 delivers Phase 1 and Phase 2; the
-later phases remain planned. [BRD.md](./BRD.md) is the phased requirements
-baseline for that goal.
+system inspection. The current release v0.2.0 delivers Phases 1–3; the later
+phases remain planned. [BRD.md](./BRD.md) is the phased requirements baseline
+for that goal.
 
 The repository is a Go CLI with the Phase 1 core, Phase 2 build and image
 commands and the Phase 3 operational surface implemented and unit-tested. The
@@ -28,7 +28,7 @@ managed blocks. Those flows are unit-tested and verified by the FreeBSD 14.5
 E2E suite and the clean-host phase-exit checklist on `amd64` and `arm64`; the
 side-by-side evidence is recorded in the
 [Phase 2 exit report](specs/002-declarative-builds/quickstart.md#-phase-2-exit-report).
-Phase 3 — Operational parity implements the remaining lifecycle commands,
+Phase 3 — Operational parity delivers the remaining lifecycle commands,
 no-daemon observability, shared structured output, ZFS-backed volumes and
 mounts, resource limits, jail-to-image transfer, runtime directives, pruning
 and live build progress. These flows are unit-tested, covered by the FreeBSD
@@ -305,7 +305,7 @@ address and removes the jail's `pf` rules.
 
 ### 🖥️ Execution Model
 
-The MVP is a direct, root-privileged CLI with no daemon. Commands query the host
+harry is a direct, root-privileged CLI with no daemon. Commands query the host
 for live state, persist durable state through `StateStore`, and invoke host
 tools with separate arguments. Implemented mutating commands refuse to run
 without root, while `ps`, `images` and `version` remain usable. Configuration

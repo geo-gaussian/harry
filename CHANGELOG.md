@@ -4,13 +4,15 @@ All notable changes to harry are recorded in this file. Product releases
 use annotated `vMAJOR.MINOR.PATCH` Git tags; spike evidence uses the separate
 protected `spike/HP-NNN` tags.
 
-## 🚀 v0.2.0 - Unreleased
+## 🚀 v0.2.0 - 2026-12-26
 
-Clean-break rename from `harry-potter` to `harry`. See the
-[v0.1.0 to v0.2.0 migration guide](docs/migration-v0.1-to-v0.2.md) for the
-manual host, configuration and dataset migration steps. No legacy path,
-environment, host-block or dataset fallback is provided, and no old files,
-blocks, anchors, rulesets or datasets are deleted automatically.
+This release combines the clean-break rename from `harry-potter` to `harry`
+with Phase 3 operational parity and identical clean-host FreeBSD
+`14.5-RELEASE` `amd64`/`arm64` exit evidence. Follow the
+[v0.1.0 to v0.2.0 migration guide](docs/migration-v0.1-to-v0.2.md) before
+upgrading an existing host; no legacy path, environment, host-block or dataset
+fallback is provided, and no old files, blocks, anchors, rulesets or datasets
+are deleted automatically.
 
 ### ⚠️ Breaking Changes
 
@@ -40,6 +42,43 @@ blocks, anchors, rulesets or datasets are deleted automatically.
   `Dockerfile`. Test-host defaults, fixture names and E2E identifiers move to
   `harry`, `harry-test`, `harry-e2e`, `harry/test` and `hp-test/harry`.
 
+### ✨ Added
+
+- **Complete jail lifecycle:** `create`, `start`, `restart`, `rename`, `pause`,
+  `unpause`, `kill`, `cp`, `attach`, `top`, `wait`, `jail prune` and
+  `STOPSIGNAL`-aware `stop` with timeouts, requested and applied resource
+  reporting, known-address cleanup and rollback on failure.
+- **No-daemon observability:** persisted jail log capture and `logs` filtering,
+  `stats`, `system events`, `system df`, `system info` and an append-only event
+  log that report unavailable host queries explicitly without a background
+  service.
+- **Shared structured output:** table, JSON and Go-template formatting across
+  jail, image, history, inspect, volume, port and observability output,
+  including quiet image-identity output and explicit write errors.
+- **Volumes and mounts:** ZFS-backed named and anonymous volumes,
+  `volume create|ls|inspect|rm|prune`, `-v`/`--volume` bind and named mounts,
+  read-only mount enforcement, `--volumes-from` inheritance and image `VOLUME`
+  application with reference protection.
+- **Resource limits:** CPU, CPU-set, memory, swap and process-count validation
+  and enforcement through `rctl(8)`, `cpuset(1)` and jail parameters, with
+  requested and applied reporting and atomic per-jail `update`.
+- **Jail-to-image transfer:** `commit`, `diff`, `export` and `import` with
+  deterministic layer identity, normalized safe archives, metadata subset
+  validation and cleanup on failure.
+- **Runtime directives:** `VOLUME`, `STOPSIGNAL` and `HEALTHCHECK` metadata
+  inheritance, clearing, inspection and runtime behaviour; `HEALTHCHECK` is
+  reported without a probe daemon.
+- **Safe pruning:** `jail prune`, `image prune`, `volume prune` and combined
+  `system prune` with filters, confirmation or `--force`, protected-reference
+  checks, reclaimed-space reporting and per-item failure cleanup.
+- **Live build progress:** plan, cache, step, warning and result events on
+  stdout; `--quiet`, `--progress auto|plain|tty|rawjson` and terminal detection
+  with redaction and explicit stream failure handling.
+- **Compatibility:** Docker compatibility coverage reached 53/74 features
+  (72%) across lifecycle, observability, structured output, volumes, runtime
+  directives, pruning and build progress; remaining features are explicitly
+  deferred or planned.
+
 ### 📚 Documentation
 
 - Added the [v0.1.0 to v0.2.0 migration guide](docs/migration-v0.1-to-v0.2.md)
@@ -47,6 +86,42 @@ blocks, anchors, rulesets or datasets are deleted automatically.
 - Updated active documentation, templates, compatibility references and
   project skills for the clean-break identifiers; historical v0.1.0 release
   notes, reviewed specifications and spike evidence remain as records.
+- Added the Phase 3 validation flow, clean-host exit report and per-feature
+  compatibility rows.
+
+### ✅ Verification
+
+- 100% statement coverage in every included package with focused unit and
+  adapter tests for the command, state, lifecycle, limits, observe, volume,
+  jail-to-image, build and format packages.
+- The FreeBSD 14.5 E2E suite on `amd64` and `arm64`, including failure
+  injection, residue checks and the complete Phase 1–3 surface.
+- Identical clean-host `amd64` and `arm64` Phase 2 and Phase 3 exit evidence;
+  `make audit-tickets` and `make audit-phase-exit PHASE=3` passed with zero
+  open concrete tickets and zero approved carry-overs.
+- FreeBSD `amd64`/`arm64` and Windows cross-builds, formatting, documentation,
+  spelling, file-length and inline-program checks.
+
+### 🛡️ Security and Known Limitations
+
+- Implemented mutating commands require root; `init` writes only a local
+  `Jailfile`, while `ps`, `images`, `history`, read-only inspection and
+  `version` remain usable without root. The CLI does not drop privileges and
+  must not be installed setuid or setgid.
+- Errors, history output and event records apply the documented redaction and
+  secret-exclusion rules; state documents are written with mode `0600`.
+- `Jailfile` input, build contexts, local `ADD` archives and imported jail
+  archives are treated as untrusted: traversal, escaping links, special files,
+  corrupt or over-limit archives and unsupported syntax fail without residue.
+- The runtime is not a hardened security boundary and does not guarantee jail
+  isolation. Jails and build `RUN` steps share the host network stack until
+  Phase 4; build only trusted `Jailfile` and context input on a shared host.
+- `HEALTHCHECK` is report-only metadata with no background probe daemon.
+  `--rm`, raw terminal mode and window resizing remain deferred. Phase 4
+  virtual networks, Phase 5 distribution and Phase 6 advanced Dockerfile and
+  BuildKit syntax remain planned or explicitly deferred as recorded in
+  [BRD.md](./BRD.md) and
+  [docs/docker-compatibility.md](./docs/docker-compatibility.md).
 
 ## 🚀 v0.1.0 - 2026-12-19
 

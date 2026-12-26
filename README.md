@@ -7,13 +7,17 @@
 
 **harry** (`harry`, alias `hp`) is a Go command-line tool for a FreeBSD jail manager. It aims to provide a unified interface for jail lifecycle, images, networks, volumes, and system monitoring.
 
-> **Status:** MVP **v0.1.0** was released on 19 December 2026; see
-> [CHANGELOG.md](./CHANGELOG.md). Phase 1 core lifecycle, Phase 2 declarative
-> builds and Phase 3 operational parity are implemented in this checkout and
-> verified by unit tests, the 100% per-package coverage gate and the FreeBSD
-> 14.5 E2E suite. Phase 3 adds full jail lifecycle control (`create`, `start`,
-> `restart`, `rename`, `pause`, `unpause`, `kill`, `cp`, `attach`, `top`,
-> `wait`, `prune` and `STOPSIGNAL`-aware `stop`), no-daemon observability
+> **Status:** **v0.2.0** was released on 26 December 2026; see
+> [CHANGELOG.md](./CHANGELOG.md). It combines the clean-break rename from
+> `harry-potter` to `harry` with Phase 1 core lifecycle, Phase 2 declarative
+> builds and Phase 3 operational parity, verified by unit tests, the 100%
+> per-package coverage gate, the FreeBSD 14.5 E2E suite and clean-host
+> `amd64`/`arm64` phase-exit evidence. Follow the
+> [v0.1.0 to v0.2.0 migration guide](docs/migration-v0.1-to-v0.2.md) before
+> upgrading an existing host. Phase 3 adds full jail lifecycle control
+> (`create`, `start`, `restart`, `rename`, `pause`, `unpause`, `kill`, `cp`,
+> `attach`, `top`, `wait`, `prune` and `STOPSIGNAL`-aware `stop`),
+> no-daemon observability
 > (`logs`, `stats`, `events`, `system df`, `system info`), shared table, JSON
 > and Go-template output, ZFS-backed named and anonymous volumes with bind
 > mounts and `--volumes-from`, resource limits and `update`, jail-to-image
@@ -84,12 +88,11 @@ Phases refer to the delivery plan in [BRD.md](./BRD.md).
 ## 📋 Intended Runtime Requirements
 
 These requirements apply to all implemented commands; the clean-host Phase 2
-exit verified FreeBSD 14.5 `amd64` and `arm64` functional parity, with emulation
-recorded as functional evidence rather than a performance claim. Phase 3 is
-covered by the same FreeBSD 14.5 E2E suite and local unit and adapter tests.
+and Phase 3 exits verified FreeBSD 14.5 `amd64` and `arm64` functional parity,
+with emulation recorded as functional evidence rather than a performance claim.
 
 - FreeBSD `14.5-RELEASE` and its patch levels on `amd64` or `arm64`; older
-  releases are unsupported for the MVP
+  releases are unsupported
 - Root; implemented mutating commands fail early when the process is not
   privileged, while `ps`, `images`, `history` and `version` remain usable. The
   CLI does not drop privileges and must not be installed setuid or setgid
@@ -107,12 +110,13 @@ covered by the same FreeBSD 14.5 E2E suite and local unit and adapter tests.
 | **3 — Operational parity** | Remaining jail commands, logs, statistics, events, structured output, volumes and `VOLUME`, `STOPSIGNAL`/`HEALTHCHECK`, `rctl` limits, jail-to-image transfer, pruning, system inspection and live build progress. | Complete — unit tests, FreeBSD 14.5 `amd64`/`arm64` E2E and clean-host exit evidence are recorded in the [Phase 3 exit report](specs/003-operational-parity/quickstart.md#-phase-3-exit-report) |
 | **4 — Virtual networking** | `epair(4)`/`bridge(4)` networks and VNET jails. | Planned |
 | **5 — Distribution** | Registry pull/push/login/logout/search, image save/load and metadata distribution. | Planned |
-| **6 — Advanced builds** | `ARG`, `ONBUILD`, heredocs, BuildKit modifiers, remote/Git `ADD`, `xz`/`zstd`, `--unpack`, wildcard/JSON forms, instruction substitution, multi-stage builds and remaining Dockerfile compatibility. | Planned — post-MVP, unscheduled |
+| **6 — Advanced builds** | `ARG`, `ONBUILD`, heredocs, BuildKit modifiers, remote/Git `ADD`, `xz`/`zstd`, `--unpack`, wildcard/JSON forms, instruction substitution, multi-stage builds and remaining Dockerfile compatibility. | Planned — unscheduled |
 
-The MVP release is v0.1.0, covering Phases 1 and 2; Phase 3 operational parity
-is delivered under [specs/003-operational-parity](specs/003-operational-parity/)
-with identical clean-host `amd64`/`arm64` exit evidence, and later phases remain
-planned and require their own reviewed specifications.
+The current release is v0.2.0, covering Phases 1–3: the v0.1.0 MVP baseline
+plus Phase 3 operational parity under
+[specs/003-operational-parity](specs/003-operational-parity/) with identical
+clean-host `amd64`/`arm64` exit evidence. Later phases remain planned and
+require their own reviewed specifications.
 See [BRD.md](./BRD.md) for requirements, acceptance criteria, and the rationale
 for this order. Work is tracked in GitHub issues and the `harry CLI` project
 board.
@@ -126,9 +130,9 @@ make build
 make install   # installs harry and creates the hp symlink in /usr/local/bin
 ```
 
-GitHub is the canonical repository for the MVP release, and the Go module path
-is `github.com/geo-gaussian/harry`. A move to Codeberg may follow after
-the MVP release; the module path and import paths change with it.
+GitHub is the canonical repository for v0.2.0 and planned releases, and the Go
+module path is `github.com/geo-gaussian/harry`. A move to Codeberg may follow
+after v0.2.0; the module path and import paths change with it.
 
 ### 🔗 Command aliases
 
