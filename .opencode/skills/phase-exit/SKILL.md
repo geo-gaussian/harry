@@ -1,61 +1,63 @@
 ---
 name: phase-exit
-description: Use when preparing or evaluating a phase exit, running phase-exit and ticket audits, collecting clean-host architecture evidence, handling carry-overs or writing the phase-exit report.
+description: Use when preparing or evaluating a phase or milestone exit, running repository exit or ticket audits, collecting required evidence, handling approved carry-overs or writing an exit report.
 license: BSD-3-Clause
-compatibility: Requires a harry checkout and authenticated GitHub CLI; hardware evidence and phase-exit scripts require a dedicated clean FreeBSD 14.5 host or isolated guest, never a developer workstation.
+compatibility: Requires a repository checkout and, when audits or evidence collection are required, the repository's documented tracking and isolated verification tooling; never run privileged or destructive host operations on a development machine.
 ---
 
 # 🚪 Phase Exit Workflow
 
-Use this skill when a phase is being evaluated for exit. Read
+Use this skill when a phase or milestone is being evaluated for exit. Read
 [AGENTS.md](../../../AGENTS.md),
 [CONTRIBUTING.md](../../../CONTRIBUTING.md),
 [DEVELOPMENT.md](../../../DEVELOPMENT.md), the
-[Phase 3 quickstart](../../../specs/003-operational-parity/quickstart.md) and
-the [test-host runbook](../../../docs/test-host.md) first; they remain
-canonical.
+[constitution](../../../.specify/memory/constitution.md), the current
+roadmap or requirements document, and the relevant phase quickstart, test
+host runbook or evidence guide first; they remain canonical. If the repository
+has no phase model, apply this workflow to its documented milestone or release
+exit process.
 
 ## ✅ Preconditions and Evidence
 
-- Confirm the current [BRD.md](../../../BRD.md) phase matches the work and no
+- Confirm the current roadmap or phase boundary matches the work and that no
   later-phase behaviour was pulled forward without a reviewed specification.
 - Complete phase product work and standing documentation, tracker and check
   health. Update compatibility and user documentation to match verified
-  behaviour before claiming a phase exit.
-- Record identical clean-host evidence on FreeBSD `14.5-RELEASE` `amd64` and
-  `arm64` hosts or guests for the product checklist and full E2E suite. State
-  the release, architecture, commands, outcomes and any platform difference
-  explicitly; never mark an unverified item supported.
-- Capture fixtures separately from behaviour changes, archive evidence where
-  required and link issues, commits, tags or releases rather than workflow
-  runs, jobs or expiring artefacts.
+  behaviour before claiming an exit.
+- Record evidence in the environments and matrix the repository requires. For
+  multi-platform or multi-architecture requirements, run the identical
+  checklist and record release, architecture, commands, outcomes and any
+  documented platform difference explicitly; never mark an unverified item
+  supported.
+- Capture fixtures separately from behaviour changes where required, archive
+  evidence as the repository documents, and link issues, commits, tags or
+  releases rather than workflow runs, jobs or expiring artefacts.
 
 ## 🛠️ Scripts and Safety
 
-- Run `scripts/phase-exit.sh prepare|run|resume|clean [-y]` only on the
-  dedicated clean test host or guest, following the runbook's boot-environment
-  and console recovery steps. Inspect the script's guards before using it.
-- Use `scripts/test-env.sh`, `scripts/bhyve-test-env.sh` or
-  `scripts/qemu-arm64-test-env.sh` only in their isolated environments. Never
-  run privileged or destructive host operations on a developer machine, and
-  clean up only managed test resources.
-- Follow the `freebsd-e2e` skill for guest setup, failure injection, residue
-  checks, fixture capture and diagnostics.
+- Run exit, test-environment or guest scripts only in the dedicated isolated
+  or disposable environment and mode their documentation specifies. Inspect
+  guards before use, keep console recovery available before changing firewall
+  or network settings, and never run privileged or destructive host
+  operations on a developer workstation or production host.
+- Clean up only managed test resources and confirm residue is absent. If the
+  repository has no such scripts or environments, use only its documented
+  verification paths and report what was not verified.
+- Follow the isolated-test and fixture-capture skill or runbook when present.
 
 ## 🧹 Audits and Carry-overs
 
-- Run `make audit-tickets` and `make audit-phase-exit PHASE=<n>` before
-  declaring the phase exited. Record the verdict in the phase-exit report.
-- Open partition epics are reported so they close with the phase exit; they
-  are not findings. Every open concrete ticket in the phase must either be
-  closed or have `carry-over/approved`, an assignee and a maintainer comment
-  containing the exact lines:
-  `Carry-over approved for phase <PHASE> exit: <reason>`,
-  `Receiving phase: <phase>`, `Risk: <residual risk>` and
-  `Review trigger: <date or condition>`.
-- Agents must not approve carry-overs, apply `carry-over/approved`, close
-  incomplete tickets, or relabel or move work to evade the audit. Escalate
-  unresolved scope to a follow-up ticket and wait for maintainer approval.
+- Run the repository's documented ticket audit and phase or milestone exit
+  audit before declaring the exit, and record the verdict in the exit report.
+  Report open partition epics or milestones according to the documented
+  close-out process.
+- Every open concrete ticket in the phase must either be closed or have the
+  repository's maintainer-approved carry-over record, assignee, label and
+  exact approval fields documented in `CONTRIBUTING.md` or the constitution.
+  Agents must never approve carry-overs, apply approval labels, close
+  incomplete tickets, reopen closed tickets, or relabel or move work to evade
+  the audit. Escalate unresolved scope to a follow-up ticket and wait for
+  maintainer approval.
 - Update affected documentation and open the closing pull request through the
-  `pull-request-lifecycle` skill; record approved carry-overs and the audit
-  verdict in the phase-exit report without overstating evidence.
+  `pull-request-lifecycle` skill. Record approved carry-overs and the audit
+  verdict in the exit report without overstating the evidence.
