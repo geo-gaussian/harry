@@ -1,8 +1,8 @@
 ---
 name: spec-kit-workflow
-description: Use when running Spec Kit specification, clarification, planning, tasking or implementation commands, reviewing generated artefacts, or mapping specification work to harry tickets and managed assets.
+description: Use when running Spec Kit specification, clarification, planning, tasking or implementation commands, reviewing generated artefacts, or mapping specification work to repository tickets and managed assets.
 license: BSD-3-Clause
-compatibility: Requires a harry checkout and the repository tooling; Spec Kit commands operate on local specifications, plans, tasks and tickets without requiring a daemon or external service.
+compatibility: Requires a repository checkout with Spec Kit assets and the repository's documented tooling; commands operate on local specifications, plans, tasks and tickets without requiring a daemon or external service unless the repository documents one.
 ---
 
 # 🧩 Spec Kit Workflow
@@ -20,17 +20,19 @@ canonical.
 - Use `/speckit-specify` for substantial features and review the resulting
   specification before planning. Use `/speckit-clarify` to resolve ambiguous
   requirements before the plan, and `/speckit-analyze` or `/speckit-checklist`
-  to check consistency and quality when the feature warrants it.
+  to check consistency and quality when the feature or repository workflow
+  warrants it.
 - Use `/speckit-plan` after the specification is reviewed, review the plan,
   then run `/speckit-tasks` and review the task list before
   `/speckit-implement`. Do not treat scaffold output, templates or proposed
   architecture as implemented behaviour.
 - Use `/speckit-converge` or a follow-up specification when reviewed scope
-  changes. Amend [the constitution](../../../.specify/memory/constitution.md)
+  changes. Amend the [constitution](../../../.specify/memory/constitution.md)
   only through `/speckit-constitution` with maintainer review, and keep
   [AGENTS.md](../../../AGENTS.md) consistent with it.
-- Keep changes within the current [BRD.md](../../../BRD.md) phase. Do not pull
-  later-phase behaviour forward without a reviewed specification.
+- Keep changes within the reviewed phase or delivery boundary recorded in the
+  repository roadmap or requirements document. Do not pull later-phase
+  behaviour forward without a reviewed specification.
 
 ## 🔐 Managed Assets and Local Adaptations
 
@@ -38,17 +40,23 @@ canonical.
   requires changes: `.specify/templates/`, `.specify/scripts/`,
   `.specify/workflows/`, `.specify/integrations/` and `.github/skills/`.
   Do not duplicate managed command instructions in project skills.
-- Keep project-specific workflows under `.opencode/skills/` and project
-  templates and adaptations in their owning paths. Managed `.github/` files
-  may use their required filenames; project-authored YAML uses `.yaml`.
-- Map every concrete task to one ticket with `Spec task: TNNN` or
-  `Spec task: none (reason)`, `Requirements:` and `Depends on:`. Follow the
+- Keep project-owned workflows in the repository's documented project-skill
+  directory, separate from managed assets. Put project templates and
+  adaptations in their documented owning paths and follow the repository's
+  filename, formatting and style rules; managed files may require filenames
+  or extensions that differ from project-authored files.
+- Follow the repository's ticket and task traceability rules in
+  `CONTRIBUTING.md`, `AGENTS.md` and `.specify/project.yaml`, including
+  `Spec task: TNNN` or `Spec task: none (reason)`, `Requirements:` and
+  `Depends on:` when the repository uses those fields. Follow the
   `ticket-audit` and `pull-request-lifecycle` skills for issue hierarchy,
   branch, checks and merge rules.
-- Tick tasks in the phase `tasks.md` only in the final pull request that
-  completes them; record leftover scope as follow-up tickets. Keep fixture
-  captures separate from behaviour changes and stay within pull request size
-  limits and file-length checks.
-- Run the relevant repository checks before opening or promoting a pull
-  request, including spelling, documentation links, formatting, file lengths,
-  coverage gate and PR size as applicable.
+- Tick tasks in the owning phase tasks list only in the final pull request
+  that completes them; record leftover scope as follow-up tickets. Keep
+  fixture captures separate where required, respect documented file-length and
+  pull-request size limits, and never extend baselines for new work without an
+  approved exception.
+- Run the checks documented in `DEVELOPMENT.md` and `CONTRIBUTING.md` before
+  opening or promoting a pull request, including documentation, spelling,
+  formatting, file-length, coverage, cross-build and size checks as
+  applicable. Report checks or platforms that were not run.
