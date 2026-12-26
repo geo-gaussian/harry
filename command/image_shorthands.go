@@ -29,7 +29,7 @@ var importCommand = &cobra.Command{
 	Use:   "import [OPTIONS] file|URL|- [REPOSITORY[:TAG]]",
 	Short: imageImportCommand.Short,
 	Args:  cobra.RangeArgs(1, 2),
-	RunE:  notImplemented,
+	RunE:  runImport,
 }
 
 var loadCommand = &cobra.Command{

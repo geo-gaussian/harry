@@ -57,7 +57,7 @@ var exportCommand = &cobra.Command{
 	Use:   "export [OPTIONS] JAIL",
 	Short: jailExportCommand.Short,
 	Args:  cobra.ExactArgs(1),
-	RunE:  notImplemented,
+	RunE:  runExport,
 }
 
 var killCommand = &cobra.Command{
