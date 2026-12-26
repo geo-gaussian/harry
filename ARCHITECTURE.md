@@ -1,5 +1,7 @@
 # 🏗️ Architecture
 
+<!-- cspell:ignore ZDAT JPROC -->
+
 ## 🎯 Purpose and Status
 
 harry aims to offer a Docker-like command-line experience for managing
@@ -157,6 +159,28 @@ encoding version advances.
 any jail still uses before destroying its dataset and snapshots. See
 [DEVELOPMENT.md](./DEVELOPMENT.md) for validation and platform limitations.
 
+### 🧩 Current Component and Command Flow
+
+The implemented Phase 1–3 CLI keeps command handlers thin and routes host
+interaction through domain services, adapters and the shared runner. This is
+the current v0.2.0 flow; the planned Phase 4 helper boundary below changes who
+holds privilege, not the domain separation.
+
+```mermaid
+flowchart LR
+  CLI[CLI command handlers] --> CFG[Configuration and state paths]
+  CLI --> SVC[Lifecycle, build, observe, volume and format services]
+  SVC --> STATE[StateStore JSON and event log]
+  SVC --> ZFS[ZFSManager]
+  SVC --> JAIL[JailManager]
+  SVC --> NET[NetworkManager]
+  SVC --> RUN[CommandRunner]
+  RUN --> TOOLS[Host tools with separate arguments]
+  ZFS --> ZDAT[(ZFS datasets and snapshots)]
+  JAIL --> JPROC[(jail, jexec and jls)]
+  NET --> PF[(pf anchors and loopback)]
+```
+
 ## 🗺️ Planned Architecture
 
 The following describes the implemented design and how later phases extend it.
@@ -266,6 +290,20 @@ Active transactions are persisted in
 ephemeral `hp-build-<build-id>` jail with temporary resolver handling and an
 ephemeral loopback address lease, both removed before snapshots or cleanup.
 
+```mermaid
+flowchart TD
+  Plan[Plan Jailfile step] --> Hash[Hash parent, instruction and inputs]
+  Hash --> Lookup{Immutable layer matches?}
+  Lookup -- yes --> Reuse[Reuse cached layer]
+  Lookup -- no --> Clone[Clone working dataset from parent]
+  Clone --> Apply[Apply step or run build jail]
+  Apply --> Snapshot[Snapshot and publish layer]
+  Snapshot --> Done[Record history and return result]
+  Reuse --> Done
+  Apply -- failure --> Cleanup[Destroy working clone and release lease/resolver]
+  Cleanup --> Fail[Report bounded error]
+```
+
 ### 🌐 Network Model and Migration Path
 
 Phase 1 assigns each jail an address on a dedicated loopback interface and
@@ -276,6 +314,19 @@ Phase 4 replaces this with `epair(4)`/`bridge(4)` and VNET jails. To keep that
 migration contained, jail state records a `network_mode` field from
 Phase 1, address handling sits behind `NetworkManager`, and `pf` mapping logic
 is independent of the addressing mode.
+
+```mermaid
+flowchart LR
+  subgraph OldPhase[Phase 1 current loopback alias]
+    L1[Jail shares host stack] --> L2[lo1 alias 10.0.0.x]
+  end
+  subgraph NewPhase[Phase 4 planned VNET]
+    V1[VNET jail] --> V2[epair pair]
+    V2 --> V3[Bridge network subnet]
+    V3 --> V4[pf rdr anchor 8080 to jail port 80]
+  end
+  OldPhase -.->|explicit migration never silent| NewPhase
+```
 
 ### 🧠 State and Recovery
 
@@ -299,6 +350,18 @@ was not running, validating referenced layer datasets and snapshots, cleaning
 stale build jails, configs, working clones and ephemeral address leases, and
 reporting orphan layer datasets without deleting completed layers.
 
+```mermaid
+flowchart TD
+  Start[Command or startup] --> Lock[Acquire state lock]
+  Lock --> Load[Load versioned JSON state]
+  Load --> Schema{Supported schema?}
+  Schema -- no --> Refuse[Refuse without overwriting]
+  Schema -- yes --> Reconcile[Reconcile with jls and zfs list]
+  Reconcile --> Repair[Correct stopped, missing or orphan records]
+  Repair --> Write[Atomic writes and append events]
+  Write --> Run[Run requested operation]
+```
+
 Dataset destruction unmounts `devfs` and `nullfs` first and then retries with
 bounded backoff to tolerate `dataset is busy`. Teardown also releases the
 address and removes the jail's `pf` rules.
@@ -313,6 +376,72 @@ and command errors pass through a redaction boundary that removes URL userinfo,
 secret query values and secret-like key/value pairs before printing. A daemon
 may be considered only if observability or concurrency requirements later
 demand it.
+
+### 🔐 Planned Phase 4 Privilege Separation and State Ownership
+
+Phase 4 (BRD FR-23 and FR-25, informed by the `spike/HP-531` verdict) moves
+normal operation from a root-privileged CLI to an unprivileged CLI with a
+narrow root-owned local helper. The helper authenticates callers with kernel
+peer credentials, validates typed operations against root-owned managed roots
+and keeps authoritative ownership, lease, journal and audit state private. The
+CLI keeps only user-private configuration, state, logs and credentials. This
+is a planned target, not v0.2.0 behaviour.
+
+```mermaid
+flowchart LR
+  Operator[Unprivileged operator] --> CLI[harry CLI]
+  CLI -->|user-private config, state, logs| UserPaths[(paths.state and paths.log)]
+  CLI -->|typed framed requests over Unix socket| Helper[Root-owned helper service]
+  Helper --> Policy[Root-owned helper policy and managed roots]
+  Helper --> HState[(Helper-private ownership, leases and audit)]
+  Helper --> ZFS[ZFS datasets and layers]
+  Helper --> Jails[jail, jexec and VNET epair/bridge]
+  Helper --> PF[pf anchors, devfs and rc.conf blocks]
+```
+
+```mermaid
+flowchart TB
+  subgraph UserPaths[User-private paths 0700 and 0600]
+    Config[~/.harry/config.yaml]
+    State[paths.state default ~/.harry/state]
+    Logs[paths.log default ~/.harry/logs]
+    Creds[User credentials]
+  end
+  subgraph HelperPaths[Helper-private state root only]
+    Owners[Owner UID and resource ownership]
+    Leases[Address and port leases]
+    Journal[Operation journals and recovery]
+    Audit[Helper audit log]
+  end
+  CLI[Unprivileged CLI] --> UserPaths
+  CLI -->|typed request with kernel peer identity| Service[Helper service]
+  Service --> HelperPaths
+  Service --> Host[ZFS, jails, VNET, pf and devfs]
+```
+
+### 📦 Planned Phase 5 OCI Distribution
+
+Phase 5 (BRD FR-21 and FR-24) keeps ZFS snapshots and clones as the internal
+image/layer model and adds an OCI external representation: manifests, configs,
+layers and multi-platform indexes in OCI Image Layout archives, transferable
+through any OCI Distribution-compatible registry. This diagram is the planned
+flow; OCI format and registry implementation are not present in v0.2.0.
+
+```mermaid
+flowchart LR
+  ZFS[ZFS images and layer snapshots] --> Export[Export to OCI layers and manifest]
+  Export --> Layout[OCI Image Layout archive]
+  Export --> Manifest[OCI manifest and index for freebsd/amd64 and freebsd/arm64]
+  Layout --> Save[harry image save]
+  Registry[OCI Distribution-compatible registry] --> Pull[harry image pull]
+  Push[harry image push] --> Registry
+  Manifest --> Push
+  Manifest --> Load[harry image load]
+  Layout --> Load
+  Load --> Import[Import into ZFS image and layer records]
+  Pull --> Import
+  Import --> ZFS
+```
 
 ### ✅ Testing Strategy
 
