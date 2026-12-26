@@ -59,7 +59,7 @@ first; they remain the canonical rules.
 3. Title/body validation happens in the full Lint run; verify the template
    and checkboxes locally before marking ready.
 4. Current CI behaviour:
-   - Every pull-request event triggers the single builder workflow.
+   - Every pull-request event triggers the single quality-assurance workflow.
    - A leading `draft-check` job cancels draft pull-request runs through the
      Actions cancel API before downstream code jobs start.
    - Draft PR events therefore consume only the short `draft-check` runner and
