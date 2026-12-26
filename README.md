@@ -227,8 +227,8 @@ harry jail wait      Wait for a jail to exit
 ### 🖼️ `image` — manage images
 
 `pull` fetches official FreeBSD base archives; registry pulls arrive in Phase 5.
-`build`, `tag`, `history`, `ls` and `rm` operate on local images; inspect,
-prune, import, save and load remain later-phase commands.
+`build`, `tag`, `history`, `ls`, `rm`, `inspect`, `import` and `prune` operate on
+local images; `save` and `load` remain later-phase commands.
 
 ```
 harry image build         Build an image from a Jailfile
