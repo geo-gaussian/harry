@@ -515,6 +515,14 @@ resources before starting.
 
 The cycle is scripted with `scripts/phase-exit.sh`:
 
+```mermaid
+flowchart LR
+  Prepare[prepare validates config] --> Run[run executes host-setup and Phase 1-3 checks]
+  Run --> Reboot[reboot guest or host]
+  Reboot --> Resume[resume reconciles after reboot]
+  Resume --> Clean[clean tears down and checks residue]
+```
+
 ```sh
 scripts/phase-exit.sh prepare
 scripts/phase-exit.sh run
