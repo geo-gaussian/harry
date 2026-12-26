@@ -1,0 +1,14 @@
+{"allowed_uids":[0,4501],"event":"server_listening","max_frame_bytes":65536,"mode":"0660","protocol_version":1,"root":"/tmp/hp531/root","socket":"/tmp/hp531/run/helper.sock","socket_gid":4500}
+{"error":"","event":"request_handled","ok":true,"op":"whoami","path":"","peer_gid":0,"peer_groups":[0,0,5],"peer_uid":0}
+{"error":"","event":"request_handled","ok":true,"op":"whoami","path":"","peer_gid":4500,"peer_groups":[4500],"peer_uid":4501}
+{"event":"request_denied","peer_gid":4500,"peer_groups":[4500],"peer_uid":4502}
+{"error":"bad_json","error_text":"json: unknown field \"claimed_uid\"","event":"request_rejected","peer_gid":4500,"peer_groups":[4500],"peer_uid":4501}
+{"error":"","event":"request_handled","ok":true,"op":"read","path":"allowed.txt","peer_gid":4500,"peer_groups":[4500],"peer_uid":4501}
+{"error":"invalid_path","event":"request_handled","ok":false,"op":"read","path":"../secret.txt","peer_gid":4500,"peer_groups":[4500],"peer_uid":4501}
+{"error":"invalid_path","event":"request_handled","ok":false,"op":"read","path":"/tmp/hp531/secret.txt","peer_gid":4500,"peer_groups":[4500],"peer_uid":4501}
+{"error":"path_escape","event":"request_handled","ok":false,"op":"read","path":"escape-abs","peer_gid":4500,"peer_groups":[4500],"peer_uid":4501}
+{"error":"path_escape","event":"request_handled","ok":false,"op":"read","path":"escape-rel","peer_gid":4500,"peer_groups":[4500],"peer_uid":4501}
+{"error":"not_found","event":"request_handled","ok":false,"op":"read","path":"missing.txt","peer_gid":4500,"peer_groups":[4500],"peer_uid":4501}
+{"error":"unknown_operation","event":"request_handled","ok":false,"op":"host.exec","path":"","peer_gid":4500,"peer_groups":[4500],"peer_uid":4501}
+{"error":"bad_json","error_text":"unexpected EOF","event":"request_rejected","peer_gid":4500,"peer_groups":[4500],"peer_uid":4501}
+{"error":"frame_too_large","error_text":"frame exceeds bound: 65537 \u003e 65536","event":"request_rejected","peer_gid":4500,"peer_groups":[4500],"peer_uid":4501}

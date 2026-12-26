@@ -1,0 +1,4 @@
+srw-rw----  1 root harry 0 Dec 26 21:15 /tmp/hp531/service.sock
+{"ok":true,"op":"whoami","peer_uid":4501,"peer_gid":4500,"groups":[4500]}
+service-stopped
+socket-still-present

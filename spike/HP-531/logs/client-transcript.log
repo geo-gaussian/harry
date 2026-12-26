@@ -1,0 +1,46 @@
+=== root-whoami ===
+{"ok":true,"op":"whoami","peer_uid":0,"peer_gid":0,"groups":[0,0,5]}
+exit=0
+=== harryop-whoami ===
+{"ok":true,"op":"whoami","peer_uid":4501,"peer_gid":4500,"groups":[4500]}
+exit=0
+=== harryintruder-whoami ===
+write_error: socket is not connected
+{"ok":false,"op":"","peer_uid":4502,"peer_gid":4500,"groups":[4500],"error":"unauthorized","error_text":"peer uid is not allowed"}
+exit=6
+=== nobody-whoami ===
+connect_error: permission denied
+exit=3
+=== harryop-spoofed-uid ===
+{"ok":false,"op":"","peer_uid":4501,"peer_gid":4500,"groups":[4500],"error":"bad_json","error_text":"json: unknown field \"claimed_uid\""}
+exit=6
+=== harryop-read-allowed ===
+{"ok":true,"op":"read","peer_uid":4501,"peer_gid":4500,"groups":[4500],"content":"allowed-payload\n"}
+exit=0
+=== harryop-read-traversal ===
+{"ok":false,"op":"read","peer_uid":4501,"peer_gid":4500,"groups":[4500],"error":"invalid_path","error_text":"path escapes or names the managed root"}
+exit=6
+=== harryop-read-absolute ===
+{"ok":false,"op":"read","peer_uid":4501,"peer_gid":4500,"groups":[4500],"error":"invalid_path","error_text":"path must be a non-empty relative path"}
+exit=6
+=== harryop-read-escape-abs ===
+{"ok":false,"op":"read","peer_uid":4501,"peer_gid":4500,"groups":[4500],"error":"path_escape","error_text":"openat escape-abs: path escapes from parent"}
+exit=6
+=== harryop-read-escape-rel ===
+{"ok":false,"op":"read","peer_uid":4501,"peer_gid":4500,"groups":[4500],"error":"path_escape","error_text":"openat escape-rel: path escapes from parent"}
+exit=6
+=== harryop-read-missing ===
+{"ok":false,"op":"read","peer_uid":4501,"peer_gid":4500,"groups":[4500],"error":"not_found","error_text":"openat missing.txt: no such file or directory"}
+exit=6
+=== harryop-unknown-op ===
+{"ok":false,"op":"host.exec","peer_uid":4501,"peer_gid":4500,"groups":[4500],"error":"unknown_operation","error_text":"operation is not in the typed allowlist"}
+exit=6
+=== harryop-malformed ===
+{"ok":false,"op":"","peer_uid":4501,"peer_gid":4500,"groups":[4500],"error":"bad_json","error_text":"unexpected EOF"}
+exit=6
+=== harryop-oversize ===
+write_error: broken pipe
+{"ok":false,"op":"","peer_uid":4501,"peer_gid":4500,"groups":[4500],"error":"frame_too_large","error_text":"frame exceeds bound: 65537 \u003e 65536"}
+exit=6
+=== helper-unavailable ===
+connect_error: connection refused
