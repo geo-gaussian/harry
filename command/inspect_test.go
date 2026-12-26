@@ -379,6 +379,137 @@ func TestInspectHandlersFormatsAndErrors(t *testing.T) {
 	}
 }
 
+func TestImageInspectReportsRuntimeDirectiveMetadata(t *testing.T) {
+	resetInspectFactory(t)
+	active := observeImageFixture()
+	active.Digest = "sha256:" + strings.Repeat("a", 64)
+	active.Identity = "demo:latest@" + active.Digest
+	active.Config.StopSignal = "SIGQUIT"
+	active.Config.Volumes = []string{"/data", "/var/lib/app"}
+	active.Config.Healthcheck = &jail.Healthcheck{
+		Form: jail.CommandExec, Args: []string{"/bin/check", "--quiet"},
+		Interval: "1m0s", Timeout: "5s", StartPeriod: "0s", Retries: 0,
+	}
+	cleared := active
+	cleared.Digest = "sha256:" + strings.Repeat("c", 64)
+	cleared.Identity = "child:latest@" + cleared.Digest
+	cleared.Repository = "child"
+	cleared.Config.Healthcheck = nil
+	cleared.Config.HealthcheckCleared = true
+	entries := []inspectEntry{
+		{Type: "image", Name: active.Identity, Record: imageOutput(active)},
+		{Type: "image", Name: cleared.Identity, Record: imageOutput(cleared)},
+	}
+	service := &stubInspectService{entries: entries}
+	inspectFactory = func() (inspectService, error) { return service, nil }
+
+	t.Run("table reports active and cleared healthchecks", func(t *testing.T) {
+		command := &cobra.Command{Use: "image"}
+		command.Flags().StringP("format", "f", "", "")
+		out := &bytes.Buffer{}
+		command.SetOut(out)
+		if err := runImageInspect(command, []string{"demo:latest", "child:latest"}); err != nil {
+			t.Fatalf("runImageInspect table error: %v", err)
+		}
+		requireObserveText(t, out.String(),
+			"STOP_SIGNAL", "VOLUMES", "SIGQUIT", "/data,/var/lib/app",
+			"exec /bin/check --quiet interval=1m0s timeout=5s start_period=0s retries=0",
+			"NONE (cleared)", "SECRET=***",
+		)
+		if strings.Contains(out.String(), "do-not-print") {
+			t.Fatalf("image table leaked an ENV value:\n%s", out.String())
+		}
+	})
+
+	t.Run("JSON and template expose normalized metadata", func(t *testing.T) {
+		jsonCommand := &cobra.Command{Use: "inspect"}
+		jsonCommand.Flags().StringP("format", "f", "", "")
+		jsonOut := &bytes.Buffer{}
+		jsonCommand.SetOut(jsonOut)
+		_ = jsonCommand.Flags().Set("format", "json")
+		if err := runInspect(jsonCommand, []string{"demo:latest", "child:latest"}); err != nil {
+			t.Fatalf("runInspect JSON error: %v", err)
+		}
+		if strings.Contains(jsonOut.String(), "do-not-print") {
+			t.Fatalf("image JSON leaked an ENV value:\n%s", jsonOut.String())
+		}
+		var decoded []map[string]any
+		if err := json.Unmarshal(jsonOut.Bytes(), &decoded); err != nil {
+			t.Fatalf("decode inspect JSON: %v\n%s", err, jsonOut.String())
+		}
+		activeConfig := decoded[0]["config"].(map[string]any)
+		healthcheck := activeConfig["healthcheck"].(map[string]any)
+		if activeConfig["stop_signal"] != "SIGQUIT" ||
+			activeConfig["healthcheck_cleared"] != false ||
+			healthcheck["retries"].(float64) != 0 ||
+			healthcheck["interval"] != "1m0s" ||
+			len(activeConfig["volumes"].([]any)) != 2 {
+			t.Fatalf("active image config = %+v", activeConfig)
+		}
+		clearedConfig := decoded[1]["config"].(map[string]any)
+		if clearedConfig["healthcheck"] != nil || clearedConfig["healthcheck_cleared"] != true {
+			t.Fatalf("cleared image config = %+v", clearedConfig)
+		}
+
+		templateCommand := &cobra.Command{Use: "inspect"}
+		templateCommand.Flags().StringP("format", "f", "", "")
+		templateOut := &bytes.Buffer{}
+		templateCommand.SetOut(templateOut)
+		_ = templateCommand.Flags().Set("format", "{{.config.stop_signal}} {{.config.healthcheck.retries}}")
+		service.entries = entries[:1]
+		if err := runInspect(templateCommand, []string{"demo:latest"}); err != nil {
+			t.Fatalf("runInspect active template error: %v", err)
+		}
+		if templateOut.String() != "SIGQUIT 0\n" {
+			t.Fatalf("active image inspect template = %q", templateOut.String())
+		}
+		clearedTemplate := &cobra.Command{Use: "inspect"}
+		clearedTemplate.Flags().StringP("format", "f", "", "")
+		clearedOut := &bytes.Buffer{}
+		clearedTemplate.SetOut(clearedOut)
+		_ = clearedTemplate.Flags().Set("format", "{{.config.healthcheck_cleared}}")
+		service.entries = entries[1:]
+		if err := runInspect(clearedTemplate, []string{"child:latest"}); err != nil {
+			t.Fatalf("runInspect cleared template error: %v", err)
+		}
+		if clearedOut.String() != "true\n" {
+			t.Fatalf("cleared image inspect template = %q", clearedOut.String())
+		}
+		service.entries = entries
+	})
+
+	t.Run("grouped and top-level image inspection match", func(t *testing.T) {
+		top := &cobra.Command{Use: "inspect"}
+		top.Flags().StringP("format", "f", "", "")
+		topOut := &bytes.Buffer{}
+		top.SetOut(topOut)
+		_ = top.Flags().Set("format", "json")
+		if err := runInspect(top, []string{"demo:latest"}); err != nil {
+			t.Fatalf("top-level image inspect error: %v", err)
+		}
+		grouped := &cobra.Command{Use: "image"}
+		grouped.Flags().StringP("format", "f", "", "")
+		groupedOut := &bytes.Buffer{}
+		grouped.SetOut(groupedOut)
+		_ = grouped.Flags().Set("format", "json")
+		if err := runImageInspect(grouped, []string{"demo:latest"}); err != nil {
+			t.Fatalf("grouped image inspect error: %v", err)
+		}
+		if topOut.String() != groupedOut.String() {
+			t.Fatalf("grouped image inspect differs:\ntop:\n%s\ngrouped:\n%s", topOut.String(), groupedOut.String())
+		}
+	})
+
+	command := &cobra.Command{Use: "image"}
+	command.Flags().StringP("format", "f", "", "")
+	out := &bytes.Buffer{}
+	command.SetOut(out)
+	if err := runImageInspect(command, []string{"demo:latest", "child:latest"}); err != nil {
+		t.Fatalf("grouped image table error: %v", err)
+	}
+	requireObserveText(t, out.String(), "HEALTHCHECK", "NONE (cleared)")
+}
+
 func TestInspectFactoryBuildsServiceAndReportsErrors(t *testing.T) {
 	defaultFactory := inspectFactory
 	resetInspectFactory(t)

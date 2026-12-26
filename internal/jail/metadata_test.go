@@ -276,6 +276,47 @@ func TestValidateHealthcheck(t *testing.T) {
 	}
 }
 
+func TestImageConfigClearedHealthcheckRoundtrip(t *testing.T) {
+	config := ImageConfig{
+		StopSignal:         "SIGQUIT",
+		HealthcheckCleared: true,
+		Volumes:            []string{"/data", "/var/lib/app"},
+	}
+	cloned := config.Clone()
+	if !cloned.HealthcheckCleared || cloned.Healthcheck != nil ||
+		len(cloned.Volumes) != 2 || cloned.StopSignal != "SIGQUIT" {
+		t.Fatalf("cleared Clone = %+v", cloned)
+	}
+	if err := cloned.Validate(); err != nil {
+		t.Fatalf("cleared Validate error: %v", err)
+	}
+	data, err := json.Marshal(config)
+	if err != nil {
+		t.Fatalf("cleared Marshal error: %v", err)
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		t.Fatalf("cleared raw Unmarshal error: %v", err)
+	}
+	if _, present := raw["healthcheck"]; present {
+		t.Errorf("cleared config serialized healthcheck: %s", data)
+	}
+	if string(raw["healthcheck_cleared"]) != "true" || string(raw["stop_signal"]) != `"SIGQUIT"` {
+		t.Errorf("cleared config metadata = %s", data)
+	}
+	var decoded ImageConfig
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		t.Fatalf("cleared Unmarshal error: %v", err)
+	}
+	if !decoded.HealthcheckCleared || decoded.Healthcheck != nil ||
+		strings.Join(decoded.Volumes, ",") != "/data,/var/lib/app" || decoded.StopSignal != "SIGQUIT" {
+		t.Errorf("decoded cleared config = %+v", decoded)
+	}
+	if err := decoded.Validate(); err != nil {
+		t.Fatalf("decoded cleared Validate error: %v", err)
+	}
+}
+
 func TestImageConfigPhase3Validation(t *testing.T) {
 	valid := ImageConfig{
 		StopSignal: "SIGTERM",

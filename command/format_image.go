@@ -114,3 +114,14 @@ func humanAge(now, created time.Time) string {
 		return strconv.Itoa(int(age.Hours()/(24*365))) + "y"
 	}
 }
+
+func imageHealthcheckCell(row any) string {
+	config := cellValue(row, "config")
+	if healthcheck := cellValue(config, "healthcheck"); healthcheck != nil {
+		return healthcheckCell(healthcheck)
+	}
+	if cleared, ok := cellValue(config, "healthcheck_cleared").(bool); ok && cleared {
+		return "NONE (cleared)"
+	}
+	return "-"
+}

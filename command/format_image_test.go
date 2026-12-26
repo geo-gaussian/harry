@@ -97,3 +97,31 @@ func TestImageOutputIdentityHelpers(t *testing.T) {
 		t.Errorf("imageOutput = %+v", image)
 	}
 }
+
+func TestImageHealthcheckCell(t *testing.T) {
+	active := map[string]any{"config": map[string]any{
+		"healthcheck": map[string]any{
+			"form": "shell", "command": "check", "interval": "30s", "timeout": "5s",
+			"start_period": "0s", "retries": float64(0),
+		},
+		"healthcheck_cleared": false,
+	}}
+	if got := imageHealthcheckCell(active); got != "shell check interval=30s timeout=5s start_period=0s retries=0" {
+		t.Errorf("active image healthcheck cell = %q", got)
+	}
+	cleared := map[string]any{"config": map[string]any{
+		"healthcheck": nil, "healthcheck_cleared": true,
+	}}
+	if got := imageHealthcheckCell(cleared); got != "NONE (cleared)" {
+		t.Errorf("cleared image healthcheck cell = %q", got)
+	}
+	unset := map[string]any{"config": map[string]any{
+		"healthcheck": nil, "healthcheck_cleared": false,
+	}}
+	if got := imageHealthcheckCell(unset); got != "-" {
+		t.Errorf("unset image healthcheck cell = %q", got)
+	}
+	if got := imageHealthcheckCell(map[string]any{}); got != "-" {
+		t.Errorf("missing config image healthcheck cell = %q", got)
+	}
+}

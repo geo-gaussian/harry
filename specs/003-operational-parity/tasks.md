@@ -77,7 +77,7 @@
 
 **Goal**: US7 delivers runtime-directive inheritance, reporting and validation for VOLUME/STOPSIGNAL/HEALTHCHECK.
 
-- [ ] T026 Integrate runtime-directive metadata inheritance and inspection — files: internal/jailfile/compose.go, internal/jail/metadata.go, command/image.go, command/format.go and tests; requirements: FR-135, FR-136, FR-137, FR-138, FR-139, FR-166, US7; ticket: #364; depends on: T005, T015
+- [x] T026 Integrate runtime-directive metadata inheritance and inspection — files: internal/jailfile/compose.go, internal/jail/metadata.go, command/image.go, command/format.go and tests; requirements: FR-135, FR-136, FR-137, FR-138, FR-139, FR-166, US7; ticket: #364; depends on: T005, T015
 - [ ] T027 Add runtime-directive E2E and compatibility coverage — files: e2e/directives_test.go, docs/docker-compatibility.md and tests; requirements: FR-135, FR-136, FR-137, FR-138, FR-139, FR-168, SC-034, US7; ticket: #365; depends on: T026
 
 ## Phase 10: User Story 8 — Reclaim unused resources safely (Priority: P2)

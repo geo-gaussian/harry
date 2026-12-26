@@ -50,12 +50,10 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
   implicit setuid/setgid bits with a warning, allowing explicit special bits
   through `--chmod`, and applying stricter archive validation. BSD mode is the
   only surface for future FreeBSD-specific extensions.
-- Unknown or malformed syntax always fails. Known deferred standalone
-  directives (`VOLUME`, `STOPSIGNAL`, `HEALTHCHECK`) warn, skip and continue
-  with a final warning that the image may differ; structural or modifier
-  Phase 6 syntax fails naming its owning phase. The approved Phase 3 Jailfile
-  contract replaces this warning/skip policy for those three directives when
-  implemented.
+- Unknown or malformed syntax always fails. Phase 3 supports `VOLUME`,
+  `STOPSIGNAL` and `HEALTHCHECK` with validation, metadata inheritance and
+  cache identity instead of warning and skipping; structural or modifier
+  Phase 6 syntax fails naming its owning phase.
 - The discovery, mode-classification, profile-policy and deferred-classifier
   packages are implemented and unit-tested, and `harry build`/`harry image build`
   reject unsupported flags, require one tag, render the selected path, mode,
@@ -177,9 +175,9 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 | `COPY`/`ADD` `--exclude` | Supported | 2 | Repeated `filepath.Match` exclusion, deterministic content digest stability for omitted paths and build-engine cache integration are unit-tested and E2E-verified. |
 | `LABEL` | Supported | 2 | Key/value composition, inheritance, validation and build config registration are unit-tested and E2E-verified without runtime side effects; inspection and structured output remain Phase 3. |
 | `MAINTAINER` | Supported | 2 | Deprecated author metadata composition, inheritance, validation and build config registration are unit-tested and E2E-verified; inspection output remains Phase 3. |
-| `VOLUME` | Planned | 3 | Parser, cumulative metadata inheritance, layer/cache identity, managed anonymous volume application and cleanup have unit and E2E coverage on FreeBSD 14.5. |
+| `VOLUME` | Planned | 3 | Parser, cumulative metadata inheritance, layer/cache identity, managed anonymous volume application, cleanup and redacted inspection metadata are unit-tested and E2E-covered on FreeBSD 14.5; directive E2E reporting remains pending. |
 | `STOPSIGNAL` | Planned | 3 | Parser normalisation, last-wins metadata inheritance, layer/cache identity and lifecycle stop/restart signal precedence with explicit override and timeout escalation are unit-tested and E2E-verified. |
-| `HEALTHCHECK` | Planned | 3 | Parser defaults/options, `NONE` clearing, metadata inheritance and layer/cache identity are unit-tested; inspection/reporting integration and E2E remain pending. |
+| `HEALTHCHECK` | Planned | 3 | Parser defaults/options, `NONE` clearing, metadata inheritance, layer/cache identity and inspection reporting in table, JSON and template output are implemented and unit-tested; directive E2E remains pending. |
 
 ## 🏗️ Build Engine and Advanced Build Features
 

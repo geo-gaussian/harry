@@ -195,7 +195,12 @@ func TestImagesStructuredFormatsQuietAndRedaction(t *testing.T) {
 				config["env"].(map[string]any)["SECRET"] != "***" ||
 				config["labels"].(map[string]any)["role"] != "web" ||
 				config["maintainer"] != "Ops <ops@example.invalid>" ||
+				config["stop_signal"] != "SIGTERM" ||
+				config["healthcheck_cleared"] != false ||
 				config["healthcheck"].(map[string]any)["interval"] != "30s" ||
+				config["healthcheck"].(map[string]any)["timeout"] != "5s" ||
+				config["healthcheck"].(map[string]any)["start_period"] != "0s" ||
+				config["healthcheck"].(map[string]any)["retries"].(float64) != 3 ||
 				config["volumes"].([]any)[0] != "/data" {
 				t.Fatalf("image JSON = %s", output)
 			}
@@ -210,6 +215,13 @@ func TestImagesStructuredFormatsQuietAndRedaction(t *testing.T) {
 				t.Fatalf("image template = %q, want %q", output, want)
 			}
 		}},
+		{flag: "{{.config.stop_signal}} {{.config.healthcheck.form}} {{.config.healthcheck.retries}} {{.config.volumes}}",
+			check: func(t *testing.T, output string) {
+				want := "SIGTERM shell 3 [/data]\n"
+				if output != want {
+					t.Fatalf("image directive template = %q, want %q", output, want)
+				}
+			}},
 	}
 	for _, testCase := range formats {
 		command := newCommand()

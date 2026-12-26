@@ -281,7 +281,7 @@ func imageInspectColumns() []format.Column {
 		{Header: "LABELS", Field: "config.labels", Format: mapCell},
 		{Header: "MAINTAINER", Field: "config.maintainer", Format: dashCell},
 		{Header: "STOP_SIGNAL", Field: "config.stop_signal", Format: dashCell},
-		{Header: "HEALTHCHECK", Field: "config.healthcheck", Format: healthcheckCell},
+		{Header: "HEALTHCHECK", Field: "", Format: imageHealthcheckCell},
 		{Header: "VOLUMES", Field: "config.volumes", Format: listCell},
 	}
 }

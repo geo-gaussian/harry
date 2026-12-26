@@ -352,6 +352,17 @@ func TestVolumeOutputFormattingHelpers(t *testing.T) {
 	if healthcheckCell(hc) != "shell true interval=30s timeout=5s start_period=0s retries=3" || healthcheckCell(nil) != "-" {
 		t.Error("healthcheckCell mismatch")
 	}
+	zeroRetries := map[string]any{"form": "exec", "args": []any{"/bin/check"},
+		"interval": "1m0s", "timeout": "5s", "start_period": "0s", "retries": json.Number("0")}
+	if got := healthcheckCell(zeroRetries); got != "exec /bin/check interval=1m0s timeout=5s start_period=0s retries=0" {
+		t.Errorf("healthcheckCell zero retries = %q", got)
+	}
+	if got := healthcheckCell(map[string]any{"form": "shell", "command": "true", "interval": ""}); got != "shell true" {
+		t.Errorf("healthcheckCell partial = %q", got)
+	}
+	if got := healthcheckCell(map[string]any{}); got != "-" {
+		t.Errorf("healthcheckCell empty = %q", got)
+	}
 }
 
 func TestVolumeFactoryConfiguration(t *testing.T) {
