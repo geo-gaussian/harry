@@ -2,7 +2,7 @@
 
 [![CodeCov](https://codecov.io/gh/geo-gaussian/harry/branch/main/graph/badge.svg)](https://codecov.io/gh/geo-gaussian/harry)
 [![Release](https://img.shields.io/github/v/release/geo-gaussian/harry)](https://github.com/geo-gaussian/harry/releases)
-[![Docker-compatible features](https://img.shields.io/badge/Docker--compatible_features-34%2F74_%2846%25%29-blue)](docs/docker-compatibility.md)
+[![Docker-compatible features](https://img.shields.io/badge/Docker--compatible_features-37%2F74_%2850%25%29-blue)](docs/docker-compatibility.md)
 [![License: BSD 3-Clause](https://img.shields.io/badge/License-BSD_3--Clause-blue.svg)](LICENSE)
 
 **harry** (`harry`, alias `hp`) is a Go command-line tool for a FreeBSD jail manager. It aims to provide a unified interface for jail lifecycle, images, networks, volumes, and system monitoring.
@@ -296,9 +296,10 @@ harry update      harry wait        harry build       harry volumes
 ## 📄 Jailfile
 
 A `Jailfile` defines the steps to build a jail image, analogous to a
-`Dockerfile`. Phase 2 supports `FROM`, `RUN`, `COPY`, `ADD`,
+`Dockerfile`. Supported instructions are `FROM`, `RUN`, `COPY`, `ADD`,
 `ENV`, `EXPOSE`, `WORKDIR`, `USER`, `SHELL`, `LABEL`, `MAINTAINER`,
-`ENTRYPOINT` and `CMD`; `COPY` and `ADD` accept `--chown`, `--chmod` (octal and
+`ENTRYPOINT`, `CMD` and the Phase 3 runtime directives `VOLUME`, `STOPSIGNAL`
+and `HEALTHCHECK`; `COPY` and `ADD` accept `--chown`, `--chmod` (octal and
 symbolic) and `--exclude`. Phase 2 `ADD` is limited to local files and
 content-detected uncompressed, gzip and bzip2 tar archives; remote/Git sources,
 `xz`/`zstd`, `--unpack`, wildcard/JSON source forms and instruction environment
@@ -316,9 +317,9 @@ and unknown names select BSD mode. `--strict-docker-mode` and
 `--strict-bsd-mode` override the filename and cannot be combined. BSD mode
 shares the Dockerfile grammar and runtime rules while applying stricter safety
 in the documented areas and reserving room for FreeBSD-specific extensions.
-Known Phase 3 standalone directives (`VOLUME`, `STOPSIGNAL`, `HEALTHCHECK`)
-warn and skip with a final summary; structural Phase 6 syntax fails naming its
-phase. Unknown or malformed syntax always fails. `harry init` scaffolds a
+`VOLUME`, `STOPSIGNAL` and `HEALTHCHECK` are validated, inherited and reported
+by inspection and history. Structural Phase 6 syntax fails naming its phase,
+and unknown or malformed syntax always fails. `harry init` scaffolds a
 commented starter `Jailfile` in the current directory, analogous to
 `docker init`, and refuses case-insensitive overwrite without `--force`. The
 following example assumes `app.conf` and `sites.tar.gz` (a local gzip tar
@@ -345,8 +346,8 @@ The supported `COPY`/`ADD` modifiers are `--chown` (named or numeric IDs),
 `--chmod` (octal or symbolic) and repeatable `--exclude` patterns. `--strict-docker-mode`
 and `--strict-bsd-mode` select an explicit profile for a build; `-f/--file`
 selects an explicit build file. Phase 6 syntax and malformed instructions fail
-before mutation, while the deferred Phase 3 directives warn, skip and produce a
-final summary.
+before mutation, while runtime directives are validated and recorded as image
+metadata.
 
 Jails support two runtime modes: `run-control` (`rc`, `run-commands`), which
 boots `/etc/rc` for full userland services, and `entry-point` (`ep`), which

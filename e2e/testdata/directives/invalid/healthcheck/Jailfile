@@ -1,0 +1,2 @@
+FROM freebsd:14.5-RELEASE
+HEALTHCHECK --interval=0s CMD /bin/true

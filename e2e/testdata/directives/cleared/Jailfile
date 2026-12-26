@@ -1,0 +1,3 @@
+FROM phase3-directives:parent
+VOLUME /child
+HEALTHCHECK NONE

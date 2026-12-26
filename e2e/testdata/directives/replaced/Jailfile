@@ -1,0 +1,4 @@
+FROM phase3-directives:cleared
+VOLUME ["/active", "/data"]
+STOPSIGNAL term
+HEALTHCHECK --interval=2m --timeout=10s CMD /usr/local/bin/check
