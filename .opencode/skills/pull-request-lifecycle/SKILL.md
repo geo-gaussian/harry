@@ -116,17 +116,25 @@ maintainer.
 
 ## 🧱 Stacked Pull Requests
 
-1. Create each layer from the branch below it and target the previous layer
-   branch; title and body stay tied to the same ticket/task with
-   `Refs #<issue>` until the final layer uses `Closes #<issue>`.
-2. Use GitHub's stack view when available so merges retarget and rebase the
-   remaining layers automatically after each bottom merge.
-3. After a layer merges, fetch and sync the next local branch to the rebased
-   remote branch, verify the PR base ref is `main`, and confirm its diff
-   contains only that layer.
-4. Promote only the bottom ready layer at a time after its complete CI run
+1. When a ticket needs more than one pull request, plan the layers and create a
+   **GitHub native stack** before opening the pull requests. Do not create
+   disconnected branch-to-branch pull requests without a native stack.
+2. Use `gh stack init` for a new stack, `gh stack add` for subsequent layers,
+   or `gh stack link` for existing pull requests, then `gh stack submit` so
+   GitHub records the stack and sets the parent branch targets. Create each
+   layer from the branch below it; title and body stay tied to the same
+   ticket/task with `Refs #<issue>` until the final layer uses `Closes #<issue>`.
+3. Verify the stack with `gh stack view` before marking any layer ready. If
+   `gh stack` is unavailable or a native stack cannot be created or linked, stop
+   and report the blocker rather than silently falling back to ad hoc stacked
+   pull requests.
+4. Keep the bottom pull request targeting `main`; upper layers target their
+   previous layer branch until the stack view/merge process retargets them. Use
+   `gh stack sync` after each merge so the remaining layers are rebuilt on the
+   merged parent and confirm each layer's diff contains only that layer.
+5. Promote only the bottom ready layer at a time after its complete CI run
    passes; keep upper layers draft until they become the bottom layer.
-5. Update `tasks.md` and ticket Definition of Done only in the final PR;
+6. Update `tasks.md` and ticket Definition of Done only in the final PR;
    record new leftover scope as a follow-up ticket.
 
 ## 🧹 After Merge

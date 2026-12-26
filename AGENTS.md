@@ -10,8 +10,10 @@ relevant changes.
 - Keep each pull request to one ticket's work. Pull requests are limited to 20
   changed files and 800 added lines, excluding fixture files under `testdata/`
   directories; run `make check-pr-size` and split larger work into smaller
-  tickets or stacked pull requests before opening one. Keep fixture captures
-  separate.
+  tickets or stacked pull requests before opening one. A stacked change MUST be
+  created and linked as a GitHub native stack with `gh stack`; do not open
+  disconnected branch-to-branch pull requests without a native stack. Keep
+  fixture captures separate.
 - Work only from a ticket. Create or cite the issue before branching, including
   for documentation and process changes; capture mid-flight scope first.
   Ticket identifiers use `<ticket-key>-<NNN>`, where `ticket-key` is read from

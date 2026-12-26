@@ -128,7 +128,7 @@ identifiers and are not renumbered, mapped or rewritten.
 
 Every task `TNNN` in a phase tasks list is one concrete, reviewable deliverable with expected files or packages, requirement references, dependencies and a size suitable for one pull request under the size guide in this document. If a task is larger than the guide, split it during task planning before creating tickets; a maintainer-approved exception is recorded before work starts.
 
-Each task maps to exactly one concrete ticket, and each ticket maps to exactly one task. Never bundle several tasks into one ticket. A task may need several pull requests for stacking or review logistics, but every PR carries the same ticket and task references and the ticket closes only when the whole task definition of done is complete. Historical phases are not remapped.
+Each task maps to exactly one concrete ticket, and each ticket maps to exactly one task. Never bundle several tasks into one ticket. A task may need several pull requests for stacking or review logistics, but every PR carries the same ticket and task references and the ticket closes only when the whole task definition of done is complete. Stacked pull requests MUST form a GitHub native stack created or linked with `gh stack` and verified with `gh stack view`; if that is unavailable, stop and report the blocker instead of opening disconnected stacked pull requests. Historical phases are not remapped.
 
 Tickets record these tracking fields:
 
