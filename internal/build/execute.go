@@ -17,11 +17,48 @@ const maxBoundedOutput = 4096
 
 func (s *buildSession) executeStep(index int) error {
 	step := s.planned.steps[index]
+	total := len(s.planned.steps)
 	cache := NewCache(s.e.store, s.e.datasets, s.options.DatasetRoot)
 	decision, err := cache.Decide(s.ctx, step, s.options.NoCache)
 	if err != nil {
-		return fmt.Errorf("checking cache for step %d: %w", index+1, err)
+		baseErr := fmt.Errorf("checking cache for step %d: %w", index+1, err)
+		progressErr := s.emitProgress(ProgressEvent{
+			Type: ProgressTypeStep, Step: index + 1, Total: total,
+			Instruction: step.Summary, Outcome: ProgressOutcomeFailure,
+		})
+		if progressErr != nil {
+			return errors.Join(baseErr, progressErr)
+		}
+		return baseErr
 	}
+	cacheLabel := progressCacheLabel(decision.Action)
+	if err := s.emitProgress(ProgressEvent{
+		Type: ProgressTypeCache, Step: index + 1, Total: total,
+		Instruction: step.Summary, Cache: cacheLabel,
+	}); err != nil {
+		return err
+	}
+	stepErr := s.executeStepAction(index, step, decision)
+	outcome := ProgressOutcomeSuccess
+	if stepErr != nil {
+		outcome = ProgressOutcomeFailure
+	} else if step.Skipped {
+		outcome = ProgressOutcomeSkipped
+	}
+	progressErr := s.emitProgress(ProgressEvent{
+		Type: ProgressTypeStep, Step: index + 1, Total: total,
+		Instruction: step.Summary, Cache: cacheLabel, Outcome: outcome,
+	})
+	if progressErr != nil {
+		if stepErr != nil {
+			return errors.Join(stepErr, progressErr)
+		}
+		return progressErr
+	}
+	return stepErr
+}
+
+func (s *buildSession) executeStepAction(index int, step PlannedLayer, decision CacheDecision) error {
 	if decision.Action == CacheReuse {
 		return s.reuseStep(index, step, *decision.Existing, true)
 	}

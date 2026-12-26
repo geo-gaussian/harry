@@ -35,6 +35,11 @@ func (s *buildSession) run() (Result, error) {
 }
 
 func (s *buildSession) start() error {
+	if err := s.emitProgress(ProgressEvent{
+		Type: ProgressTypePlan, Mode: string(s.planned.selection.Mode), Source: s.planned.selection.Path,
+	}); err != nil {
+		return err
+	}
 	now := s.e.now().UTC()
 	s.record = jail.BuildRecord{
 		ID: s.id, SourcePath: s.planned.selection.Path, Mode: string(s.planned.selection.Mode),
@@ -155,8 +160,14 @@ func (s *buildSession) finish(record jail.Image) error {
 }
 
 func (s *buildSession) recordWarning(ctx context.Context, warning jailfile.Warning) error {
-	return s.appendEvent(ctx, state.ActionBuildWarn, state.OutcomeWarning, map[string]any{
+	if err := s.appendEvent(ctx, state.ActionBuildWarn, state.OutcomeWarning, map[string]any{
 		"line": warning.Line, "directive": warning.Directive,
 		"phase": warning.Phase, "message": warning.Message,
+	}); err != nil {
+		return err
+	}
+	return s.emitProgress(ProgressEvent{
+		Type: ProgressTypeWarning, Line: warning.Line, Directive: warning.Directive,
+		Phase: warning.Phase, Message: warning.Message,
 	})
 }

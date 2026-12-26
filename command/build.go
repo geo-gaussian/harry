@@ -132,7 +132,7 @@ var buildFactory = func(cmd *cobra.Command, request buildRequest) (buildService,
 		Subnet:       cfg.Network.LoopbackSubnet,
 		Loopback:     cfg.Network.LoopbackInterface,
 		DevfsRuleset: ruleset,
-		Progress:     cmd.ErrOrStderr(),
+		Progress:     cmd.OutOrStdout(),
 	}, nil
 }
 
@@ -161,20 +161,11 @@ func runBuild(invoked *cobra.Command, args []string) error {
 }
 
 func renderBuildResult(output io.Writer, result build.Result) {
-	fmt.Fprintln(output, jailfile.FormatSelection(result.Selection))
 	deferred := 0
 	for _, warning := range result.Warnings {
 		if warning.Phase > 0 && warning.Line > 0 && warning.Directive != "" {
-			fmt.Fprintf(output, "warning: line %d: %s is deferred to Phase %d and was skipped\n",
-				warning.Line, warning.Directive, warning.Phase)
 			deferred++
-			continue
 		}
-		if warning.Line > 0 {
-			fmt.Fprintf(output, "warning: line %d: %s\n", warning.Line, warning.Message)
-			continue
-		}
-		fmt.Fprintf(output, "warning: %s\n", warning.Message)
 	}
 	if deferred > 0 {
 		fmt.Fprintf(output, "warning: %d deferred directive(s) were skipped; the resulting image may differ from a Docker build\n", deferred)

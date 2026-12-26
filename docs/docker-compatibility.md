@@ -184,7 +184,7 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 | :--- | :--- | :--- | :--- |
 | Scaffold a starter `Jailfile` (`init`) | Supported | 2 | Unit-tested and E2E-verified CLI scaffolder with all Phase 2 directive and modifier examples; refuses case-insensitive variants without `--force`. |
 | Layer caching and `--no-cache` | Supported | 2 | Canonical layer hashing, positional invalidation planning, ZFS snapshot/record lookup, cache-hit reuse, working-clone publication/cleanup and `--no-cache` equal-snapshot/conflict semantics are unit-tested; cache hit, invalidation, excluded-file stability, `--no-cache` reuse and failure cleanup are E2E-verified on FreeBSD 14.5 `amd64` and `arm64`. |
-| Live build progress and output modes (`--quiet`, `--progress auto, plain, tty, rawjson`) | Planned | 3 | Docker-style live stdout progress, cache and warning decisions, quiet identity-only success output and raw JSON records. |
+| Live build progress and output modes (`--quiet`, `--progress auto, plain, tty, rawjson`) | Planned | 3 | Live stdout plan/cache/step progress and redacted bounded warning streaming are implemented and unit-tested; quiet and `--progress` modes plus E2E remain pending. |
 | `ARG` and `--build-arg` | Planned | 6 | Build-time variables and cache-key semantics. |
 | `ONBUILD` | Planned | 6 | Triggers instructions when used as a base image. |
 | `RUN` heredocs | Planned | 6 | Multi-line shell and copy syntax. |

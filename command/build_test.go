@@ -252,8 +252,8 @@ func TestBuildFactoryUsesConfigurationAndFlags(t *testing.T) {
 	devfsRulesetFactory = func() (string, error) { return "10", nil }
 
 	command := newBuildFlagCommand()
-	stderr := &bytes.Buffer{}
-	command.SetErr(stderr)
+	stdout := &bytes.Buffer{}
+	command.SetOut(stdout)
 	request := buildRequest{
 		contextDir: "ctx", filePath: "Jailfile", fileSet: true,
 		tag: "demo:v1", noCache: true,
@@ -270,7 +270,7 @@ func TestBuildFactoryUsesConfigurationAndFlags(t *testing.T) {
 		options.Tag != "demo:v1" || !options.NoCache || !options.StrictDocker || options.StrictBSD ||
 		options.DatasetRoot != "zroot/harry" || options.DataDir != "/var/db/harry" ||
 		options.Subnet != "10.0.0.0/24" || options.Loopback != "lo1" ||
-		options.DevfsRuleset != "10" || options.Progress != command.ErrOrStderr() {
+		options.DevfsRuleset != "10" || options.Progress != command.OutOrStdout() {
 		t.Errorf("options = %+v", options)
 	}
 }
@@ -336,23 +336,19 @@ func TestRunBuildRendersStableOutputAndPassesOptions(t *testing.T) {
 	if service.options.Tag != "factory-options" {
 		t.Errorf("service options = %+v", service.options)
 	}
-	want := "using ctx/Jailfile (bsd mode)\n" +
-		"warning: multiple case variants found: Jailfile, jailfile; using Jailfile\n" +
-		"warning: line 4: ARG is deferred to Phase 6 and was skipped\n" +
-		"warning: line 5: BSD mode stripped implicit setuid/setgid bits\n" +
-		"warning: 1 deferred directive(s) were skipped; the resulting image may differ from a Docker build\n" +
+	want := "warning: 1 deferred directive(s) were skipped; the resulting image may differ from a Docker build\n" +
 		"built " + identity + "\n"
 	if stdout.String() != want {
 		t.Errorf("stdout =\n%s\nwant\n%s", stdout.String(), want)
 	}
 
-	// Without warnings only the selection and built lines are emitted.
+	// Without deferred warnings only the built line is emitted.
 	service.result.Warnings = nil
 	stdout.Reset()
 	if err := runBuild(command, nil); err != nil {
 		t.Fatalf("runBuild no-warning error: %v", err)
 	}
-	want = "using ctx/Jailfile (bsd mode)\nbuilt " + identity + "\n"
+	want = "built " + identity + "\n"
 	if stdout.String() != want {
 		t.Errorf("stdout no warnings =\n%s\nwant\n%s", stdout.String(), want)
 	}
