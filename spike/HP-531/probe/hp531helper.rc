@@ -1,0 +1,30 @@
+#!/bin/sh
+# cspell:ignore rcvar
+# Minimal rc.d test wrapper for the HP-531 probe.
+
+. /etc/rc.subr
+
+name=hp531helper
+rcvar=hp531helper_enable
+command=/tmp/hp531/probe
+start_cmd=hp531helper_start
+stop_cmd=hp531helper_stop
+pidfile=/var/run/hp531helper.pid
+
+hp531helper_start()
+{
+  /usr/sbin/daemon -p ${pidfile} -f "${command}" server -socket /tmp/hp531/service.sock \
+    -root /tmp/hp531/root -allow 0,4501 -socket-mode 0660 -socket-gid 4500 \
+    >> /tmp/hp531/logs/service.log 2>&1
+}
+
+hp531helper_stop()
+{
+  if [ -f ${pidfile} ]; then
+    kill $(cat ${pidfile}) 2>/dev/null || true
+    rm -f ${pidfile}
+  fi
+}
+
+load_rc_config $name
+run_rc_command "$1"
