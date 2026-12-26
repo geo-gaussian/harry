@@ -105,6 +105,84 @@ func ownerTrackingOps(records *[]ownershipRecord) *fileOps {
 	return ops
 }
 
+func TestReadArchiveInputFileFastPath(t *testing.T) {
+	tarData := makeTar(t, tarSpec{name: "file", body: "payload"})
+	dir := t.TempDir()
+	path := filepath.Join(dir, "archive.tar")
+	if err := os.WriteFile(path, tarData, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	options := ExtractOptions{Mode: jailfile.ModeDocker}
+	file, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := readArchiveInput(file, options)
+	_ = file.Close()
+	if err != nil || !bytes.Equal(data, tarData) {
+		t.Errorf("file readArchiveInput = %x, %v", data, err)
+	}
+	oversized := options
+	oversized.Bounds = ArchiveBounds{MaxArchiveBytes: 8}
+	file, err = os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readArchiveInput(file, oversized); err == nil || !strings.Contains(err.Error(), "compressed size") {
+		t.Errorf("oversized file error = %v", err)
+	}
+	_ = file.Close()
+	emptyPath := filepath.Join(dir, "empty")
+	if err := os.WriteFile(emptyPath, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	file, err = os.Open(emptyPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readArchiveInput(file, options); err == nil || !strings.Contains(err.Error(), "empty") {
+		t.Errorf("empty file error = %v", err)
+	}
+	_ = file.Close()
+	dirFile, err := os.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readArchiveInput(dirFile, ExtractOptions{Mode: jailfile.ModeDocker,
+		Bounds: ArchiveBounds{MaxArchiveBytes: 1 << 20}}); err == nil || !strings.Contains(err.Error(), "reading archive") {
+		t.Errorf("directory archive error = %v", err)
+	}
+	_ = dirFile.Close()
+	offsetPath := filepath.Join(dir, "offset.tar")
+	if err := os.WriteFile(offsetPath, append([]byte{'x'}, tarData...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	file, err = os.Open(offsetPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := file.Read(make([]byte, 1)); err != nil {
+		t.Fatal(err)
+	}
+	data, err = readArchiveInput(file, options)
+	_ = file.Close()
+	if err != nil || !bytes.Equal(data, tarData) {
+		t.Errorf("offset readArchiveInput = %x, %v", data, err)
+	}
+	closedPath := filepath.Join(dir, "closed.tar")
+	if err := os.WriteFile(closedPath, tarData, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	closed, err := os.Open(closedPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = closed.Close()
+	if _, err := readArchiveInput(closed, options); err == nil {
+		t.Error("closed archive file returned no error")
+	}
+}
+
 func TestArchiveDetect(t *testing.T) {
 	handler := NewArchiveHandler()
 	tarData := makeTar(t, tarSpec{name: "file", body: "hi"})

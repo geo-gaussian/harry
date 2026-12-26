@@ -2,16 +2,20 @@ package jailimage
 
 import (
 	"archive/tar"
-	"bytes"
+	"bufio"
 	"compress/bzip2"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/geo-gaussian/harry/internal/build"
@@ -22,14 +26,27 @@ import (
 )
 
 var importBounds = build.ArchiveBounds{
-	MaxArchiveBytes:      256 << 20,
-	MaxDecompressedBytes: 1 << 30,
-	MaxFiles:             100000,
-	MaxDepth:             64,
+	MaxArchiveBytes:      1 << 30,
+	MaxDecompressedBytes: 2 << 30,
+	MaxFiles:             200000,
+	MaxDepth:             128,
+}
+
+type importTempFile interface {
+	io.Writer
+	Close() error
+	Name() string
+}
+
+type importArchive struct {
+	path      string
+	digest    string
+	size      int64
+	temporary bool
 }
 
 // Import creates a single-layer image from a validated local tar archive.
-func (o *Operations) Import(ctx context.Context, options ImportOptions) (jail.Image, error) {
+func (o *Operations) Import(ctx context.Context, options ImportOptions) (record jail.Image, err error) {
 	if err := ctx.Err(); err != nil {
 		return jail.Image{}, err
 	}
@@ -52,6 +69,14 @@ func (o *Operations) Import(ctx context.Context, options ImportOptions) (jail.Im
 	if err != nil {
 		return jail.Image{}, err
 	}
+	if raw.temporary {
+		defer func() {
+			if cleanupErr := o.cleanupImportArchive(raw); cleanupErr != nil {
+				record = jail.Image{}
+				err = errors.Join(err, cleanupErr)
+			}
+		}()
+	}
 	handler := o.archives
 	if handler == nil {
 		handler = build.NewArchiveHandler()
@@ -59,12 +84,22 @@ func (o *Operations) Import(ctx context.Context, options ImportOptions) (jail.Im
 	extractOptions := build.ExtractOptions{
 		Mode: jailfile.ModeDocker, Profile: jailfile.ProfileFor(jailfile.ModeDocker), Bounds: importBounds,
 	}
-	if err := handler.Validate(bytes.NewReader(raw), extractOptions); err != nil {
-		return jail.Image{}, fmt.Errorf("%w: invalid archive: %s", ErrInvalidOptions, redactText(err.Error()))
+	if err := o.readImportFile(raw, func(reader io.Reader) error {
+		if err := handler.Validate(reader, extractOptions); err != nil {
+			return fmt.Errorf("%w: invalid archive: %s", ErrInvalidOptions, redactText(err.Error()))
+		}
+		return nil
+	}); err != nil {
+		return jail.Image{}, err
 	}
+	runtime.GC()
 	if config.User != "" && (config.UserID == nil || config.GroupID == nil) {
-		passwd, group, err := archiveDatabases(raw)
-		if err != nil {
+		var passwd, group []byte
+		if err := o.readImportFile(raw, func(reader io.Reader) error {
+			var err error
+			passwd, group, err = archiveDatabases(reader)
+			return err
+		}); err != nil {
 			return jail.Image{}, fmt.Errorf("%w: reading archive user databases: %s",
 				ErrInvalidOptions, redactText(err.Error()))
 		}
@@ -78,7 +113,7 @@ func (o *Operations) Import(ctx context.Context, options ImportOptions) (jail.Im
 			return jail.Image{}, err
 		}
 	}
-	contentDigest := build.RawDigest(raw)
+	contentDigest := raw.digest
 	configJSON, _ := json.Marshal(config)
 	layerIdentity, _ := build.LayerIdentity(build.LayerInput{
 		Parent: jail.ScratchParent, Mode: jailfile.ModeDocker,
@@ -118,7 +153,7 @@ func (o *Operations) Import(ctx context.Context, options ImportOptions) (jail.Im
 	}
 	recordImage := jail.Image{
 		Identity: repo + ":" + tag + "@" + layerIdentity, Repository: repo, Tag: tag,
-		Digest: layerIdentity, SizeBytes: int64(len(raw)), Kind: jail.ImageBuilt,
+		Digest: layerIdentity, SizeBytes: raw.size, Kind: jail.ImageBuilt,
 		BaseImage: jail.ScratchParent, Layers: []string{layerIdentity}, Config: config,
 		Dataset: topDataset, Snapshot: topSnapshot, EncodingVersion: encode.Version, CreatedAt: now,
 	}
@@ -181,8 +216,13 @@ func (o *Operations) Import(ctx context.Context, options ImportOptions) (jail.Im
 		return fail(fmt.Errorf("%w: import layer %s has unusable mountpoint %q",
 			ErrSourceUnavailable, layerDataset, root))
 	}
-	if err := handler.Extract(ctx, bytes.NewReader(raw), filepath.Clean(root), extractOptions); err != nil {
-		return fail(fmt.Errorf("extracting import archive: %w", err))
+	if err := o.readImportFile(raw, func(reader io.Reader) error {
+		if err := handler.Extract(ctx, reader, filepath.Clean(root), extractOptions); err != nil {
+			return fmt.Errorf("extracting import archive: %w", err)
+		}
+		return nil
+	}); err != nil {
+		return fail(err)
 	}
 	for _, property := range []struct{ key, value string }{
 		{"harry:layer", layerIdentity}, {"harry:parent", jail.ScratchParent}, {"harry:mode", string(jailfile.ModeDocker)},
@@ -201,68 +241,103 @@ func (o *Operations) Import(ctx context.Context, options ImportOptions) (jail.Im
 	return recordImage, nil
 }
 
-func (o *Operations) readImportArchive(ctx context.Context, options ImportOptions) ([]byte, error) {
+func (o *Operations) readImportArchive(ctx context.Context, options ImportOptions) (importArchive, error) {
+	if err := ctx.Err(); err != nil {
+		return importArchive{}, err
+	}
 	source := options.Source
 	if strings.TrimSpace(source) == "" {
-		return nil, fmt.Errorf("%w: import requires a local archive or -", ErrInvalidOptions)
+		return importArchive{}, fmt.Errorf("%w: import requires a local archive or -", ErrInvalidOptions)
 	}
 	lowered := strings.ToLower(source)
 	if strings.Contains(lowered, "://") || strings.HasPrefix(lowered, "git@") {
-		return nil, fmt.Errorf("%w: remote archive URLs are not supported until Phase 5", ErrInvalidOptions)
-	}
-	if source == "-" {
-		if options.Stdin == nil {
-			return nil, fmt.Errorf("%w: standard input is unavailable", ErrInvalidOptions)
-		}
-		return readImportBytes(ctx, options.Stdin)
-	}
-	reader, err := o.open(source)
-	if err != nil {
-		return nil, fmt.Errorf("%w: reading import archive %s: %w", ErrSourceUnavailable, source, err)
-	}
-	data, readErr := readImportBytes(ctx, reader)
-	closeErr := reader.Close()
-	if readErr != nil {
-		readErr = fmt.Errorf("reading import archive %s: %w", source, readErr)
-	}
-	if closeErr != nil {
-		closeErr = fmt.Errorf("closing import archive %s: %w", source, closeErr)
-	}
-	if readErr != nil || closeErr != nil {
-		return nil, errors.Join(readErr, closeErr)
-	}
-	return data, nil
-}
-
-func readImportBytes(ctx context.Context, reader io.Reader) ([]byte, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
+		return importArchive{}, fmt.Errorf("%w: remote archive URLs are not supported until Phase 5", ErrInvalidOptions)
 	}
 	limit := importBounds.MaxArchiveBytes
-	data, err := io.ReadAll(io.LimitReader(reader, limit+1))
+	if source != "-" {
+		reader, err := o.open(source)
+		if err != nil {
+			return importArchive{}, fmt.Errorf("%w: reading import archive %s: %w", ErrSourceUnavailable, source, err)
+		}
+		hash := sha256.New()
+		written, copyErr := io.Copy(hash, io.LimitReader(reader, limit+1))
+		closeErr := reader.Close()
+		if readErr := importReadError(copyErr, closeErr, written, limit, source); readErr != nil {
+			return importArchive{}, readErr
+		}
+		return importArchive{path: source, digest: "sha256:" + hex.EncodeToString(hash.Sum(nil)), size: written}, nil
+	}
+	if options.Stdin == nil {
+		return importArchive{}, fmt.Errorf("%w: standard input is unavailable", ErrInvalidOptions)
+	}
+	temp, err := o.createTemp("", "harry-import-*")
 	if err != nil {
-		return nil, fmt.Errorf("reading import archive: %w", err)
+		return importArchive{}, fmt.Errorf("creating temporary import archive: %w", err)
 	}
-	if int64(len(data)) > limit {
-		return nil, fmt.Errorf("%w: archive exceeds maximum compressed size %d bytes", ErrInvalidOptions, limit)
+	hash := sha256.New()
+	written, copyErr := io.Copy(io.MultiWriter(temp, hash), io.LimitReader(options.Stdin, limit+1))
+	closeErr := temp.Close()
+	if readErr := importReadError(copyErr, closeErr, written, limit, "standard input"); readErr != nil {
+		_ = o.removeFile(temp.Name())
+		return importArchive{}, readErr
 	}
-	return data, nil
+	return importArchive{
+		path: temp.Name(), digest: "sha256:" + hex.EncodeToString(hash.Sum(nil)),
+		size: written, temporary: true,
+	}, nil
 }
 
-func archiveDatabases(raw []byte) (passwd, group []byte, err error) {
-	var reader io.Reader = bytes.NewReader(raw)
+func importReadError(copyErr, closeErr error, written, limit int64, label string) error {
+	failures := make([]error, 0, 3)
+	if written > limit {
+		failures = append(failures, fmt.Errorf("%w: archive exceeds maximum compressed size %d bytes",
+			ErrInvalidOptions, limit))
+	}
+	if copyErr != nil {
+		failures = append(failures, fmt.Errorf("reading import archive %s: %w", label, copyErr))
+	}
+	if closeErr != nil {
+		failures = append(failures, fmt.Errorf("closing import archive %s: %w", label, closeErr))
+	}
+	return errors.Join(failures...)
+}
+
+func (o *Operations) readImportFile(archive importArchive, read func(io.Reader) error) error {
+	reader, err := o.open(archive.path)
+	if err != nil {
+		return fmt.Errorf("opening import archive %s: %w", archive.path, err)
+	}
+	readErr := read(reader)
+	closeErr := reader.Close()
+	if closeErr != nil {
+		closeErr = fmt.Errorf("closing import archive %s: %w", archive.path, closeErr)
+	}
+	return errors.Join(readErr, closeErr)
+}
+
+func (o *Operations) cleanupImportArchive(archive importArchive) error {
+	if err := o.removeFile(archive.path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("removing temporary import archive %s: %w", archive.path, err)
+	}
+	return nil
+}
+
+func archiveDatabases(reader io.Reader) (passwd, group []byte, err error) {
+	buffered := bufio.NewReader(reader)
+	header, _ := buffered.Peek(3)
+	var source io.Reader = buffered
 	switch {
-	case len(raw) >= 2 && raw[0] == 0x1f && raw[1] == 0x8b:
-		compressed, err := gzip.NewReader(bytes.NewReader(raw))
+	case len(header) >= 2 && header[0] == 0x1f && header[1] == 0x8b:
+		compressed, err := gzip.NewReader(buffered)
 		if err != nil {
 			return nil, nil, fmt.Errorf("reading gzip archive: %w", err)
 		}
 		defer func() { _ = compressed.Close() }()
-		reader = compressed
-	case len(raw) >= 3 && string(raw[:3]) == "BZh":
-		reader = bzip2.NewReader(bytes.NewReader(raw))
+		source = compressed
+	case len(header) >= 3 && string(header[:3]) == "BZh":
+		source = bzip2.NewReader(buffered)
 	}
-	archive := tar.NewReader(reader)
+	archive := tar.NewReader(source)
 	for {
 		header, err := archive.Next()
 		if errors.Is(err, io.EOF) {

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"reflect"
 	"sort"
@@ -23,6 +24,12 @@ type exportEntry struct {
 	abs        string
 	info       os.FileInfo
 	linkTarget string
+	hardlink   bool
+}
+
+type exportHardlinkKey struct {
+	dev uint64
+	ino uint64
 }
 
 // Export writes a normalized safe tar stream of a jail's root filesystem.
@@ -140,6 +147,7 @@ func (o *Operations) Export(ctx context.Context, jailID string, w io.Writer) err
 
 func (o *Operations) collectExportEntries(ctx context.Context, root string, mounts []jail.Mount) ([]exportEntry, error) {
 	entries := make([]exportEntry, 0)
+	hardlinks := make(map[exportHardlinkKey]string)
 	var walk func(string, string) error
 	walk = func(directory, relDir string) error {
 		if err := ctx.Err(); err != nil {
@@ -160,10 +168,13 @@ func (o *Operations) collectExportEntries(ctx context.Context, root string, moun
 				rel = relDir + "/" + name
 			}
 			jailPath := "/" + rel
+			absolute := filepath.Join(directory, name)
 			if excludedJailPath(jailPath, mounts) {
+				if info, err := o.lstat(absolute); err == nil && info.IsDir() {
+					entries = append(entries, exportEntry{rel: rel, abs: absolute, info: info})
+				}
 				continue
 			}
-			absolute := filepath.Join(directory, name)
 			info, err := o.lstat(absolute)
 			if err != nil {
 				return fmt.Errorf("reading export path %s: %w", jailPath, err)
@@ -176,19 +187,26 @@ func (o *Operations) collectExportEntries(ctx context.Context, root string, moun
 					return err
 				}
 			case info.Mode().IsRegular():
+				if dev, ino, links, ok := exportInode(info); ok && links > 1 {
+					key := exportHardlinkKey{dev: dev, ino: ino}
+					if first, exists := hardlinks[key]; exists {
+						entry.hardlink = true
+						entry.linkTarget = first
+					} else {
+						hardlinks[key] = rel
+					}
+				}
 				entries = append(entries, entry)
 			case info.Mode()&os.ModeSymlink != 0:
 				target, err := o.readLink(absolute)
 				if err != nil {
 					return fmt.Errorf("reading export symlink %s: %w", jailPath, err)
 				}
-				if target == "" || containsControl(target) {
-					return fmt.Errorf("%w: export symlink %s has an unsafe target", ErrInvalidOptions, jailPath)
-				}
-				if err := validateCommitLink(absolute, target, root); err != nil {
+				normalized, err := normalizeExportLink(rel, target)
+				if err != nil {
 					return fmt.Errorf("%w: export symlink %s: %v", ErrInvalidOptions, jailPath, err)
 				}
-				entry.linkTarget = target
+				entry.linkTarget = normalized
 				entries = append(entries, entry)
 			default:
 				return fmt.Errorf("%w: export path %s is a special file", ErrInvalidOptions, jailPath)
@@ -200,6 +218,47 @@ func (o *Operations) collectExportEntries(ctx context.Context, root string, moun
 		return nil, err
 	}
 	return entries, nil
+}
+
+func normalizeExportLink(linkRel, target string) (string, error) {
+	if target == "" || containsControl(target) {
+		return "", errors.New("target is empty or contains control characters")
+	}
+	targetRel := ""
+	if strings.HasPrefix(target, "/") {
+		targetRel = strings.TrimPrefix(path.Clean(target), "/")
+	} else {
+		resolved := path.Clean(path.Join(path.Dir(linkRel), target))
+		if resolved == ".." || strings.HasPrefix(resolved, "../") {
+			return "", fmt.Errorf("link target %q escapes the jail root", target)
+		}
+		targetRel = resolved
+	}
+	return relativeLinkTarget(path.Dir("/"+linkRel), path.Clean("/"+targetRel)), nil
+}
+
+func relativeLinkTarget(linkDir, target string) string {
+	linkParts := strings.Split(strings.TrimPrefix(path.Clean(linkDir), "/"), "/")
+	if linkDir == "/" || path.Clean(linkDir) == "/" {
+		linkParts = nil
+	}
+	targetParts := strings.Split(strings.TrimPrefix(path.Clean(target), "/"), "/")
+	if target == "/" || path.Clean(target) == "/" {
+		targetParts = nil
+	}
+	common := 0
+	for common < len(linkParts) && common < len(targetParts) && linkParts[common] == targetParts[common] {
+		common++
+	}
+	parts := make([]string, 0, len(linkParts)-common+len(targetParts)-common)
+	for index := common; index < len(linkParts); index++ {
+		parts = append(parts, "..")
+	}
+	parts = append(parts, targetParts[common:]...)
+	if len(parts) == 0 {
+		return "."
+	}
+	return strings.Join(parts, "/")
 }
 
 func (o *Operations) writeExportArchive(ctx context.Context, entries []exportEntry, w io.Writer) error {
@@ -217,6 +276,8 @@ func (o *Operations) writeExportArchive(ctx context.Context, entries []exportEnt
 		switch {
 		case entry.info.IsDir():
 			header.Typeflag, header.Size = tar.TypeDir, 0
+		case entry.hardlink:
+			header.Typeflag, header.Size, header.Linkname = tar.TypeLink, 0, entry.linkTarget
 		case entry.linkTarget != "":
 			header.Typeflag, header.Size, header.Linkname = tar.TypeSymlink, 0, entry.linkTarget
 		}
