@@ -7,7 +7,9 @@ evidence that a feature exists.
 
 **Last reviewed:** 26 December 2026.
 
-Phase 3 rows below carry verified unit, adapter and FreeBSD 14.5 E2E evidence.
+Phase 3 rows below carry verified unit, adapter and FreeBSD 14.5 E2E evidence,
+with identical clean-host `amd64`/`arm64` exit results recorded in the
+[Phase 3 exit report](../specs/003-operational-parity/quickstart.md#-phase-3-exit-report).
 `Supported` and `Partial` rows describe implemented behaviour, while `Planned`
 rows describe intent and are not evidence that a feature exists.
 

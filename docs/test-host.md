@@ -533,10 +533,11 @@ validation, rollback and confirmation rules) alongside the datasets and
 loopback setup, then a second run verifies idempotence. `prepare` logs to its
 own `prepare-*` directory.
 
-`run` performs the Phase 1 host, image, lifecycle and port checks and the
-Phase 2 build flow below before preparing the reboot; `resume` verifies the
-base image and empty `images`, `jails`, `layers` and `build` datasets after
-reboot. Every `prepare`, `run` and `resume` transcript records the `uname -m`
+`run` performs the Phase 1 host, image, lifecycle and port checks, the Phase 2
+build flow and the Phase 3 operational parity flow below before preparing the
+reboot; `resume` verifies the base image and empty `images`, `jails`, `layers`,
+`build` and volume datasets after reboot. Every `prepare`, `run` and `resume`
+transcript records the `uname -m`
 architecture and `freebsd-version -kru` release, records the branch and commit
 when the checkout includes Git metadata, and writes the same values to the run
 `meta` file so the retained transcripts can be compared across architectures.
@@ -575,16 +576,25 @@ host prerequisite in both runs; `prepare` never edits `/etc/pf.conf` or
 The automated E2E suite also covers the complete Phase 3 surface: lifecycle
 commands and `STOPSIGNAL` handling, logs, stats, events, system overview,
 structured table/JSON/template output, volumes and mounts, resource limits and
-updates, jail-to-image commit/diff/export/import, runtime directives, image and
+updates, jail-to-image commit/diff/export/import, runtime directives, image,
 system and volume pruning, and live build progress with quiet and all progress
 modes. The operator validation flow, expected output, failure cases and
 evidence checklist are maintained in the
 [Phase 3 quickstart](../specs/003-operational-parity/quickstart.md).
 
-The historical clean-host pass above remains the Phase 2 exit evidence. Record
-the identical clean-host Phase 3 pass separately for `amd64` and `arm64`,
-including the architecture-specific details and any unverified item, before
-closing Phase 3.
+`scripts/phase-exit.sh` now runs the Phase 3 build-output, lifecycle,
+observability, volume/mount, jail-to-image, runtime-directive and pruning
+scenarios after the Phase 2 build checks, then verifies post-reboot
+reconciliation and full teardown. The historical clean-host pass above remains
+the Phase 2 exit evidence. The complete clean-host Phase 3 exit uses two
+independent passes from a freshly reset guest: the automated E2E suite, then
+the scripted `prepare`/`run`/reboot/`resume`/`clean` cycle. Prepare the clean
+baseline with `pf_enable=YES`, `/etc/pf.conf` set to `pass all`, ZFS root with a
+retained rollback boot environment, and `kern.racct.enable=1` in
+`/boot/loader.conf` so memory/CPU/process limits are exercised as well as
+`cpuset`. The identical clean-host Phase 3 `amd64`/`arm64` runs, environment
+details, results and any unverified item are recorded in the
+[Phase 3 exit report](../specs/003-operational-parity/quickstart.md#-phase-3-exit-report).
 
 When using the local QEMU arm64 guest, run
 `scripts/qemu-arm64-test-env.sh reset` before each clean pass so the E2E suite
@@ -691,8 +701,9 @@ $harry --config "$cfg" rmi phase2-exit:alias
 $harry --config "$cfg" rmi phase2-exit:app-v2
 $harry --config "$cfg" rmi phase2-exit:app
 
-$harry --config "$cfg" build -t phase2-exit:deferred e2e/testdata/phase2/deferred
-$harry --config "$cfg" rmi phase2-exit:deferred
+$harry --config "$cfg" build -t phase2-exit:directives e2e/testdata/phase2/deferred
+$harry --config "$cfg" inspect --format json phase2-exit:directives
+$harry --config "$cfg" rmi phase2-exit:directives
 $harry --config "$cfg" build -t phase2-exit:phase6 e2e/testdata/phase2/invalid/phase6 || echo "Phase 6 rejected"
 $harry --config "$cfg" build -t phase2-exit:fail e2e/testdata/phase2/failure/run-only || echo "failed RUN rejected"
 
@@ -734,9 +745,10 @@ Expected:
   `1:1:/opt/app:/opt/app:yes` under its custom shell, working directory, user
   and environment. Removing the alias leaves the image usable; removing both
   tags leaves no layer datasets below `hp-test/harry/layers`.
-- Deferred `VOLUME`/`STOPSIGNAL`/`HEALTHCHECK` warnings skip and exit `0`;
-  Phase 6 syntax and the failing network `RUN` exit non-zero without an image,
-  layer, build jail, config or lease residue.
+- The runtime-directive fixture builds `VOLUME`, `STOPSIGNAL` and
+  `HEALTHCHECK` metadata without deferred warnings; inspection exposes the
+  metadata. Phase 6 syntax and the failing network `RUN` exit non-zero without
+  an image, layer, build jail, config or lease residue.
 - The local probe build succeeds on a cache miss and its repeat succeeds as a
   cache hit with the probe stopped; `/etc/resolv.conf` is unchanged afterwards.
 - The built web image publishes `8081->80/tcp`, returns `ok` from the host,
@@ -744,6 +756,47 @@ Expected:
   working dataset after `rm`/`rmi`. `builds.json` has no active transaction and
   `ps -a` lists no `hp-build-` jail. Replace `8081` with `HP_EXIT_PORT+1` if
   the default port is overridden.
+
+### 🧭 Phase 3 operational flow
+
+After the Phase 2 build checks, the script exercises the Phase 3 surface with
+`e2e/testdata/phase3/output` and `e2e/testdata/directives/parent`:
+
+- **Build progress and modes**: plain cache miss, cache hit, `--no-cache`
+  rebuild, warning and redacted `ENV` output; quiet identity-only output taking
+  precedence over `--progress rawjson`; JSON object records for plan, cache,
+  step, warning and result; `auto`/`tty` non-terminal plain fallback; and
+  invalid `--progress` rejection before image mutation.
+- **Lifecycle and output**: `create` with limits, `start`, `pause`, `unpause`,
+  `rename`, `cp`, `top`, `ps --format json`, `inspect --format json`, `update`,
+  invalid-limit rejection preserving state, `restart`, `stop`, `rm`, `wait`,
+  `kill` and `jail prune`, including clone, address and state removal.
+- **Observability**: captured logs with timestamp/detail filters, `stats
+  --no-stream --format json`, `system df --verbose`, `system info --format json`
+  and `system events --since 1m --format json`.
+- **Volumes, mounts and directives**: named volume create/inspect, read-only
+  bind mount and write refusal, in-use `volume rm` protection,
+  `--volumes-from` inheritance, `volume prune --all --force`, anonymous
+  image-`VOLUME` mounts and `VOLUME`/`STOPSIGNAL`/`HEALTHCHECK` inspection.
+- **Jail-to-image transfer**: `diff`, `commit`, history, running the committed
+  image, `export -o`, `import`, imported history/run and cleanup of jobs,
+  layers and working datasets with the exported archive kept only in the
+  transcript directory.
+- **Pruning**: label-filtered `image prune --all --force`, combined
+  `system prune --force --volumes` removing a stopped jail and reporting
+  reclaimed space, volume pruning, `rmi` cleanup and final no-residue checks.
+
+Expected results match the Phase 2 checks: every successful command exits `0`
+with the stated output, expected redactions hold, rejected operations fail
+non-zero before mutation, running and in-use resources remain protected, and
+no image, tag, layer, build, jail, volume, address, config or state residue
+remains. The full operator flow and expected outcomes are in the
+[Phase 3 quickstart](../specs/003-operational-parity/quickstart.md). The
+scripted flow accepts `HP_EXIT_LAN_CONFIRMED=1` for an isolated QEMU guest when
+no second LAN host is available and detects `kern.racct.enable` so memory
+limits are verified when RACCT is enabled while `cpuset` limits are always
+exercised. On a guest without Go or git, supply a prebuilt CLI at `bin/harry`
+or via `HP_EXIT_CLI` and set `HP_EXIT_SKIP_BUILD=1`.
 
 ### 🚀 Lifecycle
 

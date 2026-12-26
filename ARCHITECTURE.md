@@ -31,9 +31,9 @@ side-by-side evidence is recorded in the
 Phase 3 — Operational parity implements the remaining lifecycle commands,
 no-daemon observability, shared structured output, ZFS-backed volumes and
 mounts, resource limits, jail-to-image transfer, runtime directives, pruning
-and live build progress. These flows are unit-tested and covered by the
-FreeBSD 14.5 E2E suite; the validation flow and clean-host exit evidence are
-tracked in [specs/003-operational-parity](./specs/003-operational-parity/).
+and live build progress. These flows are unit-tested, covered by the FreeBSD
+14.5 E2E suite and recorded with identical clean-host `amd64`/`arm64` exit
+evidence in the [Phase 3 exit report](specs/003-operational-parity/quickstart.md#-phase-3-exit-report).
 Virtual network commands and registry and image-transfer commands still return
 a not-implemented error until their later phases.
 
@@ -76,7 +76,7 @@ a not-implemented error until their later phases.
 | Runtime directives | `VOLUME`, `STOPSIGNAL` and `HEALTHCHECK` inherit and clear through metadata composition, history, cache identity, structured inspection and runtime behaviour with no health probe daemon; unit-tested and E2E-verified |
 | Pruning | `jail prune`, `image prune`, `volume prune` and combined `system prune` support filters, confirmation/force, protected references and dependents, reclaimed reporting and per-item failure cleanup; unit-tested and E2E-verified |
 | Build progress | Live stdout plan/cache/step/warning/result events and `--quiet` plus `--progress auto`, `plain`, `tty` and `rawjson` rendering with terminal detection, redaction and explicit stream failure handling; unit-tested and E2E-verified |
-| Phase 3 exit | Clean-host `amd64`/`arm64` verification checklist and evidence are tracked in the [Phase 3 quickstart](specs/003-operational-parity/quickstart.md) |
+| Phase 3 exit | Complete: clean-host `amd64`/`arm64` checklist and parity evidence are recorded in the [Phase 3 exit report](specs/003-operational-parity/quickstart.md#-phase-3-exit-report) |
 
 ## 🧩 Current Structure
 

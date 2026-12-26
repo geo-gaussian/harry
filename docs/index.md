@@ -27,8 +27,8 @@ lifecycle. The implementation is verified by unit tests, the FreeBSD 14.5
 Phase 3 operational parity adds the complete lifecycle, no-daemon
 observability, shared structured output, volumes and mounts, resource limits,
 jail-to-image transfer, runtime directives, pruning and live build progress;
-its validation flow and clean-host exit evidence are in the
-[Phase 3 quickstart](https://github.com/geo-gaussian/harry/blob/main/specs/003-operational-parity/quickstart.md).
+its validation flow and clean-host `amd64`/`arm64` exit evidence are in the
+[Phase 3 quickstart](https://github.com/geo-gaussian/harry/blob/main/specs/003-operational-parity/quickstart.md#-phase-3-exit-report).
 See the
 [Docker compatibility reference](https://github.com/geo-gaussian/harry/blob/main/docs/docker-compatibility.md),
 [BRD](https://github.com/geo-gaussian/harry/blob/main/BRD.md),
