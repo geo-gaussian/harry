@@ -44,6 +44,16 @@ func NewPrune(reconciler ReconcileService, remover PruneRemover) *PruneService {
 	return &PruneService{reconciler: reconciler, remover: remover, now: time.Now}
 }
 
+// Plan returns the stopped/created jails selected by the filter without
+// mutating state.
+func (s *PruneService) Plan(ctx context.Context, options PruneOptions) ([]jail.Jail, error) {
+	filter, err := parsePruneFilter(options.Filter, s.now())
+	if err != nil {
+		return nil, err
+	}
+	return s.selectCandidates(ctx, filter)
+}
+
 // Prune removes stopped/created jails selected by the filter after confirmation.
 func (s *PruneService) Prune(ctx context.Context, options PruneOptions) (PruneReport, error) {
 	filter, err := parsePruneFilter(options.Filter, s.now())
@@ -53,15 +63,9 @@ func (s *PruneService) Prune(ctx context.Context, options PruneOptions) (PruneRe
 	if !options.Force && (!options.Interactive || options.Confirm == nil) {
 		return PruneReport{}, fmt.Errorf("%w: pass --force to prune non-interactively", ErrPruneConfirmationRequired)
 	}
-	records, err := s.reconciler.Reconcile(ctx)
+	selected, err := s.selectCandidates(ctx, filter)
 	if err != nil {
 		return PruneReport{}, err
-	}
-	selected := make([]jail.Jail, 0)
-	for _, record := range records {
-		if record.State == jail.StateStopped && filter.matches(record) {
-			selected = append(selected, record)
-		}
 	}
 	if len(selected) == 0 {
 		return PruneReport{}, nil
@@ -94,6 +98,20 @@ func (s *PruneService) Prune(ctx context.Context, options PruneOptions) (PruneRe
 		report.Removed = append(report.Removed, removed)
 	}
 	return report, errors.Join(failures...)
+}
+
+func (s *PruneService) selectCandidates(ctx context.Context, filter pruneFilter) ([]jail.Jail, error) {
+	records, err := s.reconciler.Reconcile(ctx)
+	if err != nil {
+		return nil, err
+	}
+	selected := make([]jail.Jail, 0)
+	for _, record := range records {
+		if record.State == jail.StateStopped && filter.matches(record) {
+			selected = append(selected, record)
+		}
+	}
+	return selected, nil
 }
 
 type pruneFilter struct {

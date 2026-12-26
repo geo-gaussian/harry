@@ -95,6 +95,25 @@ func TestPruneRemoverUsesPruneEventAction(t *testing.T) {
 	}
 }
 
+func TestPrunePlanSelectsAndValidates(t *testing.T) {
+	now := pruneTestNow()
+	created := pruneJail("aaaaaaaaaa", "created", jail.StateStopped, now.Add(-2*time.Hour), false, nil)
+	stopped := pruneJail("bbbbbbbbbb", "stopped", jail.StateStopped, now.Add(-time.Hour), true, nil)
+	service, remover := newPruneFixture([]jail.Jail{created, stopped})
+	planned, err := service.Plan(context.Background(), PruneOptions{Filter: "name=created"})
+	if err != nil || len(planned) != 1 || planned[0].ID != created.ID || len(remover.calls) != 0 {
+		t.Fatalf("Plan = %+v, %v calls=%v", planned, err, remover.calls)
+	}
+	if _, err := service.Plan(context.Background(), PruneOptions{Filter: "bad"}); !errors.Is(err, ErrInvalidOptions) {
+		t.Errorf("Plan invalid filter error = %v", err)
+	}
+	boom := errors.New("reconcile")
+	failing := NewPrune(&opsReconciler{err: boom}, remover)
+	if _, err := failing.Plan(context.Background(), PruneOptions{}); !errors.Is(err, boom) {
+		t.Errorf("Plan reconcile error = %v", err)
+	}
+}
+
 func TestPruneFilters(t *testing.T) {
 	now := pruneTestNow()
 	created := pruneJail("aaaaaaaaaa", "created", jail.StateStopped, now.Add(-2*time.Hour), false, map[string]string{"env": "dev", "role": "web"})

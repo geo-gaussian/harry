@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/zfs"
@@ -60,6 +61,20 @@ func TestParseAndMatchPruneFilters(t *testing.T) {
 	}
 	record := pruneTestVolume("a1b2c3d4e5", "data", true)
 	record.Driver, record.Labels = "zfs", map[string]string{"env": "dev"}
+	record.CreatedAt = volumeTestTime
+	now := volumeTestTime.Add(2 * time.Hour)
+	untilFilter, err := parsePruneFilterAt("until=1h", now)
+	pruneCheck(t, err == nil && untilFilter.hasUntil && untilFilter.until.Equal(volumeTestTime.Add(time.Hour)),
+		"until filter = %+v, %v", untilFilter, err)
+	for _, value := range []string{"2026-12-24T10:00:00Z", "2026-12-24T10:00:00.5Z", "2026-12-24"} {
+		if _, err := parsePruneFilterAt("until="+value, now); err != nil {
+			t.Errorf("parsePruneFilterAt(until=%s) error: %v", value, err)
+		}
+	}
+	for _, input := range []string{"until=bad", "until=0s", "until=-1h"} {
+		_, err := parsePruneFilterAt(input, now)
+		pruneCheck(t, errors.Is(err, ErrInvalidOptions), "parsePruneFilterAt(%q) error = %v", input, err)
+	}
 	for _, testCase := range []struct {
 		filter pruneFilter
 		inUse  bool
@@ -67,11 +82,47 @@ func TestParseAndMatchPruneFilters(t *testing.T) {
 	}{
 		{pruneFilter{}, false, true}, {pruneFilter{dangling: "true"}, true, false},
 		{pruneFilter{name: "other"}, false, false},
+		{pruneFilter{hasUntil: true, until: now.Add(-3 * time.Hour)}, false, false},
+		{pruneFilter{hasUntil: true, until: now}, false, true},
 		{pruneFilter{hasLabel: true, labelKey: "env", labelValue: "dev", hasLabelValue: true}, false, true},
 	} {
 		got := testCase.filter.matches(record, testCase.inUse)
 		pruneCheck(t, got == testCase.want, "matches(%+v, %v) = %v, want %v",
 			testCase.filter, testCase.inUse, got, testCase.want)
+	}
+}
+
+func TestPlanPruneFiltersAndErrors(t *testing.T) {
+	store := newFakeVolumeStore()
+	alpha := pruneTestVolume("a1b2c3d4e5", "alpha", true)
+	beta := pruneTestVolume("b1b2c3d4e5", "beta", false)
+	alpha.CreatedAt = volumeTestTime.Add(-2 * time.Hour)
+	beta.CreatedAt = volumeTestTime.Add(-2 * time.Hour)
+	store.volumes.Volumes = []jail.Volume{beta, alpha}
+	service := newVolumeTestService(store, &pruneZFS{})
+	selected, err := service.PlanPrune(context.Background(), PruneOptions{Filter: "until=1h"})
+	pruneCheck(t, err == nil && volumeNames(selected) == "alpha",
+		"PlanPrune = %q, %v", volumeNames(selected), err)
+	selected, err = service.PlanPrune(context.Background(), PruneOptions{All: true, Filter: "name=beta"})
+	pruneCheck(t, err == nil && volumeNames(selected) == "beta",
+		"PlanPrune named = %q, %v", volumeNames(selected), err)
+
+	if _, err := service.PlanPrune(context.Background(), PruneOptions{Filter: "bad"}); !errors.Is(err, ErrInvalidOptions) {
+		t.Errorf("PlanPrune invalid filter error = %v", err)
+	}
+	boom := errors.New("boom")
+	for _, testCase := range []struct {
+		name  string
+		setup func(*fakeVolumeStore)
+	}{
+		{"lock", func(s *fakeVolumeStore) { s.lockErr = boom }},
+		{"volumes", func(s *fakeVolumeStore) { s.loadVolumesErr = boom }},
+		{"jails", func(s *fakeVolumeStore) { s.loadJailsErr = boom }},
+	} {
+		store := newFakeVolumeStore()
+		testCase.setup(store)
+		_, err := newVolumeTestService(store, &pruneZFS{}).PlanPrune(context.Background(), PruneOptions{})
+		pruneCheck(t, errors.Is(err, boom), "%s PlanPrune error = %v", testCase.name, err)
 	}
 }
 func TestPruneValidationConfirmationAndErrors(t *testing.T) {
