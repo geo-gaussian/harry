@@ -2,7 +2,7 @@
 
 [![CodeCov](https://codecov.io/gh/geo-gaussian/harry/branch/main/graph/badge.svg)](https://codecov.io/gh/geo-gaussian/harry)
 [![Release](https://img.shields.io/github/v/release/geo-gaussian/harry)](https://github.com/geo-gaussian/harry/releases)
-[![Docker-compatible features](https://img.shields.io/badge/Docker--compatible_features-37%2F74_%2850%25%29-blue)](docs/docker-compatibility.md)
+[![Docker-compatible features](https://img.shields.io/badge/Docker--compatible_features-38%2F74_%2851%25%29-blue)](docs/docker-compatibility.md)
 [![License: BSD 3-Clause](https://img.shields.io/badge/License-BSD_3--Clause-blue.svg)](LICENSE)
 
 **harry** (`harry`, alias `hp`) is a Go command-line tool for a FreeBSD jail manager. It aims to provide a unified interface for jail lifecycle, images, networks, volumes, and system monitoring.

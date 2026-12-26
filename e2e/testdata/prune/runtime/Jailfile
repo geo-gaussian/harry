@@ -1,0 +1,3 @@
+FROM freebsd:14.5-RELEASE
+LABEL org.example.runtime=yes
+VOLUME /var/lib/app
