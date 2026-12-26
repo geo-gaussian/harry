@@ -2,44 +2,57 @@
 
 [![CodeCov](https://codecov.io/gh/geo-gaussian/harry/branch/main/graph/badge.svg)](https://codecov.io/gh/geo-gaussian/harry)
 [![Release](https://img.shields.io/github/v/release/geo-gaussian/harry)](https://github.com/geo-gaussian/harry/releases)
-[![Docker-compatible features](https://img.shields.io/badge/Docker--compatible_features-39%2F74_%2853%25%29-blue)](docs/docker-compatibility.md)
+[![Docker-compatible features](https://img.shields.io/badge/Docker--compatible_features-53%2F74_%2872%25%29-blue)](docs/docker-compatibility.md)
 [![License: BSD 3-Clause](https://img.shields.io/badge/License-BSD_3--Clause-blue.svg)](LICENSE)
 
 **harry** (`harry`, alias `hp`) is a Go command-line tool for a FreeBSD jail manager. It aims to provide a unified interface for jail lifecycle, images, networks, volumes, and system monitoring.
 
 > **Status:** MVP **v0.1.0** was released on 19 December 2026; see
-> [CHANGELOG.md](./CHANGELOG.md). `harry host-setup`, `harry pull`, `harry build`,
-> `harry init`, `harry tag`, `harry history`, `harry run -d`, `harry ps`, `harry exec`, `harry stop`,
-> `harry rm`, `harry images`, `harry rmi` and `run -p` are implemented. The Phase 1 lifecycle and
-> port flows plus the Phase 2 build, profile, cache, tag/history, built-image
-> and clean-host ownership flows passed the FreeBSD 14.5 E2E suite and the
-> clean-host phase-exit checklist on `amd64` and `arm64`; the side-by-side
-> evidence is in the
+> [CHANGELOG.md](./CHANGELOG.md). Phase 1 core lifecycle, Phase 2 declarative
+> builds and Phase 3 operational parity are implemented in this checkout and
+> verified by unit tests, the 100% per-package coverage gate and the FreeBSD
+> 14.5 E2E suite. Phase 3 adds full jail lifecycle control (`create`, `start`,
+> `restart`, `rename`, `pause`, `unpause`, `kill`, `cp`, `attach`, `top`,
+> `wait`, `prune` and `STOPSIGNAL`-aware `stop`), no-daemon observability
+> (`logs`, `stats`, `events`, `system df`, `system info`), shared table, JSON
+> and Go-template output, ZFS-backed named and anonymous volumes with bind
+> mounts and `--volumes-from`, resource limits and `update`, jail-to-image
+> `commit`/`diff`/`export`/`import`, `VOLUME`/`STOPSIGNAL`/`HEALTHCHECK`
+> metadata, safe image, system and volume pruning and live build progress with
+> `--quiet` and `--progress`. See the
+> [Phase 3 quickstart](specs/003-operational-parity/quickstart.md) for the
+> validation flow and the [compatibility reference](docs/docker-compatibility.md)
+> for per-feature evidence.
+>
+> Phase 1 lifecycle and port flows and the Phase 2 build, profile, cache,
+> tag/history, built-image and clean-host ownership flows passed the FreeBSD
+> 14.5 E2E suite and the clean-host phase-exit checklist on `amd64` and `arm64`;
+> the side-by-side evidence is in the
 > [Phase 2 exit report](specs/002-declarative-builds/quickstart.md#-phase-2-exit-report).
-> `harry init` writes the commented starter `Jailfile` and
-> refuses case-insensitive overwrite without `--force`. `harry host-setup` owns its
-> delimited `/etc/pf.conf` and `/etc/devfs.rules` blocks with backups,
-> validation, rollback and confirmation. `harry build` selects a `Jailfile` or
-> Dockerfile deterministically, supports strict Docker and BSD modes, applies
-> the supported directives and `COPY`/`ADD` modifiers, caches immutable ZFS
-> layers, issues deferred-directive warnings and rejects Phase 6 syntax before
-> mutation. The `--runtime` flag selects the entry-point or run-control jail
-> configuration; entry-point jails record their exit status and `ps -a` reports
-> `exited (code)`, while run-control mode boots `/etc/rc` and shuts services
-> down with `/etc/rc.shutdown`. `--rm` remains a follow-up. Attached `run -i`
-> and `exec -i` inherit the host's standard streams, and `-t` requires a
-> terminal; raw mode and window resizing are deferred by R-8. Crash recovery,
-> build failure cleanup and partial-create reconciliation are E2E-verified; the
-> remaining network, volume, system and registry operations are deferred. Port
-> publishing is E2E-verified on the host-local path and verified on the external
-> LAN path during the pinned hardware phase-exit run recorded in the
+> `harry init` writes the commented starter `Jailfile` and refuses
+> case-insensitive overwrite without `--force`. `harry host-setup` owns its
+> delimited `/etc/pf.conf`, `/etc/devfs.rules` and `/etc/rc.conf.d/netif`
+> blocks with backups, validation, rollback and confirmation. `harry build`
+> selects a `Jailfile` or Dockerfile deterministically, supports strict Docker
+> and BSD modes, applies the supported directives and `COPY`/`ADD` modifiers,
+> caches immutable ZFS layers, streams live plan, cache, step, warning and
+> result progress, supports `--quiet` and `--progress auto|plain|tty|rawjson`,
+> and rejects Phase 6 syntax before mutation. `--runtime` selects the
+> entry-point or run-control jail configuration; entry-point jails record their
+> exit status and `ps -a` reports `exited (code)`, while run-control mode boots
+> `/etc/rc` and shuts services down with `/etc/rc.shutdown`. `--rm` remains a
+> follow-up. Attached `run -i` and `exec -i` inherit the host's standard
+> streams, and `-t` requires a terminal; raw mode and window resizing are
+> deferred by R-8. Crash recovery, build failure cleanup, lifecycle, volume and
+> mount rollback, observability, jail-to-image, limits, runtime-directive,
+> prune and build-output failures are E2E-verified. Port publishing is
+> E2E-verified on the host-local path and verified on the external LAN path
+> during the pinned hardware phase-exit run recorded in the
 > [Phase-Exit Report](specs/001-mvp-core/quickstart.md#-phase-exit-report).
-> Phase 3 — Operational parity is specified and planned in
-> [specs/003-operational-parity](specs/003-operational-parity/); implementation
-> is pending. Examples for Phase 3 and later describe the intended interface,
-> not working operations. [BRD.md](./BRD.md) records the phased plan; Phase 1
-> covers `host-setup`, `pull`, `run`, `ps`, `exec`, `stop`, `rm`, `images`, `rmi`
-> and `run -p`, and Phase 2 adds `init`, `build`, `tag` and `history`.
+> Phase 4 virtual networks, Phase 5 registry and image save/load distribution
+> and Phase 6 advanced build syntax remain planned; examples for later phases
+> describe the intended interface and unimplemented commands or flags fail
+> explicitly before mutation. [BRD.md](./BRD.md) records the phased plan.
 
 📚 Documentation and spike evidence: <https://geo-gaussian.github.io/harry/>
 
@@ -69,9 +82,10 @@ Phases refer to the delivery plan in [BRD.md](./BRD.md).
 
 ## 📋 Intended Runtime Requirements
 
-These requirements apply to the implemented commands; the clean-host Phase 2
+These requirements apply to all implemented commands; the clean-host Phase 2
 exit verified FreeBSD 14.5 `amd64` and `arm64` functional parity, with emulation
-recorded as functional evidence rather than a performance claim.
+recorded as functional evidence rather than a performance claim. Phase 3 is
+covered by the same FreeBSD 14.5 E2E suite and local unit and adapter tests.
 
 - FreeBSD `14.5-RELEASE` and its patch levels on `amd64` or `arm64`; older
   releases are unsupported for the MVP
@@ -89,16 +103,16 @@ recorded as functional evidence rather than a performance claim.
 | --- | --- | --- |
 | **1 — MVP core** | `host-setup`, base image `pull`, `run`/`ps`/`exec`/`stop`/`rm`, `images`/`rmi`, dual runtime modes, `pf` port mapping, durable state. | Complete — hardware phase-exit run recorded; `--rm` remains a follow-up |
 | **2 — Builds** | `init` scaffolding, Docker-compatible Jailfile directives (`LABEL` and `MAINTAINER` included) and modifiers, Docker/BSD build modes, layer caching, tags/history, clean-host `host-setup` ownership and compatibility docs. | Complete — unit tests, FreeBSD 14.5 `amd64`/`arm64` E2E and the clean-host Phase 2 exit evidence are recorded in the [Phase 2 report](specs/002-declarative-builds/quickstart.md#-phase-2-exit-report) |
-| **3 — Operational parity** | Remaining jail commands, logs, statistics, events, structured output, volumes and `VOLUME`, `STOPSIGNAL`/`HEALTHCHECK`, `rctl` limits, system inspection, live build progress. | Specified and planned — implementation pending |
+| **3 — Operational parity** | Remaining jail commands, logs, statistics, events, structured output, volumes and `VOLUME`, `STOPSIGNAL`/`HEALTHCHECK`, `rctl` limits, jail-to-image transfer, pruning, system inspection and live build progress. | Implemented — unit, adapter and FreeBSD 14.5 E2E coverage complete; clean-host exit verification is tracked in the [Phase 3 quickstart](specs/003-operational-parity/quickstart.md) |
 | **4 — Virtual networking** | `epair(4)`/`bridge(4)` networks and VNET jails. | Planned |
 | **5 — Distribution** | Registry pull/push/login/logout/search, image save/load and metadata distribution. | Planned |
 | **6 — Advanced builds** | `ARG`, `ONBUILD`, heredocs, BuildKit modifiers, remote/Git `ADD`, `xz`/`zstd`, `--unpack`, wildcard/JSON forms, instruction substitution, multi-stage builds and remaining Dockerfile compatibility. | Planned — post-MVP, unscheduled |
 
-The MVP release is v0.1.0, covering Phases 1 and 2; Phase 3 is specified and
-planned under [specs/003-operational-parity](specs/003-operational-parity/), and
-later phases remain planned and require their own reviewed specifications. See
-[BRD.md](./BRD.md) for requirements, acceptance criteria, and the rationale for
-this order. Work is tracked in GitHub issues and the `harry CLI` project
+The MVP release is v0.1.0, covering Phases 1 and 2; Phase 3 operational parity
+is implemented under [specs/003-operational-parity](specs/003-operational-parity/),
+and later phases remain planned and require their own reviewed specifications.
+See [BRD.md](./BRD.md) for requirements, acceptance criteria, and the rationale
+for this order. Work is tracked in GitHub issues and the `harry CLI` project
 board.
 
 ## 📦 Installation
@@ -124,11 +138,19 @@ The canonical binary is `harry`. One handy `hp` symlink is created at install ti
 
 ## 🚀 Quick Start
 
-`harry host-setup`, `harry pull`, `harry init`, `harry build`, `harry tag`, `harry history`,
-`harry run -d`, `harry ps`, `harry exec`, `harry stop`, `harry rm`, `harry images`, `harry rmi`,
-`run -p`, attached `run -i` and `exec -i` work. `--rm`, logs and the remaining
-commands in these examples describe the intended interface, not working
-operations. Start with a prepared FreeBSD host.
+The Phase 1, 2 and 3 commands work: `harry host-setup`, `harry pull`,
+`harry init`, `harry build`, `harry tag`, `harry history`, `harry create`,
+`harry run` (including `-p`, `-i`, `-t`, `-v` and `--volumes-from`),
+`harry start`, `harry restart`, `harry rename`, `harry pause`, `harry unpause`,
+`harry kill`, `harry cp`, `harry attach`, `harry top`, `harry wait`, `harry ps`,
+`harry exec`, `harry logs`, `harry stats`, `harry events`, `harry inspect`,
+`harry port`, `harry stop`, `harry rm`, `harry update`, `harry commit`,
+`harry diff`, `harry export`, `harry import`, `harry images`, `harry rmi`,
+`harry volume`, `harry jail prune`, `harry image prune`, `harry system df`,
+`harry system info`, `harry system events` and `harry system prune`.
+`--rm`, network commands, registry distribution, image `save`/`load` and
+remote URL import remain planned or unsupported and fail explicitly before
+mutation. Start with a prepared FreeBSD host.
 
 ```sh
 # Prepare the host: datasets, loopback, pf and devfs managed blocks
@@ -150,7 +172,7 @@ fetch -qo - http://127.0.0.1:8080/
 # List running jails
 harry ps
 
-# Tail logs from a running jail (Phase 3)
+# Tail logs from a running jail
 harry logs -f web01
 
 # Execute a command inside a running jail
@@ -175,22 +197,40 @@ harry tag myapp:latest myapp:v1
 # Rebuild without reusing cached layers
 harry build --no-cache -t myapp:latest .
 
-# Show system-wide disk usage (Phase 3)
+# Create a persistent volume, create and control a jail, and inspect it
+harry volume create data
+harry create --name app --memory 256m -v data:/var/lib/app myapp:latest /bin/sh -c 'sleep 30'
+harry start app
+harry inspect --format json app
+harry logs --tail 20 app
+harry update --memory 512m app
+harry commit -m snapshot app myapp:snapshot
+harry export -o app.tar app
+harry import app.tar myapp:imported
+harry stop app
+harry rm -v app
+harry volume rm data
+
+# Show system-wide disk usage, host information and recent events
 harry system df
+harry system info
+harry system events --since 1m
 ```
 
 Phase 1 covers `host-setup`, `pull`, `run` (including `-p`), `ps`, `exec`,
 `stop`, `rm`, `images` and `rmi`; Phase 2 adds `init`, `build`, `tag` and
-`history`. Network, volume, system and registry commands are scheduled for
-later phases; see [BRD.md](./BRD.md).
+`history`; Phase 3 adds full lifecycle control, observability, structured
+output, volumes and mounts, limits, jail-to-image transfer, runtime directives,
+pruning and build progress. Virtual networks, registry distribution and
+advanced build syntax remain later phases; see [BRD.md](./BRD.md).
 
 ## 🛠️ Management commands
 
-This section describes the full target interface. `harry host-setup` prepares the
-host and must run first. Implemented commands are `host-setup`, `pull`, `init`,
-`build`, `tag`, `history`, `run`, `ls`/`ps`, `exec`, `stop`, `rm`, `images` and
-`rmi`; the remaining commands follow in later phases as described in
-[BRD.md](./BRD.md).
+`harry host-setup` prepares the host and must run first. The `jail`, `image`,
+`volume` and `system` command groups below are implemented except commands
+explicitly noted as later-phase placeholders; `network` commands are Phase 4
+placeholders. Unimplemented commands and unsupported flags return explicit
+errors without mutation. See [BRD.md](./BRD.md) for later phases.
 
 ### 🔒 `jail` — manage jails
 
@@ -278,7 +318,7 @@ harry system prune        Remove all unused resources
 
 ## ⚡ Top-level shorthands
 
-Every frequently used command is also available directly at the top level, without the management group prefix:
+Every frequently used command is also available directly at the top level, without the management group prefix. The list includes Phase 4 and Phase 5 placeholders for compatibility; unimplemented `network`, `load`, `login`, `logout`, `push`, `save` and `search` shorthands fail explicitly:
 
 ```
 harry attach      harry commit      harry cp          harry create
@@ -369,10 +409,10 @@ host blocks, anchors, rulesets and datasets require manual migration with
 backups; nothing is deleted or renamed automatically. Follow the
 [v0.1.0 to v0.2.0 migration guide](docs/migration-v0.1-to-v0.2.md) for exact
 backup, verification and rollback steps. The following illustrates the
-settings; `host-setup`, `pull`, `build`, `run`, `ps`, `exec`,
-`stop`, `rm`, `images`, `rmi`, `tag` and `history` apply them, and the remaining
-commands do not yet use them. ZFS is required for the runtime, so `zfs.enabled`
-is not intended to be disabled:
+settings; implemented Phase 1–3 commands load them through the shared
+configuration path, while network and registry placeholders are not yet
+implemented. ZFS is required for the runtime, so `zfs.enabled` is not intended
+to be disabled:
 
 ```yaml
 data_dir: /var/db/harry

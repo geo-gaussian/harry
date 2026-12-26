@@ -7,10 +7,9 @@ evidence that a feature exists.
 
 **Last reviewed:** 26 December 2026.
 
-Phase 3 rows below are updated as implementation tasks complete and carry
-verified evidence. `Supported` and `Partial` rows describe implemented
-behaviour, while `Planned` rows describe intent and are not evidence that a
-feature exists.
+Phase 3 rows below carry verified unit, adapter and FreeBSD 14.5 E2E evidence.
+`Supported` and `Partial` rows describe implemented behaviour, while `Planned`
+rows describe intent and are not evidence that a feature exists.
 
 ## 📐 Status and Percentage
 
@@ -134,10 +133,10 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 | Stop a jail (`stop`) | Supported | 1 | Unit-tested and E2E-verified; idempotent for stopped jails. |
 | Remove a jail (`rm`) | Supported | 1 | Unit-tested and E2E-verified; refuses a running jail and tears down resources. |
 | Auto-remove on exit (`run --rm`) | Planned | — | Outside the approved Phase 3 scope; remains a follow-up requiring reviewed scope. |
-| Environment variables at run time (`run -e`, `--env-file`) | Planned | 3 | Shared create/run runtime configuration; redacted in inspection and logs/events. |
-| Resource limits (`--cpus`, `--cpuset-cpus`, `--memory`, `--memory-swap`, `--pids-limit`) | Planned | 3 | Validated and applied through `rctl(8)` or jail parameters; removal clears host limits. |
-| Update limits (`update`) | Planned | 3 | Atomic validation and per-jail rollback of applied limits. |
-| Remaining lifecycle commands (`create`, `start`, `restart`, `rename`, `pause`, `unpause`, `kill`, `cp`, `wait`, `attach`, `top`, `prune`) | Planned | 3 | Shared create/run provisioning and `create`, `start`, `restart`, `rename`, `pause`, `unpause`, `kill`, `wait`, `cp`, `attach`, `top` and `prune` validation, state transitions, events, rollback, failure injection and zero-residue cleanup are unit-tested and E2E-verified. |
+| Environment variables at run time (`run -e`, `--env-file`) | Planned | — | Outside the approved Phase 3 scope; image `ENV` metadata is inherited at runtime and inspection redacts values. |
+| Resource limits (`--cpus`, `--cpuset-cpus`, `--memory`, `--memory-swap`, `--pids-limit`) | Supported | 3 | Validated CPU, CPU-set, memory, swap and process-count limits are applied through `rctl(8)`, `cpuset(1)` or jail parameters, reported as requested and applied configuration, updated atomically per jail and cleared on removal; unit/adapter-tested and E2E-verified on FreeBSD 14.5. |
+| Update limits (`update`) | Supported | 3 | Atomic validation and per-jail rollback of limits and restart policy with explicit failures; unit/adapter-tested and E2E-verified on FreeBSD 14.5. |
+| Remaining lifecycle commands (`create`, `start`, `restart`, `rename`, `pause`, `unpause`, `kill`, `cp`, `wait`, `attach`, `top`, `prune`) | Supported | 3 | Shared create/run provisioning and `create`, `start`, `restart`, `rename`, `pause`, `unpause`, `kill`, `wait`, `cp`, `attach`, `top`, `stop` and `prune` support state transitions, events, `STOPSIGNAL` defaults and overrides, rollback, failure injection and zero-residue cleanup; unit-tested and E2E-verified on FreeBSD 14.5. |
 
 ## 🖼️ Images and Distribution
 
@@ -146,7 +145,7 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 | Base image pull (`pull freebsd:<release>`) | Supported | 1 | Official FreeBSD `base.txz` archives only; registry pull is Phase 5. |
 | List images (`images`) | Supported | 1 | Unit-tested and E2E-verified. |
 | Remove an image (`rmi`) | Supported | 1 | Unit-tested and E2E-verified for Phase 1; extended with Phase 2 shared tag/layer rules. |
-| Build an image (`build`) | Supported | 2 | Discovery, parsing, metadata composition, copy/ADD, layer hashing, cache and working-clone lifecycle, failure cleanup and CLI output are unit-tested and E2E-verified on FreeBSD 14.5 `amd64` and `arm64`; Phase 6 syntax remains planned. |
+| Build an image (`build`) | Supported | 2 | Discovery, parsing, metadata composition, copy/ADD, layer hashing, cache and working-clone lifecycle, failure cleanup, live progress and quiet/`--progress` output modes are unit-tested and E2E-verified on FreeBSD 14.5 `amd64` and `arm64`; Phase 6 syntax remains planned. |
 | Tag an image (`tag`) | Supported | 2 | Unit-tested and E2E-verified alias creation/move/idempotence, tag/digest source resolution and omitted-tag normalisation; tags share layers without copying. |
 | Show layer history (`history`) | Supported | 2 | Unit-tested and E2E-verified ordered base-to-top chain with safe instruction summaries, redacted `ENV` values, read-only operation and omitted-tag normalisation. |
 | Shared tag and layer removal | Supported | 2 | Unit-tested and E2E-verified tag alias removal without destroying shared layers/datasets; last-reference removal refuses referencing jails and dependent built images and destroys unreachable layers top-to-bottom when safe. |
@@ -162,8 +161,8 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 | `RUN` | Supported | 2 | Shell and JSON forms, env/workdir/user handoff, bounded output redaction, ephemeral build-jail execution, temporary resolver handling, address leasing and network RUN are unit-tested and E2E-verified on FreeBSD 14.5 `amd64` and `arm64`; build jails share the host network stack (VNET is Phase 4 and `RUN --network` is Phase 6). |
 | `COPY` | Supported | 2 | Safe context resolution, copy digests, modifier application, profile semantics and cleanup are unit-tested and E2E-verified on FreeBSD 14.5 `amd64` and `arm64`. |
 | `ADD` | Supported | 2 | Local plain-file copy and bounded content-detected tar/gzip/bzip2 extraction are unit-tested and E2E-verified; remote/Git sources, `--unpack` and xz/zstd remain Phase 6. |
-| `ENV` | Supported | 2 | Parser, cumulative metadata composition, safe launch rendering, redacted layer/event summaries, build-step wiring and history redaction are unit-tested and E2E-verified; inspection output remains Phase 3. |
-| `EXPOSE` | Supported | 2 | Parser, cumulative metadata composition and build config registration are unit-tested and E2E-verified; it remains informational, never publishes ports and inspection arrives in Phase 3. |
+| `ENV` | Supported | 2 | Parser, cumulative metadata composition, safe launch rendering, redacted layer/event summaries, build-step wiring, history redaction and redacted structured inspection are unit-tested and E2E-verified. |
+| `EXPOSE` | Supported | 2 | Parser, cumulative metadata composition, build config registration and structured inspection are unit-tested and E2E-verified; it remains informational and never publishes ports. |
 | `WORKDIR` | Supported | 2 | Parser resolution, metadata composition, build-step directory creation and runtime start helper are wired, unit-tested and E2E-verified. |
 | `USER` | Supported | 2 | Parser, image database resolution, build-step validation, cache-hit final config resolution, metadata composition and numeric identity launch rendering are wired, unit-tested and E2E-verified. |
 | `SHELL` | Supported | 2 | Parser, metadata composition, shell-form build `RUN` command construction and effective command resolution are wired, unit-tested and E2E-verified on FreeBSD 14.5 `amd64` and `arm64`. |
@@ -172,8 +171,8 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 | `COPY`/`ADD` `--chown` | Supported | 2 | Named and numeric user/group resolution against image databases and profile ownership policy are wired into build steps, unit-tested and E2E-verified. |
 | `COPY`/`ADD` `--chmod` | Supported | 2 | Octal and symbolic chmod parsing/application, BSD implicit special-bit stripping with warnings and explicit special-bit warnings are wired into build steps, unit-tested and E2E-verified. |
 | `COPY`/`ADD` `--exclude` | Supported | 2 | Repeated `filepath.Match` exclusion, deterministic content digest stability for omitted paths and build-engine cache integration are unit-tested and E2E-verified. |
-| `LABEL` | Supported | 2 | Key/value composition, inheritance, validation and build config registration are unit-tested and E2E-verified without runtime side effects; inspection and structured output remain Phase 3. |
-| `MAINTAINER` | Supported | 2 | Deprecated author metadata composition, inheritance, validation and build config registration are unit-tested and E2E-verified; inspection output remains Phase 3. |
+| `LABEL` | Supported | 2 | Key/value composition, inheritance, validation, build config registration and structured inspection are unit-tested and E2E-verified without runtime side effects. |
+| `MAINTAINER` | Supported | 2 | Deprecated author metadata composition, inheritance, validation, build config registration and structured inspection are unit-tested and E2E-verified. |
 | `VOLUME` | Supported | 3 | Parser, cumulative metadata inheritance, layer/cache identity, managed anonymous volume application, cleanup, redacted inspection metadata and directive E2E round-trip/error coverage are unit-tested and E2E-verified on FreeBSD 14.5. |
 | `STOPSIGNAL` | Supported | 3 | Parser normalisation, last-wins metadata inheritance, layer/cache identity, lifecycle stop/restart signal precedence, inspection metadata and directive E2E round-trip/error coverage are unit-tested and E2E-verified on FreeBSD 14.5. |
 | `HEALTHCHECK` | Supported | 3 | Parser defaults/options/bounds, `NONE` clearing, metadata inheritance, layer/cache identity, report-only table/JSON/template inspection, history redaction, no-probe runtime checks and invalid-input no-residue E2E coverage are unit-tested and E2E-verified on FreeBSD 14.5. |
@@ -211,25 +210,25 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 
 | Feature | Status | Phase | Notes |
 | :--- | :--- | :--- | :--- |
-| Volume commands (`volume create`, `inspect`, `ls`, `rm`, `prune`) | Planned | 3 | Named ZFS-backed create, inspect, list filtering, protected removal, prune confirmation/filters and reference protection are unit-tested and E2E-covered on FreeBSD 14.5. |
-| Bind and named volume mounts (`run -v`, `--volume`) | Planned | 3 | Validation, precedence, nullfs mount/unmount, read-only semantics, rollback and E2E coverage are implemented on FreeBSD 14.5. |
-| Inherited mounts (`--volumes-from`) | Planned | 3 | Copies mount references from existing jails, enforces precedence/conflicts, protects shared volume references and has E2E coverage on FreeBSD 14.5. |
+| Volume commands (`volume create`, `inspect`, `ls`, `rm`, `prune`) | Supported | 3 | Named ZFS-backed create, inspect, list filtering, protected removal, prune confirmation/filters and reference protection are unit-tested and E2E-verified on FreeBSD 14.5. |
+| Bind and named volume mounts (`run -v`, `--volume`) | Supported | 3 | Validation, explicit/inherited/image precedence, `ro`/`rw` modes, nullfs mount/unmount, rollback and cleanup are unit-tested and E2E-verified on FreeBSD 14.5; propagation and host-ownership options are rejected explicitly. |
+| Inherited mounts (`--volumes-from`) | Supported | 3 | Copies mount references from existing jails, enforces explicit > inherited > image precedence and conflict checks, protects shared volume references and is unit-tested and E2E-verified on FreeBSD 14.5. |
 | Volume mount flag (`run --mount`) | Planned | — | Outside the approved Phase 3 scope; Phase 3 uses `-v/--volume`. |
-| Nullfs and ZFS volume backends | Planned | 3 | ZFS-backed named volume datasets and metadata, nullfs mounting and cleanup are unit-tested and E2E-covered on FreeBSD 14.5. |
+| Nullfs and ZFS volume backends | Supported | 3 | ZFS-backed named and anonymous volume datasets and metadata, nullfs mounting, unmount ordering and cleanup are unit-tested and E2E-verified on FreeBSD 14.5. |
 
 ## 🧰 System, Observability and Output
 
 | Feature | Status | Phase | Notes |
 | :--- | :--- | :--- | :--- |
 | Show version information (`version`) | Supported | 1 | Unit-tested CLI command. |
-| Jail logs (`logs`) | Planned | 3 | Per-jail capture under the configured log directory, follow/tail/time/detail filters, stop/removal retention and no daemon are implemented with unit and E2E coverage. |
-| Resource statistics (`stats`) | Planned | 3 | Synchronous host sampling with running/all target selection, streamed snapshots, interruption, unavailable markers and shared formatting is implemented with unit and E2E coverage. |
-| Events stream (`events`, `system events`) | Planned | 3 | Append-only event log reading with filters, time bounds, malformed/truncated reporting and shared formatting is implemented with unit and E2E coverage. |
-| Host and storage overview (`system df`, `system info`) | Planned | 3 | Synchronous host and dataset inspection with typed usage sections, unavailable markers, host-query failure handling and shared formatting is implemented with unit and E2E coverage. |
+| Jail logs (`logs`) | Supported | 3 | Per-jail capture under the configured log directory, follow/tail/time/detail filters, stop/removal retention, explicit missing/truncated handling and no daemon are unit/adapter-tested and E2E-verified on FreeBSD 14.5. |
+| Resource statistics (`stats`) | Supported | 3 | Synchronous host sampling with running/all target selection, streamed snapshots, interruption, unavailable markers and shared formatting is unit/adapter-tested and E2E-verified on FreeBSD 14.5. |
+| Events stream (`events`, `system events`) | Supported | 3 | Append-only event log reading with filters, time bounds, malformed/truncated reporting and shared formatting is unit/adapter-tested and E2E-verified on FreeBSD 14.5. |
+| Host and storage overview (`system df`, `system info`) | Supported | 3 | Synchronous host and dataset inspection with typed usage sections, unavailable markers, host-query failure handling and shared formatting is unit/adapter-tested and E2E-verified on FreeBSD 14.5. |
 | Prune unused resources (`system prune`, `image prune`) | Supported | 3 | Combined image, stopped-jail and optional anonymous-volume pruning plus image pruning with filters, confirmation/force, protected references and dependents, reclaimed totals, per-item failures and E2E protection/busy-failure cleanup are unit-tested and E2E-verified on FreeBSD 14.5. |
-| Inspect objects (`inspect`) | Planned | 3 | Structured jail, image and volume inspection with ordered targets, redacted metadata and `--size` support is implemented with unit and E2E coverage. |
-| List jail ports (`port`) | Planned | 3 | Persisted per-jail port mappings with private-port/protocol filtering and shared formatting is implemented with unit and E2E coverage. |
-| Structured output (table, JSON, Go template) | Planned | 3 | Shared formatting across jail, image, history, inspect, volume, port and observability surfaces with quiet mode and metadata redaction is implemented with unit and E2E coverage. |
+| Inspect objects (`inspect`) | Supported | 3 | Structured jail, image and volume inspection with ordered targets, redacted metadata, `--size` support and shared formats is unit/adapter-tested and E2E-verified on FreeBSD 14.5. |
+| List jail ports (`port`) | Supported | 3 | Persisted per-jail port mappings with private-port/protocol filtering and shared formatting are unit/adapter-tested and E2E-verified on FreeBSD 14.5. |
+| Structured output (table, JSON, Go template) | Supported | 3 | Shared table, JSON and Go-template formatting across jail, image, history, inspect, volume, port and observability surfaces with quiet mode, stable field names, template validation, metadata redaction and explicit write failures is unit/adapter-tested and E2E-verified on FreeBSD 14.5. |
 
 ## 🚫 Out of Scope
 

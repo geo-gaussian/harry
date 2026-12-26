@@ -99,7 +99,7 @@
 
 **Goal**: US9 delivers compatibility/user documentation and identical clean-host Phase 3 exit evidence.
 
-- [ ] T033 Update Phase 3 compatibility and user documentation — files: docs/docker-compatibility.md, README.md, docs/cli-reference.md, docs/test-host.md, specs/003-operational-parity/quickstart.md; requirements: FR-170, US9; ticket: #371; depends on: T010, T014, T016, T020, T022, T025, T027, T029, T032
+- [x] T033 Update Phase 3 compatibility and user documentation — files: docs/docker-compatibility.md, README.md, docs/cli-reference.md, docs/test-host.md, specs/003-operational-parity/quickstart.md; requirements: FR-170, US9; ticket: #371; depends on: T010, T014, T016, T020, T022, T025, T027, T029, T032
 - [ ] T034 Add Phase 3 exit verification and clean-host evidence — files: e2e/, docs/test-host.md, scripts/phase-exit.sh and specs/003-operational-parity/quickstart.md; requirements: FR-171, FR-168, FR-169, SC-036, US9; ticket: #372; depends on: T033
 
 ## 🔗 Dependencies and Execution Order

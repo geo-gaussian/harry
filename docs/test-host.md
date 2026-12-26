@@ -234,13 +234,17 @@ indicates emulation or an unreadable probe). CI records
 log. Values are bounded to 160 printable characters and omit hostnames,
 addresses and secrets.
 
-The harness pulls `base.txz` once per run and clones that seed image for the
-failure and crash-recovery subtests. `HP_E2E_TIMEOUT` overrides the 15-minute
-Go test timeout. The script also
-removes stale E2E pools, `md` devices, anchors, seed directories and loopback
-interfaces left by a timed-out attempt. `scripts/test-env.sh teardown` only manages the shared
-`hp-test` pool, not the per-run E2E resources. The guest is disposable: destroy
-it and recreate it if the platform is contaminated.
+The harness pulls `base.txz` once per run and clones that seed image for each
+scenario environment. The suite covers the Phase 1 lifecycle and port flows,
+the Phase 2 build, cache, directive, failure and recovery scenarios, and the
+Phase 3 lifecycle, observability, structured-output, volume and mount, limit,
+jail-to-image, runtime-directive, prune and build-progress scenarios, including
+failure cleanup and residue checks. `HP_E2E_TIMEOUT` overrides the 15-minute
+Go test timeout. The script also removes stale E2E pools, `md` devices, anchors,
+seed directories and loopback interfaces left by a timed-out attempt.
+`scripts/test-env.sh teardown` only manages the shared `hp-test` pool, not the
+per-run E2E resources. The guest is disposable: destroy it and recreate it if
+the platform is contaminated.
 
 ### 💻 Local QEMU arm64 guest
 
@@ -565,6 +569,22 @@ checksum/digest and package paths) side by side in the
 and do not claim parity for any unverified item. `host-setup` owns every managed
 host prerequisite in both runs; `prepare` never edits `/etc/pf.conf` or
 `/etc/devfs.rules`.
+
+### 🧭 Phase 3 validation
+
+The automated E2E suite also covers the complete Phase 3 surface: lifecycle
+commands and `STOPSIGNAL` handling, logs, stats, events, system overview,
+structured table/JSON/template output, volumes and mounts, resource limits and
+updates, jail-to-image commit/diff/export/import, runtime directives, image and
+system and volume pruning, and live build progress with quiet and all progress
+modes. The operator validation flow, expected output, failure cases and
+evidence checklist are maintained in the
+[Phase 3 quickstart](../specs/003-operational-parity/quickstart.md).
+
+The historical clean-host pass above remains the Phase 2 exit evidence. Record
+the identical clean-host Phase 3 pass separately for `amd64` and `arm64`,
+including the architecture-specific details and any unverified item, before
+closing Phase 3.
 
 When using the local QEMU arm64 guest, run
 `scripts/qemu-arm64-test-env.sh reset` before each clean pass so the E2E suite

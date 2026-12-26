@@ -9,9 +9,8 @@ system inspection. The MVP release v0.1.0 delivers Phase 1 and Phase 2; the
 later phases remain planned. [BRD.md](./BRD.md) is the phased requirements
 baseline for that goal.
 
-The repository is a Go CLI with `harry host-setup`, `harry pull`, `harry init`,
-`harry build`, `harry tag`, `harry history`, `harry run -d`, `harry ps`, `harry exec`, `harry stop`,
-`harry rm`, `harry images`, `harry rmi` and `run -p` implemented and unit-tested. The
+The repository is a Go CLI with the Phase 1 core, Phase 2 build and image
+commands and the Phase 3 operational surface implemented and unit-tested. The
 Phase 1 core lifecycle, entry-point exit detection, run-control service
 boot/shutdown, interactive stdio, crash recovery, image hygiene and port
 publishing are exercised by the FreeBSD 14.5 E2E job and the pinned hardware
@@ -29,10 +28,14 @@ managed blocks. Those flows are unit-tested and verified by the FreeBSD 14.5
 E2E suite and the clean-host phase-exit checklist on `amd64` and `arm64`; the
 side-by-side evidence is recorded in the
 [Phase 2 exit report](specs/002-declarative-builds/quickstart.md#-phase-2-exit-report).
-Later-phase jail, network, volume, system and registry surface still returns
-a not-implemented error. Phase 3 — Operational parity is specified and planned
-in [specs/003-operational-parity](./specs/003-operational-parity/); its
-implementation is pending.
+Phase 3 — Operational parity implements the remaining lifecycle commands,
+no-daemon observability, shared structured output, ZFS-backed volumes and
+mounts, resource limits, jail-to-image transfer, runtime directives, pruning
+and live build progress. These flows are unit-tested and covered by the
+FreeBSD 14.5 E2E suite; the validation flow and clean-host exit evidence are
+tracked in [specs/003-operational-parity](./specs/003-operational-parity/).
+Virtual network commands and registry and image-transfer commands still return
+a not-implemented error until their later phases.
 
 ### 🧭 Phase 1 As Built
 
@@ -60,16 +63,31 @@ implementation is pending.
 | Clean-host ownership and Phase 2 tooling | `host-setup` owns managed `pf.conf`/`devfs.rules` blocks with backups, validation, rollback and confirmation; the E2E suite and phase-exit script cover Phase 2 scenarios, failure injection and clean-host teardown on `amd64` and `arm64` |
 | Phase 2 exit | Complete: clean-host `amd64`/`arm64` checklist and parity evidence are recorded in the [Phase 2 exit report](specs/002-declarative-builds/quickstart.md#-phase-2-exit-report) |
 
+### 🧭 Phase 3 As Built
+
+| Area | State |
+| :--- | :--- |
+| Jail lifecycle | `create`, `start`, `restart`, `rename`, `pause`, `unpause`, `kill`, `cp`, `attach`, `top`, `wait`, `stop`, `rm` and `jail prune` share state locking, reconciliation, event recording, `STOPSIGNAL` defaults and overrides, rollback and zero-residue cleanup; user-tested and E2E-verified |
+| Observability and host queries | `logs`, `stats`, `events`/`system events`, `system df` and `system info` query host and log state synchronously without a daemon and report unavailable facts explicitly; unit/adapter-tested and E2E-verified |
+| Structured output | Shared table, JSON and Go-template formatting covers jail, image, history, inspect, volume, port and observability records with quiet mode, validation, redaction and explicit write errors; unit-tested and E2E-verified |
+| Volumes and mounts | ZFS-backed named and anonymous volume CRUD and prune, bind and named `-v/--volume` mounts, `--volumes-from` inheritance, image `VOLUME` application, reference protection and mount cleanup are unit-tested and E2E-verified |
+| Resource limits | CPU, CPU-set, memory, swap and process-count validation and application through `rctl(8)`, `cpuset(1)` and jail parameters, with requested/applied reporting, atomic per-jail `update` and removal cleanup; unit/adapter-tested and E2E-verified |
+| Jail-to-image transfer | `commit`, `diff`, `export` and `import` share the Phase 2 layer/identity model, metadata subset validation, normalized safe archives, duplicate-tag and failure cleanup rules; unit-tested and E2E-verified |
+| Runtime directives | `VOLUME`, `STOPSIGNAL` and `HEALTHCHECK` inherit and clear through metadata composition, history, cache identity, structured inspection and runtime behaviour with no health probe daemon; unit-tested and E2E-verified |
+| Pruning | `jail prune`, `image prune`, `volume prune` and combined `system prune` support filters, confirmation/force, protected references and dependents, reclaimed reporting and per-item failure cleanup; unit-tested and E2E-verified |
+| Build progress | Live stdout plan/cache/step/warning/result events and `--quiet` plus `--progress auto`, `plain`, `tty` and `rawjson` rendering with terminal detection, redaction and explicit stream failure handling; unit-tested and E2E-verified |
+| Phase 3 exit | Clean-host `amd64`/`arm64` verification checklist and evidence are tracked in the [Phase 3 quickstart](specs/003-operational-parity/quickstart.md) |
+
 ## 🧩 Current Structure
 
 - `main.go` calls `command.Execute`.
 - `command/` defines the Cobra command tree, flags, argument validation,
   top-level shorthands, configuration initialisation, and version output.
-  `host-setup`, `pull`, `init`, `build`, `tag`, `history`, `run -d`, `ps`,
-  `exec`, `stop`, `rm`, `images` and `rmi` are wired; `build` uses the concrete
+  Phase 1–3 command groups and shorthands are wired; `build` uses the concrete
   ephemeral build-jail adapter and leases, `run` applies built-image metadata
-  and command composition, and the remaining operations return a not-implemented
-  error.
+  and command composition, and `volume`, `system`, `jail`, `image` and `inspect`
+  handlers use the Phase 3 services. Network commands and registry/image
+  save/load placeholders return a not-implemented error.
 - `internal/config/` resolves flags, `HARRY_*` environment variables, the
   YAML configuration file and built-in defaults; `internal/image/` resolves,
   downloads, verifies and extracts base archives; `internal/lifecycle/` creates,
@@ -81,17 +99,16 @@ implementation is pending.
   dataset, pf anchor, loopback and address adapters; `internal/host/` adds the
   version policy, host setup and managed host blocks; `internal/jailfile/`
   holds build-file discovery, parsing, composition, profile and warning rules;
-  `internal/format/` holds the read-only shared table, JSON and Go-template
-  formatter for Phase 3 records; `internal/limits/` validates and applies CPU,
-  memory, swap and process limits through `rctl(8)` and `cpuset(1)`;
-  `internal/build/` holds context/archive
-  handling, copy/modifiers, canonical layer hashing, cache decisions, layer
-  publication/cleanup and the build engine; `internal/state/` and
-  `internal/encode/` hold the JSON store, event log and dataset-name codec.
-  `harry host-setup`, `harry pull`, `harry init`, `harry build`, `harry tag`, `harry history`,
-  `harry create`, `harry run -d`, `harry start`, `harry restart`, `harry ps`, `harry exec`,
-  `harry stop`, `harry rm`, `harry images` and `harry rmi` are wired; the remaining
-  operations still return not-implemented.
+  `internal/format/` holds the shared table, JSON and Go-template formatter;
+  `internal/limits/` validates and applies CPU, memory, swap and process limits
+  through `rctl(8)` and `cpuset(1)`; `internal/observe/` implements logs,
+  stats, events and host overview queries; `internal/volume/` implements
+  ZFS-backed volume records, mounts and reference protection;
+  `internal/jailimage/` implements commit, diff, export and safe import;
+  `internal/build/` holds context/archive handling, copy/modifiers, canonical
+  layer hashing, cache decisions, layer publication/cleanup, live progress
+  rendering and the build engine; `internal/state/` and `internal/encode/`
+  hold the JSON store, event log and dataset-name codec.
 - `.specify/` contains the Spec Kit templates, scripts, and workflow;
   `.github/skills/` contains the Copilot skills. Feature specifications will
   normally be created under `specs/`.
@@ -105,11 +122,13 @@ implementation is pending.
   ZFS snapshot, clone and destroy operations plus jail start, exec and remove,
   runs the documented Phase 1 quickstart through the built CLI, exercises Phase 2
   scaffold, discovery, modes, modifiers, cache, command-matrix, tag/history/rmi,
-  built-image lifecycle, network RUN and failure-injection scenarios, injects
-  pull, clone, start, exec, stop, destroy, working-clone, apply, snapshot,
-  rename, publish, build-jail start/resolver/network, host-setup rollback and
-  interrupted-build failures with residue checks, reports the FreeBSD version
-  and always tears the environment down.
+  built-image lifecycle and network RUN scenarios, and exercises Phase 3
+  lifecycle, observability, structured output, volumes and mounts, limits,
+  jail-to-image, runtime directives, pruning and build-progress scenarios;
+  injects pull, clone, start, exec, stop, destroy, working-clone, apply,
+  snapshot, rename, publish, build-jail start/resolver/network, host-setup
+  rollback and interrupted-build failures with residue checks, reports the
+  FreeBSD version and always tears the environment down.
 - The GitHub and Forgejo builder workflows run Go checks and cross-compile
   FreeBSD binaries. Both also run a `vmactions/freebsd-vm` E2E job on FreeBSD
   14.5 that runs the harness in `e2e/` through `scripts/e2e.sh`; the harness
