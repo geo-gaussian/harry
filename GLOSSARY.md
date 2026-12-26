@@ -10,6 +10,18 @@ The naming contract for the runtime object — *jail*, *pot* and *container* —
 stays in [the Phase 1 specification](./specs/001-mvp-core/spec.md), because it
 is a normative choice rather than a definition.
 
+## 🗺️ Delivery Vocabulary
+
+- **Product phase** — a harry delivery stage from the roadmap: Phase 1 (MVP
+  core), Phase 2 (Builds), Phase 3 (Operational parity), Phase 4 (Rootless
+  privilege separation and virtual networking), Phase 5 (OCI image
+  distribution) and Phase 6 (Advanced builds). It names the BRD scope,
+  milestones, `phase/N` labels and tickets.
+- **Spec Kit task phase** — a local grouping heading inside
+  `specs/.../tasks.md` produced by Spec Kit (for example "Phase 1: Setup" or
+  "Phase 4: User Story 2"). It is planning vocabulary only and is unrelated to
+  the product phase number or release sequence.
+
 ## 🔥 Firewall and Networking
 
 - **Anchor** — a named subsection of a `pf` ruleset, loaded and replaced with
