@@ -53,6 +53,7 @@ attachments.
 | HP-058 | R-1 per-jail configuration start and stop | [page]({{ '/spikes/hp-058/' | relative_url }}) · [discussion](https://github.com/geo-gaussian/harry/discussions/110) |
 | HP-059 | R-9 base.txz extraction | [page]({{ '/spikes/hp-059/' | relative_url }}) · [discussion](https://github.com/geo-gaussian/harry/discussions/111) |
 | HP-081 | Local QEMU+Vagrant FreeBSD arm64 E2E environment | [page]({{ '/spikes/hp-081/' | relative_url }}) · [discussion](https://github.com/geo-gaussian/harry/discussions/142) |
+| HP-531 | Designing the Phase 4 rootless privilege helper | [page]({{ '/spikes/hp-531/' | relative_url }}) · [discussion](https://github.com/geo-gaussian/harry/discussions/530) |
 
 ## 🔗 Links
 
