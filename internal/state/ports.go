@@ -25,7 +25,12 @@ var (
 // selects the first free port in 1..65535. The caller appends the returned
 // allocations to PortsFile.Ports. Repeating an allocation already held by the
 // same jail is idempotent.
-func AllocatePorts(existing []PortAllocation, bindings []jail.PortBinding, jailID string, now time.Time) ([]PortAllocation, error) {
+func AllocatePorts(
+	existing []PortAllocation,
+	bindings []jail.PortBinding,
+	jailID string,
+	now time.Time,
+) ([]PortAllocation, error) {
 	if !jailIDPattern.MatchString(jailID) {
 		return nil, fmt.Errorf("%w: jail id %q", ErrInvalidPortAllocation, jailID)
 	}

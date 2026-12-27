@@ -105,8 +105,20 @@ func TestJailsLegacyMigrationView(t *testing.T) {
 	want := []jail.Mount{
 		{Destination: "/a", Source: "/host/a", Type: jail.MountTypeBind, Origin: jail.MountOriginExplicit},
 		{Destination: "/b", Source: "/host/b", Type: jail.MountTypeBind, Origin: jail.MountOriginExplicit},
-		{Destination: "/c", VolumeName: "data", Type: jail.MountTypeVolume, Origin: jail.MountOriginVolumesFrom, Anonymous: true},
-		{Destination: "/d", VolumeName: "anon", Type: jail.MountTypeVolume, Origin: jail.MountOriginImageVolume, Anonymous: true},
+		{
+			Destination: "/c",
+			VolumeName:  "data",
+			Type:        jail.MountTypeVolume,
+			Origin:      jail.MountOriginVolumesFrom,
+			Anonymous:   true,
+		},
+		{
+			Destination: "/d",
+			VolumeName:  "anon",
+			Type:        jail.MountTypeVolume,
+			Origin:      jail.MountOriginImageVolume,
+			Anonymous:   true,
+		},
 	}
 	for index, wantMount := range want {
 		if migrated.Jails[0].Mounts[index] != wantMount {
@@ -172,7 +184,8 @@ func TestJailMountValidation(t *testing.T) {
 	}
 	duplicate := valid
 	duplicate.Mounts = []jail.Mount{baseVolume, baseVolume}
-	if err := (JailsFile{SchemaVersion: JailsSchemaVersion, Jails: []jail.Jail{duplicate}}).validate("/state/jails.json"); !errors.Is(err, ErrStateCorrupt) {
+	if err := (JailsFile{SchemaVersion: JailsSchemaVersion,
+		Jails: []jail.Jail{duplicate}}).validate("/state/jails.json"); !errors.Is(err, ErrStateCorrupt) {
 		t.Fatalf("duplicate mount error = %v, want ErrStateCorrupt", err)
 	}
 }
@@ -194,7 +207,10 @@ func TestJailsValidationSchemaEdges(t *testing.T) {
 	if err := (JailsFile{SchemaVersion: -1}).validate("/state/jails.json"); !errors.Is(err, ErrStateCorrupt) {
 		t.Errorf("negative schema error = %v, want ErrStateCorrupt", err)
 	}
-	if err := (JailsFile{SchemaVersion: JailsSchemaVersion + 1}).validate("/state/jails.json"); !errors.Is(err, ErrSchemaTooNew) {
+	if err := (JailsFile{SchemaVersion: JailsSchemaVersion + 1}).validate("/state/jails.json"); !errors.Is(
+		err,
+		ErrSchemaTooNew,
+	) {
 		t.Errorf("newer schema error = %v, want ErrSchemaTooNew", err)
 	}
 }
@@ -221,8 +237,16 @@ func TestJailsFileValidate(t *testing.T) {
 		{name: "empty", file: JailsFile{SchemaVersion: JailsSchemaVersion}},
 		{name: "newer schema", file: JailsFile{SchemaVersion: JailsSchemaVersion + 1}, want: ErrSchemaTooNew},
 		{name: "missing schema", file: JailsFile{SchemaVersion: 0}, want: ErrStateCorrupt},
-		{name: "invalid id", file: JailsFile{SchemaVersion: JailsSchemaVersion, Jails: []jail.Jail{{ID: "x"}}}, want: ErrStateCorrupt},
-		{name: "invalid name", file: JailsFile{SchemaVersion: JailsSchemaVersion, Jails: []jail.Jail{invalidName}}, want: ErrStateCorrupt},
+		{
+			name: "invalid id",
+			file: JailsFile{SchemaVersion: JailsSchemaVersion, Jails: []jail.Jail{{ID: "x"}}},
+			want: ErrStateCorrupt,
+		},
+		{
+			name: "invalid name",
+			file: JailsFile{SchemaVersion: JailsSchemaVersion, Jails: []jail.Jail{invalidName}},
+			want: ErrStateCorrupt,
+		},
 		{
 			name: "duplicate id",
 			file: JailsFile{SchemaVersion: JailsSchemaVersion, Jails: []jail.Jail{validJail(), duplicateID}},
@@ -323,7 +347,11 @@ func TestPortsFileValidate(t *testing.T) {
 	}{
 		{
 			name: "valid",
-			file: PortsFile{SchemaVersion: 1, Addresses: []AddressAllocation{validAddress}, Ports: []PortAllocation{validPort}},
+			file: PortsFile{
+				SchemaVersion: 1,
+				Addresses:     []AddressAllocation{validAddress},
+				Ports:         []PortAllocation{validPort},
+			},
 		},
 		{name: "empty", file: PortsFile{SchemaVersion: 1}},
 		{name: "newer schema", file: PortsFile{SchemaVersion: 2}, want: ErrSchemaTooNew},
@@ -344,47 +372,88 @@ func TestPortsFileValidate(t *testing.T) {
 		},
 		{
 			name: "unknown protocol",
-			file: PortsFile{SchemaVersion: 1, Ports: []PortAllocation{{HostIP: "0.0.0.0", HostPort: 8080, JailPort: 80, Protocol: "icmp", JailID: "a1b2c3d4e5"}}},
+			file: PortsFile{
+				SchemaVersion: 1,
+				Ports: []PortAllocation{
+					{HostIP: "0.0.0.0", HostPort: 8080, JailPort: 80, Protocol: "icmp", JailID: "a1b2c3d4e5"},
+				},
+			},
 			want: ErrStateCorrupt,
 		},
 		{
 			name: "invalid host address",
-			file: PortsFile{SchemaVersion: 1, Ports: []PortAllocation{{HostIP: "nope", HostPort: 8080, JailPort: 80, Protocol: "tcp", JailID: "a1b2c3d4e5"}}},
+			file: PortsFile{
+				SchemaVersion: 1,
+				Ports: []PortAllocation{
+					{HostIP: "nope", HostPort: 8080, JailPort: 80, Protocol: "tcp", JailID: "a1b2c3d4e5"},
+				},
+			},
 			want: ErrStateCorrupt,
 		},
 		{
 			name: "empty host address",
-			file: PortsFile{SchemaVersion: 1, Ports: []PortAllocation{{HostPort: 8080, JailPort: 80, Protocol: "tcp", JailID: "a1b2c3d4e5"}}},
+			file: PortsFile{
+				SchemaVersion: 1,
+				Ports:         []PortAllocation{{HostPort: 8080, JailPort: 80, Protocol: "tcp", JailID: "a1b2c3d4e5"}},
+			},
 			want: ErrStateCorrupt,
 		},
 		{
 			name: "IPv6 host address",
-			file: PortsFile{SchemaVersion: 1, Ports: []PortAllocation{{HostIP: "::1", HostPort: 8080, JailPort: 80, Protocol: "tcp", JailID: "a1b2c3d4e5"}}},
+			file: PortsFile{
+				SchemaVersion: 1,
+				Ports: []PortAllocation{
+					{HostIP: "::1", HostPort: 8080, JailPort: 80, Protocol: "tcp", JailID: "a1b2c3d4e5"},
+				},
+			},
 			want: ErrStateCorrupt,
 		},
 		{
 			name: "host port too low",
-			file: PortsFile{SchemaVersion: 1, Ports: []PortAllocation{{HostIP: "0.0.0.0", HostPort: 0, JailPort: 80, Protocol: "tcp", JailID: "a1b2c3d4e5"}}},
+			file: PortsFile{
+				SchemaVersion: 1,
+				Ports: []PortAllocation{
+					{HostIP: "0.0.0.0", HostPort: 0, JailPort: 80, Protocol: "tcp", JailID: "a1b2c3d4e5"},
+				},
+			},
 			want: ErrStateCorrupt,
 		},
 		{
 			name: "host port too high",
-			file: PortsFile{SchemaVersion: 1, Ports: []PortAllocation{{HostIP: "0.0.0.0", HostPort: 65536, JailPort: 80, Protocol: "tcp", JailID: "a1b2c3d4e5"}}},
+			file: PortsFile{
+				SchemaVersion: 1,
+				Ports: []PortAllocation{
+					{HostIP: "0.0.0.0", HostPort: 65536, JailPort: 80, Protocol: "tcp", JailID: "a1b2c3d4e5"},
+				},
+			},
 			want: ErrStateCorrupt,
 		},
 		{
 			name: "jail port too low",
-			file: PortsFile{SchemaVersion: 1, Ports: []PortAllocation{{HostIP: "0.0.0.0", HostPort: 8080, JailPort: 0, Protocol: "tcp", JailID: "a1b2c3d4e5"}}},
+			file: PortsFile{
+				SchemaVersion: 1,
+				Ports: []PortAllocation{
+					{HostIP: "0.0.0.0", HostPort: 8080, JailPort: 0, Protocol: "tcp", JailID: "a1b2c3d4e5"},
+				},
+			},
 			want: ErrStateCorrupt,
 		},
 		{
 			name: "jail port too high",
-			file: PortsFile{SchemaVersion: 1, Ports: []PortAllocation{{HostIP: "0.0.0.0", HostPort: 8080, JailPort: 65536, Protocol: "tcp", JailID: "a1b2c3d4e5"}}},
+			file: PortsFile{
+				SchemaVersion: 1,
+				Ports: []PortAllocation{
+					{HostIP: "0.0.0.0", HostPort: 8080, JailPort: 65536, Protocol: "tcp", JailID: "a1b2c3d4e5"},
+				},
+			},
 			want: ErrStateCorrupt,
 		},
 		{
 			name: "port without owner",
-			file: PortsFile{SchemaVersion: 1, Ports: []PortAllocation{{HostIP: "0.0.0.0", HostPort: 8080, JailPort: 80, Protocol: "tcp"}}},
+			file: PortsFile{
+				SchemaVersion: 1,
+				Ports:         []PortAllocation{{HostIP: "0.0.0.0", HostPort: 8080, JailPort: 80, Protocol: "tcp"}},
+			},
 			want: ErrStateCorrupt,
 		},
 		{

@@ -30,7 +30,10 @@ func (f *fakeImagePruner) PlanPrune(_ context.Context, options lifecycle.ImagePr
 	return append([]jail.Image(nil), f.candidates...), f.planErr
 }
 
-func (f *fakeImagePruner) Prune(_ context.Context, options lifecycle.ImagePruneOptions) (lifecycle.ImagePruneReport, error) {
+func (f *fakeImagePruner) Prune(
+	_ context.Context,
+	options lifecycle.ImagePruneOptions,
+) (lifecycle.ImagePruneReport, error) {
 	f.pruneCalls = append(f.pruneCalls, options)
 	if f.log != nil {
 		*f.log = append(*f.log, "prune-image")
@@ -247,7 +250,10 @@ func TestSystemPruneConfirmationDeclineAndValidation(t *testing.T) {
 	if _, err := service.Prune(ctx, PruneOptions{}); !errors.Is(err, ErrSystemPruneConfirmationRequired) {
 		t.Fatalf("non-interactive error = %v", err)
 	}
-	if _, err := service.Prune(ctx, PruneOptions{Interactive: true}); !errors.Is(err, ErrSystemPruneConfirmationRequired) {
+	if _, err := service.Prune(ctx, PruneOptions{Interactive: true}); !errors.Is(
+		err,
+		ErrSystemPruneConfirmationRequired,
+	) {
 		t.Fatalf("missing confirm error = %v", err)
 	}
 	if _, err := service.Prune(ctx, PruneOptions{Filter: "bad"}); !errors.Is(err, ErrInvalidOptions) {
@@ -342,8 +348,12 @@ func TestSystemPrunePartialFailuresAndUnavailableReclaim(t *testing.T) {
 	record := jail.Jail{ID: "a1b2c3d4e5", Name: "old"}
 	images := &fakeImagePruner{
 		candidates: []jail.Image{image},
-		report:     lifecycle.ImagePruneReport{Removed: []jail.Image{image}, Failed: []string{"bad-image"}, ReclaimedBytes: 99},
-		pruneErr:   imageErr,
+		report: lifecycle.ImagePruneReport{
+			Removed:        []jail.Image{image},
+			Failed:         []string{"bad-image"},
+			ReclaimedBytes: 99,
+		},
+		pruneErr: imageErr,
 	}
 	volumes := &fakeVolumePruner{
 		candidates: []jail.Volume{vol},
@@ -372,7 +382,10 @@ func TestSystemPrunePartialFailuresAndUnavailableReclaim(t *testing.T) {
 		usage *fakePruneUsage
 	}{
 		{name: "before error", usage: &fakePruneUsage{errs: []error{errors.New("before")}}},
-		{name: "before partial", usage: &fakePruneUsage{usages: []DiskUsage{{Images: UsageSection{Status: StatusPartial}}}}},
+		{
+			name:  "before partial",
+			usage: &fakePruneUsage{usages: []DiskUsage{{Images: UsageSection{Status: StatusPartial}}}},
+		},
 		{name: "after error", usage: &fakePruneUsage{
 			usages: []DiskUsage{pruneUsage(100)}, errs: []error{nil, errors.New("after")},
 		}},

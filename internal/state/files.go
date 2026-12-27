@@ -223,7 +223,12 @@ func validateJailMounts(filePath string, record jail.Jail) error {
 		destination := mount.Destination
 		if destination == "" || destination == "/" || !path.IsAbs(destination) ||
 			path.Clean(destination) != destination || hasControl(destination) {
-			return corrupt(filePath, "jail %q mount destination %q must be a normalized absolute non-root path", record.ID, destination)
+			return corrupt(
+				filePath,
+				"jail %q mount destination %q must be a normalized absolute non-root path",
+				record.ID,
+				destination,
+			)
 		}
 		if destinations[destination] {
 			return corrupt(filePath, "jail %q mount destination %q appears more than once", record.ID, destination)
@@ -247,7 +252,12 @@ func validateJailMounts(filePath string, record jail.Jail) error {
 			}
 			if mount.Source == "" || mount.Source == "/" || !path.IsAbs(mount.Source) ||
 				path.Clean(mount.Source) != mount.Source || hasControl(mount.Source) {
-				return corrupt(filePath, "jail %q bind mount %q requires a normalized absolute host source", record.ID, destination)
+				return corrupt(
+					filePath,
+					"jail %q bind mount %q requires a normalized absolute host source",
+					record.ID,
+					destination,
+				)
 			}
 			if mount.Origin == jail.MountOriginImageVolume {
 				return corrupt(filePath, "jail %q bind mount %q cannot have image-volume origin", record.ID, destination)

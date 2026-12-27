@@ -150,7 +150,8 @@ func TestReadWritesFilteredTailAndFormattedLines(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := reader.Read(context.Background(), "a1b2c3d4e5", LogOptions{Tail: 2, Timestamps: true, Details: true}, &out); err != nil {
+	if err := reader.Read(context.Background(), "a1b2c3d4e5",
+		LogOptions{Tail: 2, Timestamps: true, Details: true}, &out); err != nil {
 		t.Fatalf("formatted Read error: %v", err)
 	}
 	if !strings.Contains(out.String(), t3.Format(time.RFC3339Nano)+" [combined] three\n") ||
@@ -205,7 +206,9 @@ func TestReadEmptyMissingAndInvalidInputs(t *testing.T) {
 	if err := reader.Read(context.Background(), "demo", LogOptions{Tail: -2}, &out); !errors.Is(err, ErrInvalidOptions) {
 		t.Fatalf("negative tail error = %v", err)
 	}
-	if err := reader.Read(context.Background(), "demo", LogOptions{Tail: -1, Since: time.Now(), Until: time.Now().Add(-time.Hour)}, &out); !errors.Is(err, ErrInvalidOptions) {
+	if err := reader.Read(context.Background(), "demo",
+		LogOptions{Tail: -1, Since: time.Now(), Until: time.Now().Add(-time.Hour)}, &out); !errors.Is(
+		err, ErrInvalidOptions) {
 		t.Fatalf("reversed bounds error = %v", err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())

@@ -139,19 +139,58 @@ func TestAllocatePortsRejectsInvalidInputs(t *testing.T) {
 		jailID   string
 		bindings []jail.PortBinding
 	}{
-		{name: "invalid jail id", jailID: "bad", bindings: []jail.PortBinding{testPortBinding("0.0.0.0", "8080", "80", "tcp")}},
-		{name: "invalid host address", jailID: testJailID, bindings: []jail.PortBinding{testPortBinding("nope", "8080", "80", "tcp")}},
-		{name: "unknown protocol", jailID: testJailID, bindings: []jail.PortBinding{testPortBinding("0.0.0.0", "8080", "80", "icmp")}},
-		{name: "empty host port", jailID: testJailID, bindings: []jail.PortBinding{testPortBinding("0.0.0.0", "", "80", "tcp")}},
-		{name: "invalid host port", jailID: testJailID, bindings: []jail.PortBinding{testPortBinding("0.0.0.0", "abc", "80", "tcp")}},
-		{name: "host port too high", jailID: testJailID, bindings: []jail.PortBinding{testPortBinding("0.0.0.0", "65536", "80", "tcp")}},
-		{name: "empty jail port", jailID: testJailID, bindings: []jail.PortBinding{testPortBinding("0.0.0.0", "8080", "", "tcp")}},
-		{name: "jail port zero", jailID: testJailID, bindings: []jail.PortBinding{testPortBinding("0.0.0.0", "8080", "0", "tcp")}},
-		{name: "invalid jail port", jailID: testJailID, bindings: []jail.PortBinding{testPortBinding("0.0.0.0", "8080", "abc", "tcp")}},
+		{
+			name:     "invalid jail id",
+			jailID:   "bad",
+			bindings: []jail.PortBinding{testPortBinding("0.0.0.0", "8080", "80", "tcp")},
+		},
+		{
+			name:     "invalid host address",
+			jailID:   testJailID,
+			bindings: []jail.PortBinding{testPortBinding("nope", "8080", "80", "tcp")},
+		},
+		{
+			name:     "unknown protocol",
+			jailID:   testJailID,
+			bindings: []jail.PortBinding{testPortBinding("0.0.0.0", "8080", "80", "icmp")},
+		},
+		{
+			name:     "empty host port",
+			jailID:   testJailID,
+			bindings: []jail.PortBinding{testPortBinding("0.0.0.0", "", "80", "tcp")},
+		},
+		{
+			name:     "invalid host port",
+			jailID:   testJailID,
+			bindings: []jail.PortBinding{testPortBinding("0.0.0.0", "abc", "80", "tcp")},
+		},
+		{
+			name:     "host port too high",
+			jailID:   testJailID,
+			bindings: []jail.PortBinding{testPortBinding("0.0.0.0", "65536", "80", "tcp")},
+		},
+		{
+			name:     "empty jail port",
+			jailID:   testJailID,
+			bindings: []jail.PortBinding{testPortBinding("0.0.0.0", "8080", "", "tcp")},
+		},
+		{
+			name:     "jail port zero",
+			jailID:   testJailID,
+			bindings: []jail.PortBinding{testPortBinding("0.0.0.0", "8080", "0", "tcp")},
+		},
+		{
+			name:     "invalid jail port",
+			jailID:   testJailID,
+			bindings: []jail.PortBinding{testPortBinding("0.0.0.0", "8080", "abc", "tcp")},
+		},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			if _, err := AllocatePorts(nil, testCase.bindings, testCase.jailID, time.Now()); !errors.Is(err, ErrInvalidPortAllocation) {
+			if _, err := AllocatePorts(nil, testCase.bindings, testCase.jailID, time.Now()); !errors.Is(
+				err,
+				ErrInvalidPortAllocation,
+			) {
 				t.Fatalf("AllocatePorts error = %v, want ErrInvalidPortAllocation", err)
 			}
 		})
@@ -208,7 +247,10 @@ func TestNextFreePortRejectsInvalidInputs(t *testing.T) {
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			if _, err := NextFreePort(nil, testCase.hostIP, testCase.protocol, testCase.low, testCase.high); !errors.Is(err, ErrInvalidPortAllocation) {
+			if _, err := NextFreePort(nil, testCase.hostIP, testCase.protocol, testCase.low, testCase.high); !errors.Is(
+				err,
+				ErrInvalidPortAllocation,
+			) {
 				t.Fatalf("NextFreePort error = %v, want ErrInvalidPortAllocation", err)
 			}
 		})
