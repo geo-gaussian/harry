@@ -11,7 +11,8 @@ vm_dir=${HP_VM_DIR:-/vm}
 vm_size=${HP_VM_SIZE:-32g}
 vm_cpus=${HP_VM_CPUS:-2}
 vm_memory=${HP_VM_MEMORY:-2G}
-vm_image_url=${HP_VM_IMAGE_URL:-https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/amd64/Latest/FreeBSD-14.5-RELEASE-amd64-BASIC-CLOUDINIT-zfs.raw.xz}
+vm_image_base=https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/amd64/Latest
+vm_image_url=${HP_VM_IMAGE_URL:-$vm_image_base/FreeBSD-14.5-RELEASE-amd64-BASIC-CLOUDINIT-zfs.raw.xz}
 vm_image=${HP_VM_IMAGE:-FreeBSD-14.5-RELEASE-amd64-BASIC-CLOUDINIT-zfs.raw}
 vm_repo=${HP_VM_REPO:-/root/harry}
 host_repo=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -22,7 +23,8 @@ vm_ssh_key=${HP_VM_SSH_KEY:-/root/.ssh/id_ed25519}
 vm_ssh_timeout=${HP_VM_SSH_TIMEOUT:-180}
 vm_template=harry-e2e
 vm_prefix=${vm_gateway_cidr#*/}
-vm_dns=${HP_VM_DNS:-$(awk '/^nameserver[[:space:]]+/ && $2 ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ {print $2; exit}' /etc/resolv.conf 2>/dev/null || true)}
+vm_dns=${HP_VM_DNS:-$(awk '/^nameserver[[:space:]]+/ && $2 ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ {print $2; exit}' \
+  /etc/resolv.conf 2>/dev/null || true)}
 [ -n "$vm_dns" ] || vm_dns=$vm_gateway
 
 boot_pool=$(zfs list -H -o name 2>/dev/null | sed -n 's#/ROOT/default$##p' | head -n 1 || true)

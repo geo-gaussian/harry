@@ -178,8 +178,10 @@ perform_port_checks() {
   run_ok /sbin/pfctl -sn
   printf '%s\n' "$last_output" >"$run_dir/pf-sn-before.txt"
 
+  web_command='while true; do printf "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n'
+  web_command="${web_command}"'Connection: close\r\n\r\nok" | /usr/bin/nc -4 -l 80; done'
   run_ok "$cli" --config "$config" run -d --name web -p "$port:80" \
-    freebsd:14.5-RELEASE /bin/sh -c 'while true; do printf "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok" | /usr/bin/nc -4 -l 80; done'
+    freebsd:14.5-RELEASE /bin/sh -c "$web_command"
   web_id=$last_output
   validate_id "$web_id"
   wait_fetch_ok "http://127.0.0.1:$port/"
@@ -212,7 +214,8 @@ perform_port_checks() {
     say "LAN confirmation supplied by HP_EXIT_LAN_CONFIRMED=1"
   else
     while :; do
-      printf 'phase-exit: Fetch %s from a second LAN host and confirm it returns ok. Type yes to continue: ' "$lan_url" >&2
+      prompt_format='phase-exit: Fetch %s from a second LAN host and confirm it returns ok. Type yes to continue: '
+      printf "$prompt_format" "$lan_url" >&2
       IFS= read -r answer || die "LAN confirmation was not provided"
       case "$answer" in
         y | Y | yes | YES)

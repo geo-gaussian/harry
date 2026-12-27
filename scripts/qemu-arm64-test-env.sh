@@ -104,15 +104,15 @@ elif [ "$is_windows" -eq 1 ]; then
   if [ -n "$qemu_img" ]; then
     qemu_root=$(dirname -- "$qemu_img")
     for candidate in "$qemu_root/share/qemu" "$qemu_root/share" "$qemu_root"; do
-      if [ -f "$candidate/edk2-aarch64-code.fd" ] &&
-        [ -f "$candidate/edk2-arm-vars.fd" ]; then
+      if [ -f "$candidate/edk2-aarch64-code.fd" ] && [ -f "$candidate/edk2-arm-vars.fd" ]; then
         HP_QEMU_DIR=$(native_path "$candidate")
         break
       fi
     done
   fi
 fi
-export HP_QEMU_ARCH HP_QEMU_MACHINE HP_QEMU_CPU HP_QEMU_BIN HP_QEMU_DIR HP_QEMU_NO_DAEMONIZE HP_QEMU_CONTROL_PORT HP_QEMU_DEBUG_PORT
+export HP_QEMU_ARCH HP_QEMU_MACHINE HP_QEMU_CPU HP_QEMU_BIN HP_QEMU_DIR
+export HP_QEMU_NO_DAEMONIZE HP_QEMU_CONTROL_PORT HP_QEMU_DEBUG_PORT
 
 release=14.5-RELEASE
 image_name=FreeBSD-14.5-RELEASE-arm64-aarch64-BASIC-CLOUDINIT-ufs.qcow2.xz
@@ -156,7 +156,7 @@ require_qemu_host() {
   [ -n "$HP_QEMU_BIN" ] ||
     die "qemu-system-aarch64.exe was not found; add QEMU to PATH or set HP_QEMU_BIN"
   [ -n "$HP_QEMU_DIR" ] ||
-    die "QEMU firmware directory was not found; set HP_QEMU_DIR to the directory containing edk2-aarch64-code.fd and edk2-arm-vars.fd"
+    die "QEMU firmware dir missing; set HP_QEMU_DIR to the directory with edk2-aarch64-code.fd and edk2-arm-vars.fd"
 }
 
 box_installed() {
@@ -281,7 +281,8 @@ box_build() {
   box_size=$(wc -c <"$box_archive" | tr -d ' ')
   host_line=$(uname -srm)
   if [ "$is_windows" -eq 1 ]; then
-    windows_arch=$(reg query 'HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment' //v PROCESSOR_ARCHITECTURE 2>/dev/null | awk '$1 == "PROCESSOR_ARCHITECTURE" { print $NF; exit }')
+    windows_arch=$(reg query 'HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment' \
+      //v PROCESSOR_ARCHITECTURE 2>/dev/null | awk '$1 == "PROCESSOR_ARCHITECTURE" { print $NF; exit }')
     host_line="$host_line windows_arch=${windows_arch:-${PROCESSOR_ARCHITEW6432:-${PROCESSOR_ARCHITECTURE:-unknown}}}"
   fi
   {
@@ -297,8 +298,7 @@ box_build() {
     printf 'box_size_bytes: %s\n' "$box_size"
     printf 'box_sha256: %s\n' "$box_sha"
     printf 'host: %s\n' "$host_line"
-    printf 'qemu: arch=%s machine=%s cpu=%s no_daemonize=%s\n' \
-      "${HP_QEMU_ARCH:-auto}" "${HP_QEMU_MACHINE:-auto}" \
+    printf 'qemu: arch=%s machine=%s cpu=%s no_daemonize=%s\n' "${HP_QEMU_ARCH:-auto}" "${HP_QEMU_MACHINE:-auto}" \
       "${HP_QEMU_CPU:-auto}" "${HP_QEMU_NO_DAEMONIZE:-0}"
   } >"$provenance"
   say "wrote provenance to $provenance"

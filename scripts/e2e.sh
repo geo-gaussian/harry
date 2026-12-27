@@ -146,7 +146,8 @@ while [ "$attempt" -le "$attempts" ]; do
 
   printf 'e2e: attempt %s failed with status %s after %ss\n' "$attempt" "$status" "$elapsed" | tee -a "$log" >&2
   if grep -q '^panic: test timed out after ' "$log"; then
-    printf 'e2e: attempt %s timed out after %s; not retrying a timed-out suite (elapsed %ss)\n' "$attempt" "$timeout" "$elapsed" | tee -a "$log" >&2
+    timeout_format='e2e: attempt %s timed out after %s; not retrying a timed-out suite (elapsed %ss)\n'
+    printf "$timeout_format" "$attempt" "$timeout" "$elapsed" | tee -a "$log" >&2
     exit 1
   fi
   attempt=$((attempt + 1))
