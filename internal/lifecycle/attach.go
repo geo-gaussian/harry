@@ -44,7 +44,10 @@ func (s *LifecycleService) Attach(ctx context.Context, ref string, options Attac
 		stop := holdInterrupts()
 		defer stop()
 	}
-	detail := map[string]any{"detach_keys": options.DetachKeys != "", "no_stdin": options.NoStdin, "sig_proxy": options.SigProxy}
+	detail := map[string]any{
+		"detach_keys": options.DetachKeys != "", "no_stdin": options.NoStdin,
+		"sig_proxy": options.SigProxy,
+	}
 	result, err := s.jails.Exec(ctx, target.Name, command, true)
 	if err != nil {
 		return errors.Join(err, s.recordEvent(ctx, state.Event{

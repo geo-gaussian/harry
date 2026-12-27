@@ -61,7 +61,8 @@ func TestCopyHostAndJailFilesAndDirectories(t *testing.T) {
 			hostDir := t.TempDir()
 			hostFile := filepath.Join(hostDir, "app.conf")
 			writeCopyFile(t, hostFile, "hello", 0o640)
-			if err := f.service.Copy(context.Background(), hostFile, "demo:/etc/app.conf", CopyOptions{Quiet: true}); err != nil {
+			if err := f.service.Copy(context.Background(), hostFile, "demo:/etc/app.conf",
+				CopyOptions{Quiet: true}); err != nil {
 				t.Fatalf("host to jail Copy error: %v", err)
 			}
 			data, err := os.ReadFile(f.path(t, "etc/app.conf"))
@@ -108,7 +109,8 @@ func TestCopyHostAndJailFilesAndDirectories(t *testing.T) {
 			if err := os.Symlink(absTarget, filepath.Join(hostDir, "abslink")); err != nil {
 				t.Fatal(err)
 			}
-			if err := f.service.Copy(context.Background(), filepath.Join(hostDir, "abslink"), "demo:/absfile", CopyOptions{FollowLink: true}); err != nil {
+			if err := f.service.Copy(context.Background(), filepath.Join(hostDir, "abslink"),
+				"demo:/absfile", CopyOptions{FollowLink: true}); err != nil {
 				t.Fatalf("absolute host link copy error: %v", err)
 			}
 			if data, err := os.ReadFile(f.path(t, "absfile")); err != nil || string(data) != "abs" {
@@ -135,13 +137,15 @@ func TestCopyHostAndJailFilesAndDirectories(t *testing.T) {
 			if _, err := os.Stat(f.path(t, "containers/tree/a/b.txt")); err != nil {
 				t.Fatalf("nested dir copy missing: %v", err)
 			}
-			if err := f.service.Copy(context.Background(), "demo:/newtree", filepath.Join(hostDir, "out"), CopyOptions{}); err != nil {
+			if err := f.service.Copy(context.Background(), "demo:/newtree",
+				filepath.Join(hostDir, "out"), CopyOptions{}); err != nil {
 				t.Fatalf("jail dir to host new dir error: %v", err)
 			}
 			if _, err := os.Stat(filepath.Join(hostDir, "out/a/b.txt")); err != nil {
 				t.Fatalf("jail dir out missing: %v", err)
 			}
-			if err := f.service.Copy(context.Background(), "demo:/newtree", filepath.Join(hostDir, "outdir"), CopyOptions{}); !errors.Is(err, ErrInvalidOptions) {
+			if err := f.service.Copy(context.Background(), "demo:/newtree",
+				filepath.Join(hostDir, "outdir"), CopyOptions{}); !errors.Is(err, ErrInvalidOptions) {
 				// Existing directory at the destination copies into outdir/tree when it exists.
 				if err != nil {
 					t.Fatalf("unexpected: %v", err)
@@ -171,7 +175,8 @@ func TestCopyRejectsInvalidEndpointsAndStates(t *testing.T) {
 		{"/x", "demo:/a/../b", ErrInvalidOptions},
 	}
 	for _, testCase := range bad {
-		if err := f.service.Copy(context.Background(), testCase.src, testCase.dst, CopyOptions{}); !errors.Is(err, testCase.want) {
+		if err := f.service.Copy(context.Background(), testCase.src, testCase.dst,
+			CopyOptions{}); !errors.Is(err, testCase.want) {
 			t.Errorf("Copy(%q, %q) = %v, want %v", testCase.src, testCase.dst, err, testCase.want)
 		}
 	}
@@ -215,12 +220,14 @@ func TestCopyRejectsInvalidEndpointsAndStates(t *testing.T) {
 	}
 	f.zfs.getErrAt = ""
 	f.zfs.mounted = "no"
-	if err := f.service.Copy(context.Background(), "/x", "demo:/x", CopyOptions{}); err == nil || !strings.Contains(err.Error(), "not mounted") {
+	if err := f.service.Copy(context.Background(), "/x", "demo:/x",
+		CopyOptions{}); err == nil || !strings.Contains(err.Error(), "not mounted") {
 		t.Fatalf("unmounted error = %v", err)
 	}
 	f.zfs.mounted = "yes"
 	f.zfs.mountpoint = "relative"
-	if err := f.service.Copy(context.Background(), "/x", "demo:/x", CopyOptions{}); err == nil || !strings.Contains(err.Error(), "unusable mountpoint") {
+	if err := f.service.Copy(context.Background(), "/x", "demo:/x",
+		CopyOptions{}); err == nil || !strings.Contains(err.Error(), "unusable mountpoint") {
 		t.Fatalf("bad mountpoint error = %v", err)
 	}
 	f.zfs.mountpoint = f.root
@@ -314,7 +321,8 @@ func TestCopyTreeCollectionErrors(t *testing.T) {
 		return os.Lstat(name)
 	}
 	f.service.ops = &ops
-	if _, err := collectCopyTree(f.service.ops, special, f.root, true, false); err == nil || !strings.Contains(err.Error(), "special") {
+	if _, err := collectCopyTree(f.service.ops, special, f.root, true, false); err == nil ||
+		!strings.Contains(err.Error(), "special") {
 		t.Fatalf("special file error = %v", err)
 	}
 	ops = *f.service.ops
@@ -390,7 +398,8 @@ func TestCopyTreeCollectionErrors(t *testing.T) {
 	dirLoop := t.TempDir()
 	writeCopyFile(t, filepath.Join(dirLoop, "f"), "x", 0o600)
 	symlink(filepath.Join(dirLoop, "self"), ".")
-	if _, err := collectCopyTree(f.service.ops, dirLoop, "/", false, true); err == nil || !strings.Contains(err.Error(), "cycle") {
+	if _, err := collectCopyTree(f.service.ops, dirLoop, "/", false, true); err == nil ||
+		!strings.Contains(err.Error(), "cycle") {
 		t.Fatalf("directory cycle error = %v", err)
 	}
 }
@@ -416,7 +425,8 @@ func TestCopyTreeWriteFailureRollback(t *testing.T) {
 	if err := os.Symlink(t.TempDir(), f.path(t, "linkparent")); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.service.Copy(context.Background(), filepath.Join(host, "a"), "demo:/linkparent/x", CopyOptions{}); err == nil {
+	if err := f.service.Copy(context.Background(), filepath.Join(host, "a"),
+		"demo:/linkparent/x", CopyOptions{}); err == nil {
 		t.Fatal("copy through symlink parent succeeded")
 	}
 	// Destination target is an existing directory for a file.
@@ -465,7 +475,8 @@ func TestCopyTreeWriteFailureRollback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := writeCopyTree(service.ops, fileEntries, filepath.Join(host, "a"), filepath.Join(host, "newdir", "a"), "", false, false); !errors.Is(err, boom) {
+	if err := writeCopyTree(service.ops, fileEntries, filepath.Join(host, "a"),
+		filepath.Join(host, "newdir", "a"), "", false, false); !errors.Is(err, boom) {
 		t.Fatalf("write mkdir error = %v", err)
 	}
 	if err := ensureCopyDir(defaultCopyOps(), f.path(t, "fileforensure"), &[]string{}); err == nil {
@@ -480,7 +491,8 @@ func TestCopyTreeWriteFailureRollback(t *testing.T) {
 	ops = *defaultCopyOps()
 	ops.chmod = func(string, os.FileMode) error { return boom }
 	service.ops = &ops
-	if err := service.Copy(context.Background(), filepath.Join(host, "a"), "demo:/c", CopyOptions{}); !errors.Is(err, boom) {
+	if err := service.Copy(context.Background(), filepath.Join(host, "a"),
+		"demo:/c", CopyOptions{}); !errors.Is(err, boom) {
 		t.Fatalf("chmod error = %v", err)
 	}
 	// copyRegularFile failure branches via fake seams.
@@ -551,7 +563,8 @@ func TestCopyTreeWriteFailureRollback(t *testing.T) {
 	}
 	ops = *defaultCopyOps()
 	ops.symlink = func(string, string) error { return boom }
-	if err := writeCopyTree(&ops, linkEntries, linkSrc, filepath.Join(t.TempDir(), "out"), "", false, false); !errors.Is(err, boom) {
+	if err := writeCopyTree(&ops, linkEntries, linkSrc,
+		filepath.Join(t.TempDir(), "out"), "", false, false); !errors.Is(err, boom) {
 		t.Fatalf("symlink error = %v", err)
 	}
 	singleLink, err := collectCopyTree(defaultCopyOps(), filepath.Join(linkSrc, "link"), "/", false, false)
@@ -562,7 +575,8 @@ func TestCopyTreeWriteFailureRollback(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(linkDest, "link"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeCopyTree(defaultCopyOps(), singleLink, filepath.Join(linkSrc, "link"), linkDest, "", false, false); err == nil {
+	if err := writeCopyTree(defaultCopyOps(), singleLink,
+		filepath.Join(linkSrc, "link"), linkDest, "", false, false); err == nil {
 		t.Fatal("symlink over directory succeeded")
 	}
 	srcDir := t.TempDir()
@@ -606,18 +620,21 @@ func TestCopyArchiveOwnership(t *testing.T) {
 		return nil
 	}
 	f.service.ops = &ops
-	if err := f.service.Copy(context.Background(), filepath.Join(host, "tree", "file"), "demo:/owned", CopyOptions{Archive: true}); !errors.Is(err, boom) {
+	if err := f.service.Copy(context.Background(), filepath.Join(host, "tree", "file"),
+		"demo:/owned", CopyOptions{Archive: true}); !errors.Is(err, boom) {
 		t.Fatalf("archive chown error = %v", err)
 	}
 	ops.chown = func(string, int, int) error { chownCalls++; return nil }
 	ops.lchown = func(string, int, int) error { lchownCalls++; return boom }
 	f.service.ops = &ops
-	if err := f.service.Copy(context.Background(), filepath.Join(host, "tree", "link"), "demo:/ownedlink", CopyOptions{Archive: true}); !errors.Is(err, boom) {
+	if err := f.service.Copy(context.Background(), filepath.Join(host, "tree", "link"),
+		"demo:/ownedlink", CopyOptions{Archive: true}); !errors.Is(err, boom) {
 		t.Fatalf("archive lchown error = %v", err)
 	}
 	ops.lchown = func(string, int, int) error { lchownCalls++; return nil }
 	f.service.ops = &ops
-	if err := f.service.Copy(context.Background(), filepath.Join(host, "tree"), "demo:/ownedtree", CopyOptions{Archive: true}); err != nil {
+	if err := f.service.Copy(context.Background(), filepath.Join(host, "tree"),
+		"demo:/ownedtree", CopyOptions{Archive: true}); err != nil {
 		t.Fatalf("archive tree copy error: %v", err)
 	}
 	if chownCalls == 0 || lchownCalls == 0 {
@@ -626,7 +643,8 @@ func TestCopyArchiveOwnership(t *testing.T) {
 	dirOps := *defaultCopyOps()
 	dirOps.chown = func(string, int, int) error { return boom }
 	f.service.ops = &dirOps
-	if err := f.service.Copy(context.Background(), t.TempDir(), "demo:/owner-dir", CopyOptions{Archive: true}); !errors.Is(err, boom) {
+	if err := f.service.Copy(context.Background(), t.TempDir(),
+		"demo:/owner-dir", CopyOptions{Archive: true}); !errors.Is(err, boom) {
 		t.Fatalf("archive directory owner error = %v", err)
 	}
 	info, _ := os.Stat(filepath.Join(host, "tree", "file"))

@@ -35,7 +35,8 @@ func NewExec(reconciler ReconcileService, jails jail.Manager) *ExecService {
 // writes its captured stdout and stderr. With attached, jexec inherits the
 // host's standard streams instead. The returned code is the command's exit
 // status.
-func (e *ExecService) Exec(ctx context.Context, ref string, command []string, attached bool, stdout, stderr io.Writer) (int, error) {
+func (e *ExecService) Exec(ctx context.Context, ref string, command []string,
+	attached bool, stdout, stderr io.Writer) (int, error) {
 	if strings.TrimSpace(ref) == "" || len(command) == 0 {
 		return 0, fmt.Errorf("%w: exec needs a jail and a command", jail.ErrInvalidParams)
 	}

@@ -24,7 +24,9 @@ type BuildAddressLease struct {
 }
 
 // NewBuildAddressLease returns the ephemeral build address leaser.
-func NewBuildAddressLease(store state.Store, addresses buildAddressManager, interfaceName, subnet string) *BuildAddressLease {
+func NewBuildAddressLease(
+	store state.Store, addresses buildAddressManager, interfaceName, subnet string,
+) *BuildAddressLease {
 	return &BuildAddressLease{
 		store: store, addresses: addresses, interfaceName: interfaceName, subnet: subnet,
 	}

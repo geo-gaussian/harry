@@ -9,7 +9,10 @@ import (
 )
 
 func testCommandTree() *cobra.Command {
-	root := &cobra.Command{Use: "harry", Short: "root command", Long: "Root description.\n.It starts with a dot\n'and a quote"}
+	root := &cobra.Command{
+		Use: "harry", Short: "root command",
+		Long: "Root description.\n.It starts with a dot\n'and a quote",
+	}
 	root.PersistentFlags().String("config", "", "config\nfile")
 	alpha := &cobra.Command{
 		Use:     "beta [OPTIONS] ARG | OTHER",
@@ -63,7 +66,8 @@ func TestRenderMarkdown(t *testing.T) {
 		"## 🌍 Global Flags",
 		"- `--config string` — config file",
 		"## 🧭 Commands",
-		"- `harry beta [OPTIONS] ARG | OTHER` (aliases: b, beta-alias) — Beta command; flags: `-a, --all` show all; `-f, --file string` input file",
+		"- `harry beta [OPTIONS] ARG | OTHER` (aliases: b, beta-alias) — Beta command; " +
+			"flags: `-a, --all` show all; `-f, --file string` input file",
 		"- `harry empty`",
 		"### 🧩 `harry group` — Group command",
 		"- `harry group sub` — Subcommand",
@@ -109,7 +113,8 @@ func TestRenderManPages(t *testing.T) {
 		}
 	}
 	beta := pages["harry-beta.1"]
-	if !strings.Contains(beta, ".SH SEE ALSO\n.BR harry (1)") || !strings.Contains(beta, ".B harry beta [OPTIONS] ARG | OTHER") {
+	if !strings.Contains(beta, ".SH SEE ALSO\n.BR harry (1)") ||
+		!strings.Contains(beta, ".B harry beta [OPTIONS] ARG | OTHER") {
 		t.Errorf("beta page = %s", beta)
 	}
 	if !strings.Contains(pages["harry-empty.1"], "harry-empty \\- harry empty") {
