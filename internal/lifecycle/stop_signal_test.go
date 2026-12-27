@@ -74,10 +74,16 @@ func TestStopSignalPrecedenceAndValidation(t *testing.T) {
 
 	// Invalid explicit, record, image and ambiguous or unreadable images fail before signalling.
 	service, _, jails, _ = newStopFixture(record)
-	if _, err := service.Stop(context.Background(), "demo", StopOptions{Signal: "bogus"}); !errors.Is(err, ErrInvalidOptions) {
+	if _, err := service.Stop(context.Background(), "demo", StopOptions{Signal: "bogus"}); !errors.Is(
+		err,
+		ErrInvalidOptions,
+	) {
 		t.Fatalf("invalid explicit error = %v", err)
 	}
-	if _, err := service.Stop(context.Background(), "demo", StopOptions{Timeout: -time.Second}); !errors.Is(err, ErrInvalidOptions) {
+	if _, err := service.Stop(context.Background(), "demo", StopOptions{Timeout: -time.Second}); !errors.Is(
+		err,
+		ErrInvalidOptions,
+	) {
 		t.Fatalf("negative timeout error = %v", err)
 	}
 	invalidRecord := stopJail("a1b2c3d4e5", "demo", jail.StateRunning)
@@ -140,7 +146,8 @@ func TestStopSignalExecutionErrorsAndRecordTimeout(t *testing.T) {
 	jails.listFunc = func(context.Context) ([]jail.Runtime, error) {
 		return []jail.Runtime{{JID: 4, Name: "demo"}}, nil
 	}
-	if _, err := service.Stop(context.Background(), "demo", StopOptions{}); err == nil || !strings.Contains(err.Error(), "exit status 2") {
+	if _, err := service.Stop(context.Background(), "demo", StopOptions{}); err == nil ||
+		!strings.Contains(err.Error(), "exit status 2") {
 		t.Fatalf("stop signal exit error = %v", err)
 	}
 	service, _, jails, _ = newStopFixture(record)

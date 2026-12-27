@@ -45,8 +45,15 @@ func TestStartStartsStoppedJail(t *testing.T) {
 	}
 	if f.jails.params.Path != f.datasets.mountpoint || f.jails.params.IP4Addr != record.Address ||
 		f.jails.params.Env != nil || len(f.jails.params.Command) != 3 || len(f.datasets.clones) != 1 ||
-		f.store.events[len(f.store.events)-1].Action != "jail.start" || f.store.savedJails.Jails[0].State != jail.StateRunning {
-		t.Errorf("params=%+v clones=%v events=%+v saved=%+v", f.jails.params, f.datasets.clones, f.store.events, f.store.savedJails.Jails)
+		f.store.events[len(f.store.events)-1].Action != "jail.start" ||
+		f.store.savedJails.Jails[0].State != jail.StateRunning {
+		t.Errorf(
+			"params=%+v clones=%v events=%+v saved=%+v",
+			f.jails.params,
+			f.datasets.clones,
+			f.store.events,
+			f.store.savedJails.Jails,
+		)
 	}
 }
 
@@ -71,18 +78,27 @@ func TestStartRejectsInvalidOptionsAndStates(t *testing.T) {
 	for _, testCase := range states {
 		f, _ := newStartFixture(t, nil)
 		f.store.jails.Jails[0].State = testCase.state
-		if _, err := f.runner.Start(context.Background(), []string{"demo"}, StartOptions{}); !errors.Is(err, testCase.want) {
+		if _, err := f.runner.Start(context.Background(), []string{"demo"}, StartOptions{}); !errors.Is(
+			err,
+			testCase.want,
+		) {
 			t.Errorf("state %s error = %v, want %v", testCase.state, err, testCase.want)
 		}
 	}
 	f, _ := newStartFixture(t, nil)
-	if _, err := f.runner.Start(context.Background(), []string{"missing"}, StartOptions{}); !errors.Is(err, ErrJailNotFound) {
+	if _, err := f.runner.Start(context.Background(), []string{"missing"}, StartOptions{}); !errors.Is(
+		err,
+		ErrJailNotFound,
+	) {
 		t.Errorf("missing error = %v", err)
 	}
 	duplicate := f.store.jails.Jails[0]
 	duplicate.ID = "bbbbbbbbbb"
 	f.store.jails.Jails = append(f.store.jails.Jails, duplicate)
-	if _, err := f.runner.Start(context.Background(), []string{"demo"}, StartOptions{}); !errors.Is(err, ErrJailAmbiguous) {
+	if _, err := f.runner.Start(context.Background(), []string{"demo"}, StartOptions{}); !errors.Is(
+		err,
+		ErrJailAmbiguous,
+	) {
 		t.Errorf("ambiguous error = %v", err)
 	}
 	f, _ = newStartFixture(t, nil)
@@ -101,7 +117,8 @@ func TestStartRejectsInvalidOptionsAndStates(t *testing.T) {
 func TestStartMultipleTargetsAndAttach(t *testing.T) {
 	f, _ := newStartFixture(t, nil)
 	started, err := f.runner.Start(context.Background(), []string{"demo", "missing"}, StartOptions{})
-	if err == nil || !strings.Contains(err.Error(), "missing") || len(started) != 1 || started[0].State != jail.StateRunning {
+	if err == nil || !strings.Contains(err.Error(), "missing") || len(started) != 1 ||
+		started[0].State != jail.StateRunning {
 		t.Fatalf("multi Start = %+v, %v", started, err)
 	}
 	f, _ = newStartFixture(t, nil)
@@ -123,7 +140,10 @@ func TestStartMultipleTargetsAndAttach(t *testing.T) {
 	f.jails.list = []jail.Runtime{{JID: 7, Name: "demo"}}
 	boom := errors.New("jexec")
 	f.jails.execErr = boom
-	if _, err := f.runner.Start(context.Background(), []string{"demo"}, StartOptions{Attach: true}); !errors.Is(err, boom) {
+	if _, err := f.runner.Start(context.Background(), []string{"demo"}, StartOptions{Attach: true}); !errors.Is(
+		err,
+		boom,
+	) {
 		t.Fatalf("failed attached Start = %v", err)
 	}
 	if f.jails.removeCalls != 1 || len(f.addresses.removes) != 1 || f.redirects.removes != 1 ||
@@ -152,9 +172,21 @@ func TestStartAttachWrappingAndLaunchFailures(t *testing.T) {
 	}{
 		{name: "address add", mutate: func(f *runFixture) { f.addresses.addErr = boom }},
 		{name: "jail start", mutate: func(f *runFixture) { f.jails.startErr = boom }, addr: 1},
-		{name: "mark running save", mutate: func(f *runFixture) { f.store.saveJailsAt, f.store.saveJailsErr = f.store.jailsSaves+1, boom }, remove: 1, addr: 1},
+		{
+			name:   "mark running save",
+			mutate: func(f *runFixture) { f.store.saveJailsAt, f.store.saveJailsErr = f.store.jailsSaves+1, boom },
+			remove: 1,
+			addr:   1,
+		},
 		{name: "mark running event", mutate: func(f *runFixture) { f.store.appendErr = boom }, remove: 1, addr: 1},
-		{name: "redirect apply", publish: true, mutate: func(f *runFixture) { f.redirects.applyErr = boom }, remove: 1, addr: 1, redirects: 1},
+		{
+			name:      "redirect apply",
+			publish:   true,
+			mutate:    func(f *runFixture) { f.redirects.applyErr = boom },
+			remove:    1,
+			addr:      1,
+			redirects: 1,
+		},
 	}
 	for _, testCase := range cases {
 		f, _ := newStartFixture(t, func(f *runFixture) {
@@ -188,7 +220,15 @@ func TestRollbackStartAndRestoreStopped(t *testing.T) {
 	f, record := newStartFixture(t, nil)
 	f.store.jails.Jails[0].State = jail.StateRunning
 	f.store.jails.Jails[0].JID = 7
-	cause, removeErr, redirectErr, addressErr := errors.New("cause"), errors.New("remove"), errors.New("redirect"), errors.New("address")
+	cause, removeErr, redirectErr, addressErr := errors.New(
+		"cause",
+	), errors.New(
+		"remove",
+	), errors.New(
+		"redirect",
+	), errors.New(
+		"address",
+	)
 	f.jails.removeErr, f.redirects.removeErr, f.addresses.removeErr = removeErr, redirectErr, addressErr
 	plan := runPlan{
 		record: record, interfaceName: "lo1", addressCIDR: "10.0.0.2/24",
@@ -207,7 +247,8 @@ func TestRollbackStartAndRestoreStopped(t *testing.T) {
 	t.Run("restore branches", func(t *testing.T) {
 		f, record := newStartFixture(t, nil)
 		before := f.store.jailsSaves
-		if err := f.runner.restoreStopped(context.Background(), runPlan{record: record}); err != nil || f.store.jailsSaves != before {
+		if err := f.runner.restoreStopped(context.Background(), runPlan{record: record}); err != nil ||
+			f.store.jailsSaves != before {
 			t.Errorf("already stopped restore = %v saves=%d", err, f.store.jailsSaves)
 		}
 		for _, testCase := range []struct {
@@ -238,7 +279,25 @@ func TestRollbackStartAndRestoreStopped(t *testing.T) {
 	})
 	t.Run("copies pointers and skips other records", func(t *testing.T) {
 		f, record := newStartFixture(t, nil)
-		code, started, finished := 4, time.Date(2026, 12, 12, 1, 0, 0, 0, time.UTC), time.Date(2026, 12, 12, 1, 1, 0, 0, time.UTC)
+		code, started, finished := 4, time.Date(
+			2026,
+			12,
+			12,
+			1,
+			0,
+			0,
+			0,
+			time.UTC,
+		), time.Date(
+			2026,
+			12,
+			12,
+			1,
+			1,
+			0,
+			0,
+			time.UTC,
+		)
 		record.ExitCode, record.StartedAt, record.FinishedAt = &code, &started, &finished
 		other := jail.Jail{ID: "ffffffffff", Name: "other", State: jail.StateRunning}
 		f.store.jails.Jails = []jail.Jail{other, {ID: record.ID, Name: record.Name, State: jail.StateRunning, JID: 7}}
@@ -246,9 +305,13 @@ func TestRollbackStartAndRestoreStopped(t *testing.T) {
 			t.Fatalf("restoreStopped error: %v", err)
 		}
 		restored := f.store.jails.Jails[1]
-		if restored.State != jail.StateStopped || restored.JID != 0 || restored.ExitCode == nil || *restored.ExitCode != 4 ||
-			restored.StartedAt == nil || !restored.StartedAt.Equal(started) || restored.FinishedAt == nil ||
-			!restored.FinishedAt.Equal(finished) || f.store.jails.Jails[0].State != jail.StateRunning {
+		if restored.State != jail.StateStopped || restored.JID != 0 || restored.ExitCode == nil ||
+			*restored.ExitCode != 4 ||
+			restored.StartedAt == nil ||
+			!restored.StartedAt.Equal(started) ||
+			restored.FinishedAt == nil ||
+			!restored.FinishedAt.Equal(finished) ||
+			f.store.jails.Jails[0].State != jail.StateRunning {
 			t.Errorf("restored = %+v other=%+v", restored, f.store.jails.Jails[0])
 		}
 	})
@@ -307,7 +370,8 @@ func TestStartLookupImageFallbackAndPreparationErrors(t *testing.T) {
 	}
 	target := records[0]
 	target.Image = jail.ImageRef{Repository: "freebsd", Tag: "14.5-RELEASE", Digest: testRunImage().Digest}
-	if got, err := f.runner.lookupRecordImage(context.Background(), target); err != nil || got.Digest != testRunImage().Digest {
+	if got, err := f.runner.lookupRecordImage(context.Background(), target); err != nil ||
+		got.Digest != testRunImage().Digest {
 		t.Errorf("fallback lookup = %+v, %v", got, err)
 	}
 	boom := errors.New("boom")
@@ -335,8 +399,15 @@ func TestStartEnsureAllocationsBranches(t *testing.T) {
 	t.Run("address conflict", func(t *testing.T) {
 		f, _ := newStartFixture(t, nil)
 		address := f.store.ports.Addresses[0].Address
-		f.store.ports.Addresses = append(f.store.ports.Addresses, state.AddressAllocation{Address: address, JailID: "bbbbbbbbbb"})
-		if _, err := f.runner.Start(context.Background(), []string{"demo"}, StartOptions{}); !errors.Is(err, ErrAddressUnavailable) || f.jails.starts != 0 {
+		f.store.ports.Addresses = append(
+			f.store.ports.Addresses,
+			state.AddressAllocation{Address: address, JailID: "bbbbbbbbbb"},
+		)
+		if _, err := f.runner.Start(context.Background(), []string{"demo"}, StartOptions{}); !errors.Is(
+			err,
+			ErrAddressUnavailable,
+		) ||
+			f.jails.starts != 0 {
 			t.Errorf("conflict error=%v starts=%d", err, f.jails.starts)
 		}
 	})
@@ -370,14 +441,22 @@ func TestStartEnsureAllocationsBranches(t *testing.T) {
 		f, _ := newStartFixture(t, nil)
 		f.store.ports.Ports = nil
 		f.store.jails.Jails[0].Ports = []jail.PortBinding{testCase.binding}
-		if _, err := f.runner.Start(context.Background(), []string{"demo"}, StartOptions{}); !errors.Is(err, testCase.want) {
+		if _, err := f.runner.Start(context.Background(), []string{"demo"}, StartOptions{}); !errors.Is(
+			err,
+			testCase.want,
+		) {
 			t.Errorf("%s error = %v", testCase.name, err)
 		}
 	}
 	t.Run("host port conflict", func(t *testing.T) {
 		f, _ := newStartFixture(t, func(f *runFixture) { f.options.Publish = []string{"8080:80"} })
-		f.store.ports.Ports = []state.PortAllocation{{HostIP: "0.0.0.0", HostPort: 8080, JailPort: 80, Protocol: "tcp", JailID: "bbbbbbbbbb"}}
-		if _, err := f.runner.Start(context.Background(), []string{"demo"}, StartOptions{}); !errors.Is(err, state.ErrPortInUse) {
+		f.store.ports.Ports = []state.PortAllocation{
+			{HostIP: "0.0.0.0", HostPort: 8080, JailPort: 80, Protocol: "tcp", JailID: "bbbbbbbbbb"},
+		}
+		if _, err := f.runner.Start(context.Background(), []string{"demo"}, StartOptions{}); !errors.Is(
+			err,
+			state.ErrPortInUse,
+		) {
 			t.Errorf("conflict error = %v", err)
 		}
 	})
@@ -392,7 +471,10 @@ func TestStartEnsureAllocationsBranches(t *testing.T) {
 	if portKey("", 80, "tcp") != "0.0.0.0/80/tcp" {
 		t.Errorf("portKey = %q", portKey("", 80, "tcp"))
 	}
-	if allocation, err := allocationFromBinding(jail.PortBinding{HostPort: "8080", JailPort: "80"}, "a1b2c3d4e5", time.Now()); err != nil || allocation.HostIP != "0.0.0.0" || allocation.Protocol != "tcp" {
+	if allocation, err := allocationFromBinding(jail.PortBinding{HostPort: "8080", JailPort: "80"},
+		"a1b2c3d4e5", time.Now()); err != nil ||
+		allocation.HostIP != "0.0.0.0" ||
+		allocation.Protocol != "tcp" {
 		t.Errorf("allocationFromBinding = %+v, %v", allocation, err)
 	}
 }
@@ -412,7 +494,8 @@ func TestStartRunControlAndUserLaunch(t *testing.T) {
 	if err := os.MkdirAll(etc, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(etc, "passwd"), []byte("alice:x:1000:1000::/home/alice:/bin/sh\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(etc, "passwd"),
+		[]byte("alice:x:1000:1000::/home/alice:/bin/sh\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(etc, "group"), []byte("staff:x:1001:\n"), 0o600); err != nil {

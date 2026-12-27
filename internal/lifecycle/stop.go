@@ -35,7 +35,13 @@ type StopService struct {
 }
 
 // NewStop returns a stop service.
-func NewStop(reconciler ReconcileService, jails jail.Manager, datasets zfs.Manager, store state.Store, release NetworkReleaser) *StopService {
+func NewStop(
+	reconciler ReconcileService,
+	jails jail.Manager,
+	datasets zfs.Manager,
+	store state.Store,
+	release NetworkReleaser,
+) *StopService {
 	return &StopService{
 		reconciler:   reconciler,
 		jails:        jails,
@@ -231,7 +237,12 @@ func signalName(signal string) string {
 	return name
 }
 
-func (s *StopService) markStopped(ctx context.Context, target jail.Jail, forced bool, signal string) (jail.Jail, error) {
+func (s *StopService) markStopped(
+	ctx context.Context,
+	target jail.Jail,
+	forced bool,
+	signal string,
+) (jail.Jail, error) {
 	unlock, err := s.store.Lock(ctx)
 	if err != nil {
 		return jail.Jail{}, fmt.Errorf("locking state: %w", err)

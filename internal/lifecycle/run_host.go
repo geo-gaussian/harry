@@ -214,7 +214,8 @@ func (r *Runner) checkMounted(ctx context.Context, dataset string) error {
 	return nil
 }
 
-func (r *Runner) markRunning(ctx context.Context, id string, jid int, applied jail.ResourceConfig, actions ...string) (jail.Jail, error) {
+func (r *Runner) markRunning(ctx context.Context, id string, jid int,
+	applied jail.ResourceConfig, actions ...string) (jail.Jail, error) {
 	unlock, err := r.store.Lock(ctx)
 	if err != nil {
 		return jail.Jail{}, fmt.Errorf("locking state: %w", err)
@@ -243,9 +244,8 @@ func (r *Runner) markRunning(ctx context.Context, id string, jid int, applied ja
 			return jail.Jail{}, fmt.Errorf("marking jail %s running: %w", id, err)
 		}
 		for _, action := range actions {
-			if err := r.store.AppendEvent(ctx, state.Event{
-				Action: action, Subject: record.ID, Outcome: state.OutcomeSuccess,
-			}); err != nil {
+			event := state.Event{Action: action, Subject: record.ID, Outcome: state.OutcomeSuccess}
+			if err := r.store.AppendEvent(ctx, event); err != nil {
 				return jail.Jail{}, fmt.Errorf("recording %s for %s: %w", action, record.ID, err)
 			}
 		}
@@ -281,8 +281,8 @@ func (r *Runner) rollback(ctx context.Context, plan runPlan, aliasAdded, cloned,
 				failures = append(failures, fmt.Errorf("removing jail %s: %w", record.Name, err))
 			}
 		}
-		if mountpoint, err := r.datasets.GetProperty(ctx, record.Dataset, "mountpoint"); err == nil && usableMountpoint(mountpoint) {
-			unmountDevfs(ctx, r.jails, mountpoint)
+		if mp, err := r.datasets.GetProperty(ctx, record.Dataset, "mountpoint"); err == nil && usableMountpoint(mp) {
+			unmountDevfs(ctx, r.jails, mp)
 		}
 		if err := r.datasets.Destroy(ctx, record.Dataset, true); err != nil && !errors.Is(err, zfs.ErrNotFound) {
 			failures = append(failures, fmt.Errorf("destroying clone %s: %w", record.Dataset, err))

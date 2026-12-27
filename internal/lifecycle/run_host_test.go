@@ -17,7 +17,10 @@ import (
 func TestRunRejectsInvalidLogDirectory(t *testing.T) {
 	fixture := newRunFixture(t)
 	fixture.options.LogDir = "relative/log"
-	if _, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options); !errors.Is(err, ErrInvalidOptions) {
+	if _, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options); !errors.Is(
+		err,
+		ErrInvalidOptions,
+	) {
 		t.Fatalf("Run error = %v, want ErrInvalidOptions", err)
 	}
 	if fixture.jails.starts != 0 {
@@ -244,7 +247,10 @@ func TestRunAttachedReportsExitStatusWriteFailure(t *testing.T) {
 		return os.WriteFile(path, data, mode)
 	}
 
-	if _, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options); !errors.Is(err, boom) {
+	if _, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options); !errors.Is(
+		err,
+		boom,
+	) {
 		t.Fatalf("Run error = %v, want boom", err)
 	}
 }
@@ -293,7 +299,10 @@ func TestRunAttachedReportsListFailure(t *testing.T) {
 		return nil, boom
 	}
 
-	if _, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options); !errors.Is(err, boom) {
+	if _, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options); !errors.Is(
+		err,
+		boom,
+	) {
 		t.Fatalf("Run error = %v, want boom", err)
 	}
 	if fixture.release.calls != 0 {
@@ -309,7 +318,10 @@ func TestRunAttachedReportsRecordCheckLockFailure(t *testing.T) {
 	fixture.store.lockErrAt = 3
 	fixture.store.lockErr = boom
 
-	if _, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options); !errors.Is(err, boom) {
+	if _, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options); !errors.Is(
+		err,
+		boom,
+	) {
 		t.Fatalf("Run error = %v, want boom", err)
 	}
 }
@@ -321,7 +333,10 @@ func TestRunAttachedReportsRecordCheckLoadFailure(t *testing.T) {
 	boom := errors.New("load failed")
 	fixture.store.loadJailsAt = map[int]error{3: boom}
 
-	if _, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options); !errors.Is(err, boom) {
+	if _, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options); !errors.Is(
+		err,
+		boom,
+	) {
 		t.Fatalf("Run error = %v, want boom", err)
 	}
 }
@@ -378,7 +393,10 @@ func TestRunAttachedReportsMarkExitedFailure(t *testing.T) {
 	fixture.store.saveJailsAt = 3
 	fixture.store.saveJailsErr = boom
 
-	if _, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options); !errors.Is(err, boom) {
+	if _, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options); !errors.Is(
+		err,
+		boom,
+	) {
 		t.Fatalf("Run error = %v, want boom", err)
 	}
 }
@@ -434,7 +452,10 @@ func TestMarkExitedReportsEventFailure(t *testing.T) {
 
 func TestMarkExitedReportsAMissingRecord(t *testing.T) {
 	fixture := newRunFixture(t)
-	if _, err := fixture.runner.markExited(context.Background(), jail.Jail{ID: "missing"}, 0); !errors.Is(err, ErrJailNotFound) {
+	if _, err := fixture.runner.markExited(context.Background(), jail.Jail{ID: "missing"}, 0); !errors.Is(
+		err,
+		ErrJailNotFound,
+	) {
 		t.Fatalf("markExited error = %v, want ErrJailNotFound", err)
 	}
 }

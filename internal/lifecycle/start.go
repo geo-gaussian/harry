@@ -112,7 +112,12 @@ func (r *Runner) prepareStartPlan(ctx context.Context, record jail.Jail, attach 
 	}
 	address, err := netip.ParseAddr(record.Address)
 	if err != nil || !address.Is4() || !prefix.Contains(address) {
-		return runPlan{}, fmt.Errorf("%w: jail %s address %q is unavailable", ErrInvalidOptions, record.Name, record.Address)
+		return runPlan{}, fmt.Errorf(
+			"%w: jail %s address %q is unavailable",
+			ErrInvalidOptions,
+			record.Name,
+			record.Address,
+		)
 	}
 	recordImage, err := r.lookupRecordImage(ctx, record)
 	if err != nil {

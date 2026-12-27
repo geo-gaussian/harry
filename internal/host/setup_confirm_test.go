@@ -75,8 +75,16 @@ func TestSetupUsesDefaultManagedPaths(t *testing.T) {
 		return nil, false, nil
 	}}
 	service := &Setup{
-		prober:     &stubProber{version: supportedVersion()},
-		zfs:        &stubZFS{datasets: []string{"zroot/harry", "zroot/harry/images", "zroot/harry/jails", "zroot/harry/layers", "zroot/harry/build"}},
+		prober: &stubProber{version: supportedVersion()},
+		zfs: &stubZFS{
+			datasets: []string{
+				"zroot/harry",
+				"zroot/harry/images",
+				"zroot/harry/jails",
+				"zroot/harry/layers",
+				"zroot/harry/build",
+			},
+		},
 		loopback:   &stubLoopback{plan: network.Report{}},
 		anchor:     &stubAnchor{},
 		pfConf:     pf,
