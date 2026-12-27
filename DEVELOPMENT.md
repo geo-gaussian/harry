@@ -35,6 +35,7 @@ CLI command workflow in `.opencode/skills/cli-command/SKILL.md`. Keep
 | `make check-docs` | Check relative Markdown links in project-authored files. |
 | `make check-docker-compat` | Verify the README Docker compatibility badge and licence badge match their sources. |
 | `make check-file-length` | Enforce source, script and test file line limits with an existing-file baseline. |
+| `make check-line-length` | Enforce the effective `.editorconfig` maximum line lengths with an existing-violation baseline. |
 | `make check-inline-programs` | Reject inline multi-line workflow/Makefile commands, embedded shebangs and program-like multi-line Go fixtures. |
 | `make check-pr-size` | Enforce the 20-changed-file and 800-added-line pull request limit against the pull request diff. |
 | `make check-windows` | Cross-build the Go code and tests for Windows without a Windows runner. |
@@ -63,7 +64,7 @@ current helpers are `scripts/build.sh`, `scripts/install.sh`,
 `scripts/uninstall.sh`, and the quality checks under `scripts/quality-checks/`:
 `formatting.sh`, `file-extensions.sh`, `documentation-links.sh`, `e2e-scope.sh`,
 `pull-request-description.sh`, `docker-compatibility.sh`, `file-lengths.sh`,
-`inline-programs.sh`, `pull-request-size.sh`, `windows-build.sh`,
+`line-lengths.sh`, `inline-programs.sh`, `pull-request-size.sh`, `windows-build.sh`,
 `cancel-draft-run.sh`, `ticket-audit.sh`, `ticket-key.sh`,
 `phase-exit-audit.sh`, `sensitive-assets.sh`,
 `test-host.sh`, `coverage-gate.sh` and `coverage-report.sh`.
@@ -80,6 +81,15 @@ assets, `node_modules`, generated files and fixtures are excluded. Existing
 over-limit files are recorded in `scripts/quality-checks/file-lengths-baseline.txt`; they
 may not grow, new over-limit files fail and stale entries must be removed.
 Do not extend the baseline for new code; split by responsibility instead.
+
+`make check-line-length` enforces the effective `.editorconfig`
+`max_line_length` values for project-owned text files, expanding tabs using
+the configured tab width. Generated files (`go.sum`, `pnpm-lock.yaml`), managed
+Spec Kit assets under `.specify/`, and fixtures under `testdata/` are excluded.
+Existing over-limit lines are recorded in
+`scripts/quality-checks/line-lengths-baseline.txt`; files may not exceed their
+recorded maximum, new violations fail and stale entries must be removed. Do not
+extend the baseline for new code.
 
 `make check-pr-size` enforces pull-request review limits: at most 20 changed
 files and 800 added lines in the diff from the pull-request base to its head,
@@ -98,8 +108,9 @@ exceeds either limit.
 Use the smallest relevant checks during development and run the applicable
 checks before submitting changes. Race-enabled checks require a supported Go
 platform and C toolchain. GitHub CI runs spelling, formatting, YAML extension,
-documentation link, Docker compatibility, file-length, inline-program,
-pull-request-size, Windows cross-build, vet and coverage checks, FreeBSD
+documentation link, Docker compatibility, file-length, line-length,
+inline-program, pull-request-size, Windows cross-build, vet and coverage checks,
+FreeBSD
 cross-builds on Ubuntu, and a FreeBSD 14.5 E2E job on pull requests; the
 Forgejo workflow runs analogous jobs on its configured runner. Both workflows
 keep one `ci-<pull-request-number>` concurrency group with cancellation enabled

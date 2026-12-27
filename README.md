@@ -468,13 +468,14 @@ make coverage-gate  # fail when any package is below 100% statement coverage
 make check-fmt   # verify Go formatting without modifying files
 make check-yaml-ext  # reject project-authored YAML files with a .yml extension
 make check-docs  # check relative Markdown links
+make check-line-length  # enforce .editorconfig line lengths
 make check-windows  # cross-build the Go code for Windows
 make check-spelling  # British English spelling (requires Node.js and pnpm)
 ```
 
 The Makefile's `build`, `install`, `uninstall`, `check-fmt`, `check-yaml-ext`,
-`check-docs` and `check-windows` targets delegate to POSIX programs under
-`scripts/`.
+`check-docs`, `check-line-length` and `check-windows` targets delegate to POSIX
+programs under `scripts/`.
 
 ## 📜 License
 

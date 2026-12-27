@@ -79,6 +79,10 @@ jobs:
 
       - name: Check file lengths
         run: make check-file-length
+
+      - name: Check line lengths
+        run: make check-line-length
+
       - name: Check inline programs
         run: make check-inline-programs
 

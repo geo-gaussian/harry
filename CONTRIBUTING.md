@@ -241,7 +241,9 @@ managed tool requires verbatim. Issue bodies, discussion posts and review
 comments are not manually wrapped to a fixed width, and reference lists use
 itemised lists rather than comma-separated links. Follow EditorConfig and `gofmt`; use `.yaml`
 for new project-authored YAML files. Run `make check-spelling` for the British
-English spelling check.
+English spelling check. `make check-line-length` enforces the `.editorconfig`
+maximum line lengths with a baseline for existing violations; do not extend the
+baseline for new code.
 
 Keep functional Go files and project-owned `scripts/*.sh` programs at or below
 400 lines, and `*_test.go` files at or below 800 lines. `make check-file-length`

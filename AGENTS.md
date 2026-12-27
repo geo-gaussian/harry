@@ -104,6 +104,9 @@ relevant changes.
 - Keep functional Go files and project-owned `scripts/*.sh` programs at or
   below 400 lines, and `*_test.go` files at or below 800 lines. Run
   `make check-file-length`; do not extend the baseline for new code.
+- Respect `.editorconfig` `max_line_length` values and run
+  `make check-line-length`; do not extend the line-length baseline for new
+  code.
 - Use the templates in `.github/` for pull requests and issues, keeping their
   sections and checklist items rather than inventing a structure.
 - Start pull request titles and commit subjects with the ticket identifier and
