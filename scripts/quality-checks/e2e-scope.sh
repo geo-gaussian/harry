@@ -175,6 +175,9 @@ while IFS= read -r path || [ -n "${path:-}" ]; do
 		scripts/quality-checks/inline-programs.sh | scripts/quality-checks/pull-request-description.sh | \
 		scripts/quality-checks/pull-request-size.sh | scripts/quality-checks/sensitive-assets.sh | \
 		scripts/quality-checks/windows-build.sh | \
+		scripts/quality-checks/line-lengths.sh | \
+		scripts/quality-checks/line-lengths-baseline.txt | \
+		scripts/quality-checks/awk/line-lengths.awk | \
 		scripts/quality-checks/coverage-*.sh)
 		;;
 	*)
