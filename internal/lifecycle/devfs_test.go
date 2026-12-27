@@ -69,9 +69,20 @@ func TestUnmountDatasetDevfsResolvesMountpointAndSkipsInvalidInputs(t *testing.T
 		{name: "nil jails", jails: nil, datasets: &fakeRunZFS{mountpoint: "/jails/demo"}, dataset: "zroot/jails/demo"},
 		{name: "nil datasets", jails: &devfsJailStub{}, datasets: nil, dataset: "zroot/jails/demo"},
 		{name: "empty dataset", jails: &devfsJailStub{}, datasets: &fakeRunZFS{mountpoint: "/jails/demo"}},
-		{name: "property error", jails: &devfsJailStub{}, datasets: &fakeRunZFS{getErrAt: "mountpoint", getErr: boom}, dataset: "zroot/jails/demo"},
-		{name: "unusable mountpoint", jails: &devfsJailStub{}, datasets: &fakeRunZFS{mountpoint: "none"}, dataset: "zroot/jails/demo"},
-		{name: "mounted dataset", jails: &devfsJailStub{failAt: 1}, datasets: &fakeRunZFS{mountpoint: "/jails/demo"}, dataset: "zroot/jails/demo", wantCalls: 1, wantMounted: true},
+		{
+			name: "property error", jails: &devfsJailStub{},
+			datasets: &fakeRunZFS{getErrAt: "mountpoint", getErr: boom},
+			dataset:  "zroot/jails/demo",
+		},
+		{
+			name: "unusable mountpoint", jails: &devfsJailStub{},
+			datasets: &fakeRunZFS{mountpoint: "none"}, dataset: "zroot/jails/demo",
+		},
+		{
+			name: "mounted dataset", jails: &devfsJailStub{failAt: 1},
+			datasets: &fakeRunZFS{mountpoint: "/jails/demo"},
+			dataset:  "zroot/jails/demo", wantCalls: 1, wantMounted: true,
+		},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {

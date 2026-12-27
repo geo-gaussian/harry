@@ -55,7 +55,8 @@ func TestCreateStopsAndPersistsCloneAndConfig(t *testing.T) {
 func TestCreateRejectsAttachedOptions(t *testing.T) {
 	fixture := newRunFixture(t)
 	fixture.options.Attach = true
-	if _, err := fixture.runner.Create(context.Background(), "freebsd:14.5-RELEASE", fixture.options); !errors.Is(err, ErrInvalidOptions) {
+	if _, err := fixture.runner.Create(context.Background(),
+		"freebsd:14.5-RELEASE", fixture.options); !errors.Is(err, ErrInvalidOptions) {
 		t.Fatalf("Create error = %v, want ErrInvalidOptions", err)
 	}
 	if len(fixture.datasets.clones) != 0 || fixture.store.jailsSaves != 0 {
@@ -74,8 +75,18 @@ func TestCreateRollsBackProvisionAndRecordFailures(t *testing.T) {
 		wantAddr int
 	}{
 		{name: "clone", mutate: func(f *runFixture) { f.datasets.cloneErr = boom }, want: boom},
-		{name: "mount check", mutate: func(f *runFixture) { f.datasets.getErrAt = "mounted"; f.datasets.getErr = boom }, want: boom, destroy: 1},
-		{name: "mountpoint", mutate: func(f *runFixture) { f.datasets.getErrAt = "mountpoint"; f.datasets.getErr = boom }, want: boom, destroy: 1},
+		{
+			name: "mount check", mutate: func(f *runFixture) {
+				f.datasets.getErrAt, f.datasets.getErr = "mounted", boom
+			},
+			want: boom, destroy: 1,
+		},
+		{
+			name: "mountpoint", mutate: func(f *runFixture) {
+				f.datasets.getErrAt, f.datasets.getErr = "mountpoint", boom
+			},
+			want: boom, destroy: 1,
+		},
 		{name: "relative mountpoint", mutate: func(f *runFixture) { f.datasets.mountpoint = "relative" }, destroy: 1},
 		{name: "not mounted", mutate: func(f *runFixture) { f.datasets.mounted = "no" }, destroy: 1},
 		{name: "start script write", mutate: func(f *runFixture) {
@@ -136,7 +147,8 @@ func TestCreateRollsBackProvisionAndRecordFailures(t *testing.T) {
 			if len(fixture.store.jails.Jails) != 0 || len(fixture.store.ports.Addresses) != 0 {
 				t.Errorf("state remains: %+v %+v", fixture.store.jails, fixture.store.ports)
 			}
-			if _, statErr := os.Stat(filepath.Join(fixture.options.DataDir, "jails", "a1b2c3d4e5.conf")); !errors.Is(statErr, os.ErrNotExist) {
+			if _, statErr := os.Stat(filepath.Join(fixture.options.DataDir, "jails",
+				"a1b2c3d4e5.conf")); !errors.Is(statErr, os.ErrNotExist) {
 				t.Errorf("config remains: %v", statErr)
 			}
 		})
@@ -160,7 +172,8 @@ func TestMarkCreatedReportsLockAndMissingRecord(t *testing.T) {
 	fixture.store.jails.Jails = []jail.Jail{{ID: "a1b2c3d4e5", Name: "demo", State: jail.StateCreating}}
 	fixture.store.lockErrAt = 1
 	fixture.store.lockErr = errors.New("lock")
-	if _, err := fixture.runner.markCreated(context.Background(), "a1b2c3d4e5"); err == nil || !strings.Contains(err.Error(), "lock") {
+	if _, err := fixture.runner.markCreated(context.Background(),
+		"a1b2c3d4e5"); err == nil || !strings.Contains(err.Error(), "lock") {
 		t.Fatalf("markCreated lock error = %v", err)
 	}
 	fixture.store.lockErrAt = 0
@@ -174,7 +187,8 @@ func TestMarkCreatedReportsLockAndMissingRecord(t *testing.T) {
 func TestCreateReportsPrepareFailure(t *testing.T) {
 	fixture := newRunFixture(t)
 	fixture.store.images.Images = nil
-	if _, err := fixture.runner.Create(context.Background(), "freebsd:14.5-RELEASE", fixture.options); !errors.Is(err, ErrImageNotRegistered) {
+	if _, err := fixture.runner.Create(context.Background(),
+		"freebsd:14.5-RELEASE", fixture.options); !errors.Is(err, ErrImageNotRegistered) {
 		t.Fatalf("Create error = %v, want ErrImageNotRegistered", err)
 	}
 }
@@ -194,7 +208,8 @@ func TestRunReportsMarkRunningEventFailure(t *testing.T) {
 	fixture := newRunFixture(t)
 	boom := errors.New("event")
 	fixture.store.appendErr = boom
-	if _, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options); !errors.Is(err, boom) {
+	if _, err := fixture.runner.Run(context.Background(),
+		"freebsd:14.5-RELEASE", fixture.options); !errors.Is(err, boom) {
 		t.Fatalf("Run error = %v, want boom", err)
 	}
 	if len(fixture.store.jails.Jails) != 0 || len(fixture.store.ports.Addresses) != 0 {

@@ -29,7 +29,8 @@ func TestAttachValidationAndStateChecks(t *testing.T) {
 	if err := validateDetachKeys(""); err != nil || validateDetachKeys("ctrl-p,ctrl-q") != nil {
 		t.Fatal("valid detach keys rejected")
 	}
-	if err := service.Attach(context.Background(), "demo", AttachOptions{DetachKeys: "bad\n"}); !errors.Is(err, ErrInvalidOptions) {
+	if err := service.Attach(context.Background(), "demo",
+		AttachOptions{DetachKeys: "bad\n"}); !errors.Is(err, ErrInvalidOptions) {
 		t.Fatalf("Attach invalid detach keys error = %v", err)
 	}
 	boom := errors.New("boom")
@@ -41,7 +42,10 @@ func TestAttachValidationAndStateChecks(t *testing.T) {
 	if err := service.Attach(context.Background(), "missing", AttachOptions{}); !errors.Is(err, ErrJailNotFound) {
 		t.Fatalf("missing attach error = %v", err)
 	}
-	for _, current := range []jail.State{jail.StateStopped, jail.StatePaused, jail.StateExited, jail.StateError, jail.StatePartial} {
+	for _, current := range []jail.State{
+		jail.StateStopped, jail.StatePaused, jail.StateExited,
+		jail.StateError, jail.StatePartial,
+	} {
 		service, store, jails, _ = newOpsService(opsRecord("a1b2c3d4e5", "demo", current))
 		if err := service.Attach(context.Background(), "demo", AttachOptions{}); !errors.Is(err, ErrJailNotRunning) {
 			t.Errorf("state %s attach error = %v", current, err)
@@ -54,7 +58,8 @@ func TestAttachValidationAndStateChecks(t *testing.T) {
 
 func TestAttachRunsAttachedShellAndRecordsEvents(t *testing.T) {
 	service, store, jails, _ := newOpsService(opsRecord("a1b2c3d4e5", "demo", jail.StateRunning))
-	if err := service.Attach(context.Background(), "demo", AttachOptions{SigProxy: true, DetachKeys: "ctrl-p"}); err != nil {
+	if err := service.Attach(context.Background(), "demo",
+		AttachOptions{SigProxy: true, DetachKeys: "ctrl-p"}); err != nil {
 		t.Fatalf("Attach error: %v", err)
 	}
 	if !jails.execAttached || strings.Join(jails.execCommand, " ") != "/bin/sh" || len(store.events) != 1 ||
@@ -79,7 +84,8 @@ func TestAttachRunsAttachedShellAndRecordsEvents(t *testing.T) {
 	}
 	service, store, jails, _ = newOpsService(opsRecord("a1b2c3d4e5", "demo", jail.StateRunning))
 	jails.execResult = runner.Result{ExitCode: 4}
-	if err := service.Attach(context.Background(), "demo", AttachOptions{}); err == nil || !strings.Contains(err.Error(), "status 4") ||
+	if err := service.Attach(context.Background(), "demo", AttachOptions{}); err == nil ||
+		!strings.Contains(err.Error(), "status 4") ||
 		len(store.events) != 1 || store.events[0].Outcome != state.OutcomeFailure {
 		t.Fatalf("attach exit error=%v events=%+v", err, store.events)
 	}
@@ -151,10 +157,12 @@ func TestTopRunsInsideRunningJail(t *testing.T) {
 	if err := service.Top(context.Background(), "demo", nil, &out); err != nil {
 		t.Fatalf("Top error: %v", err)
 	}
-	if strings.Join(jails.execCommand, " ") != "/bin/ps -ax" || jails.execAttached || out.String() != "PID COMMAND\n1 sleep\n" ||
+	if strings.Join(jails.execCommand, " ") != "/bin/ps -ax" || jails.execAttached ||
+		out.String() != "PID COMMAND\n1 sleep\n" ||
 		len(store.events) != 1 || store.events[0].Action != "jail.top" ||
 		store.events[0].Detail["args"] != "-ax" {
-		t.Errorf("top exec=%v attached=%v out=%q events=%+v", jails.execCommand, jails.execAttached, out.String(), store.events)
+		t.Errorf("top exec=%v attached=%v out=%q events=%+v",
+			jails.execCommand, jails.execAttached, out.String(), store.events)
 	}
 	if err := service.Top(context.Background(), "demo", []string{"-o", "pid,args"}, nil); err != nil {
 		t.Fatalf("Top nil writer error: %v", err)
@@ -169,15 +177,18 @@ func TestTopRunsInsideRunningJail(t *testing.T) {
 	}
 	jails.execErr = nil
 	jails.execResult = runner.Result{ExitCode: 3, Stderr: []byte("ps failed\n")}
-	if err := service.Top(context.Background(), "demo", nil, &out); err == nil || !strings.Contains(err.Error(), "ps failed") {
+	if err := service.Top(context.Background(), "demo", nil, &out); err == nil ||
+		!strings.Contains(err.Error(), "ps failed") {
 		t.Fatalf("top stderr error = %v", err)
 	}
 	jails.execResult = runner.Result{ExitCode: 2}
-	if err := service.Top(context.Background(), "demo", nil, &out); err == nil || !strings.Contains(err.Error(), "exit status 2") {
+	if err := service.Top(context.Background(), "demo", nil, &out); err == nil ||
+		!strings.Contains(err.Error(), "exit status 2") {
 		t.Fatalf("top exit error = %v", err)
 	}
 	jails.execResult = runner.Result{Stdout: []byte("x")}
-	if err := service.Top(context.Background(), "demo", nil, failingTopWriter{}); err == nil || !strings.Contains(err.Error(), "writing output") {
+	if err := service.Top(context.Background(), "demo", nil, failingTopWriter{}); err == nil ||
+		!strings.Contains(err.Error(), "writing output") {
 		t.Fatalf("top write error = %v", err)
 	}
 	store.lockErrAt, store.lockErr = store.lockCalls+1, boom

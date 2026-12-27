@@ -51,7 +51,9 @@ func staleBuildRecord(t *testing.T, dataDir string) jail.BuildRecord {
 	}
 }
 
-func newBuildReconcileFixture(t *testing.T, record *jail.BuildRecord) (*Reconciler, *fakeRunStore, *fakeRunJail, *fakeRunZFS, *fakeBuildAddresses, string) {
+func newBuildReconcileFixture(t *testing.T, record *jail.BuildRecord) (
+	*Reconciler, *fakeRunStore, *fakeRunJail, *fakeRunZFS, *fakeBuildAddresses, string,
+) {
 	t.Helper()
 	dataDir := t.TempDir()
 	buildConfigDir := filepath.Join(dataDir, "build")
@@ -231,21 +233,24 @@ func TestReconcileBuildCleanupFailures(t *testing.T) {
 	}{
 		{
 			name: "jail removal",
-			arrange: func(_ *Reconciler, _ *fakeRunStore, jails *fakeRunJail, _ *fakeRunZFS, _ *fakeBuildAddresses, _ *jail.BuildRecord) {
+			arrange: func(_ *Reconciler, _ *fakeRunStore, jails *fakeRunJail,
+				_ *fakeRunZFS, _ *fakeBuildAddresses, _ *jail.BuildRecord) {
 				jails.removeErr = boom
 			},
 			want: boom,
 		},
 		{
 			name: "config removal",
-			arrange: func(r *Reconciler, _ *fakeRunStore, _ *fakeRunJail, _ *fakeRunZFS, _ *fakeBuildAddresses, _ *jail.BuildRecord) {
+			arrange: func(r *Reconciler, _ *fakeRunStore, _ *fakeRunJail,
+				_ *fakeRunZFS, _ *fakeBuildAddresses, _ *jail.BuildRecord) {
 				r.removeFile = func(string) error { return boom }
 			},
 			want: boom,
 		},
 		{
 			name: "mountpoint read",
-			arrange: func(_ *Reconciler, _ *fakeRunStore, _ *fakeRunJail, datasets *fakeRunZFS, _ *fakeBuildAddresses, _ *jail.BuildRecord) {
+			arrange: func(_ *Reconciler, _ *fakeRunStore, _ *fakeRunJail,
+				datasets *fakeRunZFS, _ *fakeBuildAddresses, _ *jail.BuildRecord) {
 				datasets.getErrAt = "mountpoint"
 				datasets.getErr = boom
 			},
@@ -253,14 +258,16 @@ func TestReconcileBuildCleanupFailures(t *testing.T) {
 		},
 		{
 			name: "dataset destroy",
-			arrange: func(_ *Reconciler, _ *fakeRunStore, _ *fakeRunJail, datasets *fakeRunZFS, _ *fakeBuildAddresses, _ *jail.BuildRecord) {
+			arrange: func(_ *Reconciler, _ *fakeRunStore, _ *fakeRunJail,
+				datasets *fakeRunZFS, _ *fakeBuildAddresses, _ *jail.BuildRecord) {
 				datasets.destroyErr = boom
 			},
 			want: boom,
 		},
 		{
 			name: "address removal",
-			arrange: func(_ *Reconciler, _ *fakeRunStore, _ *fakeRunJail, _ *fakeRunZFS, addresses *fakeBuildAddresses, _ *jail.BuildRecord) {
+			arrange: func(_ *Reconciler, _ *fakeRunStore, _ *fakeRunJail,
+				_ *fakeRunZFS, addresses *fakeBuildAddresses, _ *jail.BuildRecord) {
 				addresses.err = boom
 			},
 			want: boom,

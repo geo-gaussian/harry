@@ -11,7 +11,8 @@ import (
 func TestParseOptions(t *testing.T) {
 	var stderr bytes.Buffer
 	opts, help, err := parseOptions(nil, &stderr)
-	if err != nil || help || opts.markdown != "docs/cli-reference.md" || opts.manDir != "bin/man/man1" || opts.binary != "harry" {
+	if err != nil || help || opts.markdown != "docs/cli-reference.md" ||
+		opts.manDir != "bin/man/man1" || opts.binary != "harry" {
 		t.Fatalf("defaults = %+v help=%v err=%v", opts, help, err)
 	}
 
@@ -28,10 +29,12 @@ func TestParseOptions(t *testing.T) {
 	if _, _, err = parseOptions([]string{"--unknown"}, &stderr); err == nil {
 		t.Fatal("expected an error for an unknown flag")
 	}
-	if _, _, err = parseOptions([]string{"extra"}, &stderr); err == nil || !strings.Contains(err.Error(), "unexpected arguments") {
+	if _, _, err = parseOptions([]string{"extra"}, &stderr); err == nil ||
+		!strings.Contains(err.Error(), "unexpected arguments") {
 		t.Fatalf("extra argument error = %v", err)
 	}
-	if _, _, err = parseOptions([]string{"--binary="}, &stderr); err == nil || !strings.Contains(err.Error(), "binary name") {
+	if _, _, err = parseOptions([]string{"--binary="}, &stderr); err == nil ||
+		!strings.Contains(err.Error(), "binary name") {
 		t.Fatalf("empty binary error = %v", err)
 	}
 }
@@ -45,7 +48,8 @@ func TestRunWritesDocumentation(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("run code = %d stderr = %s", code, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), "wrote "+markdown) || !strings.Contains(stdout.String(), "man pages in "+manDir) {
+	if !strings.Contains(stdout.String(), "wrote "+markdown) ||
+		!strings.Contains(stdout.String(), "man pages in "+manDir) {
 		t.Fatalf("stdout = %q", stdout.String())
 	}
 	data, err := os.ReadFile(markdown)

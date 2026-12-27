@@ -121,7 +121,9 @@ func copyMode(info os.FileInfo) os.FileMode {
 	return info.Mode() & (os.ModePerm | os.ModeSetuid | os.ModeSetgid | os.ModeSticky)
 }
 
-func writeCopyTree(ops *copyOps, entries []copyTreeEntry, sourceAbs, destAbs, jailRoot string, jailDest, archive bool) error {
+func writeCopyTree(
+	ops *copyOps, entries []copyTreeEntry, sourceAbs, destAbs, jailRoot string, jailDest, archive bool,
+) error {
 	destInfo, err := ops.lstat(destAbs)
 	destExists := err == nil
 	if err != nil && !errors.Is(err, os.ErrNotExist) {

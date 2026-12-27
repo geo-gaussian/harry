@@ -176,7 +176,8 @@ func validateStreamArchive(raw []byte) ([]streamEntry, error) {
 			return nil, fmt.Errorf("reading archive: %w", err)
 		}
 		name := header.Name
-		if name == "" || strings.HasPrefix(name, "/") || copyHasControl(name) || path.Clean(name) != name || name == ".." || strings.HasPrefix(name, "../") {
+		if name == "" || strings.HasPrefix(name, "/") || copyHasControl(name) ||
+			path.Clean(name) != name || name == ".." || strings.HasPrefix(name, "../") {
 			return nil, fmt.Errorf("%w: unsafe archive entry %q", ErrInvalidOptions, name)
 		}
 		if seen[name] {
@@ -203,7 +204,8 @@ func validateStreamArchive(raw []byte) ([]streamEntry, error) {
 			}
 			entry.content = content.Bytes()
 		default:
-			return nil, fmt.Errorf("%w: archive entry %q is not a regular file, directory or symlink", ErrInvalidOptions, name)
+			return nil, fmt.Errorf("%w: archive entry %q is not a regular file, directory or symlink",
+				ErrInvalidOptions, name)
 		}
 		entries = append(entries, entry)
 	}

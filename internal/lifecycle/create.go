@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -197,9 +198,10 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 	applyImageMetadata(&record, recordImage)
 	record.Mounts = mounts
 
-	originalJails := state.JailsFile{SchemaVersion: jails.SchemaVersion, Jails: append([]jail.Jail(nil), jails.Jails...)}
-	originalPorts := state.PortsFile{SchemaVersion: ports.SchemaVersion, Addresses: append([]state.AddressAllocation(nil), ports.Addresses...), Ports: append([]state.PortAllocation(nil), ports.Ports...)}
-	originalVolumes := state.VolumesFile{SchemaVersion: state.VolumesSchemaVersion, Volumes: append([]jail.Volume(nil), volumes.Volumes...)}
+	originalJails := state.JailsFile{SchemaVersion: jails.SchemaVersion, Jails: slices.Clone(jails.Jails)}
+	originalPorts := state.PortsFile{SchemaVersion: ports.SchemaVersion,
+		Addresses: slices.Clone(ports.Addresses), Ports: slices.Clone(ports.Ports)}
+	volumesCopy := state.VolumesFile{SchemaVersion: state.VolumesSchemaVersion, Volumes: slices.Clone(volumes.Volumes)}
 	savedJails, savedPorts, savedVolumes := false, false, false
 	rollbackState := func(cause error) error {
 		failures := []error{cause}
@@ -214,7 +216,7 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 			}
 		}
 		if savedVolumes {
-			if err := r.store.SaveVolumes(ctx, originalVolumes); err != nil {
+			if err := r.store.SaveVolumes(ctx, volumesCopy); err != nil {
 				failures = append(failures, fmt.Errorf("restoring volume state: %w", err))
 			}
 		}
@@ -326,11 +328,11 @@ func (r *Runner) resolveRunMounts(ctx context.Context, options RunOptions, image
 		return nil, nil, errors.Join(err, r.cleanupCreatedVolumes(ctx, created))
 	}
 	if len(mounts) > 0 && r.mounts == nil {
-		return nil, nil, errors.Join(fmt.Errorf("%w: mount manager is not configured", ErrInvalidOptions), r.cleanupCreatedVolumes(ctx, created))
+		return nil, nil, errors.Join(fmt.Errorf("%w: mount manager is not configured",
+			ErrInvalidOptions), r.cleanupCreatedVolumes(ctx, created))
 	}
 	return mounts, created, nil
 }
-
 func (r *Runner) cleanupCreatedVolumes(ctx context.Context, created []jail.Volume) error {
 	failures := make([]error, 0)
 	for _, record := range created {
@@ -340,7 +342,6 @@ func (r *Runner) cleanupCreatedVolumes(ctx context.Context, created []jail.Volum
 	}
 	return errors.Join(failures...)
 }
-
 func (r *Runner) writeJailFiles(ctx context.Context, plan runPlan) error {
 	config, err := jail.RenderConfig(plan.jailParams(plan.mountpoint))
 	if err != nil {

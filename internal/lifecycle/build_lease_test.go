@@ -83,13 +83,40 @@ func TestBuildAddressLeaseReportsFailures(t *testing.T) {
 		acquire       string
 		release       string
 	}{
-		{name: "invalid subnet", store: &fakeRunStore{}, interfaceName: "lo1", subnet: "bad", acquire: "allocating build address", release: "releasing build address"},
-		{name: "missing interface", store: &fakeRunStore{}, interfaceName: " ", subnet: "10.0.0.0/24", acquire: "loopback interface is required", release: "loopback interface is required"},
-		{name: "load ports", store: &fakeRunStore{loadPortsAt: map[int]error{0: boom}}, interfaceName: "lo1", subnet: "10.0.0.0/24", acquire: "loading port allocations"},
-		{name: "load builds", store: &fakeRunStore{loadBuildsErr: boom}, interfaceName: "lo1", subnet: "10.0.0.0/24", acquire: "loading build transactions"},
-		{name: "exhausted", store: &fakeRunStore{ports: state.PortsFile{Addresses: []state.AddressAllocation{{Address: "10.0.0.2"}}}}, interfaceName: "lo1", subnet: "10.0.0.0/30", acquire: "exhausted"},
-		{name: "add address", store: &fakeRunStore{}, address: &buildLeaseAddresses{addErr: boom}, interfaceName: "lo1", subnet: "10.0.0.0/24", acquire: "adding build address"},
-		{name: "remove address", store: &fakeRunStore{}, address: &buildLeaseAddresses{removeErr: boom}, interfaceName: "lo1", subnet: "10.0.0.0/24", release: "releasing build address"},
+		{
+			name: "invalid subnet", store: &fakeRunStore{}, interfaceName: "lo1",
+			subnet: "bad", acquire: "allocating build address", release: "releasing build address",
+		},
+		{
+			name: "missing interface", store: &fakeRunStore{}, interfaceName: " ",
+			subnet: "10.0.0.0/24", acquire: "loopback interface is required",
+			release: "loopback interface is required",
+		},
+		{
+			name: "load ports", store: &fakeRunStore{loadPortsAt: map[int]error{0: boom}},
+			interfaceName: "lo1", subnet: "10.0.0.0/24", acquire: "loading port allocations",
+		},
+		{
+			name: "load builds", store: &fakeRunStore{loadBuildsErr: boom},
+			interfaceName: "lo1", subnet: "10.0.0.0/24", acquire: "loading build transactions",
+		},
+		{
+			name: "exhausted",
+			store: &fakeRunStore{ports: state.PortsFile{
+				Addresses: []state.AddressAllocation{{Address: "10.0.0.2"}},
+			}},
+			interfaceName: "lo1", subnet: "10.0.0.0/30", acquire: "exhausted",
+		},
+		{
+			name: "add address", store: &fakeRunStore{},
+			address: &buildLeaseAddresses{addErr: boom}, interfaceName: "lo1",
+			subnet: "10.0.0.0/24", acquire: "adding build address",
+		},
+		{
+			name: "remove address", store: &fakeRunStore{},
+			address: &buildLeaseAddresses{removeErr: boom}, interfaceName: "lo1",
+			subnet: "10.0.0.0/24", release: "releasing build address",
+		},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {

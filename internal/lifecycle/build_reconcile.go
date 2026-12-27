@@ -43,7 +43,9 @@ func (r *Reconciler) WithBuildCleanup(options BuildReconcileOptions) *Reconciler
 	return r
 }
 
-func (r *Reconciler) reconcileBuilds(ctx context.Context, runtimes []jail.Runtime, datasets []string) ([]state.Event, error) {
+func (r *Reconciler) reconcileBuilds(
+	ctx context.Context, runtimes []jail.Runtime, datasets []string,
+) ([]state.Event, error) {
 	builds, err := r.store.LoadBuilds(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("loading builds: %w", err)
@@ -97,7 +99,9 @@ func (r *Reconciler) reconcileBuilds(ctx context.Context, runtimes []jail.Runtim
 	return events, nil
 }
 
-func (r *Reconciler) cleanupBuild(ctx context.Context, record jail.BuildRecord, runtimes []jail.Runtime, present map[string]bool) error {
+func (r *Reconciler) cleanupBuild(
+	ctx context.Context, record jail.BuildRecord, runtimes []jail.Runtime, present map[string]bool,
+) error {
 	var failures []error
 	name := record.JailName
 	if name == "" {
@@ -228,7 +232,9 @@ func (r *Reconciler) cleanOrphanBuildConfigs(ctx context.Context, kept map[strin
 	return events, nil
 }
 
-func (r *Reconciler) reconcileBuildDatasets(ctx context.Context, images state.ImagesFile, datasets []string, cleaned map[string]bool) ([]state.Event, error) {
+func (r *Reconciler) reconcileBuildDatasets(
+	ctx context.Context, images state.ImagesFile, datasets []string, cleaned map[string]bool,
+) ([]state.Event, error) {
 	layerDatasets := make(map[string]bool, len(images.Layers))
 	for _, layer := range images.Layers {
 		layerDatasets[layer.Dataset] = true
@@ -240,7 +246,8 @@ func (r *Reconciler) reconcileBuildDatasets(ctx context.Context, images state.Im
 			return nil, fmt.Errorf("checking snapshot for layer %s: %w", layer.Identity, err)
 		}
 		if !exists {
-			return nil, fmt.Errorf("%w: layer %s snapshot %s@layer is missing", state.ErrStateCorrupt, layer.Identity, layer.Dataset)
+			return nil, fmt.Errorf("%w: layer %s snapshot %s@layer is missing",
+				state.ErrStateCorrupt, layer.Identity, layer.Dataset)
 		}
 	}
 	for _, record := range images.Images {
@@ -248,7 +255,8 @@ func (r *Reconciler) reconcileBuildDatasets(ctx context.Context, images state.Im
 			continue
 		}
 		if !containsDataset(datasets, record.Dataset) {
-			return nil, fmt.Errorf("%w: built image %s dataset %s is missing", state.ErrStateCorrupt, record.Identity, record.Dataset)
+			return nil, fmt.Errorf("%w: built image %s dataset %s is missing",
+				state.ErrStateCorrupt, record.Identity, record.Dataset)
 		}
 		exists, err := r.datasets.SnapshotExists(ctx, record.Dataset, record.Snapshot)
 		if err != nil {

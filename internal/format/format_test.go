@@ -199,12 +199,17 @@ func TestRenderJSON(t *testing.T) {
 		{
 			name:    "slice",
 			records: records,
-			want:    `[{"id":"a1","name":"web","state":"running","active":true,"resources":{"memory":"256m","cpus":2},"labels":{"env":"dev"},"values":["one","two"]},{"name":"db","state":"exited","active":false,"exit_code":7}]` + "\n",
+			want: `[{"id":"a1","name":"web","state":"running","active":true,` +
+				`"resources":{"memory":"256m","cpus":2},"labels":{"env":"dev"},` +
+				`"values":["one","two"]},{"name":"db","state":"exited",` +
+				`"active":false,"exit_code":7}]` + "\n",
 		},
 		{
 			name:    "object",
 			records: records[0],
-			want:    `{"id":"a1","name":"web","state":"running","active":true,"resources":{"memory":"256m","cpus":2},"labels":{"env":"dev"},"values":["one","two"]}` + "\n",
+			want: `{"id":"a1","name":"web","state":"running","active":true,` +
+				`"resources":{"memory":"256m","cpus":2},"labels":{"env":"dev"},` +
+				`"values":["one","two"]}` + "\n",
 		},
 		{name: "nil records", records: nil, want: "[]\n"},
 		{name: "nil slice", records: []sampleRecord(nil), want: "[]\n"},
@@ -289,7 +294,8 @@ func TestRenderTemplate(t *testing.T) {
 	if out.String() != "solo\n" {
 		t.Fatalf("object template output = %q", out.String())
 	}
-	if err := formatter.Render(failingWriter{err: errors.New("unexpected write")}, ModeTemplate, []sampleRecord(nil)); err != nil {
+	if err := formatter.Render(failingWriter{err: errors.New("unexpected write")},
+		ModeTemplate, []sampleRecord(nil)); err != nil {
 		t.Fatalf("empty list Render error: %v", err)
 	}
 }
