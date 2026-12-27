@@ -515,23 +515,21 @@ func writeE2EConfig(t *testing.T, h *harness, datasetRoot, dataDir, interfaceNam
 }
 
 func e2eConfigContents(pool, datasetRoot, dataDir, interfaceName, subnet, mirror string) string {
-	return fmt.Sprintf(`data_dir: %s
-log_dir: %s
+	return fmt.Sprintf(`paths:
+  state: %s
+  log: %s
 zfs:
-  enabled: true
-  pool: %s
   dataset: %s
 network:
-  loopback_interface: %s
-  loopback_subnet: %s
-  external_interface: em0
+  jail:
+    interface: %s
+    cidr: %s
+  published-interface: em0
 stop:
-  signal: SIGTERM
-  timeout_seconds: 10
-templates:
-  dir: %s
+  timeout: 10s
+images:
   mirror: %s
-`, dataDir, filepath.Join(dataDir, "logs"), pool, datasetRoot, interfaceName, subnet, filepath.Join(dataDir, "templates"), mirror)
+`, dataDir, filepath.Join(dataDir, "logs"), datasetRoot, interfaceName, subnet, mirror)
 }
 
 func quickstartAddresses(t *testing.T, subnet string) (string, string) {

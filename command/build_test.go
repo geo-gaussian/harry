@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/geo-gaussian/harry/internal/build"
+	"github.com/geo-gaussian/harry/internal/config"
 	"github.com/geo-gaussian/harry/internal/jailfile"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
@@ -311,7 +312,7 @@ func TestBuildFactoryUsesConfigurationAndFlags(t *testing.T) {
 	}
 	if options.ContextDir != "ctx" || options.FilePath != "Jailfile" || !options.FileSet ||
 		options.Tag != "demo:v1" || !options.NoCache || !options.StrictDocker || options.StrictBSD ||
-		options.DatasetRoot != "zroot/harry" || options.DataDir != "/var/db/harry" ||
+		options.DatasetRoot != "zroot/harry" || options.DataDir != config.Default().DataDir ||
 		options.Subnet != "10.0.0.0/24" || options.Loopback != "lo1" ||
 		options.DevfsRuleset != "10" || options.Progress != command.OutOrStdout() ||
 		options.ProgressMode != build.ProgressModeRawJSON || !options.ProgressTerminal || !options.Quiet {

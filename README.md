@@ -406,8 +406,10 @@ The CLI reads `~/.harry/config.yaml` on startup and refuses to run when
 the file is invalid. Settings resolve as command-line flag, `HARRY_`
 environment variable, configuration file, built-in default. These names are a
 clean break from the earlier `harry-potter` paths and `HARRY_POTTER_*` prefix:
-move the configuration, state, log and template paths and environment variables
-manually; no legacy fallback is provided. The runtime identifiers are also a
+move the configuration, state, log and image-mirror paths and environment
+variables manually; no legacy fallback is provided. Unknown keys and removed
+v0.2.0 keys such as `data_dir`, `zfs.enabled`, `stop.signal` and `templates.*`
+are rejected before mutation. The runtime identifiers are also a
 clean break: the `harry` pf anchor, `# BEGIN harry`/`# END harry` managed blocks,
 `.pre-harry` backups, `.harry.tmp` temporary files, the `harry` devfs ruleset
 and the `zroot/harry/images` dataset layout replace the v0.1.0 names. v0.1.0
@@ -415,33 +417,30 @@ host blocks, anchors, rulesets and datasets require manual migration with
 backups; nothing is deleted or renamed automatically. Follow the
 [v0.1.0 to v0.2.0 migration guide](docs/migration-v0.1-to-v0.2.md) for exact
 backup, verification and rollback steps. The following illustrates the
-settings; implemented Phase 1–3 commands load them through the shared
-configuration path, while network and registry placeholders are not yet
-implemented. ZFS is required for the runtime, so `zfs.enabled` is not intended
-to be disabled:
+Phase 4 nested configuration schema; state and log directories default under
+the operator's home directory:
 
 ```yaml
-data_dir: /var/db/harry
-log_dir: /var/log/harry
+paths:
+  state: ~/.harry/state
+  log: ~/.harry/logs
 
 zfs:
-  enabled: true
-  pool: zroot
   dataset: zroot/harry
 
 network:
-  # Dedicated loopback for jail addressing.
-  loopback_interface: lo1
-  loopback_subnet: 10.0.0.0/24
+  jail:
+    # Legacy loopback identifier used for migration diagnostics.
+    interface: lo1
+    # IPv4 CIDR used by the default VNET network.
+    cidr: 10.0.0.0/24
   # Host NIC used by pf redirects; never used for jail addressing.
-  external_interface: em0
+  published-interface: em0
 
 stop:
-  signal: SIGTERM
-  timeout_seconds: 10
+  timeout: 10s
 
-templates:
-  dir: /var/db/harry/templates
+images:
   mirror: https://download.freebsd.org/releases
 ```
 
