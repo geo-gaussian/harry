@@ -66,7 +66,8 @@ func (o *Operations) Export(ctx context.Context, jailID string, w io.Writer) err
 			cloneCreated = false
 		}
 		if snapshotCreated {
-			if err := o.datasets.DestroySnapshot(cleanupCtx, record.Dataset, snapshotName); err != nil && !errors.Is(err, zfs.ErrNotFound) {
+			if err := o.datasets.DestroySnapshot(cleanupCtx, record.Dataset, snapshotName); err != nil &&
+				!errors.Is(err, zfs.ErrNotFound) {
 				failures = append(failures, fmt.Errorf("destroying export snapshot %s@%s: %w",
 					record.Dataset, snapshotName, err))
 			}
@@ -145,7 +146,11 @@ func (o *Operations) Export(ctx context.Context, jailID string, w io.Writer) err
 	return finish(nil)
 }
 
-func (o *Operations) collectExportEntries(ctx context.Context, root string, mounts []jail.Mount) ([]exportEntry, error) {
+func (o *Operations) collectExportEntries(
+	ctx context.Context,
+	root string,
+	mounts []jail.Mount,
+) ([]exportEntry, error) {
 	entries := make([]exportEntry, 0)
 	hardlinks := make(map[exportHardlinkKey]string)
 	var walk func(string, string) error

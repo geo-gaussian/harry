@@ -60,9 +60,14 @@ func TestRestartPolicyConstants(t *testing.T) {
 func TestJailJSONRoundtrip(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	j := Jail{
-		ID:            "abc123",
-		Name:          "test-jail",
-		Image:         ImageRef{Identity: "freebsd:14.5-RELEASE@sha256:0000", Repository: "freebsd", Tag: "14.5-RELEASE", Digest: "sha256:0000"},
+		ID:   "abc123",
+		Name: "test-jail",
+		Image: ImageRef{
+			Identity:   "freebsd:14.5-RELEASE@sha256:0000",
+			Repository: "freebsd",
+			Tag:        "14.5-RELEASE",
+			Digest:     "sha256:0000",
+		},
 		Hostname:      "test",
 		State:         StateRunning,
 		RuntimeMode:   RuntimeEntryPoint,

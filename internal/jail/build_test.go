@@ -212,9 +212,21 @@ func TestAdapterRunWithoutResolverAndErrors(t *testing.T) {
 			s.ResolverConfig = []byte("nameserver 192.0.2.1\n")
 			s.Path = filepath.Join(t.TempDir(), "missing")
 		}, errPart: "injecting build resolver"},
-		{name: "start error", arrange: func(_ *Adapter, _ *BuildJailSpec, _ *runner.FakeRunner) {}, errPart: "starting build jail"},
-		{name: "start nonzero", arrange: func(_ *Adapter, _ *BuildJailSpec, _ *runner.FakeRunner) {}, errPart: "starting build jail"},
-		{name: "exec error", arrange: func(_ *Adapter, _ *BuildJailSpec, _ *runner.FakeRunner) {}, errPart: "executing in build jail"},
+		{
+			name:    "start error",
+			arrange: func(_ *Adapter, _ *BuildJailSpec, _ *runner.FakeRunner) {},
+			errPart: "starting build jail",
+		},
+		{
+			name:    "start nonzero",
+			arrange: func(_ *Adapter, _ *BuildJailSpec, _ *runner.FakeRunner) {},
+			errPart: "starting build jail",
+		},
+		{
+			name:    "exec error",
+			arrange: func(_ *Adapter, _ *BuildJailSpec, _ *runner.FakeRunner) {},
+			errPart: "executing in build jail",
+		},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {

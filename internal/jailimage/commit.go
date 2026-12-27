@@ -171,7 +171,8 @@ func (o *Operations) Commit(ctx context.Context, options CommitOptions) (jail.Im
 	_, err = o.registerCommit(ctx, recordImage, layerRecord, layerExists, record.ID)
 	if err != nil {
 		if createdLayer {
-			if removeErr := o.datasets.Destroy(ctx, layerDataset, true); removeErr != nil && !errors.Is(removeErr, zfs.ErrNotFound) {
+			if removeErr := o.datasets.Destroy(ctx, layerDataset, true); removeErr != nil &&
+				!errors.Is(removeErr, zfs.ErrNotFound) {
 				err = errors.Join(err, fmt.Errorf("destroying commit layer %s: %w", layerDataset, removeErr))
 			}
 			createdLayer = false

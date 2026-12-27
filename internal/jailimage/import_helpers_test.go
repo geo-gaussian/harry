@@ -19,7 +19,8 @@ import (
 	"github.com/geo-gaussian/harry/internal/jailfile"
 )
 
-const testImportBzip2 = "QlpoOTFBWSZTWfsLbNQAAG77gMmQAADAAV2AAIBiZJ5ACAggAFQ0oxMjExMTBoJKamjQ0aAGjJX3EZCCD0IRGcryUcIIEODtiejxWOEcMQ+QItRNSuBK0z5vgY0Z6NriIgNi7kinChIfYW2agA=="
+const testImportBzip2 = "QlpoOTFBWSZTWfsLbNQAAG77gMmQAADAAV2AAIBiZJ5ACAggAFQ0oxMjExMTBoJKamjQ0aAGjJX3EZCCD0IRGcry" +
+	"UcIIEODtiejxWOEcMQ+QItRNSuBK0z5vgY0Z6NriIgNi7kinChIfYW2agA=="
 
 type importTarSpec struct {
 	name     string
@@ -187,7 +188,10 @@ func importLayerExpectation(t *testing.T, raw []byte, config jail.ImageConfig) (
 	}
 	identity, err := build.LayerIdentity(build.LayerInput{
 		Parent: jail.ScratchParent, Mode: jailfile.ModeDocker,
-		Instruction: jailfile.Instruction{Kind: "IMPORT", Args: []string{build.RawDigest(raw), build.RawDigest(configJSON)}},
+		Instruction: jailfile.Instruction{
+			Kind: "IMPORT",
+			Args: []string{build.RawDigest(raw), build.RawDigest(configJSON)},
+		},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -223,23 +227,55 @@ func TestReadImportArchiveBranches(t *testing.T) {
 		want      error
 	}{
 		{name: "blank source", options: ImportOptions{Source: " "}, want: ErrInvalidOptions},
-		{name: "https url", options: ImportOptions{Source: "https://example.invalid/a"}, want: ErrInvalidOptions, contains: "Phase 5"},
-		{name: "git url", options: ImportOptions{Source: "git@example.invalid:a"}, want: ErrInvalidOptions, contains: "Phase 5"},
+		{
+			name:     "https url",
+			options:  ImportOptions{Source: "https://example.invalid/a"},
+			want:     ErrInvalidOptions,
+			contains: "Phase 5",
+		},
+		{
+			name:     "git url",
+			options:  ImportOptions{Source: "git@example.invalid:a"},
+			want:     ErrInvalidOptions,
+			contains: "Phase 5",
+		},
 		{name: "stdin nil", options: ImportOptions{Source: "-"}, want: ErrInvalidOptions},
-		{name: "stdin cancelled", ctx: cancelled, options: ImportOptions{Source: "-", Stdin: bytes.NewReader(raw)}, want: context.Canceled},
-		{name: "stdin temp error", options: ImportOptions{Source: "-", Stdin: bytes.NewReader(raw)}, configure: func(f *commitFixture) {
-			f.ops.createTemp = func(string, string) (importTempFile, error) { return nil, errBoom }
-		}, want: errBoom, contains: "creating temporary import archive"},
-		{name: "stdin read error", options: ImportOptions{Source: "-", Stdin: failingReader{failRead: true}}, want: errBoom, contains: "reading import archive"},
-		{name: "stdin close error", options: ImportOptions{Source: "-", Stdin: bytes.NewReader(raw)}, configure: func(f *commitFixture) {
-			f.ops.createTemp = func(dir, pattern string) (importTempFile, error) {
-				file, err := os.CreateTemp(dir, pattern)
-				if err != nil {
-					return nil, err
+		{
+			name:    "stdin cancelled",
+			ctx:     cancelled,
+			options: ImportOptions{Source: "-", Stdin: bytes.NewReader(raw)},
+			want:    context.Canceled,
+		},
+		{
+			name:    "stdin temp error",
+			options: ImportOptions{Source: "-", Stdin: bytes.NewReader(raw)},
+			configure: func(f *commitFixture) {
+				f.ops.createTemp = func(string, string) (importTempFile, error) { return nil, errBoom }
+			},
+			want:     errBoom,
+			contains: "creating temporary import archive",
+		},
+		{
+			name:     "stdin read error",
+			options:  ImportOptions{Source: "-", Stdin: failingReader{failRead: true}},
+			want:     errBoom,
+			contains: "reading import archive",
+		},
+		{
+			name:    "stdin close error",
+			options: ImportOptions{Source: "-", Stdin: bytes.NewReader(raw)},
+			configure: func(f *commitFixture) {
+				f.ops.createTemp = func(dir, pattern string) (importTempFile, error) {
+					file, err := os.CreateTemp(dir, pattern)
+					if err != nil {
+						return nil, err
+					}
+					return closeFailImportTemp{File: file}, nil
 				}
-				return closeFailImportTemp{File: file}, nil
-			}
-		}, want: errBoom, contains: "closing import archive"},
+			},
+			want:     errBoom,
+			contains: "closing import archive",
+		},
 		{name: "file open error", options: ImportOptions{Source: "/missing/archive.tar"}, want: ErrSourceUnavailable},
 		{name: "file read error", options: ImportOptions{Source: "archive.tar"}, configure: func(f *commitFixture) {
 			f.ops.open = func(string) (io.ReadCloser, error) { return failingReader{failRead: true}, nil }
@@ -316,7 +352,8 @@ func TestImportReadFileBranches(t *testing.T) {
 		t.Fatal(err)
 	}
 	archive := importArchive{path: path}
-	if err := fixture.ops.readImportFile(importArchive{path: path + ".missing"}, func(io.Reader) error { return nil }); !errors.Is(err, os.ErrNotExist) {
+	if err := fixture.ops.readImportFile(importArchive{path: path + ".missing"},
+		func(io.Reader) error { return nil }); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("open error = %v", err)
 	}
 	if err := fixture.ops.readImportFile(archive, func(io.Reader) error { return errBoom }); !errors.Is(err, errBoom) {
@@ -395,18 +432,22 @@ func TestImportReadHelpersAndArchiveDatabases(t *testing.T) {
 			}
 		})
 	}
-	if _, _, err := archiveDatabases(bytes.NewReader([]byte{0x1f, 0x8b, 0x00})); err == nil || !strings.Contains(err.Error(), "gzip") {
+	if _, _, err := archiveDatabases(bytes.NewReader([]byte{0x1f, 0x8b, 0x00})); err == nil ||
+		!strings.Contains(err.Error(), "gzip") {
 		t.Errorf("corrupt gzip database error = %v", err)
 	}
-	if _, _, err := archiveDatabases(bytes.NewReader([]byte("not a tar"))); err == nil || !strings.Contains(err.Error(), "reading archive") {
+	if _, _, err := archiveDatabases(bytes.NewReader([]byte("not a tar"))); err == nil ||
+		!strings.Contains(err.Error(), "reading archive") {
 		t.Errorf("corrupt tar database error = %v", err)
 	}
 	truncated := makeImportTar(t, importTarSpec{name: "etc/passwd", body: strings.Repeat("x", 200)})
-	if _, _, err := archiveDatabases(bytes.NewReader(truncated[:600])); err == nil || !strings.Contains(err.Error(), "passwd") {
+	if _, _, err := archiveDatabases(bytes.NewReader(truncated[:600])); err == nil ||
+		!strings.Contains(err.Error(), "passwd") {
 		t.Errorf("truncated passwd database error = %v", err)
 	}
 	truncatedGroup := makeImportTar(t, importTarSpec{name: "etc/group", body: strings.Repeat("x", 200)})
-	if _, _, err := archiveDatabases(bytes.NewReader(truncatedGroup[:600])); err == nil || !strings.Contains(err.Error(), "group") {
+	if _, _, err := archiveDatabases(bytes.NewReader(truncatedGroup[:600])); err == nil ||
+		!strings.Contains(err.Error(), "group") {
 		t.Errorf("truncated group database error = %v", err)
 	}
 }

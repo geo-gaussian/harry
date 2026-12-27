@@ -362,7 +362,12 @@ func newCommitFixture(t *testing.T, configure func(*commitFixture)) *commitFixtu
 	record := jail.Jail{
 		ID: "a1b2c3d4e5", Name: "demo", State: jail.StateStopped,
 		RuntimeMode: jail.RuntimeEntryPoint, NetworkMode: jail.NetworkLoopbackAlias,
-		Image:         jail.ImageRef{Identity: base.Identity, Repository: base.Repository, Tag: base.Tag, Digest: base.Digest},
+		Image: jail.ImageRef{
+			Identity:   base.Identity,
+			Repository: base.Repository,
+			Tag:        base.Tag,
+			Digest:     base.Digest,
+		},
 		Dataset:       "tank/harry/jails/a1b2c3d4e5",
 		RestartPolicy: jail.RestartNo, Hostname: "demo",
 	}
