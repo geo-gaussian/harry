@@ -152,10 +152,13 @@ while IFS="$(printf '\t')" read -r added_field deleted path || [ -n "${path:-}" 
 	esac
 done <"$tmp/numstat"
 
+fail_format='FAIL: pull request size is too large: changed files %s (limit %s), added lines %s (limit %s), '
+fail_format="${fail_format}"'excluding fixtures under testdata/. Split this work into smaller tickets or '
+fail_format="${fail_format}"'stacked pull requests.\n'
+pass_format='PASS: pull request size is within limits: changed files %s (limit %s), added lines %s (limit %s), '
+pass_format="${pass_format}"'excluding fixtures under testdata/.\n'
 if [ "$files" -gt "$FILE_LIMIT" ] || [ "$added" -gt "$LINE_LIMIT" ]; then
-	printf 'FAIL: pull request size is too large: changed files %s (limit %s), added lines %s (limit %s), excluding fixtures under testdata/. Split this work into smaller tickets or stacked pull requests.\n' \
-		"$files" "$FILE_LIMIT" "$added" "$LINE_LIMIT" >&2
+	printf "$fail_format" "$files" "$FILE_LIMIT" "$added" "$LINE_LIMIT" >&2
 	exit 1
 fi
-printf 'PASS: pull request size is within limits: changed files %s (limit %s), added lines %s (limit %s), excluding fixtures under testdata/.\n' \
-	"$files" "$FILE_LIMIT" "$added" "$LINE_LIMIT"
+printf "$pass_format" "$files" "$FILE_LIMIT" "$added" "$LINE_LIMIT"

@@ -56,9 +56,9 @@ fi
 percent=$(awk -v supported="$supported" -v total="$total" \
 	'BEGIN { printf "%.0f", 100 * supported / total }')
 
-badge=$(sed -n \
-	's/.*img\.shields\.io\/badge\/Docker--compatible_features-\([0-9][0-9]*\)%2F\([0-9][0-9]*\)_%28\([0-9][0-9]*\)%25%29-blue.*/\1 \2 \3/p' \
-	"$readme")
+badge_script='s/.*img\.shields\.io\/badge\/Docker--compatible_features-\([0-9][0-9]*\)%2F'
+badge_script="${badge_script}"'\([0-9][0-9]*\)_%28\([0-9][0-9]*\)%25%29-blue.*/\1 \2 \3/p'
+badge=$(sed -n "$badge_script" "$readme")
 if [ -z "$badge" ]; then
 	printf 'FAIL: %s: missing Docker-compatibility badge\n' "$readme" >&2
 	exit 1
