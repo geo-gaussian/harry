@@ -2,9 +2,11 @@ package helper
 
 import (
 	"errors"
+	"net/netip"
 	"os"
 	"os/user"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -39,17 +41,24 @@ func TestPolicyTemplateAndDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parsePolicy(template) = %v", err)
 	}
-	if policy.Version != 1 || policy.Socket.Path != DefaultSocketPath || policy.Socket.Group != "harry" ||
-		policy.Socket.GroupID != 4500 || policy.Socket.Mode != 0o660 || policy.State.Dir != DefaultStateDir ||
-		policy.State.AuditLog != DefaultStateDir+"/audit.jsonl" || policy.State.MaxAuditBytes != DefaultMaxAuditBytes ||
-		policy.Limits.MaxConnections != 32 || policy.Limits.MaxControlBytes != 65536 ||
-		policy.Limits.MaxStreamBytes != 32768 || policy.Limits.UnaryTimeout != 30*time.Second ||
-		policy.Limits.StreamIdleTimeout != 5*time.Minute || len(policy.Managed.NetworkCIDRs) != 3 ||
-		policy.Managed.Datasets[0] != "zroot/harry" || policy.Managed.PublishedInterfaces[0] != "em0" {
-		t.Fatalf("default policy = %+v", policy)
+	want := &Policy{
+		Version: 1,
+		Socket:  SocketPolicy{Path: DefaultSocketPath, Group: "harry", GroupID: 4500, Mode: 0o660},
+		State:   StatePolicy{Dir: DefaultStateDir, AuditLog: DefaultStateDir + "/audit.jsonl", MaxAuditBytes: DefaultMaxAuditBytes},
+		Policy: AccessPolicy{AllowedUsers: []string{}, AllowedGroups: []string{"harry"},
+			AllowedUIDs: map[uint32]struct{}{}, AllowedGIDs: map[uint32]struct{}{4500: {}}},
+		Managed: ManagedRoots{
+			Datasets:    []string{"zroot/harry"},
+			HostFiles:   []string{"/etc/pf.conf", "/etc/devfs.rules", "/etc/rc.conf.d/netif"},
+			RuntimeDirs: []string{"/var/run/harry", "/var/run/harry/jails"},
+			NetworkCIDRs: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8"),
+				netip.MustParsePrefix("172.16.0.0/12"), netip.MustParsePrefix("192.168.0.0/16")},
+			PublishedInterfaces: []string{"em0"},
+		},
+		Limits: Limits{MaxConnections: 32, MaxControlBytes: 65536, MaxStreamBytes: 32768, UnaryTimeout: 30 * time.Second, StreamIdleTimeout: 5 * time.Minute},
 	}
-	if _, ok := policy.Policy.AllowedGIDs[4500]; !ok || len(policy.Policy.AllowedUIDs) != 0 {
-		t.Fatalf("policy access = %+v", policy.Policy)
+	if !reflect.DeepEqual(policy, want) {
+		t.Fatalf("default policy = %+v, want %+v", policy, want)
 	}
 	template := DefaultPolicyTemplate()
 	template[0] = 'X'
@@ -118,14 +127,9 @@ func TestPolicyValidation(t *testing.T) {
 	}
 }
 
-type fakeFileInfo struct{}
+type fakeFileInfo struct{ os.FileInfo }
 
-func (fakeFileInfo) Name() string       { return "" }
-func (fakeFileInfo) Size() int64        { return 0 }
-func (fakeFileInfo) Mode() os.FileMode  { return 0 }
-func (fakeFileInfo) ModTime() time.Time { return time.Time{} }
-func (fakeFileInfo) IsDir() bool        { return false }
-func (fakeFileInfo) Sys() any           { return nil }
+func (fakeFileInfo) Sys() any { return nil }
 
 func TestLoadPolicyFileChecks(t *testing.T) {
 	dir := t.TempDir()
@@ -139,6 +143,7 @@ func TestLoadPolicyFileChecks(t *testing.T) {
 		ownerUID:   func(os.FileInfo) (uint32, bool) { return 0, true },
 		lookupUser: testLookupUser, lookupGroup: testLookupGroup,
 	}
+	tooBig := make([]byte, MaxPolicyBytes+1)
 	cases := []struct {
 		name   string
 		path   string
@@ -151,12 +156,8 @@ func TestLoadPolicyFileChecks(t *testing.T) {
 		{"mode", writeFile(t, "mode.yaml", 0o644), nil},
 		{"owner", valid, func(d *policyDeps) { d.ownerUID = func(os.FileInfo) (uint32, bool) { return 1, true } }},
 		{"owner type", valid, func(d *policyDeps) { d.ownerUID = func(os.FileInfo) (uint32, bool) { return 0, false } }},
-		{"read", valid, func(d *policyDeps) {
-			d.readFile = func(string) ([]byte, error) { return nil, errors.New("read") }
-		}},
-		{"size", valid, func(d *policyDeps) {
-			d.readFile = func(string) ([]byte, error) { return make([]byte, MaxPolicyBytes+1), nil }
-		}},
+		{"read", valid, func(d *policyDeps) { d.readFile = func(string) ([]byte, error) { return nil, errors.New("read") } }},
+		{"size", valid, func(d *policyDeps) { d.readFile = func(string) ([]byte, error) { return tooBig, nil } }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
