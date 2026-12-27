@@ -31,7 +31,8 @@ func TestDefaultValuesAndAliases(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	cfg := Default()
-	if cfg.Paths.State != filepath.Join(home, ".harry", "state") || cfg.Paths.Log != filepath.Join(home, ".harry", "logs") {
+	if cfg.Paths.State != filepath.Join(home, ".harry", "state") ||
+		cfg.Paths.Log != filepath.Join(home, ".harry", "logs") {
 		t.Fatalf("Paths = %+v", cfg.Paths)
 	}
 	if cfg.DataDir != cfg.Paths.State || cfg.LogDir != cfg.Paths.Log {

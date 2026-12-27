@@ -141,7 +141,8 @@ func TestAttachCommandHandler(t *testing.T) {
 	if err := runAttach(jailAttachCommand, []string{"demo"}); err != nil {
 		t.Fatalf("runAttach default error: %v", err)
 	}
-	if service.calls != 1 || service.ref != "demo" || !service.options.SigProxy || service.options.NoStdin || service.options.DetachKeys != "" {
+	if service.calls != 1 || service.ref != "demo" || !service.options.SigProxy || service.options.NoStdin ||
+		service.options.DetachKeys != "" {
 		t.Errorf("default attach call = %+v", service)
 	}
 	for flag, value := range map[string]string{"detach-keys": "ctrl-p", "no-stdin": "true", "sig-proxy": "false"} {

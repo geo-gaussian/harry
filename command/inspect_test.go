@@ -185,13 +185,16 @@ func TestInspectorSizeAndErrors(t *testing.T) {
 	}
 
 	boom := errors.New("boom")
-	if _, err := (&inspector{jails: &stubListService{err: boom}}).Inspect(ctx, []string{"web"}, "jail", false); !errors.Is(err, boom) {
+	if _, err := (&inspector{jails: &stubListService{err: boom}}).Inspect(
+		ctx, []string{"web"}, "jail", false); !errors.Is(err, boom) {
 		t.Fatalf("jail load error = %v", err)
 	}
-	if _, err := (&inspector{images: &stubImagesService{listErr: boom}}).Inspect(ctx, []string{"demo:latest"}, "image", false); !errors.Is(err, boom) {
+	if _, err := (&inspector{images: &stubImagesService{listErr: boom}}).Inspect(
+		ctx, []string{"demo:latest"}, "image", false); !errors.Is(err, boom) {
 		t.Fatalf("image load error = %v", err)
 	}
-	if _, err := (&inspector{volumes: &stubVolumeService{listErr: boom}}).Inspect(ctx, []string{"data"}, "volume", false); !errors.Is(err, boom) {
+	if _, err := (&inspector{volumes: &stubVolumeService{listErr: boom}}).Inspect(
+		ctx, []string{"data"}, "volume", false); !errors.Is(err, boom) {
 		t.Fatalf("volume load error = %v", err)
 	}
 
@@ -282,7 +285,20 @@ func TestInspectHandlersFormatsAndErrors(t *testing.T) {
 		if err := runInspect(command, []string{"web", "demo:latest", "data"}); err != nil {
 			t.Fatalf("inspect table error: %v", err)
 		}
-		requireObserveText(t, out.String(), "TYPE", "NAME", "SUMMARY", "jail", "web", "running", "demo:latest", "image", "volume", "data")
+		requireObserveText(
+			t,
+			out.String(),
+			"TYPE",
+			"NAME",
+			"SUMMARY",
+			"jail",
+			"web",
+			"running",
+			"demo:latest",
+			"image",
+			"volume",
+			"data",
+		)
 		service.entries = []inspectEntry{{Type: "jail", Name: "web", Record: jailOutput(observeJailFixture())}}
 		templateOut := &bytes.Buffer{}
 		command.SetOut(templateOut)

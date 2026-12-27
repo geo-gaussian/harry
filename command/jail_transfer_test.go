@@ -232,7 +232,10 @@ func TestWriteExportFileFailurePaths(t *testing.T) {
 	t.Cleanup(func() { createExportTemp, renameExportFile = oldCreate, oldRename })
 
 	createExportTemp = func(string, string) (exportFile, error) { return nil, transferBoom }
-	if err := writeExportFile(filepath.Join(t.TempDir(), "out.tar"), func(io.Writer) error { return nil }); !errors.Is(err, transferBoom) {
+	if err := writeExportFile(filepath.Join(t.TempDir(), "out.tar"), func(io.Writer) error { return nil }); !errors.Is(
+		err,
+		transferBoom,
+	) {
 		t.Errorf("create temp error = %v", err)
 	}
 	createExportTemp = oldCreate

@@ -79,11 +79,23 @@ func (r osExecRunner) Stream(ctx context.Context, stdout io.Writer, name string,
 }
 
 // RunOutput implements CommandRunner.
-func (r osExecRunner) RunOutput(ctx context.Context, stdout, stderr io.Writer, name string, args ...string) (Result, error) {
+func (r osExecRunner) RunOutput(
+	ctx context.Context,
+	stdout, stderr io.Writer,
+	name string,
+	args ...string,
+) (Result, error) {
 	return r.execute(ctx, nil, stdout, stderr, false, name, args...)
 }
 
-func (r osExecRunner) execute(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer, attached bool, name string, args ...string) (Result, error) {
+func (r osExecRunner) execute(
+	ctx context.Context,
+	stdin io.Reader,
+	stdout, stderr io.Writer,
+	attached bool,
+	name string,
+	args ...string,
+) (Result, error) {
 	cmd := exec.CommandContext(ctx, name, args...)
 
 	var capturedOut, capturedErr bytes.Buffer

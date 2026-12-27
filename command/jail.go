@@ -233,7 +233,12 @@ func addJailRunFlags(target *cobra.Command) {
 func addJailListFlags(target *cobra.Command) {
 	target.Flags().BoolP("all", "a", false, "Show all jails (default shows just running)")
 	target.Flags().StringP("filter", "f", "", "Filter output based on conditions provided")
-	target.Flags().String("format", "", "Format output using a custom template:\n'table': print output in table format with column headers (default)\n'table TEMPLATE': print output in table format using the given Go template\n'json': print in JSON format\n'TEMPLATE': print output using the given Go template")
+	target.Flags().String("format", "",
+		"Format output using a custom template:\n"+
+			"'table': print output in table format with column headers (default)\n"+
+			"'table TEMPLATE': print output in table format using the given Go template\n"+
+			"'json': print in JSON format\n"+
+			"'TEMPLATE': print output using the given Go template")
 	target.Flags().IntP("last", "n", -1, "Show n last created jails (includes all states)")
 	target.Flags().BoolP("latest", "l", false, "Show the latest created jail (includes all states)")
 	target.Flags().Bool("no-trunc", false, "Don't truncate output")

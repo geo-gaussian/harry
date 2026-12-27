@@ -23,7 +23,11 @@ type stubUpdateService struct {
 	calls   int
 }
 
-func (s *stubUpdateService) Update(_ context.Context, refs []string, options lifecycle.UpdateOptions) ([]jail.Jail, error) {
+func (s *stubUpdateService) Update(
+	_ context.Context,
+	refs []string,
+	options lifecycle.UpdateOptions,
+) ([]jail.Jail, error) {
 	s.calls++
 	s.refs = append([]string(nil), refs...)
 	s.options = options

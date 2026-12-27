@@ -38,7 +38,11 @@ type stubStartService struct {
 	calls   int
 }
 
-func (s *stubStartService) Start(_ context.Context, refs []string, options lifecycle.StartOptions) ([]jail.Jail, error) {
+func (s *stubStartService) Start(
+	_ context.Context,
+	refs []string,
+	options lifecycle.StartOptions,
+) ([]jail.Jail, error) {
 	s.calls++
 	s.refs = append([]string(nil), refs...)
 	s.options = options
@@ -53,7 +57,11 @@ type stubRestartService struct {
 	calls   int
 }
 
-func (s *stubRestartService) Restart(_ context.Context, refs []string, options lifecycle.RestartOptions) ([]jail.Jail, error) {
+func (s *stubRestartService) Restart(
+	_ context.Context,
+	refs []string,
+	options lifecycle.RestartOptions,
+) ([]jail.Jail, error) {
 	s.calls++
 	s.refs = append([]string(nil), refs...)
 	s.options = options
@@ -104,7 +112,8 @@ func TestCreateStopsFlagParsingAfterTheImage(t *testing.T) {
 	resetLifecycle(t)
 	want := []string{"freebsd:14.5-RELEASE", "/bin/sh", "-c", "true"}
 	for _, command := range []*cobra.Command{createCommand, jailCreateCommand} {
-		if err := command.ParseFlags([]string{"--name", "demo", "freebsd:14.5-RELEASE", "/bin/sh", "-c", "true"}); err != nil {
+		if err := command.ParseFlags([]string{"--name", "demo", "freebsd:14.5-RELEASE",
+			"/bin/sh", "-c", "true"}); err != nil {
 			t.Fatalf("%s ParseFlags error: %v", command.Name(), err)
 		}
 		got := command.Flags().Args()
@@ -238,21 +247,24 @@ func TestStartValidationsAndErrors(t *testing.T) {
 	if err := jailStartCommand.Flags().Set("interactive", "true"); err != nil {
 		t.Fatal(err)
 	}
-	if err := runStart(jailStartCommand, []string{"demo"}); err == nil || !strings.Contains(err.Error(), "requires --attach") {
+	if err := runStart(jailStartCommand, []string{"demo"}); err == nil ||
+		!strings.Contains(err.Error(), "requires --attach") {
 		t.Fatalf("interactive error = %v", err)
 	}
 	resetLifecycle(t)
 	if err := jailStartCommand.Flags().Set("detach-keys", "ctrl-p"); err != nil {
 		t.Fatal(err)
 	}
-	if err := runStart(jailStartCommand, []string{"demo"}); err == nil || !strings.Contains(err.Error(), "requires --attach") {
+	if err := runStart(jailStartCommand, []string{"demo"}); err == nil ||
+		!strings.Contains(err.Error(), "requires --attach") {
 		t.Fatalf("detach-keys error = %v", err)
 	}
 	resetLifecycle(t)
 	if err := jailStartCommand.Flags().Set("attach", "true"); err != nil {
 		t.Fatal(err)
 	}
-	if err := runStart(jailStartCommand, []string{"one", "two"}); err == nil || !strings.Contains(err.Error(), "one jail") {
+	if err := runStart(jailStartCommand, []string{"one", "two"}); err == nil ||
+		!strings.Contains(err.Error(), "one jail") {
 		t.Fatalf("multi attach error = %v", err)
 	}
 	resetLifecycle(t)
@@ -645,7 +657,8 @@ func TestWaitCommandHandler(t *testing.T) {
 	service.codes = []int{1}
 	waitFactory = func() (waitService, error) { return service, nil }
 	jailWaitCommand.SetOut(errorWriter{})
-	if err := runWait(jailWaitCommand, []string{"demo"}); err == nil || !strings.Contains(err.Error(), "writing exit codes") {
+	if err := runWait(jailWaitCommand, []string{"demo"}); err == nil ||
+		!strings.Contains(err.Error(), "writing exit codes") {
 		t.Fatalf("wait output error = %v", err)
 	}
 }
