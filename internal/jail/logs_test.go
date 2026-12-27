@@ -109,6 +109,13 @@ func TestStartWithLogCapturesOutputAndErrors(t *testing.T) {
 		if info.Mode().Perm() != 0o600 {
 			t.Errorf("log mode = %o, want 600", info.Mode().Perm())
 		}
+		dirInfo, err := os.Stat(filepath.Dir(params.LogPath))
+		if err != nil {
+			t.Fatalf("stat log dir: %v", err)
+		}
+		if dirInfo.Mode().Perm() != 0o700 {
+			t.Errorf("log dir mode = %o, want 700", dirInfo.Mode().Perm())
+		}
 	}
 
 	boom := errors.New("boom")

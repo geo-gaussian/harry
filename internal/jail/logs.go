@@ -76,7 +76,7 @@ func (a *Adapter) startJail(ctx context.Context, params Params) (runner.Result, 
 	if err := validJailLogPath(params.LogPath); err != nil {
 		return runner.Result{}, err
 	}
-	if err := a.mkdirAll(filepath.Dir(params.LogPath), 0o750); err != nil {
+	if err := a.mkdirAll(filepath.Dir(params.LogPath), 0o700); err != nil {
 		return runner.Result{}, fmt.Errorf("creating log directory for %s: %w", params.Name, err)
 	}
 	logFile, err := a.openLog(params.LogPath)
