@@ -1,0 +1,24 @@
+version: 1
+socket:
+  path: /var/run/harry/potter.sock
+  group: harry
+  mode: "0660"
+state:
+  dir: /var/db/potter
+  audit_log: /var/db/potter/audit.jsonl
+  max_audit_bytes: 4194304
+policy:
+  allowed_users: []
+  allowed_groups: [harry]
+managed:
+  datasets: [zroot/harry]
+  host_files: [/etc/pf.conf, /etc/devfs.rules, /etc/rc.conf.d/netif]
+  runtime_dirs: [/var/run/harry, /var/run/harry/jails]
+  network_cidrs: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
+  published_interfaces: [em0]
+limits:
+  max_connections: 32
+  max_control_bytes: 65536
+  max_stream_bytes: 32768
+  unary_timeout: 30s
+  stream_idle_timeout: 5m
