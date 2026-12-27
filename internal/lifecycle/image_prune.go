@@ -54,7 +54,10 @@ func (s *ImagesService) Prune(ctx context.Context, options ImagePruneOptions) (I
 		return ImagePruneReport{}, err
 	}
 	if !options.Force && (!options.Interactive || options.Confirm == nil) {
-		return ImagePruneReport{}, fmt.Errorf("%w: pass --force to prune non-interactively", ErrImagePruneConfirmationRequired)
+		return ImagePruneReport{}, fmt.Errorf(
+			"%w: pass --force to prune non-interactively",
+			ErrImagePruneConfirmationRequired,
+		)
 	}
 	selected, err := s.selectImagePrune(ctx, filter, options.All)
 	if err != nil {

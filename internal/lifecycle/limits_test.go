@@ -33,7 +33,11 @@ func (f *fakeLimitsController) Validate(spec jail.ResourceConfig) (limits.Canoni
 	return limits.Validate(spec)
 }
 
-func (f *fakeLimitsController) Apply(ctx context.Context, target jail.Jail, spec limits.CanonicalLimits) (limits.AppliedLimits, error) {
+func (f *fakeLimitsController) Apply(
+	ctx context.Context,
+	target jail.Jail,
+	spec limits.CanonicalLimits,
+) (limits.AppliedLimits, error) {
 	f.applied = append(f.applied, limitApplyCall{target: target, spec: spec})
 	if f.applyHook != nil {
 		return f.applyHook(ctx, target, spec)
@@ -112,7 +116,12 @@ func TestCreateRejectsInvalidLimitOptionsBeforeMutation(t *testing.T) {
 		policy jail.RestartPolicy
 		want   error
 	}{
-		{name: "invalid limit", limits: &fakeLimitsController{}, spec: jail.ResourceConfig{CPUs: "0"}, want: limits.ErrInvalidLimit},
+		{
+			name:   "invalid limit",
+			limits: &fakeLimitsController{},
+			spec:   jail.ResourceConfig{CPUs: "0"},
+			want:   limits.ErrInvalidLimit,
+		},
 		{name: "missing controller", spec: jail.ResourceConfig{Memory: "256m"}, want: ErrInvalidOptions},
 		{name: "invalid restart", limits: &fakeLimitsController{}, policy: "bogus", want: ErrInvalidOptions},
 	}
@@ -159,9 +168,11 @@ func TestRunAppliesLimits(t *testing.T) {
 func TestRunLimitApplyFailureRollsBackAndRecordsEvent(t *testing.T) {
 	fixture := newRunFixture(t)
 	boom := errors.New("control failed")
-	controller := &fakeLimitsController{applyHook: func(context.Context, jail.Jail, limits.CanonicalLimits) (limits.AppliedLimits, error) {
-		return limits.AppliedLimits{}, boom
-	}}
+	controller := &fakeLimitsController{
+		applyHook: func(context.Context, jail.Jail, limits.CanonicalLimits) (limits.AppliedLimits, error) {
+			return limits.AppliedLimits{}, boom
+		},
+	}
 	fixture.runner.WithLimits(controller)
 	fixture.options.Resources = jail.ResourceConfig{CPUs: "1"}
 	_, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options)
@@ -369,7 +380,8 @@ func TestRemoveClearsLimits(t *testing.T) {
 	record = removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
 	record.Resources = jail.ResourceConfig{CPUs: "1"}
 	service, store, _, _ = newRemoveFixture(record)
-	if _, err := service.Remove(context.Background(), "demo"); !errors.Is(err, ErrInvalidOptions) || len(store.jails.Jails) != 1 {
+	if _, err := service.Remove(context.Background(), "demo"); !errors.Is(err, ErrInvalidOptions) ||
+		len(store.jails.Jails) != 1 {
 		t.Fatalf("missing controller error=%v jails=%+v", err, store.jails.Jails)
 	}
 }
@@ -405,19 +417,23 @@ func TestLimitHelpers(t *testing.T) {
 	if got := overlayResources(base, jail.ResourceConfig{}); got != base {
 		t.Errorf("empty overlay = %+v", got)
 	}
-	if canonical, err := validateResourceLimits(nil, jail.ResourceConfig{}); err != nil || canonical != (limits.CanonicalLimits{}) {
+	if canonical, err := validateResourceLimits(nil, jail.ResourceConfig{}); err != nil ||
+		canonical != (limits.CanonicalLimits{}) {
 		t.Errorf("empty validate = %+v, %v", canonical, err)
 	}
 	if _, err := validateResourceLimits(nil, jail.ResourceConfig{CPUs: "1"}); !errors.Is(err, ErrInvalidOptions) {
 		t.Errorf("nil controller error = %v", err)
 	}
 	boom := errors.New("validate failed")
-	if _, err := validateResourceLimits(&fakeLimitsController{validateHook: func(jail.ResourceConfig) (limits.CanonicalLimits, error) {
+	controller := &fakeLimitsController{validateHook: func(jail.ResourceConfig) (limits.CanonicalLimits, error) {
 		return limits.CanonicalLimits{}, boom
-	}}, jail.ResourceConfig{CPUs: "1"}); !errors.Is(err, boom) {
+	}}
+	if _, err := validateResourceLimits(controller, jail.ResourceConfig{CPUs: "1"}); !errors.Is(err, boom) {
 		t.Errorf("validate hook error = %v", err)
 	}
-	if _, _, err := prepareRunLimits(&fakeLimitsController{}, RunOptions{Resources: jail.ResourceConfig{CPUs: "0"}}); !errors.Is(err, limits.ErrInvalidLimit) {
+	_, _, err := prepareRunLimits(&fakeLimitsController{},
+		RunOptions{Resources: jail.ResourceConfig{CPUs: "0"}})
+	if !errors.Is(err, limits.ErrInvalidLimit) {
 		t.Errorf("prepareRunLimits resource error = %v", err)
 	}
 	if _, _, err := prepareRunLimits(nil, RunOptions{RestartPolicy: "bad"}); !errors.Is(err, ErrInvalidOptions) {

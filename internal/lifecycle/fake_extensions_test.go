@@ -52,7 +52,11 @@ type fakeRunRedirects struct {
 	removes   int
 }
 
-func (f *fakeRunRedirects) ApplyRedirects(_ context.Context, jailID string, redirects []network.Redirect) (network.Report, error) {
+func (f *fakeRunRedirects) ApplyRedirects(
+	_ context.Context,
+	jailID string,
+	redirects []network.Redirect,
+) (network.Report, error) {
 	f.applies++
 	f.jailIDs = append(f.jailIDs, jailID)
 	f.applied = append([]network.Redirect(nil), redirects...)

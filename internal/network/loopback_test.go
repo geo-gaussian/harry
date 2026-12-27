@@ -198,7 +198,10 @@ func TestCheckOverlapReportsAFailure(t *testing.T) {
 func TestCheckOverlapValidatesTheBlock(t *testing.T) {
 	fake := runner.NewFake()
 
-	if err := NewLoopback(fake).CheckOverlap(context.Background(), testInterface, "nope"); !errors.Is(err, ErrInvalidBlock) {
+	if err := NewLoopback(fake).CheckOverlap(context.Background(), testInterface, "nope"); !errors.Is(
+		err,
+		ErrInvalidBlock,
+	) {
 		t.Fatalf("CheckOverlap error = %v, want ErrInvalidBlock", err)
 	}
 }
@@ -267,10 +270,16 @@ func TestCheckLoopbackReportsExecutionAndInputErrors(t *testing.T) {
 	if _, err := NewLoopback(fake).CheckLoopback(context.Background(), testInterface, testCIDR); err == nil {
 		t.Fatal("CheckLoopback returned no error for an execution failure")
 	}
-	if _, err := NewLoopback(fake).CheckLoopback(context.Background(), testInterface, "nope"); !errors.Is(err, ErrInvalidBlock) {
+	if _, err := NewLoopback(fake).CheckLoopback(context.Background(), testInterface, "nope"); !errors.Is(
+		err,
+		ErrInvalidBlock,
+	) {
 		t.Fatalf("CheckLoopback error = %v, want ErrInvalidBlock", err)
 	}
-	if _, err := NewLoopback(fake).CheckLoopback(context.Background(), "bad interface", testCIDR); !errors.Is(err, ErrInvalidInterface) {
+	if _, err := NewLoopback(fake).CheckLoopback(context.Background(), "bad interface", testCIDR); !errors.Is(
+		err,
+		ErrInvalidInterface,
+	) {
 		t.Fatalf("CheckLoopback error = %v, want ErrInvalidInterface", err)
 	}
 }
@@ -352,13 +361,19 @@ func TestAddAddressRejectsInvalidParameters(t *testing.T) {
 	fake := runner.NewFake()
 	adapter, _ := newTestLoopback(t, fake)
 
-	if err := adapter.AddAddress(context.Background(), "bad interface", "10.0.0.2/24"); !errors.Is(err, ErrInvalidInterface) {
+	if err := adapter.AddAddress(context.Background(), "bad interface", "10.0.0.2/24"); !errors.Is(
+		err,
+		ErrInvalidInterface,
+	) {
 		t.Errorf("AddAddress interface error = %v", err)
 	}
 	if err := adapter.AddAddress(context.Background(), testInterface, "not-a-cidr"); !errors.Is(err, ErrInvalidBlock) {
 		t.Errorf("AddAddress block error = %v", err)
 	}
-	if err := adapter.RemoveAddress(context.Background(), "bad interface", "10.0.0.2/24"); !errors.Is(err, ErrInvalidInterface) {
+	if err := adapter.RemoveAddress(context.Background(), "bad interface", "10.0.0.2/24"); !errors.Is(
+		err,
+		ErrInvalidInterface,
+	) {
 		t.Errorf("RemoveAddress interface error = %v", err)
 	}
 	if err := adapter.RemoveAddress(context.Background(), testInterface, "not-a-cidr"); !errors.Is(err, ErrInvalidBlock) {
@@ -564,7 +579,10 @@ func TestEnsureLoopbackReportsFailures(t *testing.T) {
 func TestEnsureLoopbackValidatesTheBlock(t *testing.T) {
 	adapter, _ := newTestLoopback(t, runner.NewFake())
 
-	if _, err := adapter.EnsureLoopback(context.Background(), testInterface, "nope", false); !errors.Is(err, ErrInvalidBlock) {
+	if _, err := adapter.EnsureLoopback(context.Background(), testInterface, "nope", false); !errors.Is(
+		err,
+		ErrInvalidBlock,
+	) {
 		t.Fatalf("EnsureLoopback error = %v, want ErrInvalidBlock", err)
 	}
 }

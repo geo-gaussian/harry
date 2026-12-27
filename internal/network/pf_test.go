@@ -130,7 +130,10 @@ func TestVerifyAnchorReportsASyntaxError(t *testing.T) {
 func TestVerifyAnchorReportsARedirectFailure(t *testing.T) {
 	fake := runner.NewFake(
 		runner.Response{Stdout: fixture(t, "anchor-present.txt")},
-		runner.Response{ExitCode: capturedExitCode(t, "pfctl-syntax-error.exit"), Stderr: capturedFixture(t, "pfctl-syntax-error.txt")},
+		runner.Response{
+			ExitCode: capturedExitCode(t, "pfctl-syntax-error.exit"),
+			Stderr:   capturedFixture(t, "pfctl-syntax-error.txt"),
+		},
 	)
 	if err := NewPF(fake).VerifyAnchor(context.Background(), "harry"); !errors.Is(err, ErrPFSyntax) {
 		t.Fatalf("VerifyAnchor error = %v, want ErrPFSyntax", err)

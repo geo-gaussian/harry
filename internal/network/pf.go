@@ -33,7 +33,11 @@ var (
 
 var (
 	jailIDPattern   = regexp.MustCompile(`^[0-9a-f]{10}$`)
-	redirectPattern = regexp.MustCompile(`^rdr(?:\s+pass)?\s+on\s+(\S+)\s+inet\s+proto\s+(tcp|udp)\s+from\s+\S+\s+to\s+(\S+)\s+port\s+=?\s*(\d+)\s+->\s+(\S+)\s+port\s+=?\s*(\d+)(?:\s.*)?$`)
+	redirectPattern = regexp.MustCompile(
+		`^rdr(?:\s+pass)?\s+on\s+(\S+)\s+inet\s+proto\s+(tcp|udp)\s+` +
+			`from\s+\S+\s+to\s+(\S+)\s+port\s+=?\s*(\d+)\s+->\s+(\S+)\s+` +
+			`port\s+=?\s*(\d+)(?:\s.*)?$`,
+	)
 )
 
 // PFAdapter verifies the harry pf anchor and manages jail redirects.

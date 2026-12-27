@@ -114,7 +114,12 @@ func (s *LifecycleService) signalJail(ctx context.Context, target jail.Jail, sig
 	return nil
 }
 
-func (s *LifecycleService) savePausedState(ctx context.Context, id string, next jail.State, action string) (bool, error) {
+func (s *LifecycleService) savePausedState(
+	ctx context.Context,
+	id string,
+	next jail.State,
+	action string,
+) (bool, error) {
 	unlock, err := s.store.Lock(ctx)
 	if err != nil {
 		return false, fmt.Errorf("locking state: %w", err)

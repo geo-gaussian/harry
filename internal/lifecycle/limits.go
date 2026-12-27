@@ -68,7 +68,10 @@ func validateResourceLimits(controller limits.Controller, spec jail.ResourceConf
 	return canonical, nil
 }
 
-func prepareRunLimits(controller limits.Controller, options RunOptions) (limits.CanonicalLimits, jail.RestartPolicy, error) {
+func prepareRunLimits(
+	controller limits.Controller,
+	options RunOptions,
+) (limits.CanonicalLimits, jail.RestartPolicy, error) {
 	resourceLimits, err := validateResourceLimits(controller, options.Resources)
 	if err != nil {
 		return limits.CanonicalLimits{}, "", err
@@ -351,7 +354,12 @@ func (s *LifecycleService) saveUpdatedJail(ctx context.Context, id string, resou
 	return fmt.Errorf("%w: %s", ErrJailNotFound, id)
 }
 
-func (s *LifecycleService) recordUpdateEvent(ctx context.Context, target jail.Jail, outcome string, detail map[string]any) error {
+func (s *LifecycleService) recordUpdateEvent(
+	ctx context.Context,
+	target jail.Jail,
+	outcome string,
+	detail map[string]any,
+) error {
 	if detail == nil {
 		detail = map[string]any{"operation": "update"}
 	}
@@ -366,7 +374,12 @@ func (s *LifecycleService) recordUpdateEvent(ctx context.Context, target jail.Ja
 	return nil
 }
 
-func restoreHostLimits(ctx context.Context, controller limits.Controller, target jail.Jail, current jail.ResourceConfig) error {
+func restoreHostLimits(
+	ctx context.Context,
+	controller limits.Controller,
+	target jail.Jail,
+	current jail.ResourceConfig,
+) error {
 	all := overlayResources(overlayResources(target.Resources, target.AppliedResources), current)
 	clearTarget := jail.Jail{Name: target.Name, Resources: all, AppliedResources: all}
 	failures := make([]error, 0, 2)

@@ -220,7 +220,11 @@ func TestRemoveImageReportsStateFailures(t *testing.T) {
 	target := testImage("freebsd:14.5-RELEASE@sha256:"+testDigestA, "zroot/harry/images/one")
 
 	lockBoom := errors.New("lock")
-	service := NewImages(&fakeRunStore{images: state.ImagesFile{Images: []jail.Image{target}}, lockErr: lockBoom}, &fakeRunZFS{}, &stubReconciler{})
+	service := NewImages(
+		&fakeRunStore{images: state.ImagesFile{Images: []jail.Image{target}}, lockErr: lockBoom},
+		&fakeRunZFS{},
+		&stubReconciler{},
+	)
 	if _, err := service.Remove(context.Background(), "freebsd:14.5-RELEASE"); !errors.Is(err, lockBoom) {
 		t.Errorf("lock error = %v, want boom", err)
 	}
@@ -232,7 +236,11 @@ func TestRemoveImageReportsStateFailures(t *testing.T) {
 	}
 
 	reconcileBoom := errors.New("reconcile")
-	service = NewImages(&fakeRunStore{images: state.ImagesFile{Images: []jail.Image{target}}}, &fakeRunZFS{}, &stubReconciler{err: reconcileBoom})
+	service = NewImages(
+		&fakeRunStore{images: state.ImagesFile{Images: []jail.Image{target}}},
+		&fakeRunZFS{},
+		&stubReconciler{err: reconcileBoom},
+	)
 	if _, err := service.Remove(context.Background(), "freebsd:14.5-RELEASE"); !errors.Is(err, reconcileBoom) {
 		t.Errorf("reconcile error = %v, want boom", err)
 	}
@@ -251,7 +259,9 @@ func TestRemoveImageWithoutReconcilerUsesStoredJails(t *testing.T) {
 	target := testImage("freebsd:14.5-RELEASE@sha256:"+testDigestA, "zroot/harry/images/one")
 	store := &fakeRunStore{
 		images: state.ImagesFile{Images: []jail.Image{target}},
-		jails:  state.JailsFile{Jails: []jail.Jail{{ID: "a1b2c3d4e5", Name: "web", Image: jail.ImageRef{Identity: target.Identity}}}},
+		jails: state.JailsFile{
+			Jails: []jail.Jail{{ID: "a1b2c3d4e5", Name: "web", Image: jail.ImageRef{Identity: target.Identity}}},
+		},
 	}
 	service := NewImages(store, &fakeRunZFS{}, nil)
 
@@ -295,7 +305,10 @@ func TestRenderImagesShowsIdentityDigestSizeAndAge(t *testing.T) {
 	if err := RenderImages(&output, records, now); err != nil {
 		t.Fatalf("RenderImages error: %v", err)
 	}
-	for _, want := range []string{"IDENTITY", "DIGEST", "SIZE", "AGE", "freebsd:14.5-RELEASE@sha256:aaaaaaaa", "sha256:aaaaaaaaaaaa", "1.5KB", "2h"} {
+	for _, want := range []string{
+		"IDENTITY", "DIGEST", "SIZE", "AGE",
+		"freebsd:14.5-RELEASE@sha256:aaaaaaaa", "sha256:aaaaaaaaaaaa", "1.5KB", "2h",
+	} {
 		if !strings.Contains(output.String(), want) {
 			t.Errorf("output missing %q:\n%s", want, output.String())
 		}
@@ -586,8 +599,16 @@ func TestRemoveImageTagAliasKeepsSharedLayers(t *testing.T) {
 
 func TestRemoveImageBuiltImageDestroysLayersTopToBottom(t *testing.T) {
 	base := testImage("freebsd:14.5-RELEASE@sha256:"+testDigestA, "zroot/harry/images/base")
-	layerOne := jail.Layer{Identity: "sha256:" + strings.Repeat("b", 64), Dataset: "zroot/harry/layers/b", Snapshot: "layer"}
-	layerTwo := jail.Layer{Identity: "sha256:" + strings.Repeat("c", 64), Dataset: "zroot/harry/layers/c", Snapshot: "layer"}
+	layerOne := jail.Layer{
+		Identity: "sha256:" + strings.Repeat("b", 64),
+		Dataset:  "zroot/harry/layers/b",
+		Snapshot: "layer",
+	}
+	layerTwo := jail.Layer{
+		Identity: "sha256:" + strings.Repeat("c", 64),
+		Dataset:  "zroot/harry/layers/c",
+		Snapshot: "layer",
+	}
 	target := builtImage("demo:latest@sha256:"+strings.Repeat("c", 64), base.Digest,
 		[]string{layerOne.Identity, layerTwo.Identity}, layerTwo.Dataset)
 	store := &fakeRunStore{images: state.ImagesFile{
@@ -623,8 +644,16 @@ func TestRemoveImageBuiltImageDestroysLayersTopToBottom(t *testing.T) {
 }
 
 func TestRemoveImageBuiltImageKeepsLayerSharedWithAnotherImage(t *testing.T) {
-	layerOne := jail.Layer{Identity: "sha256:" + strings.Repeat("b", 64), Dataset: "zroot/harry/layers/b", Snapshot: "layer"}
-	layerTwo := jail.Layer{Identity: "sha256:" + strings.Repeat("c", 64), Dataset: "zroot/harry/layers/c", Snapshot: "layer"}
+	layerOne := jail.Layer{
+		Identity: "sha256:" + strings.Repeat("b", 64),
+		Dataset:  "zroot/harry/layers/b",
+		Snapshot: "layer",
+	}
+	layerTwo := jail.Layer{
+		Identity: "sha256:" + strings.Repeat("c", 64),
+		Dataset:  "zroot/harry/layers/c",
+		Snapshot: "layer",
+	}
 	target := builtImage("demo:latest@sha256:"+strings.Repeat("c", 64), "sha256:base",
 		[]string{layerOne.Identity, layerTwo.Identity}, layerTwo.Dataset)
 	other := builtImage("other:latest@sha256:"+strings.Repeat("b", 64), "sha256:base",

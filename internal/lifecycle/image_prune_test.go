@@ -94,12 +94,54 @@ func TestParseImagePruneFilterAndSelection(t *testing.T) {
 		want   string
 	}{
 		{name: "default dangling", want: "dangling-image"},
-		{name: "all unused", all: true, want: "child:latest@" + childDigest + ",dangling-image,recent:latest@sha256:" + strings.Repeat("d", 64) + ",unused:latest@sha256:" + strings.Repeat("c", 64)},
+		{
+			name: "all unused",
+			all:  true,
+			want: "child:latest@" + childDigest + ",dangling-image,recent:latest@sha256:" + strings.Repeat(
+				"d",
+				64,
+			) + ",unused:latest@sha256:" + strings.Repeat(
+				"c",
+				64,
+			),
+		},
 		{name: "dangling filter true", filter: "dangling=true", want: "dangling-image"},
-		{name: "dangling filter false", all: true, filter: "dangling=false", want: "child:latest@" + childDigest + ",recent:latest@sha256:" + strings.Repeat("d", 64) + ",unused:latest@sha256:" + strings.Repeat("c", 64)},
-		{name: "until", all: true, filter: "until=1h", want: "child:latest@" + childDigest + ",dangling-image,unused:latest@sha256:" + strings.Repeat("c", 64)},
-		{name: "label key", all: true, filter: "label=role", want: "dangling-image,recent:latest@sha256:" + strings.Repeat("d", 64) + ",unused:latest@sha256:" + strings.Repeat("c", 64)},
-		{name: "label value", all: true, filter: "label=role=web", want: "recent:latest@sha256:" + strings.Repeat("d", 64) + ",unused:latest@sha256:" + strings.Repeat("c", 64)},
+		{
+			name:   "dangling filter false",
+			all:    true,
+			filter: "dangling=false",
+			want: "child:latest@" + childDigest + ",recent:latest@sha256:" + strings.Repeat(
+				"d",
+				64,
+			) + ",unused:latest@sha256:" + strings.Repeat(
+				"c",
+				64,
+			),
+		},
+		{
+			name:   "until",
+			all:    true,
+			filter: "until=1h",
+			want:   "child:latest@" + childDigest + ",dangling-image,unused:latest@sha256:" + strings.Repeat("c", 64),
+		},
+		{
+			name:   "label key",
+			all:    true,
+			filter: "label=role",
+			want: "dangling-image,recent:latest@sha256:" + strings.Repeat(
+				"d",
+				64,
+			) + ",unused:latest@sha256:" + strings.Repeat(
+				"c",
+				64,
+			),
+		},
+		{
+			name:   "label value",
+			all:    true,
+			filter: "label=role=web",
+			want:   "recent:latest@sha256:" + strings.Repeat("d", 64) + ",unused:latest@sha256:" + strings.Repeat("c", 64),
+		},
 		{name: "label missing", all: true, filter: "label=missing", want: ""},
 	}
 	for _, testCase := range cases {
@@ -126,7 +168,10 @@ func TestImagePrunePlanAndValidationErrors(t *testing.T) {
 	if _, err := service.PlanPrune(canceled, ImagePruneOptions{}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancelled PlanPrune error = %v", err)
 	}
-	if _, err := service.PlanPrune(context.Background(), ImagePruneOptions{Filter: "bad"}); !errors.Is(err, ErrInvalidOptions) {
+	if _, err := service.PlanPrune(context.Background(), ImagePruneOptions{Filter: "bad"}); !errors.Is(
+		err,
+		ErrInvalidOptions,
+	) {
 		t.Errorf("invalid filter PlanPrune error = %v", err)
 	}
 	selected, err := service.PlanPrune(context.Background(), ImagePruneOptions{All: true})
@@ -153,10 +198,16 @@ func TestImagePruneConfirmationAndRemoval(t *testing.T) {
 	}
 	datasets := &fakeRunZFS{properties: map[string]string{"pool/images/dangling|used": "2048"}}
 	service, store := newImagePruneFixture([]jail.Image{dangling}, nil, nil, datasets)
-	if _, err := service.Prune(context.Background(), ImagePruneOptions{}); !errors.Is(err, ErrImagePruneConfirmationRequired) {
+	if _, err := service.Prune(context.Background(), ImagePruneOptions{}); !errors.Is(
+		err,
+		ErrImagePruneConfirmationRequired,
+	) {
 		t.Fatalf("non-interactive prune error = %v", err)
 	}
-	if _, err := service.Prune(context.Background(), ImagePruneOptions{Interactive: true}); !errors.Is(err, ErrImagePruneConfirmationRequired) {
+	if _, err := service.Prune(context.Background(), ImagePruneOptions{Interactive: true}); !errors.Is(
+		err,
+		ErrImagePruneConfirmationRequired,
+	) {
 		t.Fatalf("missing confirm error = %v", err)
 	}
 	if _, err := service.Prune(context.Background(), ImagePruneOptions{
@@ -195,10 +246,18 @@ func TestImagePruneConfirmationAndRemoval(t *testing.T) {
 	if _, err := service.Prune(canceled, ImagePruneOptions{Force: true}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancelled prune error = %v", err)
 	}
-	if _, err := service.Prune(context.Background(), ImagePruneOptions{Filter: "bad"}); !errors.Is(err, ErrInvalidOptions) {
+	if _, err := service.Prune(context.Background(), ImagePruneOptions{Filter: "bad"}); !errors.Is(
+		err,
+		ErrInvalidOptions,
+	) {
 		t.Fatalf("invalid filter prune error = %v", err)
 	}
-	empty := jail.Image{Identity: "tagged:latest@sha256:" + testDigestA, Repository: "tagged", Tag: "latest", Digest: "sha256:" + testDigestA}
+	empty := jail.Image{
+		Identity:   "tagged:latest@sha256:" + testDigestA,
+		Repository: "tagged",
+		Tag:        "latest",
+		Digest:     "sha256:" + testDigestA,
+	}
 	service, _ = newImagePruneFixture([]jail.Image{empty}, nil, nil, &fakeRunZFS{})
 	confirmCalled := false
 	report, err = service.Prune(context.Background(), ImagePruneOptions{

@@ -54,7 +54,10 @@ func TestRemoveStoppedJail(t *testing.T) {
 	if jails.removeCalls != 0 {
 		t.Errorf("remove calls = %d, want 0", jails.removeCalls)
 	}
-	if strings.Join(jails.unmounted, ",") != "/zroot/harry/jails/a1b2c3d4e5/dev,/zroot/harry/jails/a1b2c3d4e5/dev,/zroot/harry/jails/a1b2c3d4e5/data" {
+	if strings.Join(
+		jails.unmounted,
+		",",
+	) != "/zroot/harry/jails/a1b2c3d4e5/dev,/zroot/harry/jails/a1b2c3d4e5/dev,/zroot/harry/jails/a1b2c3d4e5/data" {
 		t.Errorf("unmounted = %v", jails.unmounted)
 	}
 	if len(datasets.destroyed) != 1 || datasets.destroyed[0] != record.Dataset {
@@ -104,7 +107,13 @@ func TestRemoveRejectsUnknownAndAmbiguous(t *testing.T) {
 		removeJail("same", "first", jail.StateStopped),
 		removeJail("second", "same", jail.StateStopped),
 	}
-	service = NewRemove(&stubReconciler{records: records}, &fakeRunJail{}, &fakeRunZFS{}, &fakeRunStore{}, &fakeNetworkRelease{})
+	service = NewRemove(
+		&stubReconciler{records: records},
+		&fakeRunJail{},
+		&fakeRunZFS{},
+		&fakeRunStore{},
+		&fakeNetworkRelease{},
+	)
 	if _, err := service.Remove(context.Background(), "same"); !errors.Is(err, ErrJailAmbiguous) {
 		t.Fatalf("Remove error = %v, want ErrJailAmbiguous", err)
 	}
@@ -398,7 +407,13 @@ func TestUsableMountpoint(t *testing.T) {
 
 func TestRemoveReportsReconcileFailure(t *testing.T) {
 	boom := errors.New("reconcile")
-	service := NewRemove(&stubReconciler{err: boom}, &fakeRunJail{}, &fakeRunZFS{}, &fakeRunStore{}, &fakeNetworkRelease{})
+	service := NewRemove(
+		&stubReconciler{err: boom},
+		&fakeRunJail{},
+		&fakeRunZFS{},
+		&fakeRunStore{},
+		&fakeNetworkRelease{},
+	)
 
 	if _, err := service.Remove(context.Background(), "demo"); !errors.Is(err, boom) {
 		t.Fatalf("Remove error = %v, want boom", err)
@@ -487,7 +502,12 @@ func TestRemoveVolumeCleanupOptionsAndFailure(t *testing.T) {
 	boom := errors.New("cleanup")
 	service, _, _, _ = newRemoveFixture(record)
 	service.WithVolumeCleanup(func(context.Context, jail.Jail) error { return boom })
-	if removed, err := service.removeWithOptions(context.Background(), "demo", "jail.rm", RemoveOptions{Volumes: true}); !errors.Is(err, boom) || removed.ID != record.ID {
+	if removed, err := service.removeWithOptions(context.Background(), "demo",
+		"jail.rm", RemoveOptions{Volumes: true}); !errors.Is(
+		err,
+		boom,
+	) ||
+		removed.ID != record.ID {
 		t.Fatalf("cleanup removed=%+v error=%v, want boom", removed, err)
 	}
 }

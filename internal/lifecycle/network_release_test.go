@@ -84,9 +84,18 @@ func TestNetworkReleaseSkipsEmptyAddress(t *testing.T) {
 
 func TestNetworkReleaseReportsPFError(t *testing.T) {
 	boom := errors.New("pf")
-	release := NewNetworkRelease(&fakeAddressReleaser{}, &fakeRedirectReleaser{err: boom}, &fakeRunStore{}, "lo1", "10.0.0.0/24")
+	release := NewNetworkRelease(
+		&fakeAddressReleaser{},
+		&fakeRedirectReleaser{err: boom},
+		&fakeRunStore{},
+		"lo1",
+		"10.0.0.0/24",
+	)
 
-	if err := release.Release(context.Background(), jail.Jail{ID: "a1b2c3d4e5", Address: "10.0.0.2"}); !errors.Is(err, boom) {
+	if err := release.Release(context.Background(), jail.Jail{ID: "a1b2c3d4e5", Address: "10.0.0.2"}); !errors.Is(
+		err,
+		boom,
+	) {
 		t.Fatalf("Release error = %v, want boom", err)
 	}
 }
@@ -99,7 +108,10 @@ func TestNetworkReleaseReportsAddressError(t *testing.T) {
 	}}
 	release := NewNetworkRelease(&fakeAddressReleaser{err: boom}, &fakeRedirectReleaser{}, store, "lo1", "10.0.0.0/24")
 
-	if err := release.Release(context.Background(), jail.Jail{ID: "a1b2c3d4e5", Address: "10.0.0.2"}); !errors.Is(err, boom) {
+	if err := release.Release(context.Background(), jail.Jail{ID: "a1b2c3d4e5", Address: "10.0.0.2"}); !errors.Is(
+		err,
+		boom,
+	) {
 		t.Fatalf("Release error = %v, want boom", err)
 	}
 }

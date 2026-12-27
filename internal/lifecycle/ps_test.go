@@ -74,8 +74,20 @@ func TestRenderTable(t *testing.T) {
 				{HostPort: "8080", JailPort: "80", Protocol: "tcp"},
 				{HostIP: "127.0.0.1", HostPort: "8443", JailPort: "443", Protocol: "tcp"},
 			},
-			Resources:        jail.ResourceConfig{CPUs: "1", CPUSetCPUs: "0-1", Memory: "256m", MemorySwap: "512m", PidsLimit: 64},
-			AppliedResources: jail.ResourceConfig{CPUs: "1", CPUSetCPUs: "0-1", Memory: "256m", MemorySwap: "512m", PidsLimit: 64},
+			Resources: jail.ResourceConfig{
+				CPUs:       "1",
+				CPUSetCPUs: "0-1",
+				Memory:     "256m",
+				MemorySwap: "512m",
+				PidsLimit:  64,
+			},
+			AppliedResources: jail.ResourceConfig{
+				CPUs:       "1",
+				CPUSetCPUs: "0-1",
+				Memory:     "256m",
+				MemorySwap: "512m",
+				PidsLimit:  64,
+			},
 		},
 		{
 			ID:        "aaaaaaaaaa",
