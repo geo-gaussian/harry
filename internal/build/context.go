@@ -92,7 +92,12 @@ func (r *DirectoryReader) Open(entry ContextEntry) (io.ReadCloser, error) {
 	return ops.open(filepath.Join(r.root, filepath.FromSlash(entry.Path)))
 }
 
-func (r *DirectoryReader) collect(ops *fileOps, absolute, relative string, excludes []string, entries map[string]ContextEntry) error {
+func (r *DirectoryReader) collect(
+	ops *fileOps,
+	absolute, relative string,
+	excludes []string,
+	entries map[string]ContextEntry,
+) error {
 	if isExcluded(relative, excludes) {
 		return nil
 	}

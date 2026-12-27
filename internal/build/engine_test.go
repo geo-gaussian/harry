@@ -449,15 +449,31 @@ func TestEngineBuildValidationFailures(t *testing.T) {
 		store   func(*fakeEngineStore)
 		errPart string
 	}{
-		{name: "mode conflict", options: func(o *Options) { o.StrictDocker = true; o.StrictBSD = true }, errPart: "cannot be combined"},
+		{
+			name:    "mode conflict",
+			options: func(o *Options) { o.StrictDocker = true; o.StrictBSD = true },
+			errPart: "cannot be combined",
+		},
 		{name: "missing tag", options: func(o *Options) { o.Tag = "" }, errPart: "required"},
 		{name: "bad tag", options: func(o *Options) { o.Tag = "bad tag" }, errPart: "invalid build tag"},
-		{name: "missing dataset root", options: func(o *Options) { o.DatasetRoot = " " }, errPart: "requires a dataset root"},
+		{
+			name:    "missing dataset root",
+			options: func(o *Options) { o.DatasetRoot = " " },
+			errPart: "requires a dataset root",
+		},
 		{name: "missing data dir", options: func(o *Options) { o.DataDir = "" }, errPart: "requires a dataset root"},
 		{name: "stdin context", options: func(o *Options) { o.ContextDir = "-" }, errPart: "stdin"},
 		{name: "url context", options: func(o *Options) { o.ContextDir = "https://example.com/ctx" }, errPart: "URL"},
-		{name: "reconcile", engine: func(e *Engine) { e.reconciler = &fakeReconcileService{err: errBoom()} }, errPart: "reconciling state"},
-		{name: "lock", store: func(s *fakeEngineStore) { s.onLock = func() error { return errBoom() } }, errPart: "locking state"},
+		{
+			name:    "reconcile",
+			engine:  func(e *Engine) { e.reconciler = &fakeReconcileService{err: errBoom()} },
+			errPart: "reconciling state",
+		},
+		{
+			name:    "lock",
+			store:   func(s *fakeEngineStore) { s.onLock = func() error { return errBoom() } },
+			errPart: "locking state",
+		},
 		{name: "parse", options: func(o *Options) { o.ContextDir = t.TempDir() }, errPart: "no build file"},
 	}
 	for _, testCase := range cases {

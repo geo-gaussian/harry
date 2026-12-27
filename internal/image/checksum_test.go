@@ -144,7 +144,10 @@ func TestFetchChecksumReportsFailures(t *testing.T) {
 			if url == "" {
 				url = server.URL
 			}
-			if _, err := FetchChecksum(context.Background(), client, url, "base.txz"); !errors.Is(err, ErrChecksumUnavailable) {
+			if _, err := FetchChecksum(context.Background(), client, url, "base.txz"); !errors.Is(
+				err,
+				ErrChecksumUnavailable,
+			) {
 				t.Fatalf("FetchChecksum error = %v, want ErrChecksumUnavailable", err)
 			}
 		})

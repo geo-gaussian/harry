@@ -165,24 +165,28 @@ func TestDestinationWriteAndSymlinkErrors(t *testing.T) {
 	// writeDestinationFile create, copy and close failures.
 	bad = defaultFileOps()
 	bad.create = func(string, os.FileMode) (io.WriteCloser, error) { return nil, errors.New("create") }
-	if err := writeDestinationFile(bad, root, filepath.Join(root, "newfile"), strings.NewReader("data"), &created); err == nil {
+	if err := writeDestinationFile(bad, root, filepath.Join(root, "newfile"),
+		strings.NewReader("data"), &created); err == nil {
 		t.Error("create failure ignored")
 	}
 	bad = defaultFileOps()
 	bad.create = func(string, os.FileMode) (io.WriteCloser, error) {
 		return errorWriteCloser{writeErr: errors.New("write")}, nil
 	}
-	if err := writeDestinationFile(bad, root, filepath.Join(root, "newfile"), strings.NewReader("data"), &created); err == nil {
+	if err := writeDestinationFile(bad, root, filepath.Join(root, "newfile"),
+		strings.NewReader("data"), &created); err == nil {
 		t.Error("write failure ignored")
 	}
 	bad = defaultFileOps()
 	bad.create = func(string, os.FileMode) (io.WriteCloser, error) {
 		return errorWriteCloser{closeErr: errors.New("close")}, nil
 	}
-	if err := writeDestinationFile(bad, root, filepath.Join(root, "newfile"), strings.NewReader("data"), &created); err == nil {
+	if err := writeDestinationFile(bad, root, filepath.Join(root, "newfile"),
+		strings.NewReader("data"), &created); err == nil {
 		t.Error("close failure ignored")
 	}
-	if err := writeDestinationFile(ops, root, filepath.Join(root, "good"), strings.NewReader("data"), &created); err != nil {
+	if err := writeDestinationFile(ops, root, filepath.Join(root, "good"),
+		strings.NewReader("data"), &created); err != nil {
 		t.Fatalf("writeDestinationFile error: %v", err)
 	}
 	// Symlink creation errors.

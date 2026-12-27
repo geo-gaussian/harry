@@ -132,7 +132,12 @@ func (e *Extractor) extract(ctx context.Context, archive, dest string) (bool, er
 	go func() {
 		result, err := e.runner.Stream(ctx, writer, e.xz, "-dc", "--", archive)
 		if err == nil && result.ExitCode != 0 {
-			err = fmt.Errorf("extract: xz -dc %s: exit %d: %s", archive, result.ExitCode, strings.TrimSpace(string(result.Stderr)))
+			err = fmt.Errorf(
+				"extract: xz -dc %s: exit %d: %s",
+				archive,
+				result.ExitCode,
+				strings.TrimSpace(string(result.Stderr)),
+			)
 		}
 		_ = writer.CloseWithError(err)
 		streamed <- err

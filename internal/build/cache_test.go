@@ -239,7 +239,8 @@ func TestPlanLayersAndPositionalInvalidation(t *testing.T) {
 	if _, err := PlanLayers(base, jailfile.ModeDocker, nil); err != nil {
 		t.Errorf("empty plan error: %v", err)
 	}
-	if _, err := PlanLayers(base, jailfile.ModeDocker, []StepInput{{Instruction: jailfile.Instruction{Kind: "COPY"}}}); err == nil ||
+	if _, err := PlanLayers(base, jailfile.ModeDocker,
+		[]StepInput{{Instruction: jailfile.Instruction{Kind: "COPY"}}}); err == nil ||
 		!strings.Contains(err.Error(), "planning step 1") {
 		t.Errorf("invalid plan error = %v", err)
 	}

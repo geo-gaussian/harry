@@ -117,7 +117,9 @@ func TestCompareTreeContentsErrors(t *testing.T) {
 func TestCompareDirectoryErrorsAndMismatches(t *testing.T) {
 	ctx := context.Background()
 	left, right := compareRealTrees(t)
-	for _, side := range []struct{ root, want string }{{left, "reading left directory"}, {right, "reading right directory"}} {
+	for _, side := range []struct{ root, want string }{
+		{left, "reading left directory"}, {right, "reading right directory"},
+	} {
 		t.Run(side.want, func(t *testing.T) {
 			ops := defaultFileOps()
 			ops.readDir = func(name string) ([]os.DirEntry, error) {
@@ -319,14 +321,20 @@ func TestCompareTreePathsAndChangedPathMapping(t *testing.T) {
 	requireErrorIs(t, err, context.Canceled)
 	_, err = compareEntry(cancelled, left, right, "missing", defaultFileOps(), true, false)
 	requireErrorIs(t, err, context.Canceled)
-	if _, err := mergeChangedPaths("/mnt/layer", "/tmp/work/", []string{"/mnt/layer/", "/mnt/layer/a", "/mnt/other"}, nil); err == nil {
+	if _, err := mergeChangedPaths("/mnt/layer", "/tmp/work/",
+		[]string{"/mnt/layer/", "/mnt/layer/a", "/mnt/other"}, nil); err == nil {
 		t.Error("mergeChangedPaths accepted a path outside the mountpoint")
 	}
 	paths, err := mergeChangedPaths("/", "/tmp/work/", []string{"/", "/a"}, []string{"/tmp/work/b", "/tmp/work"})
 	if err != nil || strings.Join(paths, ",") != "a,b" {
 		t.Fatalf("root merged paths = %v, %v", paths, err)
 	}
-	paths, err = mergeChangedPaths("/mnt/layer", "/tmp/work", []string{"/mnt/layer", "/mnt/layer/a"}, []string{"/tmp/work/b"})
+	paths, err = mergeChangedPaths(
+		"/mnt/layer",
+		"/tmp/work",
+		[]string{"/mnt/layer", "/mnt/layer/a"},
+		[]string{"/tmp/work/b"},
+	)
 	if err != nil || strings.Join(paths, ",") != "a,b" {
 		t.Fatalf("non-root merged paths = %v, %v", paths, err)
 	}

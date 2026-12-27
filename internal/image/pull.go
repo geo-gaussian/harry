@@ -147,10 +147,18 @@ func resolvePull(ref string, options PullOptions) (jail.ImageRef, string, string
 		return jail.ImageRef{}, "", "", "", "", err
 	}
 	if parsed.Repository != "freebsd" {
-		return jail.ImageRef{}, "", "", "", "", fmt.Errorf("%w: %q; only freebsd is supported", ErrUnsupportedRepository, parsed.Repository)
+		return jail.ImageRef{}, "", "", "", "", fmt.Errorf(
+			"%w: %q; only freebsd is supported",
+			ErrUnsupportedRepository,
+			parsed.Repository,
+		)
 	}
 	if parsed.Digest != "" {
-		return jail.ImageRef{}, "", "", "", "", fmt.Errorf("%w: pull resolves the digest from the mirror; use freebsd:%s", ErrInvalidIdentity, parsed.Tag)
+		return jail.ImageRef{}, "", "", "", "", fmt.Errorf(
+			"%w: pull resolves the digest from the mirror; use freebsd:%s",
+			ErrInvalidIdentity,
+			parsed.Tag,
+		)
 	}
 
 	release, err := ReleaseName(ref)
@@ -158,7 +166,12 @@ func resolvePull(ref string, options PullOptions) (jail.ImageRef, string, string
 		return jail.ImageRef{}, "", "", "", "", err
 	}
 	if parsed.Tag != SupportedRelease {
-		return jail.ImageRef{}, "", "", "", "", fmt.Errorf("%w: %q; supported release is %s", ErrUnsupportedRelease, parsed.Tag, SupportedRelease)
+		return jail.ImageRef{}, "", "", "", "", fmt.Errorf(
+			"%w: %q; supported release is %s",
+			ErrUnsupportedRelease,
+			parsed.Tag,
+			SupportedRelease,
+		)
 	}
 
 	architecture := options.Architecture
@@ -177,7 +190,12 @@ func resolvePull(ref string, options PullOptions) (jail.ImageRef, string, string
 	return parsed, release, architecture, archiveURL, manifestURL, nil
 }
 
-func (p *Puller) pullDataset(ctx context.Context, options PullOptions, parsed jail.ImageRef, release, architecture, identity, checksum, archiveURL, dataset string) (image jail.Image, err error) {
+func (p *Puller) pullDataset(
+	ctx context.Context,
+	options PullOptions,
+	parsed jail.ImageRef,
+	release, architecture, identity, checksum, archiveURL, dataset string,
+) (image jail.Image, err error) {
 	dataDir := options.DataDir
 	if dataDir == "" {
 		dataDir = os.TempDir()
@@ -215,7 +233,8 @@ func (p *Puller) pullDataset(ctx context.Context, options PullOptions, parsed ja
 		if err == nil || !created {
 			return
 		}
-		if destroyErr := p.datasets.Destroy(ctx, dataset, true); destroyErr != nil && !errors.Is(destroyErr, zfs.ErrNotFound) {
+		if destroyErr := p.datasets.Destroy(ctx, dataset, true); destroyErr != nil &&
+			!errors.Is(destroyErr, zfs.ErrNotFound) {
 			err = errors.Join(err, fmt.Errorf("pull: removing partial dataset %s: %w", dataset, destroyErr))
 		}
 	}()

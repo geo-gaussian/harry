@@ -203,7 +203,8 @@ func TestContextSymlinksAndSpecialFiles(t *testing.T) {
 		t.Fatalf("relative symlink = %+v, %v", entries, err)
 	}
 	for _, source := range []string{"dir/escape-link", "dir/absolute-link"} {
-		if _, err := reader.Resolve([]string{source}, nil); err == nil || !strings.Contains(err.Error(), "context symlink") {
+		if _, err := reader.Resolve([]string{source}, nil); err == nil ||
+			!strings.Contains(err.Error(), "context symlink") {
 			t.Errorf("Resolve(%q) error = %v", source, err)
 		}
 	}

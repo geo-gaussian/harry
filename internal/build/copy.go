@@ -23,7 +23,12 @@ type metadataTask struct {
 }
 
 // ApplyCopy copies validated context entries into the image destination root.
-func ApplyCopy(ctx context.Context, reader ContextReader, instruction jailfile.Instruction, options ApplyOptions) (ApplyResult, error) {
+func ApplyCopy(
+	ctx context.Context,
+	reader ContextReader,
+	instruction jailfile.Instruction,
+	options ApplyOptions,
+) (ApplyResult, error) {
 	if err := ctx.Err(); err != nil {
 		return ApplyResult{}, err
 	}
@@ -35,7 +40,12 @@ func ApplyCopy(ctx context.Context, reader ContextReader, instruction jailfile.I
 
 // ApplyAdd copies local context entries and extracts content-detected local
 // tar, gzip-tar or bzip2-tar archives into the image destination root.
-func ApplyAdd(ctx context.Context, reader ContextReader, instruction jailfile.Instruction, options ApplyOptions) (ApplyResult, error) {
+func ApplyAdd(
+	ctx context.Context,
+	reader ContextReader,
+	instruction jailfile.Instruction,
+	options ApplyOptions,
+) (ApplyResult, error) {
 	if err := ctx.Err(); err != nil {
 		return ApplyResult{}, err
 	}
