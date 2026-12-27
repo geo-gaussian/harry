@@ -123,7 +123,7 @@ func TestInitConfigWithExplicitFile(t *testing.T) {
 	resetRootState(t)
 
 	path := filepath.Join(t.TempDir(), "config.yaml")
-	if err := os.WriteFile(path, []byte("data_dir: /tmp/hp\n"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte("paths:\n  state: /tmp/hp\n"), 0o600); err != nil {
 		t.Fatalf("write config: %v", err)
 	}
 	configFile = path
@@ -144,7 +144,7 @@ func TestInitConfigWithHomeDirectory(t *testing.T) {
 		t.Fatalf("create config directory: %v", err)
 	}
 	path := filepath.Join(configDir, "config.yaml")
-	if err := os.WriteFile(path, []byte("data_dir: /tmp/hp\n"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte("paths:\n  state: /tmp/hp\n"), 0o600); err != nil {
 		t.Fatalf("write config: %v", err)
 	}
 	t.Setenv("HOME", home)

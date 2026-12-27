@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/geo-gaussian/harry/internal/config"
 	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/lifecycle"
 	"github.com/spf13/cobra"
@@ -417,8 +418,8 @@ func TestRunFactoryUsesTheConfiguration(t *testing.T) {
 	if service == nil {
 		t.Fatal("runFactory returned no service")
 	}
-	if options.DatasetRoot != "zroot/harry" || options.DataDir != "/var/db/harry" ||
-		options.LogDir != "/var/log/harry" {
+	if options.DatasetRoot != "zroot/harry" || options.DataDir != config.Default().DataDir ||
+		options.LogDir != config.Default().LogDir {
 		t.Errorf("options = %+v", options)
 	}
 	if options.Subnet != "10.0.0.0/24" || options.DevfsRuleset != "10" {

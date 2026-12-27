@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/geo-gaussian/harry/internal/config"
 	"github.com/geo-gaussian/harry/internal/image"
 	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/spf13/cobra"
@@ -224,7 +225,7 @@ func TestPullFactoryUsesTheConfiguration(t *testing.T) {
 	if options.DatasetRoot != "zroot/harry" {
 		t.Errorf("DatasetRoot = %q", options.DatasetRoot)
 	}
-	if options.DataDir != "/var/db/harry" {
+	if options.DataDir != config.Default().DataDir {
 		t.Errorf("DataDir = %q", options.DataDir)
 	}
 }

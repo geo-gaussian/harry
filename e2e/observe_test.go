@@ -555,7 +555,7 @@ func TestObservabilityHostQueryFailures(t *testing.T) {
 	if err := copyFile(cli, filepath.Join(root, "hp")); err != nil {
 		t.Fatalf("copying CLI into chroot: %v", err)
 	}
-	config := "data_dir: /data\nlog_dir: /logs\nzfs:\n  enabled: true\n  pool: hp-missing\n  dataset: hp-missing/harry\n"
+	config := "paths:\n  state: /data\n  log: /logs\nzfs:\n  dataset: hp-missing/harry\n"
 	if err := os.WriteFile(filepath.Join(root, "config.yaml"), []byte(config), 0o600); err != nil {
 		t.Fatalf("writing chroot config: %v", err)
 	}
