@@ -32,7 +32,16 @@ func TestJailImageFailureAndArchiveSafety(t *testing.T) {
 	manager := zfs.New(h.host)
 
 	// Invalid commit metadata fails before pausing or mutating state.
-	pauseRun := run("run", "-d", "--name", "commit-fail", "freebsd:14.5-RELEASE", "/bin/sh", "-c", "while :; do sleep 1; done")
+	pauseRun := run(
+		"run",
+		"-d",
+		"--name",
+		"commit-fail",
+		"freebsd:14.5-RELEASE",
+		"/bin/sh",
+		"-c",
+		"while :; do sleep 1; done",
+	)
 	requireQuickstartExit(t, pauseRun, "run commit-fail")
 	waitForJail(ctx, t, jail.New(h.host), "commit-fail")
 	source := lifecycleRecord(t, ctx, env, "commit-fail")
@@ -161,7 +170,10 @@ func TestJailImageFailureAndArchiveSafety(t *testing.T) {
 	truncated := jailImageMakeTar(t, jailImageTarSpec{name: "large", body: strings.Repeat("x", 600)})
 	invalidArchives := map[string][]byte{
 		"traversal.tar": jailImageMakeTar(t, jailImageTarSpec{name: "../escape", body: "x"}),
-		"symlink.tar":   jailImageMakeTar(t, jailImageTarSpec{name: "link", typeflag: tar.TypeSymlink, linkname: "../../escape"}),
+		"symlink.tar": jailImageMakeTar(
+			t,
+			jailImageTarSpec{name: "link", typeflag: tar.TypeSymlink, linkname: "../../escape"},
+		),
 		"fifo.tar":      jailImageMakeTar(t, jailImageTarSpec{name: "fifo", typeflag: tar.TypeFifo}),
 		"truncated.tar": truncated[:515],
 		"xz.tar":        {0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00},

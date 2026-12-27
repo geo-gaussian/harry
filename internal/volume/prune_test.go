@@ -48,7 +48,9 @@ func TestParseAndMatchPruneFilters(t *testing.T) {
 		want  pruneFilter
 	}{
 		{"", pruneFilter{}}, {"dangling=true", pruneFilter{dangling: "true"}}, {"name=data", pruneFilter{name: "data"}},
-		{"driver=local", pruneFilter{driver: "local"}}, {"label=env=dev", pruneFilter{hasLabel: true, labelKey: "env", labelValue: "dev", hasLabelValue: true}},
+		{"driver=local", pruneFilter{driver: "local"}},
+		{"label=env=dev", pruneFilter{hasLabel: true, labelKey: "env", labelValue: "dev",
+			hasLabelValue: true}},
 	} {
 		got, err := parsePruneFilter(testCase.input)
 		pruneCheck(t, err == nil && got == testCase.want, "parsePruneFilter(%q) = %+v, %v", testCase.input, got, err)
@@ -107,7 +109,10 @@ func TestPlanPruneFiltersAndErrors(t *testing.T) {
 	pruneCheck(t, err == nil && volumeNames(selected) == "beta",
 		"PlanPrune named = %q, %v", volumeNames(selected), err)
 
-	if _, err := service.PlanPrune(context.Background(), PruneOptions{Filter: "bad"}); !errors.Is(err, ErrInvalidOptions) {
+	if _, err := service.PlanPrune(context.Background(), PruneOptions{Filter: "bad"}); !errors.Is(
+		err,
+		ErrInvalidOptions,
+	) {
 		t.Errorf("PlanPrune invalid filter error = %v", err)
 	}
 	boom := errors.New("boom")
@@ -184,7 +189,8 @@ func TestPruneSelectsUnusedAndProtectsReferences(t *testing.T) {
 		all                            bool
 		filter, wantRemoved, wantSaved string
 	}{
-		{false, "", "alpha", "delta,beta,gamma"}, {true, "", "alpha,gamma", "delta,beta"}, {true, "label=env=prod", "alpha", "delta,beta,gamma"},
+		{false, "", "alpha", "delta,beta,gamma"}, {true, "", "alpha,gamma", "delta,beta"},
+		{true, "label=env=prod", "alpha", "delta,beta,gamma"},
 	} {
 		store := newFakeVolumeStore()
 		store.volumes.Volumes = append([]jail.Volume(nil), records...)

@@ -187,7 +187,20 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 	}
 
 	// 3. Run a detached jail.
-	run := runQuickstartCLI(ctx, t, cli, configPath, "run", "-d", "--name", "demo", "freebsd:14.5-RELEASE", "/bin/sh", "-c", "sleep 300")
+	run := runQuickstartCLI(
+		ctx,
+		t,
+		cli,
+		configPath,
+		"run",
+		"-d",
+		"--name",
+		"demo",
+		"freebsd:14.5-RELEASE",
+		"/bin/sh",
+		"-c",
+		"sleep 300",
+	)
 	requireQuickstartExit(t, run, "run")
 	id := strings.TrimSpace(run.stdout)
 	if !quickstartJailID.MatchString(id) {
@@ -212,7 +225,20 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 	}
 
 	// 4b. Run a short-lived entry-point process and read its exit status.
-	oneshot := runQuickstartCLI(ctx, t, cli, configPath, "run", "-d", "--name", "oneshot", "freebsd:14.5-RELEASE", "/bin/sh", "-c", "exit 3")
+	oneshot := runQuickstartCLI(
+		ctx,
+		t,
+		cli,
+		configPath,
+		"run",
+		"-d",
+		"--name",
+		"oneshot",
+		"freebsd:14.5-RELEASE",
+		"/bin/sh",
+		"-c",
+		"exit 3",
+	)
 	requireQuickstartExit(t, oneshot, "short-lived run")
 	psOneshot := waitForExited(ctx, t, cli, configPath, "oneshot", "exited (3)")
 	requireQuickstartOutput(t, psOneshot, "oneshot", "exited (3)")
@@ -223,7 +249,12 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 	interactive := runQuickstartCLIInput(ctx, t, cli, configPath, strings.NewReader("hello\n"),
 		"run", "-i", "--name", "interactive", "freebsd:14.5-RELEASE", "/bin/sh", "-c", "read line; echo $line; exit 5")
 	if interactive.exit != 5 {
-		t.Fatalf("interactive run exit = %d, want 5\nstdout:\n%s\nstderr:\n%s", interactive.exit, interactive.stdout, interactive.stderr)
+		t.Fatalf(
+			"interactive run exit = %d, want 5\nstdout:\n%s\nstderr:\n%s",
+			interactive.exit,
+			interactive.stdout,
+			interactive.stderr,
+		)
 	}
 	requireQuickstartOutput(t, interactive.stdout, "hello")
 	removeInteractive := runQuickstartCLI(ctx, t, cli, configPath, "rm", "interactive")
@@ -232,7 +263,12 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 	execInteractive := runQuickstartCLIInput(ctx, t, cli, configPath, strings.NewReader("world\n"),
 		"exec", "-i", "demo", "/bin/sh", "-c", "read line; echo $line; exit 6")
 	if execInteractive.exit != 6 {
-		t.Fatalf("interactive exec exit = %d, want 6\nstdout:\n%s\nstderr:\n%s", execInteractive.exit, execInteractive.stdout, execInteractive.stderr)
+		t.Fatalf(
+			"interactive exec exit = %d, want 6\nstdout:\n%s\nstderr:\n%s",
+			execInteractive.exit,
+			execInteractive.stdout,
+			execInteractive.stderr,
+		)
 	}
 	requireQuickstartOutput(t, execInteractive.stdout, "world")
 
@@ -243,7 +279,19 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 	requireQuickstartOutput(t, execTTY.stderr, "requires a terminal")
 
 	// 4d. Run-control boots /etc/rc and shuts services down with /etc/rc.shutdown.
-	rc := runQuickstartCLI(ctx, t, cli, configPath, "run", "-d", "--name", "rc", "--runtime", "rc", "freebsd:14.5-RELEASE")
+	rc := runQuickstartCLI(
+		ctx,
+		t,
+		cli,
+		configPath,
+		"run",
+		"-d",
+		"--name",
+		"rc",
+		"--runtime",
+		"rc",
+		"freebsd:14.5-RELEASE",
+	)
 	requireQuickstartExit(t, rc, "run-control run")
 	rcID := strings.TrimSpace(rc.stdout)
 	if !quickstartJailID.MatchString(rcID) {
@@ -271,7 +319,23 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 	mainRulesBefore := runHostCommand(ctx, t, h, "/sbin/pfctl", "-sr")
 	mainNatBefore := runHostCommand(ctx, t, h, "/sbin/pfctl", "-sn")
 	hostPort := 20000 + os.Getpid()%20000
-	web := runQuickstartCLI(ctx, t, cli, configPath, "run", "-d", "--name", "web", "-p", fmt.Sprintf("%d:80", hostPort), "freebsd:14.5-RELEASE", "/bin/sh", "-c", "while true; do printf 'HTTP/1.1 200 OK\\r\\nContent-Length: 2\\r\\nConnection: close\\r\\n\\r\\nok' | /usr/bin/nc -4 -l 80; done")
+	web := runQuickstartCLI(
+		ctx,
+		t,
+		cli,
+		configPath,
+		"run",
+		"-d",
+		"--name",
+		"web",
+		"-p",
+		fmt.Sprintf("%d:80", hostPort),
+		"freebsd:14.5-RELEASE",
+		"/bin/sh",
+		"-c",
+		"while true; do printf 'HTTP/1.1 200 OK\\r\\nContent-Length: 2\\r\\n"+
+			"Connection: close\\r\\n\\r\\nok' | /usr/bin/nc -4 -l 80; done",
+	)
 	requireQuickstartExit(t, web, "run with -p")
 	webID := strings.TrimSpace(web.stdout)
 	if !quickstartJailID.MatchString(webID) {
@@ -450,7 +514,13 @@ func runQuickstartCLI(ctx context.Context, t *testing.T, cli, config string, arg
 	return runQuickstartCLIInput(ctx, t, cli, config, nil, args...)
 }
 
-func runQuickstartCLIInput(ctx context.Context, t *testing.T, cli, config string, stdin io.Reader, args ...string) quickstartResult {
+func runQuickstartCLIInput(
+	ctx context.Context,
+	t *testing.T,
+	cli, config string,
+	stdin io.Reader,
+	args ...string,
+) quickstartResult {
 	t.Helper()
 	full := append([]string{"--config", config}, args...)
 	command := exec.CommandContext(ctx, cli, full...)
@@ -508,7 +578,8 @@ func writeQuickstartConfig(t *testing.T, h *harness, datasetRoot, dataDir, inter
 func writeE2EConfig(t *testing.T, h *harness, datasetRoot, dataDir, interfaceName, subnet, mirror string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "config.yaml")
-	if err := os.WriteFile(path, []byte(e2eConfigContents(h.pool, datasetRoot, dataDir, interfaceName, subnet, mirror)), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(e2eConfigContents(h.pool, datasetRoot, dataDir,
+		interfaceName, subnet, mirror)), 0o600); err != nil {
 		t.Fatalf("writing %s: %v", path, err)
 	}
 	return path
@@ -567,7 +638,13 @@ func waitForExited(ctx context.Context, t *testing.T, cli, config, name, status 
 	}
 }
 
-func waitForPublishedPort(ctx context.Context, t *testing.T, h *harness, port int, jailName, jailID, jailAddress string) {
+func waitForPublishedPort(
+	ctx context.Context,
+	t *testing.T,
+	h *harness,
+	port int,
+	jailName, jailID, jailAddress string,
+) {
 	t.Helper()
 	url := fmt.Sprintf("http://127.0.0.1:%d/", port)
 	deadline := time.Now().Add(5 * time.Second)

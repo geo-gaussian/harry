@@ -19,7 +19,8 @@ import (
 
 const (
 	lifecycleSleepScript  = `while :; do sleep 1; done`
-	lifecycleSignalScript = `trap 'echo QUIT > /signal-quit; exit 0' QUIT; trap 'echo TERM > /signal-term; exit 0' TERM; echo $$ > /ready; while :; do sleep 1; done`
+	lifecycleSignalScript = `trap 'echo QUIT > /signal-quit; exit 0' QUIT; ` +
+		`trap 'echo TERM > /signal-term; exit 0' TERM; echo $$ > /ready; while :; do sleep 1; done`
 	lifecycleIgnoreScript = `trap '' QUIT TERM; echo $$ > /ready; while :; do sleep 1; done`
 )
 
@@ -49,7 +50,8 @@ func TestLifecycleCommandsAndResidue(t *testing.T) {
 		t.Fatalf("creating host symlink: %v", err)
 	}
 
-	life := lifecycleCreate(ctx, t, cli, env.config, env, "phase3-lifecycle:latest", "life", "/bin/sh", "-c", lifecycleSleepScript)
+	life := lifecycleCreate(ctx, t, cli, env.config, env, "phase3-lifecycle:latest",
+		"life", "/bin/sh", "-c", lifecycleSleepScript)
 	if life.State != jail.StateStopped || life.StartedAt != nil || life.StopSignal != "SIGQUIT" ||
 		life.Dataset == "" || life.ConfigPath == "" {
 		t.Fatalf("created jail record = %+v", life)
@@ -68,7 +70,8 @@ func TestLifecycleCommandsAndResidue(t *testing.T) {
 		t.Fatalf("created jail appeared in running ps:\n%s", visible.stdout)
 	}
 
-	duplicate := runQuickstartCLI(ctx, t, cli, env.config, "create", "--name", "life", "phase3-lifecycle:latest", "/bin/sleep", "300")
+	duplicate := runQuickstartCLI(ctx, t, cli, env.config, "create", "--name", "life",
+		"phase3-lifecycle:latest", "/bin/sleep", "300")
 	if duplicate.exit == 0 {
 		t.Fatal("create accepted a duplicate name")
 	}
@@ -98,17 +101,23 @@ func TestLifecycleCommandsAndResidue(t *testing.T) {
 		requireQuickstartOutput(t, result.stderr, invalid.want)
 	}
 
-	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "cp", hostFile, "life:/payload.txt"), "cp host to stopped jail")
-	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "cp", "-L", "-q", hostLink, "life:/linked.txt"), "cp followed host link")
-	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "cp", "-a", hostFile, "life:/archive.txt"), "cp archive")
+	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "cp", hostFile,
+		"life:/payload.txt"), "cp host to stopped jail")
+	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "cp", "-L", "-q",
+		hostLink, "life:/linked.txt"), "cp followed host link")
+	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "cp", "-a", hostFile,
+		"life:/archive.txt"), "cp archive")
 	outFile := filepath.Join(hostDir, "payload.out")
-	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "cp", "life:/payload.txt", outFile), "cp stopped jail to host")
+	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "cp", "life:/payload.txt",
+		outFile), "cp stopped jail to host")
 	requireFileContent(t, outFile, "harry-lifecycle\n")
 	linkedOut := filepath.Join(hostDir, "linked.out")
-	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "cp", "life:/linked.txt", linkedOut), "cp linked file to host")
+	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "cp", "life:/linked.txt",
+		linkedOut), "cp linked file to host")
 	requireFileContent(t, linkedOut, "harry-lifecycle\n")
 	archiveOut := filepath.Join(hostDir, "archive.out")
-	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "cp", "-a", "life:/archive.txt", archiveOut), "cp archive back")
+	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "cp", "-a",
+		"life:/archive.txt", archiveOut), "cp archive back")
 	requireFileContent(t, archiveOut, "harry-lifecycle\n")
 	requireLifecycleEvent(t, env, "jail.copy", life.ID, state.OutcomeSuccess, nil)
 	traversal := runQuickstartCLI(ctx, t, cli, env.config, "cp", "life:/../escape", filepath.Join(hostDir, "escape"))
@@ -172,7 +181,8 @@ func TestLifecycleCommandsAndResidue(t *testing.T) {
 	}
 	requireQuickstartOutput(t, renameInvalid.stderr, "not valid")
 	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "rename", "life", "service"), "rename")
-	requireLifecycleEvent(t, env, "jail.rename", life.ID, state.OutcomeSuccess, map[string]any{"old_name": "life", "new_name": "service"})
+	requireLifecycleEvent(t, env, "jail.rename", life.ID, state.OutcomeSuccess,
+		map[string]any{"old_name": "life", "new_name": "service"})
 	requirePSStatus(ctx, t, cli, env.config, life.ID, "service", "running")
 	configData, err := os.ReadFile(life.ConfigPath)
 	if err != nil {
@@ -198,7 +208,8 @@ func TestLifecycleCommandsAndResidue(t *testing.T) {
 	}
 	requireLifecycleEvent(t, env, "jail.restart", life.ID, state.OutcomeSuccess, nil)
 	afterRestart := filepath.Join(hostDir, "after-restart.txt")
-	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "cp", "service:/payload.txt", afterRestart), "cp after restart")
+	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "cp",
+		"service:/payload.txt", afterRestart), "cp after restart")
 	requireFileContent(t, afterRestart, "harry-lifecycle\n")
 	for _, invalid := range []struct {
 		args []string
@@ -220,7 +231,8 @@ func TestLifecycleCommandsAndResidue(t *testing.T) {
 	requireQuickstartExit(t, attached, "attach")
 	requireQuickstartOutput(t, attached.stdout, "attached-output")
 	requireLifecycleEvent(t, env, "jail.attach", life.ID, state.OutcomeSuccess, map[string]any{"detach_keys": true})
-	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "attach", "--no-stdin", "--sig-proxy=false", "service"), "attach no-stdin")
+	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "attach",
+		"--no-stdin", "--sig-proxy=false", "service"), "attach no-stdin")
 	requirePSStatus(ctx, t, cli, env.config, life.ID, "service", "running")
 
 	topResult := runQuickstartCLI(ctx, t, cli, env.config, "top", "service", "-ax", "-o", "pid,args")
@@ -247,13 +259,16 @@ func TestLifecycleCommandsAndResidue(t *testing.T) {
 	waitForLifecycleStatus(ctx, t, cli, env.config, signalJail.ID, "signal-jail", "stopped")
 	requireLifecycleEvent(t, env, "jail.kill", signalJail.ID, state.OutcomeSuccess, map[string]any{"signal": "SIGTERM"})
 	marker := filepath.Join(hostDir, "killed")
-	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "cp", "signal-jail:/killed", marker), "cp kill marker")
+	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "cp",
+		"signal-jail:/killed", marker), "cp kill marker")
 	requireFileContent(t, marker, "TERM\n")
 	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "rm", "signal-jail"), "rm killed jail")
 	requireJailRemoved(t, ctx, env, signalJail)
 
-	exitA := lifecycleCreate(ctx, t, cli, env.config, env, "phase3-lifecycle:latest", "exit-a", "/bin/sh", "-c", "sleep 1; exit 7")
-	exitB := lifecycleCreate(ctx, t, cli, env.config, env, "phase3-lifecycle:latest", "exit-b", "/bin/sh", "-c", "sleep 1; exit 3")
+	exitA := lifecycleCreate(ctx, t, cli, env.config, env, "phase3-lifecycle:latest",
+		"exit-a", "/bin/sh", "-c", "sleep 1; exit 7")
+	exitB := lifecycleCreate(ctx, t, cli, env.config, env, "phase3-lifecycle:latest",
+		"exit-b", "/bin/sh", "-c", "sleep 1; exit 3")
 	startBoth := runQuickstartCLI(ctx, t, cli, env.config, "start", "exit-a", "exit-b")
 	requireQuickstartExit(t, startBoth, "start exit jails")
 	requireQuickstartOutput(t, startBoth.stdout, "exit-a running", "exit-b running")
@@ -271,7 +286,8 @@ func TestLifecycleCommandsAndResidue(t *testing.T) {
 	requirePSStatus(ctx, t, cli, env.config, exitA.ID, "exit-a", "exited (7)")
 	requirePSStatus(ctx, t, cli, env.config, exitB.ID, "exit-b", "exited (3)")
 
-	pruneStopped := lifecycleCreate(ctx, t, cli, env.config, env, "phase3-lifecycle:latest", "prune-stopped", "/bin/sleep", "300")
+	pruneStopped := lifecycleCreate(ctx, t, cli, env.config, env, "phase3-lifecycle:latest",
+		"prune-stopped", "/bin/sleep", "300")
 	lifecycleStart(ctx, t, cli, env.config, env, "prune-stopped")
 	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "stop", "prune-stopped"), "stop prune-stopped")
 	requirePSStatus(ctx, t, cli, env.config, pruneStopped.ID, "prune-stopped", "stopped")
@@ -315,7 +331,8 @@ func TestLifecycleCommandsAndResidue(t *testing.T) {
 	if strings.Contains(ifconfig, life.Address) {
 		t.Fatalf("stopped jail address %s remains:\n%s", life.Address, ifconfig)
 	}
-	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "rm", "service", "exit-a", "exit-b"), "rm lifecycle jails")
+	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "rm",
+		"service", "exit-a", "exit-b"), "rm lifecycle jails")
 	for _, record := range []jail.Jail{life, exitA, exitB} {
 		requireJailRemoved(t, ctx, env, record)
 	}
@@ -350,25 +367,30 @@ func TestLifecycleStopSignalsAndRestart(t *testing.T) {
 	stopped := createAndStart("sig-stop", lifecycleSignalScript)
 	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "stop", "sig-stop"), "stop default signal")
 	requirePSStatus(ctx, t, cli, env.config, stopped.ID, "sig-stop", "stopped")
-	requireLifecycleEvent(t, env, "jail.stop", stopped.ID, state.OutcomeSuccess, map[string]any{"forced": false, "signal": "SIGQUIT"})
+	requireLifecycleEvent(t, env, "jail.stop", stopped.ID, state.OutcomeSuccess,
+		map[string]any{"forced": false, "signal": "SIGQUIT"})
 	cpSignal("sig-stop", "/signal-quit", "QUIT\n")
 
 	explicit := createAndStart("sig-explicit", lifecycleSignalScript)
-	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "stop", "--signal", "TERM", "sig-explicit"), "stop explicit signal")
+	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "stop",
+		"--signal", "TERM", "sig-explicit"), "stop explicit signal")
 	requirePSStatus(ctx, t, cli, env.config, explicit.ID, "sig-explicit", "stopped")
-	requireLifecycleEvent(t, env, "jail.stop", explicit.ID, state.OutcomeSuccess, map[string]any{"forced": false, "signal": "SIGTERM"})
+	requireLifecycleEvent(t, env, "jail.stop", explicit.ID, state.OutcomeSuccess,
+		map[string]any{"forced": false, "signal": "SIGTERM"})
 	cpSignal("sig-explicit", "/signal-term", "TERM\n")
 
 	restarted := createAndStart("sig-restart", lifecycleSignalScript)
 	ready := lifecycleReadyToken(t, env, restarted)
-	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "restart", "sig-restart"), "restart default signal")
+	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "restart",
+		"sig-restart"), "restart default signal")
 	ready = waitForLifecycleReady(ctx, t, env, restarted, ready)
 	restartedPS := runQuickstartCLI(ctx, t, cli, env.config, "ps", "-a")
 	requireQuickstartExit(t, restartedPS, "ps after default restart")
 	requireQuickstartOutput(t, restartedPS.stdout, "sig-restart", "running")
 	cpSignal("sig-restart", "/signal-quit", "QUIT\n")
 	requireLifecycleEvent(t, env, "jail.stop", restarted.ID, state.OutcomeSuccess, map[string]any{"forced": false})
-	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "restart", "--signal", "TERM", "sig-restart"), "restart explicit signal")
+	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "restart",
+		"--signal", "TERM", "sig-restart"), "restart explicit signal")
 	ready = waitForLifecycleReady(ctx, t, env, restarted, ready)
 	explicitPS := runQuickstartCLI(ctx, t, cli, env.config, "ps", "-a")
 	requireQuickstartExit(t, explicitPS, "ps after explicit restart")
@@ -379,21 +401,26 @@ func TestLifecycleStopSignalsAndRestart(t *testing.T) {
 	requirePSStatus(ctx, t, cli, env.config, stopped.ID, "sig-stop", "stopped")
 
 	timedOut := createAndStart("sig-timeout", lifecycleIgnoreScript)
-	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "stop", "--time", "1", "sig-timeout"), "stop timeout")
+	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "stop", "--time", "1",
+		"sig-timeout"), "stop timeout")
 	requirePSStatus(ctx, t, cli, env.config, timedOut.ID, "sig-timeout", "stopped")
-	requireLifecycleEvent(t, env, "jail.stop", timedOut.ID, state.OutcomeWarning, map[string]any{"forced": true, "signal": "SIGQUIT"})
+	requireLifecycleEvent(t, env, "jail.stop", timedOut.ID, state.OutcomeWarning,
+		map[string]any{"forced": true, "signal": "SIGQUIT"})
 
 	ignoreRestart := createAndStart("sig-ignore", lifecycleIgnoreScript)
 	ready = lifecycleReadyToken(t, env, ignoreRestart)
-	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "restart", "--time", "1", "sig-ignore"), "restart timeout")
+	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "restart", "--time",
+		"1", "sig-ignore"), "restart timeout")
 	ready = waitForLifecycleReady(ctx, t, env, ignoreRestart, ready)
 	_ = ready
 	requirePSStatus(ctx, t, cli, env.config, ignoreRestart.ID, "sig-ignore", "running")
 	requireLifecycleEvent(t, env, "jail.stop", ignoreRestart.ID, state.OutcomeWarning, map[string]any{"forced": true})
-	execAfterRestart := runQuickstartCLI(ctx, t, cli, env.config, "exec", "sig-ignore", "/bin/sh", "-c", "printf restarted")
+	execAfterRestart := runQuickstartCLI(ctx, t, cli, env.config, "exec", "sig-ignore",
+		"/bin/sh", "-c", "printf restarted")
 	requireQuickstartExit(t, execAfterRestart, "exec after forced restart")
 	requireQuickstartOutput(t, execAfterRestart.stdout, "restarted")
-	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "stop", "--time", "1", "sig-ignore"), "stop ignored jail")
+	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "stop", "--time", "1",
+		"sig-ignore"), "stop ignored jail")
 	for _, record := range []jail.Jail{stopped, explicit, restarted, timedOut, ignoreRestart} {
 		name := record.Name
 		requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "rm", name), "rm "+name)
@@ -416,7 +443,8 @@ func TestLifecyclePruneFailureAndResidue(t *testing.T) {
 	for _, name := range []string{"prune-busy", "prune-ok"} {
 		lifecycleStart(ctx, t, cli, env.config, env, name)
 	}
-	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "stop", "prune-busy", "prune-ok"), "stop prune jails")
+	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "stop",
+		"prune-busy", "prune-ok"), "stop prune jails")
 	requirePSStatus(ctx, t, cli, env.config, busy.ID, "prune-busy", "stopped")
 	requirePSStatus(ctx, t, cli, env.config, ok.ID, "prune-ok", "stopped")
 
@@ -469,18 +497,22 @@ func TestLifecyclePruneFailureAndResidue(t *testing.T) {
 	requireNoLifecycleResidue(t, ctx, env)
 }
 
-func newLifecycleEnvironment(t *testing.T, ctx context.Context, h *harness, index int) (*failureEnvironment, string, jail.Image) {
+func newLifecycleEnvironment(t *testing.T, ctx context.Context, h *harness,
+	index int) (*failureEnvironment, string, jail.Image) {
 	t.Helper()
 	env := newFailureEnvironment(t, ctx, h, index, true, true, defaultE2EMirror)
 	cli := quickstartCLIPath(t)
-	built := phase2BuildAndLoad(ctx, t, cli, env, "phase3-lifecycle:latest", filepath.Join(h.root, "e2e", "testdata", "lifecycle"))
-	if built.Kind != jail.ImageBuilt || built.Config.StopSignal != "SIGQUIT" || built.Dataset == "" || built.Snapshot == "" {
+	built := phase2BuildAndLoad(ctx, t, cli, env, "phase3-lifecycle:latest",
+		filepath.Join(h.root, "e2e", "testdata", "lifecycle"))
+	if built.Kind != jail.ImageBuilt || built.Config.StopSignal != "SIGQUIT" || built.Dataset == "" ||
+		built.Snapshot == "" {
 		t.Fatalf("lifecycle fixture image = %+v, want a built SIGQUIT image with dataset and snapshot", built)
 	}
 	return env, cli, built
 }
 
-func lifecycleCreate(ctx context.Context, t *testing.T, cli, config string, env *failureEnvironment, image, name string, command ...string) jail.Jail {
+func lifecycleCreate(ctx context.Context, t *testing.T, cli, config string,
+	env *failureEnvironment, image, name string, command ...string) jail.Jail {
 	t.Helper()
 	args := append([]string{"create", "--name", name, image}, command...)
 	result := runQuickstartCLI(ctx, t, cli, config, args...)
@@ -565,7 +597,8 @@ func lifecycleReadyToken(t *testing.T, env *failureEnvironment, record jail.Jail
 	return strings.TrimSpace(string(data))
 }
 
-func waitForLifecycleReady(ctx context.Context, t *testing.T, env *failureEnvironment, record jail.Jail, previous string) string {
+func waitForLifecycleReady(ctx context.Context, t *testing.T, env *failureEnvironment,
+	record jail.Jail, previous string) string {
 	t.Helper()
 	mountpoint, err := zfs.New(env.h.host).GetProperty(ctx, record.Dataset, "mountpoint")
 	if err != nil {
@@ -613,7 +646,8 @@ func requireFileContent(t *testing.T, path, want string) {
 	}
 }
 
-func requireLifecycleEvent(t *testing.T, env *failureEnvironment, action, subject, outcome string, detail map[string]any) {
+func requireLifecycleEvent(t *testing.T, env *failureEnvironment, action, subject, outcome string,
+	detail map[string]any) {
 	t.Helper()
 	for _, event := range loadFailureEvents(t, env.dataDir) {
 		if event.Action != action || (subject != "" && event.Subject != subject) || event.Outcome != outcome {

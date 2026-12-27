@@ -129,10 +129,14 @@ func TestResolveMountsErrors(t *testing.T) {
 		[]jail.Jail{source}, func(jail.Mount) error { return boom }, nil)
 	pruneCheck(t, errors.Is(err, boom), "inherited validate error = %v", err)
 	conflict := source
-	conflict.Mounts = []jail.Mount{{Source: "/host/a", Destination: "/same", Type: jail.MountTypeBind, Origin: jail.MountOriginExplicit}}
+	conflict.Mounts = []jail.Mount{
+		{Source: "/host/a", Destination: "/same", Type: jail.MountTypeBind, Origin: jail.MountOriginExplicit},
+	}
 	other := source
 	other.ID, other.Name = "bbbbbbbbbb", "two"
-	other.Mounts = []jail.Mount{{Source: "/host/b", Destination: "/same", Type: jail.MountTypeBind, Origin: jail.MountOriginExplicit}}
+	other.Mounts = []jail.Mount{
+		{Source: "/host/b", Destination: "/same", Type: jail.MountTypeBind, Origin: jail.MountOriginExplicit},
+	}
 	_, err = ResolveMounts(MountRequest{VolumesFrom: []string{"one", "two"}}, volumes,
 		[]jail.Jail{conflict, other}, nil, nil)
 	pruneCheck(t, errors.Is(err, ErrInvalidMount), "inherited conflict error = %v", err)
@@ -170,7 +174,10 @@ func TestCreateAnonymousLocked(t *testing.T) {
 		record.Mountpoint == "/zroot/azkaban/volumes/volume-d1e2f3a4b5" &&
 		record.CreatedAt.Equal(volumeTestTime) && len(volumes.Volumes) == 1 &&
 		store.saveCalls == 0 && len(datasets.ensureCalls) == 1 &&
-		strings.Join(datasets.setCalls, "|") == "zroot/azkaban/volumes/volume-d1e2f3a4b5 mountpoint=/zroot/azkaban/volumes/volume-d1e2f3a4b5",
+		strings.Join(
+			datasets.setCalls,
+			"|",
+		) == "zroot/azkaban/volumes/volume-d1e2f3a4b5 mountpoint=/zroot/azkaban/volumes/volume-d1e2f3a4b5",
 		"record=%+v volumes=%+v saveCalls=%d sets=%v", record, volumes.Volumes, store.saveCalls, datasets.setCalls)
 
 	boom := errors.New("boom")
@@ -179,7 +186,11 @@ func TestCreateAnonymousLocked(t *testing.T) {
 		setup func(*Service, *state.VolumesFile, *fakeVolumeZFS)
 		want  error
 	}{
-		{"dataset root", func(s *Service, _ *state.VolumesFile, _ *fakeVolumeZFS) { s.datasetRoot = "/abs" }, ErrInvalidOptions},
+		{
+			"dataset root",
+			func(s *Service, _ *state.VolumesFile, _ *fakeVolumeZFS) { s.datasetRoot = "/abs" },
+			ErrInvalidOptions,
+		},
 		{"id error", func(s *Service, _ *state.VolumesFile, _ *fakeVolumeZFS) {
 			s.newID = func() (string, error) { return "", boom }
 		}, boom},
@@ -193,7 +204,11 @@ func TestCreateAnonymousLocked(t *testing.T) {
 			v.Volumes = []jail.Volume{existingVolume("e1e2f3a4b5", "volume-d1e2f3a4b5")}
 		}, ErrAlreadyExists},
 		{"ensure error", func(_ *Service, _ *state.VolumesFile, d *fakeVolumeZFS) { d.ensureErr = boom }, boom},
-		{"storage exists", func(_ *Service, _ *state.VolumesFile, d *fakeVolumeZFS) { d.ensureCreated = false }, ErrStorageExists},
+		{
+			"storage exists",
+			func(_ *Service, _ *state.VolumesFile, d *fakeVolumeZFS) { d.ensureCreated = false },
+			ErrStorageExists,
+		},
 		{"property error", func(_ *Service, _ *state.VolumesFile, d *fakeVolumeZFS) { d.setErr = boom }, boom},
 		{"cleanup error", func(_ *Service, _ *state.VolumesFile, d *fakeVolumeZFS) {
 			d.setErr, d.destroyErr = boom, errors.New("destroy")

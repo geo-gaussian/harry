@@ -44,7 +44,12 @@ func runPhase2CLIDir(ctx context.Context, t *testing.T, cli, config, dir string,
 	return result
 }
 
-func phase2Build(ctx context.Context, t *testing.T, cli, config, tag, contextDir string, extra ...string) quickstartResult {
+func phase2Build(
+	ctx context.Context,
+	t *testing.T,
+	cli, config, tag, contextDir string,
+	extra ...string,
+) quickstartResult {
 	t.Helper()
 	args := []string{"build", "-t", tag}
 	args = append(args, extra...)
@@ -52,7 +57,14 @@ func phase2Build(ctx context.Context, t *testing.T, cli, config, tag, contextDir
 	return runQuickstartCLI(ctx, t, cli, config, args...)
 }
 
-func phase2BuildAndLoad(ctx context.Context, t *testing.T, cli string, env *failureEnvironment, tag, contextDir string, extra ...string) jail.Image {
+func phase2BuildAndLoad(
+	ctx context.Context,
+	t *testing.T,
+	cli string,
+	env *failureEnvironment,
+	tag, contextDir string,
+	extra ...string,
+) jail.Image {
 	t.Helper()
 	result := phase2Build(ctx, t, cli, env.config, tag, contextDir, extra...)
 	requireQuickstartExit(t, result, "build "+tag)
@@ -116,7 +128,10 @@ func phase2RequireNoBuildResidue(ctx context.Context, t *testing.T, env *failure
 			t.Fatalf("ephemeral build jail %s remains", runtime.Name)
 		}
 	}
-	if output := runHostCommand(ctx, t, env.h, "/sbin/ifconfig", env.interfaceName); strings.Contains(output, env.jailAddress) {
+	if output := runHostCommand(ctx, t, env.h, "/sbin/ifconfig", env.interfaceName); strings.Contains(
+		output,
+		env.jailAddress,
+	) {
 		t.Fatalf("ephemeral build address %s remains:\n%s", env.jailAddress, output)
 	}
 }
@@ -179,7 +194,13 @@ func (c *phase2Command) exited() (quickstartResult, bool) {
 	}
 }
 
-func phase2WaitForWorkingStep(ctx context.Context, t *testing.T, command *phase2Command, env *failureEnvironment, step int) string {
+func phase2WaitForWorkingStep(
+	ctx context.Context,
+	t *testing.T,
+	command *phase2Command,
+	env *failureEnvironment,
+	step int,
+) string {
 	t.Helper()
 	datasets := zfs.New(env.h.host)
 	deadline := time.Now().Add(2 * time.Minute)
