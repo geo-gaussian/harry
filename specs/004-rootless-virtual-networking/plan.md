@@ -37,12 +37,11 @@ credentials.
 **Storage**: User-private config/state/logs (`~/.harry/config.yaml`,
 `paths.state` default `~/.harry/state`, `paths.log` default `~/.harry/logs`,
 `0700` dirs/`0600` files); root helper policy
-`/usr/local/etc/harry/helper.yaml`; root helper state `/var/db/harry-helper/`;
-socket `/var/run/harry/helper.sock` (`root:harry`, `0660`); rc.d service
-`harry-helper` (`/usr/local/etc/rc.d/harry-helper`, with
-`harry_helper_enable="YES"` in `/etc/rc.conf.d/harry-helper` because rcvar
-shell identifiers cannot contain hyphens). Versioned JSON and append-only
-event/audit logs remain; ZFS remains the image/layer/volume store.
+`/usr/local/etc/harry/potter.yaml`; root helper state `/var/db/potter/`;
+socket `/var/run/harry/potter.sock` (`root:harry`, `0660`); rc.d service
+`potter` (`/usr/local/etc/rc.d/potter`, with `potter_enable="YES"` in
+`/etc/rc.conf.d/potter`). Versioned JSON and append-only event/audit logs
+remain; ZFS remains the image/layer/volume store.
 
 **Testing**: focused unit tests with fakes, golden FreeBSD fixtures, helper
 protocol/security/failure matrix, 100% per-package coverage, race tests,
@@ -65,7 +64,7 @@ privileged host command from normal CLI paths; no inline generated scripts;
 within 20 files/800 added lines.
 
 **Execution model**: Phase 4 introduces one persistent root-owned local helper
-service (`harry-helper`) started by rc.d; it is a daemon in the process-model
+service (`potter`) started by rc.d; it is a daemon in the process-model
 sense, so Phase 4 MUST NOT claim to have no background processes. The helper is
 a foreground `harry helper serve` process that rc.d backgrounds using base
 FreeBSD tooling, with no third-party supervisor dependency. harry retains no
@@ -171,7 +170,7 @@ operators.
 | VNET residue, subnet overlap or broken pf | Preflight validation, deterministic IPAM, journals, ordered rollback, reconcile/prune and interface/rule residue assertions. |
 | Silent legacy conversion | Explicit legacy errors/migration guide; remove/recreate only; repair requires explicit action. |
 | Package bootstrap leaks env/cache | Ephemeral runtime env copy only; exclude from metadata/hash/state/logs; override/cache-hit/failure tests. |
-| Stale blanket no-daemon claims or helper naming drift | Use `harry-helper` service name with `harry_helper_enable` rcvar, qualified daemon wording and a `/speckit-constitution` amendment to Principle V before Phase 4 exit. |
+| Stale blanket no-daemon claims or helper naming drift | Use `potter` service/`potter_enable` rcvar, describe it only as the narrow privilege helper without franchise branding or affiliation claims, and publish qualified daemon wording plus the `/speckit-constitution` amendment before Phase 4 exit. |
 | Privileged E2E unavailable locally | Unit/contract tests locally; privileged runs only in isolated FreeBSD 14.5 amd64/arm64 guests; report gaps. |
 
 ## 📌 Complexity Tracking

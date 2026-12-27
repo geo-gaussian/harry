@@ -25,11 +25,11 @@ migration errors before mutation. Nested keys map to uppercase underscore
 environment names (`HARRY_PATHS_STATE`, etc.), taking precedence over file
 values and defaults.
 
-### `HelperPolicy` (`helper.yaml` v1)
+### `HelperPolicy` (`potter.yaml` v1)
 
 Root-owned `0600` strict file: `version: 1`; `socket {path, group, mode}`
-(defaults `/var/run/harry/helper.sock`, `harry`, `0660`); `state {dir,
-audit_log, max_audit_bytes}` (defaults `/var/db/harry-helper`, ...); `policy
+(defaults `/var/run/harry/potter.sock`, `harry`, `0660`); `state {dir,
+audit_log, max_audit_bytes}` (defaults `/var/db/potter`, ...); `policy
 {allowed_users[], allowed_groups[]}` (names resolved at startup; root always
 admin; default group `harry`); `managed {datasets[], host_files[],
 runtime_dirs[], network_cidrs[], published_interfaces[]}`; `limits

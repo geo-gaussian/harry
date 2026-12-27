@@ -10,11 +10,11 @@
 
 | Item | Contract |
 | :--- | :--- |
-| Binary/modes | One `harry` binary; normal CLI runs unprivileged; hidden `harry helper serve --config /usr/local/etc/harry/helper.yaml` runs as root only |
-| Service | `/usr/local/etc/rc.d/harry-helper`, enabled by `harry_helper_enable="YES"` in `/etc/rc.conf.d/harry-helper`; started/stopped with `service harry-helper start|stop|status`. Service names may contain hyphens; rcvar shell identifiers remain underscore-separated. |
+| Binary/modes | One `harry` binary; normal CLI runs unprivileged; hidden `harry helper serve --config /usr/local/etc/harry/potter.yaml` runs as root only |
+| Service | `/usr/local/etc/rc.d/potter`, enabled by `potter_enable="YES"` in `/etc/rc.conf.d/potter`; started/stopped with `service potter start|stop|status`. `potter` is the narrow privilege helper service name and must not imply franchise branding or affiliation. |
 | Launcher | `harry helper serve` is a foreground root process; the rc.d script backgrounds it with base FreeBSD tooling. No third-party process supervisor or external daemon package is a dependency; the helper itself is the only persistent harry service. |
-| Root policy | `/usr/local/etc/harry/helper.yaml`, root-owned regular file `0600`, strict schema; default socket `/var/run/harry/helper.sock` `root:harry` `0660`; group `harry` |
-| Root state | `/var/db/harry-helper/` `0700`; `ownership.json`, `networks.json`, `leases.json`, `journals/` and `audit.jsonl` (`0600`); runtime jail config `/var/run/harry/jails/` `0700` |
+| Root policy | `/usr/local/etc/harry/potter.yaml`, root-owned regular file `0600`, strict schema; default socket `/var/run/harry/potter.sock` `root:harry` `0660`; group `harry` |
+| Root state | `/var/db/potter/` `0700`; `ownership.json`, `networks.json`, `leases.json`, `journals/` and `audit.jsonl` (`0600`); runtime jail config `/var/run/harry/jails/` `0700` |
 | `harry helper setup` | Root-only, `--dry-run`/`-y`; reports every change before applying; creates/repairs group, policy defaults, state/runtime dirs, rc.d script, enable flag, host prerequisites and managed roots; idempotent and backed out on failure |
 | `harry helper repair` | Root-only, `--dry-run`/`-y`; reconciles helper ownership, leases, journals, networks, anchors, interfaces and datasets with host facts; explicit owner transfer is audited; never invoked by normal commands |
 

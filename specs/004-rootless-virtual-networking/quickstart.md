@@ -16,9 +16,9 @@ setup and cleanup.
 ```sh
 bin/harry helper setup --dry-run
 bin/harry helper setup -y
-service harry-helper status
-ls -l /var/run/harry/helper.sock
-test "$(stat -f '%Sp:%Su:%Sg' /var/run/harry/helper.sock)" = "srw-rw----:root:harry"
+service potter status
+ls -l /var/run/harry/potter.sock
+test "$(stat -f '%Sp:%Su:%Sg' /var/run/harry/potter.sock)" = "srw-rw----:root:harry"
 ```
 
 Verify root policy/state directories are `0700`/`0600`, the service stops
