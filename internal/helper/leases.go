@@ -38,14 +38,22 @@ func validIPv4(value string) bool {
 	return err == nil && addr.Is4()
 }
 func (lease AddressLease) Validate() error {
-	if !stateIDPattern.MatchString(lease.NetworkID) || !validToken(lease.ResourceKind, 64) || !validToken(lease.ResourceID, 256) || !validTimestamp(lease.AllocatedAt) || lease.PrefixLen < 1 || lease.PrefixLen > 32 || !validIPv4(lease.Address) {
+	if !stateIDPattern.MatchString(lease.NetworkID) || !validToken(lease.ResourceKind, 64) ||
+		!validToken(lease.ResourceID, 256) || !validTimestamp(lease.AllocatedAt) ||
+		lease.PrefixLen < 1 || lease.PrefixLen > 32 || !validIPv4(lease.Address) {
 		return fmt.Errorf("%w: invalid address lease", ErrStateInvalid)
 	}
 	return nil
 }
+func validPort(port int) bool { return port >= 1 && port <= 65535 }
 func (lease PortLease) Validate() error {
-	if !validIPv4(lease.HostIP) || !validIPv4(lease.JailIP) || lease.HostPort < 1 || lease.HostPort > 65535 || lease.JailPort < 1 || lease.JailPort > 65535 || (lease.Protocol != "tcp" && lease.Protocol != "udp") || !stateIDPattern.MatchString(lease.JailID) || !validTimestamp(lease.AllocatedAt) {
-		return fmt.Errorf("%w: invalid port lease", ErrStateInvalid)
+	if !validIPv4(lease.HostIP) || !validIPv4(lease.JailIP) ||
+		!validPort(lease.HostPort) || !validPort(lease.JailPort) ||
+		(lease.Protocol != "tcp" && lease.Protocol != "udp") {
+		return fmt.Errorf("%w: invalid port lease endpoint", ErrStateInvalid)
+	}
+	if !stateIDPattern.MatchString(lease.JailID) || !validTimestamp(lease.AllocatedAt) {
+		return fmt.Errorf("%w: invalid port lease jail or time", ErrStateInvalid)
 	}
 	return nil
 }

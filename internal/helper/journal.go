@@ -9,7 +9,8 @@ import (
 	"time"
 )
 
-const JournalPending, JournalApplying, JournalCommitted, JournalRolledBack = "pending", "applying", "committed", "rolled_back"
+const JournalPending, JournalApplying = "pending", "applying"
+const JournalCommitted, JournalRolledBack = "committed", "rolled_back"
 
 type JournalSentinels struct {
 	Datasets   []string `json:"datasets,omitempty"`
@@ -35,7 +36,11 @@ type journalDocument struct {
 }
 
 func (sentinels JournalSentinels) Validate() error {
-	for _, values := range [][]string{sentinels.Datasets, sentinels.Snapshots, sentinels.Paths, sentinels.Interfaces, sentinels.Anchors, sentinels.Leases} {
+	lists := [][]string{
+		sentinels.Datasets, sentinels.Snapshots, sentinels.Paths,
+		sentinels.Interfaces, sentinels.Anchors, sentinels.Leases,
+	}
+	for _, values := range lists {
 		for _, value := range values {
 			if !validText(value, 512) {
 				return fmt.Errorf("%w: invalid journal sentinel", ErrStateInvalid)
@@ -44,9 +49,18 @@ func (sentinels JournalSentinels) Validate() error {
 	}
 	return nil
 }
+func validJournalPhase(phase string) bool {
+	return phase == JournalPending || phase == JournalApplying ||
+		phase == JournalCommitted || phase == JournalRolledBack
+}
 func (journal OperationJournal) Validate() error {
-	if !stateIDPattern.MatchString(journal.ID) || !journalOperationPattern.MatchString(journal.Operation) || !validToken(journal.ResourceID, 256) || (journal.Phase != JournalPending && journal.Phase != JournalApplying && journal.Phase != JournalCommitted && journal.Phase != JournalRolledBack) || !validTimestamp(journal.StartedAt) || !validTimestamp(journal.UpdatedAt) || journal.UpdatedAt.Before(journal.StartedAt) {
-		return fmt.Errorf("%w: invalid operation journal", ErrStateInvalid)
+	if !stateIDPattern.MatchString(journal.ID) || !journalOperationPattern.MatchString(journal.Operation) ||
+		!validToken(journal.ResourceID, 256) || !validJournalPhase(journal.Phase) {
+		return fmt.Errorf("%w: invalid journal identity or phase", ErrStateInvalid)
+	}
+	if !validTimestamp(journal.StartedAt) || !validTimestamp(journal.UpdatedAt) ||
+		journal.UpdatedAt.Before(journal.StartedAt) {
+		return fmt.Errorf("%w: invalid journal timestamps", ErrStateInvalid)
 	}
 	return journal.Sentinels.Validate()
 }

@@ -22,13 +22,16 @@ const HelperStateVersion = 1
 const OwnershipFileName, LeasesFileName, JournalsDirName = "ownership.json", "leases.json", "journals"
 
 var (
-	ErrStateInvalid         = errors.New("helper state is invalid")
-	ErrStateCorrupt         = errors.New("helper state is corrupt")
-	ErrStateNotFound        = errors.New("helper state not found")
-	ErrStateLocked          = state.ErrLocked
-	stateIDPattern          = regexp.MustCompile(`^[0-9a-f]{10}$`)
-	stateTokenPattern       = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:@/-]*$`)
-	imageIdentityPattern    = regexp.MustCompile(`^[a-z0-9]+(?:[._-][a-z0-9]+)*(?:/[a-z0-9]+(?:[._-][a-z0-9]+)*)*:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}(?:@sha256:[0-9a-f]{64})?$`)
+	ErrStateInvalid      = errors.New("helper state is invalid")
+	ErrStateCorrupt      = errors.New("helper state is corrupt")
+	ErrStateNotFound     = errors.New("helper state not found")
+	ErrStateLocked       = state.ErrLocked
+	stateIDPattern       = regexp.MustCompile(`^[0-9a-f]{10}$`)
+	stateTokenPattern    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:@/-]*$`)
+	imageIdentityPattern = regexp.MustCompile(
+		`^[a-z0-9]+(?:[._-][a-z0-9]+)*(?:/[a-z0-9]+(?:[._-][a-z0-9]+)*)*` +
+			`:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}(?:@sha256:[0-9a-f]{64})?$`,
+	)
 	journalOperationPattern = regexp.MustCompile(`^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$`)
 	ownershipKinds          = map[string]bool{
 		"jail": true, "image": true, "volume": true, "network": true,
@@ -98,9 +101,21 @@ func validText(value string, max int) bool {
 func validToken(value string, max int) bool {
 	return value != "" && len(value) <= max && stateTokenPattern.MatchString(value)
 }
+func validOwnershipID(kind, id string) bool {
+	if kind == "image" {
+		return imageIdentityPattern.MatchString(id)
+	}
+	return stateIDPattern.MatchString(id)
+}
 func (record OwnershipRecord) Validate() error {
-	if !ownershipKinds[record.Kind] || ((record.Kind == "image" && !imageIdentityPattern.MatchString(record.ID)) || (record.Kind != "image" && !stateIDPattern.MatchString(record.ID))) || !validToken(record.Name, 256) || (record.ParentID != "" && !validToken(record.ParentID, 256)) || !validToken(record.State, 64) || !validTimestamp(record.CreatedAt) || !validTimestamp(record.UpdatedAt) || record.UpdatedAt.Before(record.CreatedAt) {
-		return fmt.Errorf("%w: invalid ownership record", ErrStateInvalid)
+	if !ownershipKinds[record.Kind] || !validOwnershipID(record.Kind, record.ID) ||
+		!validToken(record.Name, 256) || (record.ParentID != "" && !validToken(record.ParentID, 256)) ||
+		!validToken(record.State, 64) {
+		return fmt.Errorf("%w: invalid ownership identity or state", ErrStateInvalid)
+	}
+	if !validTimestamp(record.CreatedAt) || !validTimestamp(record.UpdatedAt) ||
+		record.UpdatedAt.Before(record.CreatedAt) {
+		return fmt.Errorf("%w: invalid ownership timestamps", ErrStateInvalid)
 	}
 	return nil
 }
@@ -135,7 +150,8 @@ func loadStateDocument[T any](s *HelperState, name string, empty T, validate fun
 	return empty, nil
 }
 func (s *HelperState) LoadOwnership() (OwnershipFile, error) {
-	return loadStateDocument(s, OwnershipFileName, OwnershipFile{SchemaVersion: HelperStateVersion}, OwnershipFile.Validate)
+	empty := OwnershipFile{SchemaVersion: HelperStateVersion}
+	return loadStateDocument(s, OwnershipFileName, empty, OwnershipFile.Validate)
 }
 func (s *HelperState) SaveOwnership(file OwnershipFile) error {
 	file.SchemaVersion = HelperStateVersion

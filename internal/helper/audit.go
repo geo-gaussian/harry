@@ -18,8 +18,11 @@ const MaxAuditLineBytes, MaxAuditDetailBytes = 4096, 1024
 var (
 	ErrAuditTooLarge = errors.New("audit record exceeds size limit")
 	auditURLSecret   = regexp.MustCompile(`(?i)([a-z][a-z0-9+.-]*://)[^/@\s]+@`)
-	auditPairSecret  = regexp.MustCompile(`(?i)\b(password|token|secret|api[_-]?key|authorization|env|environment|key)\s*[=:]\s*[^\s,;]+`)
-	auditControl     = regexp.MustCompile(`[\x00-\x1f\x7f]+`)
+	auditPairSecret  = regexp.MustCompile(
+		`(?i)\b(password|token|secret|api[_-]?key|authorization|` +
+			`env|environment|key)\s*[=:]\s*[^\s,;]+`,
+	)
+	auditControl = regexp.MustCompile(`[\x00-\x1f\x7f]+`)
 )
 
 type AuditRecord struct {
@@ -35,9 +38,22 @@ type AuditRecord struct {
 	Detail        string    `json:"detail,omitempty"`
 }
 
+func validAuditOutcome(outcome string) bool {
+	return outcome == AuditOutcomeSuccess || outcome == AuditOutcomeFailure ||
+		outcome == AuditOutcomeDenied
+}
 func (record AuditRecord) Validate() error {
-	if record.SchemaVersion != HelperStateVersion || !validTimestamp(record.Timestamp) || !validText(record.RequestID, protocol.MaxIDBytes) || !validToken(record.Operation, 128) || (record.Outcome != AuditOutcomeSuccess && record.Outcome != AuditOutcomeFailure && record.Outcome != AuditOutcomeDenied) || (record.ErrorCode != "" && !protocol.ErrorCode(record.ErrorCode).Valid()) || (record.ResourceID != "" && !validToken(record.ResourceID, 256)) || (record.Detail != "" && !validText(record.Detail, MaxAuditDetailBytes)) {
-		return fmt.Errorf("%w: invalid audit record", ErrStateInvalid)
+	if record.SchemaVersion != HelperStateVersion {
+		return fmt.Errorf("%w: unsupported audit schema version %d", ErrStateInvalid, record.SchemaVersion)
+	}
+	if !validTimestamp(record.Timestamp) || !validText(record.RequestID, protocol.MaxIDBytes) ||
+		!validToken(record.Operation, 128) || !validAuditOutcome(record.Outcome) {
+		return fmt.Errorf("%w: invalid audit identity or outcome", ErrStateInvalid)
+	}
+	if (record.ErrorCode != "" && !protocol.ErrorCode(record.ErrorCode).Valid()) ||
+		(record.ResourceID != "" && !validToken(record.ResourceID, 256)) ||
+		(record.Detail != "" && !validText(record.Detail, MaxAuditDetailBytes)) {
+		return fmt.Errorf("%w: invalid audit optional field", ErrStateInvalid)
 	}
 	return nil
 }
