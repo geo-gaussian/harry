@@ -1,6 +1,6 @@
 # 🔐 Contract: Helper Service, Protocol and Operations
 
-<!-- cspell:ignore euid doas Xucred -->
+<!-- cspell:ignore euid doas Xucred rcvar -->
 
 **Feature**: `004-rootless-virtual-networking` |
 **Spec**: [spec.md](../spec.md) |
@@ -11,14 +11,18 @@
 | Item | Contract |
 | :--- | :--- |
 | Binary/modes | One `harry` binary; normal CLI runs unprivileged; hidden `harry helper serve --config /usr/local/etc/harry/helper.yaml` runs as root only |
-| Service | `/usr/local/etc/rc.d/harry_helper`, enabled via `/etc/rc.conf.d/harry_helper` (`harry_helper_enable="YES"`); started/stopped with `service harry_helper start|stop|status` |
+| Service | `/usr/local/etc/rc.d/harry-helper`, enabled by `harry_helper_enable="YES"` in `/etc/rc.conf.d/harry-helper`; started/stopped with `service harry-helper start|stop|status`. Service names may contain hyphens; rcvar shell identifiers remain underscore-separated. |
+| Launcher | `harry helper serve` is a foreground root process; the rc.d script backgrounds it with base FreeBSD tooling. No third-party process supervisor or external daemon package is a dependency; the helper itself is the only persistent harry service. |
 | Root policy | `/usr/local/etc/harry/helper.yaml`, root-owned regular file `0600`, strict schema; default socket `/var/run/harry/helper.sock` `root:harry` `0660`; group `harry` |
 | Root state | `/var/db/harry-helper/` `0700`; `ownership.json`, `networks.json`, `leases.json`, `journals/` and `audit.jsonl` (`0600`); runtime jail config `/var/run/harry/jails/` `0700` |
 | `harry helper setup` | Root-only, `--dry-run`/`-y`; reports every change before applying; creates/repairs group, policy defaults, state/runtime dirs, rc.d script, enable flag, host prerequisites and managed roots; idempotent and backed out on failure |
 | `harry helper repair` | Root-only, `--dry-run`/`-y`; reconciles helper ownership, leases, journals, networks, anchors, interfaces and datasets with host facts; explicit owner transfer is audited; never invoked by normal commands |
 
 The helper starts only if euid is 0, policy/state paths are safe, root-owned
-and validated. It removes a stale socket only after proving it is an AF_UNIX
+and validated. It is a narrow persistent daemon: after Phase 4, harry MUST NOT
+claim to have no background processes, but it retains no general-purpose
+daemon, background observability collector, scheduler, remote API or container
+runtime. It removes a stale socket only after proving it is an AF_UNIX
 socket in the expected root-owned directory and no helper is listening, binds
 with restrictive umask, and on SIGTERM/SIGINT stops accepting, drains up to
 30s, unlinks its own socket and exits. Every normal mutating CLI path fails

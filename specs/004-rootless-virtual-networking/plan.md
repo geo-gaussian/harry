@@ -1,6 +1,6 @@
 # 🗺️ Implementation Plan: Phase 4 — Rootless Privilege Separation and Virtual Networking
 
-<!-- cspell:ignore Xucred doas PEERCRED -->
+<!-- cspell:ignore Xucred doas PEERCRED rcvar -->
 
 **Branch**: `hp-551/phase-4-plan-tasks` | **Date**: 27 December 2026 |
 **Spec**: [spec.md](./spec.md)
@@ -26,20 +26,23 @@ are foundational; virtual networking is built on top of them.
 ## 🧰 Technical Context
 
 **Language/Version**: Go 1.27.4; existing `cobra`, `viper`, `pflag` and
-`golang.org/x/sys` v0.51.0. No new module, cgo, database or daemon dependency.
-`x/sys/unix.GetsockoptXucred` provides FreeBSD peer credentials.
+`golang.org/x/sys` v0.51.0. No new module, cgo, database or third-party
+service dependency. `x/sys/unix.GetsockoptXucred` provides FreeBSD peer
+credentials.
 
 **Primary Dependencies**: Go standard library/existing modules; OS tools `zfs`,
 `jail`, `jexec`, `jls`, `ifconfig`, `pfctl`, `devfs`, `rctl`, `cpuset`,
-`netstat`, `sysctl`, `pw`, `service`, `daemon`, `epair(4)` and `bridge(4)`.
+`netstat`, `sysctl`, `pw`, `service`, `epair(4)` and `bridge(4)`.
 
 **Storage**: User-private config/state/logs (`~/.harry/config.yaml`,
 `paths.state` default `~/.harry/state`, `paths.log` default `~/.harry/logs`,
 `0700` dirs/`0600` files); root helper policy
 `/usr/local/etc/harry/helper.yaml`; root helper state `/var/db/harry-helper/`;
 socket `/var/run/harry/helper.sock` (`root:harry`, `0660`); rc.d service
-`harry_helper`. Versioned JSON and append-only event/audit logs remain; ZFS
-remains the image/layer/volume store.
+`harry-helper` (`/usr/local/etc/rc.d/harry-helper`, with
+`harry_helper_enable="YES"` in `/etc/rc.conf.d/harry-helper` because rcvar
+shell identifiers cannot contain hyphens). Versioned JSON and append-only
+event/audit logs remain; ZFS remains the image/layer/volume store.
 
 **Testing**: focused unit tests with fakes, golden FreeBSD fixtures, helper
 protocol/security/failure matrix, 100% per-package coverage, race tests,
@@ -60,6 +63,18 @@ no IPv6, overlay, multi-host, remote API, general daemon or OCI support.
 privileged host command from normal CLI paths; no inline generated scripts;
 100% coverage per package; British English and emoji headings; one-ticket PRs
 within 20 files/800 added lines.
+
+**Execution model**: Phase 4 introduces one persistent root-owned local helper
+service (`harry-helper`) started by rc.d; it is a daemon in the process-model
+sense, so Phase 4 MUST NOT claim to have no background processes. The helper is
+a foreground `harry helper serve` process that rc.d backgrounds using base
+FreeBSD tooling, with no third-party supervisor dependency. harry retains no
+general-purpose daemon, container runtime, scheduler, background observability
+collector or log daemon, HTTP/gRPC API or task queue, and observability stays
+synchronous. Phase 4 documentation MUST use qualified wording and
+`.specify/memory/constitution.md` Principle V MUST be amended through
+`/speckit-constitution` with maintainer review to record the narrow helper
+exception and remove blanket no-daemon wording.
 
 ## 🏛️ Constitution Check
 
@@ -129,7 +144,7 @@ operators.
 | M0 Helper core | Protocol framing/strict schemas, peer auth, policy, confinement, helper state/journals/audit, service lifecycle, bootstrap/repair | Unit and FreeBSD E2E prove identity, denial, path/bounds rejection, stale-socket recovery and fail-closed behaviour. |
 | M1 Config and rootless cutover | Nested schema/migration errors; helper-backed client seams and typed operations for Phase 1–3; ownership/state reconciliation | Representative rootless workflows pass with no privileged CLI path; legacy errors are actionable. |
 | M2 Virtual networks | Authoritative network/IPAM/membership state, bridge/epair/NAT/pf adapters, `network` commands, VNET lifecycle and legacy gating | Contract, failure injection and residue E2E pass; `pf` publishing remains functional. |
-| M3 Build bootstrap and exit | Build-jail VNET and `ASSUME_ALWAYS_YES=yes`, helper-backed build/copy/transfer, docs/diagrams/migration, clean-host exit | Bootstrap/cache/override tests, compatibility docs and identical amd64/arm64 exit evidence complete. |
+| M3 Build bootstrap and exit | Build-jail VNET and `ASSUME_ALWAYS_YES=yes`, helper-backed build/copy/transfer, docs/diagrams/migration, constitution wording amendment, clean-host exit | Bootstrap/cache/override tests, compatibility docs, constitution amendment and identical amd64/arm64 exit evidence complete. |
 
 ## 🧪 Verification Strategy
 
@@ -156,6 +171,7 @@ operators.
 | VNET residue, subnet overlap or broken pf | Preflight validation, deterministic IPAM, journals, ordered rollback, reconcile/prune and interface/rule residue assertions. |
 | Silent legacy conversion | Explicit legacy errors/migration guide; remove/recreate only; repair requires explicit action. |
 | Package bootstrap leaks env/cache | Ephemeral runtime env copy only; exclude from metadata/hash/state/logs; override/cache-hit/failure tests. |
+| Stale blanket no-daemon claims or helper naming drift | Use `harry-helper` service name with `harry_helper_enable` rcvar, qualified daemon wording and a `/speckit-constitution` amendment to Principle V before Phase 4 exit. |
 | Privileged E2E unavailable locally | Unit/contract tests locally; privileged runs only in isolated FreeBSD 14.5 amd64/arm64 guests; report gaps. |
 
 ## 📌 Complexity Tracking

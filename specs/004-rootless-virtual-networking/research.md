@@ -1,6 +1,6 @@
 # 🔬 Phase 0 Research: Phase 4 — Rootless Privilege Separation and Virtual Networking
 
-<!-- cspell:ignore Xucred PEERCRED TOCTOU doas euid -->
+<!-- cspell:ignore Xucred PEERCRED TOCTOU doas euid rcvar -->
 
 **Feature**: `004-rootless-virtual-networking` | **Spec**: [spec.md](./spec.md) |
 **Plan**: [plan.md](./plan.md)
@@ -11,7 +11,7 @@
 
 ### R-43 — Helper packaging, fixed paths and lifecycle
 
-**Decision**: One `harry` binary provides hidden `harry helper serve --config /usr/local/etc/harry/helper.yaml`, launched as root by `/usr/local/etc/rc.d/harry_helper` enabled in `/etc/rc.conf.d/harry_helper`. Root-only `harry helper setup` installs group `harry`, service, policy, state/runtime directories and host prerequisites with dry-run/confirmation; `harry helper repair` reconciles state, host resources and explicit owner transfers. Fixed paths: policy `/usr/local/etc/harry/helper.yaml` (`0600`), state `/var/db/harry-helper/` (`0700`/`0600`), runtime jail config `/var/run/harry/jails/` (`0700`), socket `/var/run/harry/helper.sock` (`root:harry`, `0660`). rc.d/policy load embedded files. Graceful shutdown drains bounded work and unlinks its socket; startup refuses an active helper and removes only a verified stale Unix socket in the expected root directory.
+**Decision**: One `harry` binary provides hidden `harry helper serve --config /usr/local/etc/harry/helper.yaml`, a foreground root process launched and backgrounded by `/usr/local/etc/rc.d/harry-helper` using base FreeBSD tooling, enabled by `harry_helper_enable="YES"` in `/etc/rc.conf.d/harry-helper` (service names may use hyphens; rcvar shell identifiers require underscores). Root-only `harry helper setup` installs group `harry`, service, policy, state/runtime directories and host prerequisites with dry-run/confirmation; `harry helper repair` reconciles state, host resources and explicit owner transfers. Fixed paths: policy `/usr/local/etc/harry/helper.yaml` (`0600`), state `/var/db/harry-helper/` (`0700`/`0600`), runtime jail config `/var/run/harry/jails/` (`0700`), socket `/var/run/harry/helper.sock` (`root:harry`, `0660`). rc.d/policy load embedded files. Graceful shutdown drains bounded work and unlinks its socket; startup refuses an active helper and removes only a verified stale Unix socket in the expected root directory. The helper is a narrow persistent daemon; no general-purpose daemon, background observability collector or third-party supervisor is introduced.
 
 **Rationale**: Matches HP-531 and keeps one binary with explicit root entry points. **Alternatives**: separate helper binary (deployment/version skew); service framework (unneeded dependency); normal setup installing the service (violates explicit bootstrap).
 
@@ -73,6 +73,6 @@
 
 ### R-53 — Verification, documentation and exit strategy
 
-**Decision**: Add unit/contract tests and FreeBSD fixtures beside new packages and E2E scenarios run with a root helper and unprivileged operators covering auth/denial, malformed/oversize frames, path escapes, unreadable bind/copy sources, stopped/stale/restarted helper, config/state migration, journal recovery, VNET connectivity/pf/cleanup and package bootstrap. Extend `scripts/phase-exit.sh` to bootstrap the helper and run rootless/VNET checks identically on `amd64` and `arm64`. Update README, CLI/configuration/network references, migration guide, compatibility status, test-host runbook and Mermaid architecture diagrams with verified behaviour.
+**Decision**: Add unit/contract tests and FreeBSD fixtures beside new packages and E2E scenarios run with a root helper and unprivileged operators covering auth/denial, malformed/oversize frames, path escapes, unreadable bind/copy sources, stopped/stale/restarted helper, config/state migration, journal recovery, VNET connectivity/pf/cleanup and package bootstrap. Extend `scripts/phase-exit.sh` to bootstrap the helper and run rootless/VNET checks identically on `amd64` and `arm64`. Update README, CLI/configuration/network references, migration guide, compatibility status, test-host runbook and Mermaid architecture diagrams with verified behaviour, replacing blanket no-daemon claims with qualified narrow-helper/no-general-daemon wording. Amend `.specify/memory/constitution.md` Principle V through `/speckit-constitution` with maintainer review to permit only the narrow helper and retain the no-general-daemon/observability constraints.
 
 **Rationale**: Phase evidence and docs must match verified host behaviour. **Alternatives**: unit-only privileged verification (insufficient); premature claims (forbidden); D2 by default (Mermaid is sufficient).

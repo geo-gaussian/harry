@@ -16,7 +16,7 @@ setup and cleanup.
 ```sh
 bin/harry helper setup --dry-run
 bin/harry helper setup -y
-service harry_helper status
+service harry-helper status
 ls -l /var/run/harry/helper.sock
 test "$(stat -f '%Sp:%Su:%Sg' /var/run/harry/helper.sock)" = "srw-rw----:root:harry"
 ```
