@@ -19,7 +19,11 @@ type reconcileService interface {
 }
 
 // withBuildReconcile configures stale build cleanup for a reconciler.
-func withBuildReconcile(reconciler *lifecycle.Reconciler, hostRunner runner.CommandRunner, cfg *config.Config) *lifecycle.Reconciler {
+func withBuildReconcile(
+	reconciler *lifecycle.Reconciler,
+	hostRunner runner.CommandRunner,
+	cfg *config.Config,
+) *lifecycle.Reconciler {
 	return reconciler.WithBuildCleanup(lifecycle.BuildReconcileOptions{
 		DatasetRoot: cfg.ZFS.Dataset,
 		DataDir:     cfg.DataDir,

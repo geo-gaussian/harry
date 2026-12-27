@@ -129,12 +129,28 @@ func TestManagedRootOperations(t *testing.T) {
 		{"link open", func() error { _, err := root.OpenRegular("link"); return err }, protocol.CodeInvalidPath},
 		{"link write", func() error { return root.WriteRegular("link", []byte("x"), 0o600) }, protocol.CodeInvalidPath},
 		{"directory open", func() error { _, err := root.OpenRegular("dir-link"); return err }, protocol.CodeInvalidPath},
-		{"directory write", func() error { return root.WriteRegular("dir-link", []byte("x"), 0o600) }, protocol.CodeInvalidPath},
+		{
+			"directory write",
+			func() error { return root.WriteRegular("dir-link", []byte("x"), 0o600) },
+			protocol.CodeInvalidPath,
+		},
 		{"missing open", func() error { _, err := root.OpenRegular("missing"); return err }, protocol.CodeNotFound},
-		{"missing parent write", func() error { return root.WriteRegular("missing/file", nil, 0o600) }, protocol.CodeNotFound},
-		{"bad write mode", func() error { return root.WriteRegular("file.txt", nil, os.ModeDir|0o700) }, protocol.CodeInvalidArgument},
+		{
+			"missing parent write",
+			func() error { return root.WriteRegular("missing/file", nil, 0o600) },
+			protocol.CodeNotFound,
+		},
+		{
+			"bad write mode",
+			func() error { return root.WriteRegular("file.txt", nil, os.ModeDir|0o700) },
+			protocol.CodeInvalidArgument,
+		},
 		{"escape read", func() error { _, err := root.OpenRegular("escape/secret"); return err }, protocol.CodePathEscape},
-		{"escape write", func() error { return root.WriteRegular("escape/new", []byte("x"), 0o600) }, protocol.CodePathEscape},
+		{
+			"escape write",
+			func() error { return root.WriteRegular("escape/new", []byte("x"), 0o600) },
+			protocol.CodePathEscape,
+		},
 		{"invalid open", func() error { _, err := root.OpenRegular("a/../b"); return err }, protocol.CodeInvalidPath},
 		{"invalid write", func() error { return root.WriteRegular("/abs", nil, 0o600) }, protocol.CodeInvalidPath},
 	}

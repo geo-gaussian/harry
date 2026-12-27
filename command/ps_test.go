@@ -68,7 +68,12 @@ func TestPSIsRegistered(t *testing.T) {
 func TestPSListsDefaultAndAll(t *testing.T) {
 	resetList(t)
 	service := &stubListService{records: []jail.Jail{
-		{ID: "a1b2c3d4e5", Name: "web", State: jail.StateRunning, Image: jail.ImageRef{Repository: "freebsd", Tag: "14.5-RELEASE"}},
+		{
+			ID:    "a1b2c3d4e5",
+			Name:  "web",
+			State: jail.StateRunning,
+			Image: jail.ImageRef{Repository: "freebsd", Tag: "14.5-RELEASE"},
+		},
 	}}
 	listFactory = func() (listService, error) { return service, nil }
 
@@ -205,7 +210,8 @@ func TestPSStructuredFormatsQuietAndRedaction(t *testing.T) {
 	quietJSONCommand.SetOut(quietJSON)
 	_ = quietJSONCommand.Flags().Set("quiet", "true")
 	_ = quietJSONCommand.Flags().Set("format", "json")
-	if err := runList(quietJSONCommand, nil); err != nil || strings.TrimSpace(quietJSON.String()) != `[{"id":"a1b2c3d4e5"}]` {
+	if err := runList(quietJSONCommand, nil); err != nil ||
+		strings.TrimSpace(quietJSON.String()) != `[{"id":"a1b2c3d4e5"}]` {
 		t.Fatalf("ps quiet JSON err=%v out=%q", err, quietJSON.String())
 	}
 
@@ -232,7 +238,10 @@ func TestPSHandlesMinimalRecords(t *testing.T) {
 	resetList(t)
 	listFactory = func() (listService, error) {
 		return &stubListService{records: []jail.Jail{{ID: "a1b2c3d4e5", State: jail.StateRunning,
-			Ports: []jail.PortBinding{{HostPort: "8080", JailPort: "80"}, {HostIP: "0.0.0.0", HostPort: "53", JailPort: "53", Protocol: "udp"}}}}}, nil
+			Ports: []jail.PortBinding{
+				{HostPort: "8080", JailPort: "80"},
+				{HostIP: "0.0.0.0", HostPort: "53", JailPort: "53", Protocol: "udp"},
+			}}}}, nil
 	}
 	out := &bytes.Buffer{}
 	psCommand.SetOut(out)

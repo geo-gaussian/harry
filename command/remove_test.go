@@ -18,7 +18,11 @@ type stubRemoveService struct {
 	options lifecycle.RemoveOptions
 }
 
-func (s *stubRemoveService) RemoveAllWithOptions(_ context.Context, refs []string, options lifecycle.RemoveOptions) error {
+func (s *stubRemoveService) RemoveAllWithOptions(
+	_ context.Context,
+	refs []string,
+	options lifecycle.RemoveOptions,
+) error {
 	s.calls++
 	s.refs = append([]string(nil), refs...)
 	s.options = options

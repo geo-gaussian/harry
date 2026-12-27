@@ -88,7 +88,11 @@ func TestAuthenticateFlow(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(got, peer) {
 		t.Fatalf("authenticate(allowed) = %+v, %v", got, err)
 	}
-	got, err = authenticate(nil, &Policy{Version: PolicyVersion}, func(net.Conn) (PeerIdentity, error) { return peer, nil })
+	got, err = authenticate(
+		nil,
+		&Policy{Version: PolicyVersion},
+		func(net.Conn) (PeerIdentity, error) { return peer, nil },
+	)
 	detail, ok := protocol.AsErrorDetail(err)
 	if !ok || detail.Code != protocol.CodeUnauthorized || !reflect.DeepEqual(got, peer) {
 		t.Fatalf("authenticate(denied) = %+v, %v", got, err)

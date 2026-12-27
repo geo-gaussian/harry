@@ -101,8 +101,10 @@ func TestSystemDFFormatsTablesAndStructuredOutput(t *testing.T) {
 		want  []string
 	}{
 		{name: "table", want: []string{"SECTION", "images", "2.0 KiB", "unavailable"}},
-		{name: "verbose", flags: map[string]string{"verbose": "true"}, want: []string{"NAME", "app:latest", "old:latest", "yes", "no"}},
-		{name: "json", flags: map[string]string{"format": "json"}, want: []string{`"images"`, `"total_bytes"`, `"reclaimable":true`}},
+		{name: "verbose", flags: map[string]string{"verbose": "true"},
+			want: []string{"NAME", "app:latest", "old:latest", "yes", "no"}},
+		{name: "json", flags: map[string]string{"format": "json"},
+			want: []string{`"images"`, `"total_bytes"`, `"reclaimable":true`}},
 		{name: "template", flags: map[string]string{"format": "{{.images.total}}"}, want: []string{"2.0 KiB\n"}},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {

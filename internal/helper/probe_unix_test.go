@@ -96,7 +96,8 @@ func TestProbeSourcePath(t *testing.T) {
 			t.Fatalf("probeSourcePath(%q, %q) = %d, want %d", tc.kind, tc.path, got, tc.want)
 		}
 	}
-	if code, handled := RunSourceProbeChild([]string{probeChildArgument, string(SourceCopy), file}); !handled || code != probeExitOK {
+	if code, handled := RunSourceProbeChild([]string{probeChildArgument, string(SourceCopy), file}); !handled ||
+		code != probeExitOK {
 		t.Fatalf("RunSourceProbeChild(valid) = %d, %v", code, handled)
 	}
 }

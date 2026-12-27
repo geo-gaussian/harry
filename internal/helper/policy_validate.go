@@ -200,9 +200,14 @@ func parseManaged(raw managedFile) (ManagedRoots, error) {
 	if err != nil {
 		return ManagedRoots{}, err
 	}
-	interfaces, err := uniqueValues("managed.published_interfaces", raw.PublishedInterfaces, false, func(value string) (string, error) {
-		return value, validateInterface(value)
-	})
+	interfaces, err := uniqueValues(
+		"managed.published_interfaces",
+		raw.PublishedInterfaces,
+		false,
+		func(value string) (string, error) {
+			return value, validateInterface(value)
+		},
+	)
 	if err != nil {
 		return ManagedRoots{}, err
 	}
@@ -236,7 +241,12 @@ func parseLimits(raw limitsFile) (Limits, error) {
 	}, nil
 }
 
-func uniqueValues[I comparable, O comparable](key string, values []I, allowEmpty bool, normalize func(I) (O, error)) ([]O, error) {
+func uniqueValues[I comparable, O comparable](
+	key string,
+	values []I,
+	allowEmpty bool,
+	normalize func(I) (O, error),
+) ([]O, error) {
 	if len(values) == 0 && !allowEmpty {
 		return nil, fmt.Errorf("%s must not be empty", key)
 	}
