@@ -96,7 +96,12 @@ func effectiveRestartSignal(explicit, recordSignal, imageSignal string) (string,
 	return normalized, nil
 }
 
-func (r *Runner) stopForRestart(ctx context.Context, target jail.Jail, signal string, timeout time.Duration) (jail.Jail, error) {
+func (r *Runner) stopForRestart(
+	ctx context.Context,
+	target jail.Jail,
+	signal string,
+	timeout time.Duration,
+) (jail.Jail, error) {
 	var stopErr error
 	remaining := timeout
 	if target.RuntimeMode == jail.RuntimeRunControl {

@@ -172,15 +172,32 @@ func TestOSFileWriterErrors(t *testing.T) {
 		temp   *fakeAtomicTemp
 		target error
 	}{
-		{name: "chmod", temp: &fakeAtomicTemp{name: path + ".tmp", chmodEr: errors.New("chmod boom")}, target: errors.New("chmod boom")},
-		{name: "write", temp: &fakeAtomicTemp{name: path + ".tmp", writeEr: errors.New("write boom")}, target: errors.New("write boom")},
-		{name: "sync", temp: &fakeAtomicTemp{name: path + ".tmp", syncEr: errors.New("sync boom")}, target: errors.New("sync boom")},
-		{name: "close", temp: &fakeAtomicTemp{name: path + ".tmp", closeEr: errors.New("close boom")}, target: errors.New("close boom")},
+		{
+			name:   "chmod",
+			temp:   &fakeAtomicTemp{name: path + ".tmp", chmodEr: errors.New("chmod boom")},
+			target: errors.New("chmod boom"),
+		},
+		{
+			name:   "write",
+			temp:   &fakeAtomicTemp{name: path + ".tmp", writeEr: errors.New("write boom")},
+			target: errors.New("write boom"),
+		},
+		{
+			name:   "sync",
+			temp:   &fakeAtomicTemp{name: path + ".tmp", syncEr: errors.New("sync boom")},
+			target: errors.New("sync boom"),
+		},
+		{
+			name:   "close",
+			temp:   &fakeAtomicTemp{name: path + ".tmp", closeEr: errors.New("close boom")},
+			target: errors.New("close boom"),
+		},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			files := tempFailure(testCase.temp, nil)
-			if err := files.WriteAtomic(path, []byte("x"), 0o644); err == nil || !strings.Contains(err.Error(), testCase.target.Error()) {
+			if err := files.WriteAtomic(path, []byte("x"), 0o644); err == nil ||
+				!strings.Contains(err.Error(), testCase.target.Error()) {
 				t.Fatalf("WriteAtomic error = %v", err)
 			}
 			if !testCase.temp.closed {

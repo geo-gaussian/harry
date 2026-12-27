@@ -119,7 +119,12 @@ func targetLive(target jail.Jail, runtimes []jail.Runtime) bool {
 	return false
 }
 
-func (s *LifecycleService) renameTarget(ctx context.Context, target jail.Jail, runtimes []jail.Runtime, newName string) error {
+func (s *LifecycleService) renameTarget(
+	ctx context.Context,
+	target jail.Jail,
+	runtimes []jail.Runtime,
+	newName string,
+) error {
 	configPath := target.ConfigPath
 	var configOriginal []byte
 	configChanged := false
@@ -154,7 +159,10 @@ func (s *LifecycleService) renameTarget(ctx context.Context, target jail.Jail, r
 	hostRenamed := false
 	if targetLive(target, runtimes) {
 		if !canRename {
-			return errors.Join(fmt.Errorf("renaming jail %s: adapter cannot rename a live jail", target.Name), restoreConfig())
+			return errors.Join(
+				fmt.Errorf("renaming jail %s: adapter cannot rename a live jail", target.Name),
+				restoreConfig(),
+			)
 		}
 		if err := renamer.Rename(ctx, target.Name, newName); err != nil {
 			failure := s.recordEvent(ctx, state.Event{

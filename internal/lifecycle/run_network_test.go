@@ -197,7 +197,10 @@ func TestAllocateAddress(t *testing.T) {
 	}
 
 	small, _ := netip.ParsePrefix("10.0.0.0/30")
-	if _, err := allocateAddress(small, "", []state.AddressAllocation{{Address: "10.0.0.2", JailID: "x"}}); !errors.Is(err, ErrAddressExhausted) {
+	if _, err := allocateAddress(small, "", []state.AddressAllocation{{Address: "10.0.0.2", JailID: "x"}}); !errors.Is(
+		err,
+		ErrAddressExhausted,
+	) {
 		t.Errorf("exhausted error = %v", err)
 	}
 }

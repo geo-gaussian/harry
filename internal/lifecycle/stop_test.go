@@ -82,7 +82,12 @@ func TestStopIsIdempotentForStoppedJail(t *testing.T) {
 		t.Errorf("state = %q", got.State)
 	}
 	if jails.stopCalls != 0 || store.jailsSaves != 0 || store.appends != 0 {
-		t.Errorf("unexpected host/save work: stops=%d saves=%d appends=%d", jails.stopCalls, store.jailsSaves, store.appends)
+		t.Errorf(
+			"unexpected host/save work: stops=%d saves=%d appends=%d",
+			jails.stopCalls,
+			store.jailsSaves,
+			store.appends,
+		)
 	}
 }
 
@@ -145,7 +150,8 @@ func TestStopUnmountsEntryPointDevfs(t *testing.T) {
 	service.now = func() time.Time { return stopNow }
 	service.sleep = func(time.Duration) {}
 
-	if _, err := service.Stop(context.Background(), "demo", StopOptions{Signal: "SIGTERM", Timeout: time.Second}); err != nil {
+	if _, err := service.Stop(context.Background(), "demo",
+		StopOptions{Signal: "SIGTERM", Timeout: time.Second}); err != nil {
 		t.Fatalf("Stop error: %v", err)
 	}
 	if len(jails.unmounted) != 2 || jails.unmounted[0] != "/zroot/harry/jails/a1b2c3d4e5/dev" {
@@ -238,7 +244,11 @@ func TestStopRunControlUsesTheRemainingWindow(t *testing.T) {
 				return nil, nil
 			}
 
-			stopped, err := service.Stop(context.Background(), "demo", StopOptions{Signal: "SIGTERM", Timeout: 10 * time.Second})
+			stopped, err := service.Stop(
+				context.Background(),
+				"demo",
+				StopOptions{Signal: "SIGTERM", Timeout: 10 * time.Second},
+			)
 			if err != nil {
 				t.Fatalf("Stop error: %v", err)
 			}
@@ -411,7 +421,8 @@ func TestStopRunControlUsesJailStop(t *testing.T) {
 	record.RuntimeMode = jail.RuntimeRunControl
 	service, _, jails, _ := newStopFixture(record)
 
-	if _, err := service.Stop(context.Background(), "demo", StopOptions{Signal: "SIGTERM", Timeout: time.Second}); err != nil {
+	if _, err := service.Stop(context.Background(), "demo",
+		StopOptions{Signal: "SIGTERM", Timeout: time.Second}); err != nil {
 		t.Fatalf("Stop error: %v", err)
 	}
 	if jails.stopCalls != 1 || jails.stopSignal != "SIGTERM" {

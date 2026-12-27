@@ -37,7 +37,12 @@ func TestRestartRunningJailAppliesSignalsAndRestarts(t *testing.T) {
 		t.Errorf("kill exec = %d %v", fixture.jails.execCalls, fixture.jails.execCommand)
 	}
 	if fixture.jails.starts != 2 || len(fixture.addresses.adds) != 2 || len(fixture.addresses.removes) != 1 {
-		t.Errorf("host operations starts=%d adds=%v removes=%v", fixture.jails.starts, fixture.addresses.adds, fixture.addresses.removes)
+		t.Errorf(
+			"host operations starts=%d adds=%v removes=%v",
+			fixture.jails.starts,
+			fixture.addresses.adds,
+			fixture.addresses.removes,
+		)
 	}
 	if fixture.redirects.removes != 1 {
 		t.Errorf("redirect removes = %d, want 1", fixture.redirects.removes)
@@ -92,11 +97,18 @@ func TestRestartRunControlAndTimeoutRemaining(t *testing.T) {
 		f.options.RuntimeMode = jail.RuntimeRunControl
 		f.options.Command = nil
 	})
-	if _, err := fixture.runner.Restart(context.Background(), []string{"demo"}, RestartOptions{Signal: "SIGINT", Timeout: 2 * time.Second}); err != nil {
+	if _, err := fixture.runner.Restart(context.Background(), []string{"demo"},
+		RestartOptions{Signal: "SIGINT", Timeout: 2 * time.Second}); err != nil {
 		t.Fatalf("Restart error: %v", err)
 	}
-	if fixture.jails.stopCalls != 1 || fixture.jails.stopSignal != "SIGINT" || fixture.jails.stopTimeout != 2*time.Second {
-		t.Errorf("stop calls=%d signal=%q timeout=%v", fixture.jails.stopCalls, fixture.jails.stopSignal, fixture.jails.stopTimeout)
+	if fixture.jails.stopCalls != 1 || fixture.jails.stopSignal != "SIGINT" ||
+		fixture.jails.stopTimeout != 2*time.Second {
+		t.Errorf(
+			"stop calls=%d signal=%q timeout=%v",
+			fixture.jails.stopCalls,
+			fixture.jails.stopSignal,
+			fixture.jails.stopTimeout,
+		)
 	}
 	if fixture.jails.execCalls != 0 {
 		t.Errorf("run-control used exec kill: %d", fixture.jails.execCalls)
@@ -112,7 +124,8 @@ func TestRestartRunControlAndTimeoutRemaining(t *testing.T) {
 		current = current.Add(5 * time.Second)
 		return nil
 	}
-	if _, err := slow.runner.Restart(context.Background(), []string{"demo"}, RestartOptions{Timeout: 2 * time.Second}); err != nil {
+	if _, err := slow.runner.Restart(context.Background(), []string{"demo"},
+		RestartOptions{Timeout: 2 * time.Second}); err != nil {
 		t.Fatalf("slow Restart error: %v", err)
 	}
 	if slow.jails.stopCalls != 1 || slow.jails.stopTimeout != 2*time.Second {
@@ -140,7 +153,12 @@ func TestRestartForcesAfterTimeout(t *testing.T) {
 		t.Errorf("restarted = %+v", restarted)
 	}
 	if fixture.jails.stopCalls != 1 || fixture.jails.stopSignal != "SIGKILL" || fixture.jails.execCalls != 2 {
-		t.Errorf("force stops=%d signal=%q exec=%d", fixture.jails.stopCalls, fixture.jails.stopSignal, fixture.jails.execCalls)
+		t.Errorf(
+			"force stops=%d signal=%q exec=%d",
+			fixture.jails.stopCalls,
+			fixture.jails.stopSignal,
+			fixture.jails.execCalls,
+		)
 	}
 	foundStop := false
 	for _, event := range fixture.store.events {
@@ -167,7 +185,11 @@ func TestRestartReportsForceTimeout(t *testing.T) {
 		t.Fatalf("Restart error = %v, want ErrStopTimeout", err)
 	}
 	if fixture.jails.starts != 1 || fixture.store.jails.Jails[0].State != jail.StateRunning {
-		t.Errorf("failed restart mutated state: starts=%d state=%q", fixture.jails.starts, fixture.store.jails.Jails[0].State)
+		t.Errorf(
+			"failed restart mutated state: starts=%d state=%q",
+			fixture.jails.starts,
+			fixture.store.jails.Jails[0].State,
+		)
 	}
 }
 
@@ -176,30 +198,43 @@ func TestRestartValidationAndEligibility(t *testing.T) {
 	if _, err := fixture.runner.Restart(context.Background(), nil, RestartOptions{}); !errors.Is(err, ErrInvalidOptions) {
 		t.Fatalf("empty refs error = %v", err)
 	}
-	if _, err := fixture.runner.Restart(context.Background(), []string{"demo"}, RestartOptions{Timeout: -time.Second}); !errors.Is(err, ErrInvalidOptions) {
+	if _, err := fixture.runner.Restart(context.Background(), []string{"demo"},
+		RestartOptions{Timeout: -time.Second}); !errors.Is(err, ErrInvalidOptions) {
 		t.Fatalf("negative timeout error = %v", err)
 	}
-	if _, err := fixture.runner.Restart(context.Background(), []string{"demo"}, RestartOptions{Signal: "BOGUS"}); !errors.Is(err, ErrInvalidOptions) {
+	if _, err := fixture.runner.Restart(context.Background(), []string{"demo"},
+		RestartOptions{Signal: "BOGUS"}); !errors.Is(err, ErrInvalidOptions) {
 		t.Fatalf("invalid signal error = %v", err)
 	}
 	if len(fixture.addresses.removes) != 0 || fixture.jails.execCalls != 0 {
 		t.Error("validation failure mutated host")
 	}
-	if _, err := fixture.runner.Restart(context.Background(), []string{"missing"}, RestartOptions{}); !errors.Is(err, ErrJailNotFound) {
+	if _, err := fixture.runner.Restart(context.Background(), []string{"missing"}, RestartOptions{}); !errors.Is(
+		err,
+		ErrJailNotFound,
+	) {
 		t.Fatalf("missing error = %v", err)
 	}
 	duplicate := fixture.store.jails.Jails[0]
 	duplicate.ID = "bbbbbbbbbb"
 	fixture.store.jails.Jails = append(fixture.store.jails.Jails, duplicate)
-	if _, err := fixture.runner.Restart(context.Background(), []string{"demo"}, RestartOptions{}); !errors.Is(err, ErrJailAmbiguous) {
+	if _, err := fixture.runner.Restart(context.Background(), []string{"demo"}, RestartOptions{}); !errors.Is(
+		err,
+		ErrJailAmbiguous,
+	) {
 		t.Fatalf("ambiguous error = %v", err)
 	}
 
-	for _, wrong := range []jail.State{jail.StatePaused, jail.StateExited, jail.StateError, jail.StatePartial, jail.StateCreating} {
+	for _, wrong := range []jail.State{
+		jail.StatePaused, jail.StateExited, jail.StateError, jail.StatePartial, jail.StateCreating,
+	} {
 		t.Run(string(wrong), func(t *testing.T) {
 			fixture, _ := newStartFixture(t, nil)
 			fixture.store.jails.Jails[0].State = wrong
-			if _, err := fixture.runner.Restart(context.Background(), []string{"demo"}, RestartOptions{}); !errors.Is(err, ErrJailNotRestartable) {
+			if _, err := fixture.runner.Restart(context.Background(), []string{"demo"}, RestartOptions{}); !errors.Is(
+				err,
+				ErrJailNotRestartable,
+			) {
 				t.Fatalf("Restart error = %v, want ErrJailNotRestartable", err)
 			}
 			if fixture.jails.starts != 0 || fixture.jails.execCalls != 0 {
@@ -242,14 +277,20 @@ func TestRestartReportsReconcileAndImageFailuresBeforeStop(t *testing.T) {
 	t.Run("reconcile", func(t *testing.T) {
 		fixture, _ := newRunningFixture(t, nil)
 		fixture.runner.WithReconciler(&stubReconciler{err: boom})
-		if _, err := fixture.runner.Restart(context.Background(), []string{"demo"}, RestartOptions{}); !errors.Is(err, boom) {
+		if _, err := fixture.runner.Restart(context.Background(), []string{"demo"}, RestartOptions{}); !errors.Is(
+			err,
+			boom,
+		) {
 			t.Fatalf("Restart error = %v, want boom", err)
 		}
 	})
 	t.Run("missing image", func(t *testing.T) {
 		fixture, _ := newRunningFixture(t, nil)
 		fixture.store.images.Images = nil
-		if _, err := fixture.runner.Restart(context.Background(), []string{"demo"}, RestartOptions{}); !errors.Is(err, ErrImageNotRegistered) {
+		if _, err := fixture.runner.Restart(context.Background(), []string{"demo"}, RestartOptions{}); !errors.Is(
+			err,
+			ErrImageNotRegistered,
+		) {
 			t.Fatalf("Restart error = %v, want ErrImageNotRegistered", err)
 		}
 		if fixture.jails.execCalls != 0 || fixture.store.jails.Jails[0].State != jail.StateRunning {
@@ -259,7 +300,10 @@ func TestRestartReportsReconcileAndImageFailuresBeforeStop(t *testing.T) {
 	t.Run("invalid record signal", func(t *testing.T) {
 		fixture, _ := newRunningFixture(t, nil)
 		fixture.store.jails.Jails[0].StopSignal = "BOGUS"
-		if _, err := fixture.runner.Restart(context.Background(), []string{"demo"}, RestartOptions{}); !errors.Is(err, ErrInvalidOptions) {
+		if _, err := fixture.runner.Restart(context.Background(), []string{"demo"}, RestartOptions{}); !errors.Is(
+			err,
+			ErrInvalidOptions,
+		) {
 			t.Fatalf("Restart error = %v, want ErrInvalidOptions", err)
 		}
 		if fixture.jails.execCalls != 0 {
@@ -269,7 +313,10 @@ func TestRestartReportsReconcileAndImageFailuresBeforeStop(t *testing.T) {
 	t.Run("invalid image signal", func(t *testing.T) {
 		fixture, _ := newRunningFixture(t, nil)
 		fixture.store.images.Images[0].Config.StopSignal = "BOGUS"
-		if _, err := fixture.runner.Restart(context.Background(), []string{"demo"}, RestartOptions{}); !errors.Is(err, ErrInvalidOptions) {
+		if _, err := fixture.runner.Restart(context.Background(), []string{"demo"}, RestartOptions{}); !errors.Is(
+			err,
+			ErrInvalidOptions,
+		) {
 			t.Fatalf("Restart error = %v, want ErrInvalidOptions", err)
 		}
 	})
@@ -283,7 +330,11 @@ func TestRestartStartFailureLeavesStoppedRecord(t *testing.T) {
 		t.Fatalf("Restart error = %v, want not mounted", err)
 	}
 	if fixture.store.jails.Jails[0].State != jail.StateStopped || fixture.jails.starts != 1 {
-		t.Errorf("state=%q starts=%d, want stopped and no restart start", fixture.store.jails.Jails[0].State, fixture.jails.starts)
+		t.Errorf(
+			"state=%q starts=%d, want stopped and no restart start",
+			fixture.store.jails.Jails[0].State,
+			fixture.jails.starts,
+		)
 	}
 }
 
@@ -292,7 +343,10 @@ func TestRestartStopFailureBranches(t *testing.T) {
 	t.Run("list", func(t *testing.T) {
 		fixture, _ := newRunningFixture(t, nil)
 		fixture.jails.listErr = boom
-		if _, err := fixture.runner.Restart(context.Background(), []string{"demo"}, RestartOptions{}); !errors.Is(err, boom) {
+		if _, err := fixture.runner.Restart(context.Background(), []string{"demo"}, RestartOptions{}); !errors.Is(
+			err,
+			boom,
+		) {
 			t.Fatalf("Restart error = %v, want boom", err)
 		}
 		if fixture.store.jails.Jails[0].State != jail.StateRunning {
@@ -302,7 +356,10 @@ func TestRestartStopFailureBranches(t *testing.T) {
 	t.Run("redirects", func(t *testing.T) {
 		fixture, _ := newRunningFixture(t, nil)
 		fixture.redirects.removeErr = boom
-		if _, err := fixture.runner.Restart(context.Background(), []string{"demo"}, RestartOptions{}); !errors.Is(err, boom) {
+		if _, err := fixture.runner.Restart(context.Background(), []string{"demo"}, RestartOptions{}); !errors.Is(
+			err,
+			boom,
+		) {
 			t.Fatalf("Restart error = %v, want boom", err)
 		}
 		if fixture.store.jails.Jails[0].State != jail.StateRunning {
@@ -312,7 +369,10 @@ func TestRestartStopFailureBranches(t *testing.T) {
 	t.Run("address", func(t *testing.T) {
 		fixture, _ := newRunningFixture(t, nil)
 		fixture.addresses.removeErr = boom
-		if _, err := fixture.runner.Restart(context.Background(), []string{"demo"}, RestartOptions{}); !errors.Is(err, boom) {
+		if _, err := fixture.runner.Restart(context.Background(), []string{"demo"}, RestartOptions{}); !errors.Is(
+			err,
+			boom,
+		) {
 			t.Fatalf("Restart error = %v, want boom", err)
 		}
 		if fixture.store.jails.Jails[0].State != jail.StateRunning {
@@ -330,7 +390,10 @@ func TestRestartStopFailureBranches(t *testing.T) {
 		}
 		fixture, _ = newRunningFixture(t, nil)
 		fixture.runner.defaults.Subnet = "bad"
-		if err := fixture.runner.removeRestartNetwork(context.Background(), jail.Jail{Address: "10.0.0.2"}); !errors.Is(err, ErrInvalidOptions) {
+		if err := fixture.runner.removeRestartNetwork(context.Background(), jail.Jail{Address: "10.0.0.2"}); !errors.Is(
+			err,
+			ErrInvalidOptions,
+		) {
 			t.Fatalf("bad subnet error = %v, want ErrInvalidOptions", err)
 		}
 	})
@@ -441,7 +504,8 @@ func TestRestartReportsListFailureAfterForce(t *testing.T) {
 		}
 		return nil, boom
 	}
-	if _, err := fixture.runner.Restart(context.Background(), []string{"demo"}, RestartOptions{Timeout: time.Second}); !errors.Is(err, boom) {
+	if _, err := fixture.runner.Restart(context.Background(), []string{"demo"},
+		RestartOptions{Timeout: time.Second}); !errors.Is(err, boom) {
 		t.Fatalf("Restart error = %v, want boom", err)
 	}
 }

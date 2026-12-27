@@ -26,7 +26,8 @@ func TestResolveStartRuntimeBranches(t *testing.T) {
 	}
 	record.Command = nil
 	record.RuntimeMode = jail.RuntimeRunControl
-	if runtime, err := resolveStartRuntime(record, t.TempDir(), false, os.ReadFile); err != nil || len(runtime.command) != 0 {
+	if runtime, err := resolveStartRuntime(record, t.TempDir(), false, os.ReadFile); err != nil ||
+		len(runtime.command) != 0 {
 		t.Fatalf("run-control runtime = %+v, %v", runtime, err)
 	}
 	record.Command = []string{"/bin/sh"}
@@ -45,7 +46,8 @@ func TestResolveRecordLaunchBranches(t *testing.T) {
 	if err := os.MkdirAll(etc, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(etc, "passwd"), []byte("alice:x:1000:1000::/home/alice:/bin/sh\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(etc, "passwd"),
+		[]byte("alice:x:1000:1000::/home/alice:/bin/sh\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	record := jail.Jail{Name: "demo", User: "alice", Env: map[string]string{"A": "1"}}
@@ -66,7 +68,10 @@ func TestResolveRecordLaunchBranches(t *testing.T) {
 		t.Fatalf("launch = %+v, %v", launch, err)
 	}
 	readErr := errors.New("read")
-	if _, err := resolveRecordLaunch(record, dir, func(string) ([]byte, error) { return nil, readErr }); !errors.Is(err, readErr) {
+	if _, err := resolveRecordLaunch(record, dir, func(string) ([]byte, error) { return nil, readErr }); !errors.Is(
+		err,
+		readErr,
+	) {
 		t.Fatalf("read error = %v, want read", err)
 	}
 }

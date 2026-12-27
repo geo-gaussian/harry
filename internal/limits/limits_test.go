@@ -17,7 +17,13 @@ func TestValidateCanonicalLimits(t *testing.T) {
 		{name: "empty", spec: jail.ResourceConfig{}, want: CanonicalLimits{}},
 		{
 			name: "all fields",
-			spec: jail.ResourceConfig{CPUs: "01.50", CPUSetCPUs: "2,0-1,3", Memory: "262144k", MemorySwap: "1GiB", PidsLimit: 64},
+			spec: jail.ResourceConfig{
+				CPUs:       "01.50",
+				CPUSetCPUs: "2,0-1,3",
+				Memory:     "262144k",
+				MemorySwap: "1GiB",
+				PidsLimit:  64,
+			},
 			want: CanonicalLimits{CPUs: "1.5", CPUSetCPUs: "0-3", Memory: "256m", MemorySwap: "1g", PidsLimit: 64},
 		},
 		{
@@ -77,7 +83,11 @@ func TestValidateRejectsInvalidLimits(t *testing.T) {
 		{name: "CPU set letter index", spec: jail.ResourceConfig{CPUSetCPUs: "a"}, field: cpusetField},
 		{name: "CPU set high index", spec: jail.ResourceConfig{CPUSetCPUs: "0-a"}, field: cpusetField},
 		{name: "CPU set index out of range", spec: jail.ResourceConfig{CPUSetCPUs: "1048577"}, field: cpusetField},
-		{name: "CPU set index overflow", spec: jail.ResourceConfig{CPUSetCPUs: "999999999999999999999999"}, field: cpusetField},
+		{
+			name:  "CPU set index overflow",
+			spec:  jail.ResourceConfig{CPUSetCPUs: "999999999999999999999999"},
+			field: cpusetField,
+		},
 		{name: "CPU exceeds set", spec: jail.ResourceConfig{CPUs: "4", CPUSetCPUs: "0-1"}, field: cpusField},
 		{name: "memory no digits", spec: jail.ResourceConfig{Memory: "g"}, field: memoryField},
 		{name: "memory zero", spec: jail.ResourceConfig{Memory: "0m"}, field: memoryField},

@@ -619,9 +619,15 @@ func TestPlanDatasets(t *testing.T) {
 		wantErr  error
 	}{
 		{
-			name:     "empty host",
-			root:     "zroot/harry",
-			wantMiss: []string{"zroot/harry", "zroot/harry/images", "zroot/harry/jails", "zroot/harry/layers", "zroot/harry/build"},
+			name: "empty host",
+			root: "zroot/harry",
+			wantMiss: []string{
+				"zroot/harry",
+				"zroot/harry/images",
+				"zroot/harry/jails",
+				"zroot/harry/layers",
+				"zroot/harry/build",
+			},
 		},
 		{
 			name:     "root exists",
@@ -630,9 +636,15 @@ func TestPlanDatasets(t *testing.T) {
 			wantMiss: []string{"zroot/harry/jails", "zroot/harry/layers", "zroot/harry/build"},
 		},
 		{
-			name:     "initialised",
-			root:     "zroot/harry",
-			datasets: []string{"zroot/harry", "zroot/harry/images", "zroot/harry/jails", "zroot/harry/layers", "zroot/harry/build"},
+			name: "initialised",
+			root: "zroot/harry",
+			datasets: []string{
+				"zroot/harry",
+				"zroot/harry/images",
+				"zroot/harry/jails",
+				"zroot/harry/layers",
+				"zroot/harry/build",
+			},
 		},
 		{
 			name:     "pool root",
@@ -659,14 +671,26 @@ func TestPlanDatasets(t *testing.T) {
 			root:     "zroot/harry",
 			datasets: []string{"zroot/harry/other"},
 			force:    true,
-			wantMiss: []string{"zroot/harry", "zroot/harry/images", "zroot/harry/jails", "zroot/harry/layers", "zroot/harry/build"},
+			wantMiss: []string{
+				"zroot/harry",
+				"zroot/harry/images",
+				"zroot/harry/jails",
+				"zroot/harry/layers",
+				"zroot/harry/build",
+			},
 			warnings: 1,
 		},
 		{
 			name:     "nested child ignored",
 			root:     "zroot/harry",
 			datasets: []string{"zroot/harry/deep/child", "zroot/other"},
-			wantMiss: []string{"zroot/harry", "zroot/harry/images", "zroot/harry/jails", "zroot/harry/layers", "zroot/harry/build"},
+			wantMiss: []string{
+				"zroot/harry",
+				"zroot/harry/images",
+				"zroot/harry/jails",
+				"zroot/harry/layers",
+				"zroot/harry/build",
+			},
 		},
 		{
 			name:    "invalid root",

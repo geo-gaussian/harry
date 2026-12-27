@@ -140,10 +140,16 @@ func changesFor(spec, next, previous CanonicalLimits) []change {
 		changes = append(changes, ruleChange(cpusField, rctlCPU, percentAmount(next.CPUs), percentAmount(previous.CPUs)))
 	}
 	if spec.CPUSetCPUs != "" {
-		changes = append(changes, change{field: cpusetField, amount: next.CPUSetCPUs, previous: previous.CPUSetCPUs, cpuset: true})
+		changes = append(
+			changes,
+			change{field: cpusetField, amount: next.CPUSetCPUs, previous: previous.CPUSetCPUs, cpuset: true},
+		)
 	}
 	if spec.Memory != "" {
-		changes = append(changes, ruleChange(memoryField, rctlMemory, quantityAmount(next.Memory), quantityAmount(previous.Memory)))
+		changes = append(
+			changes,
+			ruleChange(memoryField, rctlMemory, quantityAmount(next.Memory), quantityAmount(previous.Memory)),
+		)
 	}
 	if spec.MemorySwap != "" || (spec.Memory != "" && previous.MemorySwap != "") {
 		changes = append(changes, ruleChange(swapField, rctlSwap, swapAllowance(next), swapAllowance(previous)))

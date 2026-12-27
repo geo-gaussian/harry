@@ -33,7 +33,8 @@ func TestApplyAppliesAndNormalisesAllFields(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Apply error: %v", err)
 	}
-	if want := (AppliedLimits{CPUs: "1.5", CPUSetCPUs: "0-1", Memory: "256m", MemorySwap: "512m", PidsLimit: 64}); got != want {
+	want := AppliedLimits{CPUs: "1.5", CPUSetCPUs: "0-1", Memory: "256m", MemorySwap: "512m", PidsLimit: 64}
+	if got != want {
 		t.Fatalf("Apply = %+v, want %+v", got, want)
 	}
 	wantCalls := []runner.Call{
@@ -102,7 +103,12 @@ func TestApplyRejectsInvalidInputsBeforeHostCalls(t *testing.T) {
 			target: jail.Jail{Name: "web", AppliedResources: jail.ResourceConfig{MemorySwap: "1g"}},
 			want:   ErrInvalidLimit,
 		},
-		{name: "invalid requested value", target: jail.Jail{Name: "web"}, spec: CanonicalLimits{Memory: "0"}, want: ErrInvalidLimit},
+		{
+			name:   "invalid requested value",
+			target: jail.Jail{Name: "web"},
+			spec:   CanonicalLimits{Memory: "0"},
+			want:   ErrInvalidLimit,
+		},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -321,7 +327,12 @@ func TestCommandFailureClassification(t *testing.T) {
 		text string
 	}{
 		{name: "empty stderr", want: ErrControlFailed, text: "command failed"},
-		{name: "unsupported", err: []byte("rctl: operation not supported"), want: ErrUnsupportedControl, text: "not supported"},
+		{
+			name: "unsupported",
+			err:  []byte("rctl: operation not supported"),
+			want: ErrUnsupportedControl,
+			text: "not supported",
+		},
 		{name: "absent", err: []byte("rctl: no matching rules"), want: errAbsent, text: "no matching"},
 		{name: "generic", err: []byte("rctl: permission denied"), want: ErrControlFailed, text: "permission denied"},
 	}

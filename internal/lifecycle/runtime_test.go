@@ -70,7 +70,9 @@ func TestRunBuiltImageAppliesMetadata(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reading start script: %v", err)
 	}
-	for _, want := range []string{"/usr/bin/env", "APP=demo", "/usr/sbin/chroot", "-u", "1000", "-g", "1001", "/app", "/app/server"} {
+	for _, want := range []string{
+		"/usr/bin/env", "APP=demo", "/usr/sbin/chroot", "-u", "1000", "-g", "1001", "/app", "/app/server",
+	} {
 		if !strings.Contains(string(script), want) {
 			t.Errorf("start script missing %q:\n%s", want, script)
 		}
@@ -283,7 +285,13 @@ func TestBuiltImageRunAndLifecycleServices(t *testing.T) {
 		t.Errorf("Exec code=%d stdout=%q stderr=%q err=%v", code, stdout.String(), stderr.String(), err)
 	}
 
-	stopped, err := NewStop(&stubReconciler{records: []jail.Jail{record}}, fixture.jails, fixture.datasets, fixture.store, nil).
+	stopped, err := NewStop(
+		&stubReconciler{records: []jail.Jail{record}},
+		fixture.jails,
+		fixture.datasets,
+		fixture.store,
+		nil,
+	).
 		Stop(ctx, record.Name, StopOptions{})
 	if err != nil || stopped.State != jail.StateStopped {
 		t.Fatalf("Stop = %+v, %v", stopped, err)
