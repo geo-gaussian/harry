@@ -220,7 +220,8 @@ func TestCopyAndAddInstructionFailureBranches(t *testing.T) {
 		if err != nil {
 			t.Fatalf("ADD warning Build error: %v", err)
 		}
-		if len(result.Warnings) == 0 || !strings.Contains(strings.Join(warningMessages(result.Warnings), " "), "stripped implicit") {
+		if len(result.Warnings) == 0 ||
+			!strings.Contains(strings.Join(warningMessages(result.Warnings), " "), "stripped implicit") {
 			t.Errorf("warnings = %+v", result.Warnings)
 		}
 		if !hasEventAction(h.store.events, state.ActionBuildWarn) {
@@ -368,7 +369,8 @@ func TestRUNInstructionFailureBranches(t *testing.T) {
 func TestWorkdirAndUserInstructionValidation(t *testing.T) {
 	h := newEngineHarness(t)
 	session := h.directSession(plannedBuild{})
-	if err := session.applyInstruction(jailfile.Instruction{Kind: "WORKDIR"}, jail.ImageConfig{}, t.TempDir()); err == nil ||
+	if err := session.applyInstruction(jailfile.Instruction{Kind: "WORKDIR"}, jail.ImageConfig{},
+		t.TempDir()); err == nil ||
 		!strings.Contains(err.Error(), "WORKDIR requires one path") {
 		t.Errorf("WORKDIR args error = %v", err)
 	}
@@ -393,7 +395,8 @@ func TestWorkdirAndUserInstructionValidation(t *testing.T) {
 		t.Errorf("unsupported instruction error = %v", err)
 	}
 	session.e.buildJail = h.jails
-	if err := session.applyInstruction(jailfile.Instruction{Kind: "RUN", Line: 2}, jail.ImageConfig{}, t.TempDir()); err == nil ||
+	if err := session.applyInstruction(jailfile.Instruction{Kind: "RUN", Line: 2},
+		jail.ImageConfig{}, t.TempDir()); err == nil ||
 		!strings.Contains(err.Error(), "shell or exec form") {
 		t.Errorf("RUN form error = %v", err)
 	}
@@ -606,18 +609,27 @@ func TestApplyVolumeInstructionCreatesDirectories(t *testing.T) {
 	h := newEngineHarness(t)
 	session := h.directSession(plannedBuild{})
 	root := t.TempDir()
-	err := session.applyInstruction(jailfile.Instruction{Kind: "VOLUME", Args: []string{"/data", "/data/nested"}}, jail.ImageConfig{}, root)
+	err := session.applyInstruction(
+		jailfile.Instruction{Kind: "VOLUME", Args: []string{"/data", "/data/nested"}},
+		jail.ImageConfig{},
+		root,
+	)
 	info, statErr := os.Stat(filepath.Join(root, "data", "nested"))
 	if err != nil || statErr != nil || !info.IsDir() {
 		t.Fatalf("VOLUME apply err=%v stat=%v", err, statErr)
 	}
-	if err := session.applyInstruction(jailfile.Instruction{Kind: "VOLUME", Args: []string{"/data"}}, jail.ImageConfig{}, ""); err == nil {
+	if err := session.applyInstruction(jailfile.Instruction{Kind: "VOLUME", Args: []string{"/data"}},
+		jail.ImageConfig{}, ""); err == nil {
 		t.Fatal("VOLUME with empty root returned no error")
 	}
 	if err := os.Symlink(t.TempDir(), filepath.Join(root, "link")); err != nil {
 		t.Fatal(err)
 	}
-	err = session.applyInstruction(jailfile.Instruction{Kind: "VOLUME", Args: []string{"/link"}}, jail.ImageConfig{}, root)
+	err = session.applyInstruction(
+		jailfile.Instruction{Kind: "VOLUME", Args: []string{"/link"}},
+		jail.ImageConfig{},
+		root,
+	)
 	if err == nil || !strings.Contains(err.Error(), "symbolic link") {
 		t.Fatalf("VOLUME symlink error = %v", err)
 	}

@@ -134,7 +134,8 @@ func TestApplyFileMetadataProfilesAndFailures(t *testing.T) {
 	// A chmod error and ownership errors surface explicitly.
 	badOps := defaultFileOps()
 	badOps.chown = func(string, int, int) error { return errors.New("chown") }
-	if err := applyFileMetadata(badOps, "/f", false, false, 0o644, Ownership{}, "", jailfile.Profile{}, nil); err == nil ||
+	if err := applyFileMetadata(badOps, "/f", false, false, 0o644, Ownership{}, "",
+		jailfile.Profile{}, nil); err == nil ||
 		!strings.Contains(err.Error(), "chown") {
 		t.Errorf("chown error = %v", err)
 	}
@@ -147,7 +148,8 @@ func TestApplyFileMetadataProfilesAndFailures(t *testing.T) {
 	badOps = defaultFileOps()
 	badOps.chown = func(string, int, int) error { return nil }
 	badOps.chmod = func(string, os.FileMode) error { return errors.New("chmod") }
-	if err := applyFileMetadata(badOps, "/f", false, false, 0o644, Ownership{}, "", jailfile.Profile{}, nil); err == nil ||
+	if err := applyFileMetadata(badOps, "/f", false, false, 0o644, Ownership{}, "",
+		jailfile.Profile{}, nil); err == nil ||
 		!strings.Contains(err.Error(), "chmod") {
 		t.Errorf("chmod error = %v", err)
 	}

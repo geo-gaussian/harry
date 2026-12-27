@@ -132,7 +132,8 @@ func parseHealthcheck(instruction Instruction, rest string) (Instruction, error)
 			if err != nil {
 				return instruction, errorAt(line, "HEALTHCHECK", err.Error())
 			}
-			if next == "" || strings.HasPrefix(next, "--") || strings.EqualFold(next, "CMD") || strings.EqualFold(next, "NONE") {
+			if next == "" || strings.HasPrefix(next, "--") || strings.EqualFold(next, "CMD") ||
+				strings.EqualFold(next, "NONE") {
 				return instruction, errorAt(line, "HEALTHCHECK", fmt.Sprintf("--%s requires a value", name))
 			}
 			value, remaining = next, rest

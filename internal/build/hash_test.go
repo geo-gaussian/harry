@@ -171,7 +171,10 @@ func TestLayerIdentitySensitivity(t *testing.T) {
 		{name: "chown", mutate: func(input *LayerInput) { input.Instruction.Modifiers.Chown = "1:1" }},
 		{name: "chmod", mutate: func(input *LayerInput) { input.Instruction.Modifiers.Chmod = "600" }},
 		{name: "exclude", mutate: func(input *LayerInput) { input.Instruction.Modifiers.Exclude = []string{"a"} }},
-		{name: "skip", mutate: func(input *LayerInput) { input.Instruction.Skipped = true; input.Instruction.SkipPhase = 3 }},
+		{
+			name:   "skip",
+			mutate: func(input *LayerInput) { input.Instruction.Skipped = true; input.Instruction.SkipPhase = 3 },
+		},
 		{name: "content", mutate: func(input *LayerInput) { input.ContentDigest = "sha256:" + strings.Repeat("e", 64) }},
 	}
 	for _, mutation := range mutations {
@@ -221,11 +224,46 @@ func TestLayerIdentityRuntimeDirectives(t *testing.T) {
 		Timeout: "5s", StartPeriod: "0s", Retries: 3}
 	activeID := healthcheck(active)
 	mutations := map[string]*jail.Healthcheck{
-		"interval":     {Form: jail.CommandExec, Args: []string{"check"}, Interval: "31s", Timeout: "5s", StartPeriod: "0s", Retries: 3},
-		"timeout":      {Form: jail.CommandExec, Args: []string{"check"}, Interval: "30s", Timeout: "6s", StartPeriod: "0s", Retries: 3},
-		"start-period": {Form: jail.CommandExec, Args: []string{"check"}, Interval: "30s", Timeout: "5s", StartPeriod: "1s", Retries: 3},
-		"retries":      {Form: jail.CommandExec, Args: []string{"check"}, Interval: "30s", Timeout: "5s", StartPeriod: "0s", Retries: 4},
-		"command":      {Form: jail.CommandShell, Command: "check", Interval: "30s", Timeout: "5s", StartPeriod: "0s", Retries: 3},
+		"interval": {
+			Form:        jail.CommandExec,
+			Args:        []string{"check"},
+			Interval:    "31s",
+			Timeout:     "5s",
+			StartPeriod: "0s",
+			Retries:     3,
+		},
+		"timeout": {
+			Form:        jail.CommandExec,
+			Args:        []string{"check"},
+			Interval:    "30s",
+			Timeout:     "6s",
+			StartPeriod: "0s",
+			Retries:     3,
+		},
+		"start-period": {
+			Form:        jail.CommandExec,
+			Args:        []string{"check"},
+			Interval:    "30s",
+			Timeout:     "5s",
+			StartPeriod: "1s",
+			Retries:     3,
+		},
+		"retries": {
+			Form:        jail.CommandExec,
+			Args:        []string{"check"},
+			Interval:    "30s",
+			Timeout:     "5s",
+			StartPeriod: "0s",
+			Retries:     4,
+		},
+		"command": {
+			Form:        jail.CommandShell,
+			Command:     "check",
+			Interval:    "30s",
+			Timeout:     "5s",
+			StartPeriod: "0s",
+			Retries:     3,
+		},
 	}
 	for name, mutated := range mutations {
 		if activeID == healthcheck(mutated) {
@@ -236,7 +274,9 @@ func TestLayerIdentityRuntimeDirectives(t *testing.T) {
 	if cleared == activeID || cleared != identity(jailfile.Instruction{Kind: "HEALTHCHECK", HealthcheckCleared: true}) {
 		t.Error("HEALTHCHECK NONE identity is not distinct and deterministic")
 	}
-	if volume == identity(jailfile.Instruction{Kind: "VOLUME", Args: []string{"/data", "/var"}, Skipped: true, SkipPhase: 3}) ||
+	if volume == identity(
+		jailfile.Instruction{Kind: "VOLUME", Args: []string{"/data", "/var"}, Skipped: true, SkipPhase: 3},
+	) ||
 		activeID == identity(jailfile.Instruction{Kind: "HEALTHCHECK", Healthcheck: active, Skipped: true, SkipPhase: 3}) {
 		t.Error("historical skipped directive reused supported identity")
 	}
@@ -249,11 +289,27 @@ func TestLayerIdentityErrors(t *testing.T) {
 		input LayerInput
 		want  string
 	}{
-		{name: "empty parent", input: LayerInput{Mode: jailfile.ModeDocker, Instruction: jailfile.Instruction{Kind: "RUN"}}, want: "parent"},
-		{name: "bad mode", input: LayerInput{Parent: parent, Mode: "bad", Instruction: jailfile.Instruction{Kind: "RUN"}}, want: "mode"},
+		{
+			name:  "empty parent",
+			input: LayerInput{Mode: jailfile.ModeDocker, Instruction: jailfile.Instruction{Kind: "RUN"}},
+			want:  "parent",
+		},
+		{
+			name:  "bad mode",
+			input: LayerInput{Parent: parent, Mode: "bad", Instruction: jailfile.Instruction{Kind: "RUN"}},
+			want:  "mode",
+		},
 		{name: "empty kind", input: LayerInput{Parent: parent, Mode: jailfile.ModeDocker}, want: "kind"},
-		{name: "copy content", input: LayerInput{Parent: parent, Mode: jailfile.ModeDocker, Instruction: jailfile.Instruction{Kind: "COPY"}}, want: "content digest"},
-		{name: "add content", input: LayerInput{Parent: parent, Mode: jailfile.ModeDocker, Instruction: jailfile.Instruction{Kind: "ADD"}}, want: "content digest"},
+		{
+			name:  "copy content",
+			input: LayerInput{Parent: parent, Mode: jailfile.ModeDocker, Instruction: jailfile.Instruction{Kind: "COPY"}},
+			want:  "content digest",
+		},
+		{
+			name:  "add content",
+			input: LayerInput{Parent: parent, Mode: jailfile.ModeDocker, Instruction: jailfile.Instruction{Kind: "ADD"}},
+			want:  "content digest",
+		},
 		{name: "skipped phase", input: LayerInput{Parent: parent, Mode: jailfile.ModeDocker,
 			Instruction: jailfile.Instruction{Kind: "VOLUME", Skipped: true}}, want: "phase"},
 		{name: "healthcheck active and cleared", input: LayerInput{Parent: parent, Mode: jailfile.ModeDocker,

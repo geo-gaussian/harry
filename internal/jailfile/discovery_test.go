@@ -116,7 +116,10 @@ func TestDiscoverExplicitFileOverridesAndErrors(t *testing.T) {
 			}
 		})
 	}
-	if _, err := Discover(files, "", DiscoveryOptions{StrictDocker: true, StrictBSD: true}); !errors.Is(err, ErrModeConflict) {
+	if _, err := Discover(files, "", DiscoveryOptions{StrictDocker: true, StrictBSD: true}); !errors.Is(
+		err,
+		ErrModeConflict,
+	) {
 		t.Errorf("mode conflict error = %v, want ErrModeConflict", err)
 	}
 }

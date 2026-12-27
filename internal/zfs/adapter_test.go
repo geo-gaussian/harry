@@ -333,7 +333,13 @@ func (r *streamRunner) RunAttached(context.Context, string, ...string) (runner.R
 func (r *streamRunner) Stream(context.Context, io.Writer, string, ...string) (runner.Result, error) {
 	return runner.Result{}, nil
 }
-func (r *streamRunner) RunOutput(_ context.Context, stdout, _ io.Writer, _ string, args ...string) (runner.Result, error) {
+
+func (r *streamRunner) RunOutput(
+	_ context.Context,
+	stdout, _ io.Writer,
+	_ string,
+	args ...string,
+) (runner.Result, error) {
 	r.recordCall(args)
 	if r.sendErr != nil {
 		return runner.Result{}, r.sendErr
@@ -367,9 +373,17 @@ func TestSendReceiveStreamsAndReportsFailures(t *testing.T) {
 		stream *streamRunner
 		want   error
 	}{
-		{name: "send exit", stream: &streamRunner{sendResult: runner.Result{ExitCode: 1, Stderr: []byte("permission denied")}}, want: ErrPermission},
+		{
+			name:   "send exit",
+			stream: &streamRunner{sendResult: runner.Result{ExitCode: 1, Stderr: []byte("permission denied")}},
+			want:   ErrPermission,
+		},
 		{name: "send error", stream: &streamRunner{sendErr: errors.New("boom")}, want: errors.New("boom")},
-		{name: "receive exit", stream: &streamRunner{receiveResult: runner.Result{ExitCode: 1, Stderr: []byte("dataset does not exist")}}, want: ErrNotFound},
+		{
+			name:   "receive exit",
+			stream: &streamRunner{receiveResult: runner.Result{ExitCode: 1, Stderr: []byte("dataset does not exist")}},
+			want:   ErrNotFound,
+		},
 		{name: "receive error", stream: &streamRunner{receiveErr: errors.New("boom")}, want: errors.New("boom")},
 	}
 	for _, testCase := range cases {

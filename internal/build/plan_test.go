@@ -88,11 +88,14 @@ func TestEnginePlanErrorBranches(t *testing.T) {
 		errPart string
 	}{
 		{name: "getwd", content: "basic.jailfile",
-			engine: func(e *Engine) { e.getwd = func() (string, error) { return "", boom } }, errPart: "resolving working directory"},
+			engine:  func(e *Engine) { e.getwd = func() (string, error) { return "", boom } },
+			errPart: "resolving working directory"},
 		{name: "discover", content: "basic.jailfile",
-			engine: func(e *Engine) { e.readDir = func(string) ([]os.DirEntry, error) { return nil, boom } }, errPart: "boom"},
+			engine:  func(e *Engine) { e.readDir = func(string) ([]os.DirEntry, error) { return nil, boom } },
+			errPart: "boom"},
 		{name: "source read", content: "basic.jailfile",
-			engine: func(e *Engine) { e.readFile = func(string) ([]byte, error) { return nil, boom } }, errPart: "reading build file"},
+			engine:  func(e *Engine) { e.readFile = func(string) ([]byte, error) { return nil, boom } },
+			errPart: "reading build file"},
 		{name: "parse", content: "invalid.jailfile", errPart: "unknown instruction"},
 		{name: "load images", content: "basic.jailfile",
 			store: func(s *fakeEngineStore) { s.onLoadImages = func() error { return boom } }, errPart: "loading images"},
@@ -190,7 +193,10 @@ func TestBuildValidationBaseImageBranches(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			h := newEngineHarness(t)
 			h.useFixture(t, "basic.jailfile")
-			h.store.loadImagesResult = &state.ImagesFile{SchemaVersion: state.ImagesSchemaVersion, Images: []jail.Image{testCase.base}}
+			h.store.loadImagesResult = &state.ImagesFile{
+				SchemaVersion: state.ImagesSchemaVersion,
+				Images:        []jail.Image{testCase.base},
+			}
 			if _, err := h.engine.plan(ctx, h.options("demo:latest")); err == nil ||
 				!strings.Contains(err.Error(), testCase.errPart) {
 				t.Fatalf("plan error = %v, want %q", err, testCase.errPart)
@@ -226,18 +232,21 @@ func TestStepContentDigestBranches(t *testing.T) {
 	cancelled, cancel := context.WithCancel(ctx)
 	cancel()
 	if _, err := stepContentDigest(cancelled, reader, handler,
-		jailfile.Instruction{Kind: "COPY", Args: []string{"app", "/out"}}, jailfile.ModeBSD, profile); !errors.Is(err, context.Canceled) {
+		jailfile.Instruction{Kind: "COPY", Args: []string{"app", "/out"}},
+		jailfile.ModeBSD, profile); !errors.Is(err, context.Canceled) {
 		t.Errorf("cancelled error = %v", err)
 	}
 	reader.err = boom
 	if _, err := stepContentDigest(ctx, reader, handler,
-		jailfile.Instruction{Kind: "COPY", Args: []string{"app", "/out"}}, jailfile.ModeBSD, profile); !errors.Is(err, boom) {
+		jailfile.Instruction{Kind: "COPY", Args: []string{"app", "/out"}},
+		jailfile.ModeBSD, profile); !errors.Is(err, boom) {
 		t.Errorf("resolve error = %v", err)
 	}
 	reader.err = nil
 	empty := &fakeContextReader{}
 	if digest, err := stepContentDigest(ctx, empty, handler,
-		jailfile.Instruction{Kind: "COPY", Args: []string{"none", "/out"}}, jailfile.ModeBSD, profile); err != nil || digest == "" {
+		jailfile.Instruction{Kind: "COPY", Args: []string{"none", "/out"}},
+		jailfile.ModeBSD, profile); err != nil || digest == "" {
 		t.Errorf("empty entries digest = %q, %v", digest, err)
 	}
 	badNormalize := &fakeContextReader{bySource: map[string][]ContextEntry{

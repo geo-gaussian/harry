@@ -70,7 +70,10 @@ func (p *zfsLayerPublisher) Snapshot(ctx context.Context, dataset, snapshot stri
 	return nil
 }
 
-func (p *zfsLayerPublisher) Publish(ctx context.Context, workDataset, layerDataset, layerIdentity, parent, mode string) (bool, error) {
+func (p *zfsLayerPublisher) Publish(
+	ctx context.Context,
+	workDataset, layerDataset, layerIdentity, parent, mode string,
+) (bool, error) {
 	if err := p.datasets.Rename(ctx, workDataset, layerDataset); err != nil {
 		return false, fmt.Errorf("renaming %s to %s: %w", workDataset, layerDataset, err)
 	}
