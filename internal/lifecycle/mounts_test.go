@@ -39,8 +39,20 @@ func TestRunAndCreatePersistAndMountResolvedVolumes(t *testing.T) {
 	}
 	imageVolume := record.Mounts[3]
 	want := []jail.Mount{
-		{Source: volume.Mountpoint, Destination: "/data", Type: jail.MountTypeVolume, VolumeName: "data", Origin: jail.MountOriginExplicit},
-		{Source: bindSource, Destination: "/bind", Type: jail.MountTypeBind, Origin: jail.MountOriginExplicit, ReadOnly: true},
+		{
+			Source:      volume.Mountpoint,
+			Destination: "/data",
+			Type:        jail.MountTypeVolume,
+			VolumeName:  "data",
+			Origin:      jail.MountOriginExplicit,
+		},
+		{
+			Source:      bindSource,
+			Destination: "/bind",
+			Type:        jail.MountTypeBind,
+			Origin:      jail.MountOriginExplicit,
+			ReadOnly:    true,
+		},
 		{Source: "/host/source", Destination: "/inherited", Type: jail.MountTypeBind, Origin: jail.MountOriginVolumesFrom},
 		{Source: imageVolume.Source, Destination: "/image", Type: jail.MountTypeVolume, VolumeName: imageVolume.VolumeName,
 			Anonymous: true, Origin: jail.MountOriginImageVolume},
@@ -157,18 +169,22 @@ func TestMountProvisionAndRollbackFailures(t *testing.T) {
 	}
 	fixture, _, _ = newMountFixture(t)
 	fixture.runner.mounts = nil
-	if cloned, err := fixture.runner.provision(context.Background(), &plan); !cloned || !errors.Is(err, ErrInvalidOptions) {
+	if cloned, err := fixture.runner.provision(context.Background(), &plan); !cloned ||
+		!errors.Is(err, ErrInvalidOptions) {
 		t.Fatalf("nil mount manager provision cloned=%v err=%v", cloned, err)
 	}
 	fixture, _, _ = newMountFixture(t)
 	fixture.datasets.destroyErr = zfs.ErrNotFound
-	if err := fixture.runner.cleanupCreatedVolumes(context.Background(), []jail.Volume{{Dataset: "missing"}}); err != nil {
+	if err := fixture.runner.cleanupCreatedVolumes(context.Background(),
+		[]jail.Volume{{Dataset: "missing"}}); err != nil {
 		t.Fatalf("cleanup not-found error: %v", err)
 	}
 }
 func TestRemoveCreatedVolumesAndRollbackErrors(t *testing.T) {
 	boom := errors.New("boom")
-	created := []jail.Volume{{ID: "bbbbbbbbbb", Name: "volume-bbbbbbbbbb", Dataset: "zroot/harry/volumes/volume-bbbbbbbbbb"}}
+	created := []jail.Volume{
+		{ID: "bbbbbbbbbb", Name: "volume-bbbbbbbbbb", Dataset: "zroot/harry/volumes/volume-bbbbbbbbbb"},
+	}
 	fixture, _, _ := newMountFixture(t)
 	if err := fixture.runner.removeCreatedVolumes(context.Background(), nil); err != nil {
 		t.Fatalf("empty rollback error: %v", err)
@@ -210,7 +226,10 @@ func TestRemoveCreatedVolumesAndRollbackErrors(t *testing.T) {
 		fixture, _, _ = newMountFixture(t)
 		fixture.store.images.Images[0].Config.Volumes = []string{"/img"}
 		setup(fixture)
-		if _, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options); !errors.Is(err, boom) {
+		if _, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options); !errors.Is(
+			err,
+			boom,
+		) {
 			t.Fatalf("rollback error = %v", err)
 		}
 	}

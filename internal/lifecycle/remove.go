@@ -38,7 +38,13 @@ type RemoveService struct {
 }
 
 // NewRemove returns a remove service.
-func NewRemove(reconciler ReconcileService, jails jail.Manager, datasets zfs.Manager, store state.Store, release NetworkReleaser) *RemoveService {
+func NewRemove(
+	reconciler ReconcileService,
+	jails jail.Manager,
+	datasets zfs.Manager,
+	store state.Store,
+	release NetworkReleaser,
+) *RemoveService {
 	return &RemoveService{
 		reconciler: reconciler,
 		jails:      jails,
@@ -74,7 +80,11 @@ func (s *RemoveService) removeWithAction(ctx context.Context, ref, action string
 	return s.removeWithOptions(ctx, ref, action, RemoveOptions{})
 }
 
-func (s *RemoveService) removeWithOptions(ctx context.Context, ref, action string, options RemoveOptions) (jail.Jail, error) {
+func (s *RemoveService) removeWithOptions(
+	ctx context.Context,
+	ref, action string,
+	options RemoveOptions,
+) (jail.Jail, error) {
 	records, err := s.reconciler.Reconcile(ctx)
 	if err != nil {
 		return jail.Jail{}, err

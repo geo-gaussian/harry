@@ -116,8 +116,22 @@ func TestPrunePlanSelectsAndValidates(t *testing.T) {
 
 func TestPruneFilters(t *testing.T) {
 	now := pruneTestNow()
-	created := pruneJail("aaaaaaaaaa", "created", jail.StateStopped, now.Add(-2*time.Hour), false, map[string]string{"env": "dev", "role": "web"})
-	stopped := pruneJail("bbbbbbbbbb", "stopped", jail.StateStopped, now.Add(-time.Hour), true, map[string]string{"env": "prod"})
+	created := pruneJail(
+		"aaaaaaaaaa",
+		"created",
+		jail.StateStopped,
+		now.Add(-2*time.Hour),
+		false,
+		map[string]string{"env": "dev", "role": "web"},
+	)
+	stopped := pruneJail(
+		"bbbbbbbbbb",
+		"stopped",
+		jail.StateStopped,
+		now.Add(-time.Hour),
+		true,
+		map[string]string{"env": "prod"},
+	)
 	records := []jail.Jail{created, stopped}
 	cases := []struct {
 		filter string
@@ -160,7 +174,10 @@ func TestPruneFilters(t *testing.T) {
 	}
 	for _, filter := range invalid {
 		service, _ := newPruneFixture(records)
-		if _, err := service.Prune(context.Background(), PruneOptions{Force: true, Filter: filter}); !errors.Is(err, ErrInvalidOptions) {
+		if _, err := service.Prune(context.Background(), PruneOptions{Force: true, Filter: filter}); !errors.Is(
+			err,
+			ErrInvalidOptions,
+		) {
 			t.Errorf("filter %q error = %v, want ErrInvalidOptions", filter, err)
 		}
 	}
@@ -185,7 +202,10 @@ func TestPruneConfirmationAndErrors(t *testing.T) {
 	if _, err := service.Prune(context.Background(), PruneOptions{}); !errors.Is(err, ErrPruneConfirmationRequired) {
 		t.Fatalf("non-interactive prune error = %v", err)
 	}
-	if _, err := service.Prune(context.Background(), PruneOptions{Interactive: true}); !errors.Is(err, ErrPruneConfirmationRequired) {
+	if _, err := service.Prune(context.Background(), PruneOptions{Interactive: true}); !errors.Is(
+		err,
+		ErrPruneConfirmationRequired,
+	) {
 		t.Fatalf("missing confirm error = %v", err)
 	}
 	boom := errors.New("boom")

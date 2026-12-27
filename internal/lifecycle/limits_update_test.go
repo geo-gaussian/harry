@@ -31,26 +31,44 @@ func TestUpdateValidationAndOptionErrors(t *testing.T) {
 	record := updateLiveRecord("a1b2c3d4e5", "web", jail.ResourceConfig{CPUs: "1"})
 	service, store, controller := newUpdateService(record)
 	ctx := context.Background()
-	if _, err := service.Update(ctx, nil, UpdateOptions{Resources: jail.ResourceConfig{CPUs: "2"}}); !errors.Is(err, ErrInvalidOptions) {
+	if _, err := service.Update(ctx, nil, UpdateOptions{Resources: jail.ResourceConfig{CPUs: "2"}}); !errors.Is(
+		err,
+		ErrInvalidOptions,
+	) {
 		t.Errorf("no refs error = %v", err)
 	}
 	if _, err := service.Update(ctx, []string{"web"}, UpdateOptions{}); !errors.Is(err, ErrInvalidOptions) {
 		t.Errorf("no options error = %v", err)
 	}
-	if _, err := service.Update(ctx, []string{"web"}, UpdateOptions{Resources: jail.ResourceConfig{CPUs: "0"}}); !errors.Is(err, limits.ErrInvalidLimit) {
+	if _, err := service.Update(ctx, []string{"web"},
+		UpdateOptions{Resources: jail.ResourceConfig{CPUs: "0"}}); !errors.Is(
+		err,
+		limits.ErrInvalidLimit,
+	) {
 		t.Errorf("invalid limit error = %v", err)
 	}
-	if _, err := service.Update(ctx, []string{"web"}, UpdateOptions{RestartPolicy: "bad"}); !errors.Is(err, ErrInvalidOptions) {
+	if _, err := service.Update(ctx, []string{"web"}, UpdateOptions{RestartPolicy: "bad"}); !errors.Is(
+		err,
+		ErrInvalidOptions,
+	) {
 		t.Errorf("invalid restart error = %v", err)
 	}
 	service.limits = nil
-	if _, err := service.Update(ctx, []string{"web"}, UpdateOptions{Resources: jail.ResourceConfig{CPUs: "2"}}); !errors.Is(err, ErrInvalidOptions) {
+	if _, err := service.Update(ctx, []string{"web"},
+		UpdateOptions{Resources: jail.ResourceConfig{CPUs: "2"}}); !errors.Is(
+		err,
+		ErrInvalidOptions,
+	) {
 		t.Errorf("missing controller error = %v", err)
 	}
 	service.limits = controller
 	boom := errors.New("reconcile")
 	service.reconciler = &opsReconciler{err: boom}
-	if _, err := service.Update(ctx, []string{"web"}, UpdateOptions{Resources: jail.ResourceConfig{CPUs: "2"}}); !errors.Is(err, boom) {
+	if _, err := service.Update(ctx, []string{"web"},
+		UpdateOptions{Resources: jail.ResourceConfig{CPUs: "2"}}); !errors.Is(
+		err,
+		boom,
+	) {
 		t.Errorf("reconcile error = %v", err)
 	}
 	if store.jailsSaves != 0 || controller.applied != nil || len(store.events) != 0 {
@@ -68,7 +86,12 @@ func TestUpdateValidationFailureAbortsAllTargets(t *testing.T) {
 		t.Fatalf("Update = %+v, %v", updated, err)
 	}
 	if len(controller.applied) != 0 || store.jailsSaves != 0 || len(store.events) != 0 {
-		t.Errorf("invalid target mutated: applied=%d saves=%d events=%+v", len(controller.applied), store.jailsSaves, store.events)
+		t.Errorf(
+			"invalid target mutated: applied=%d saves=%d events=%+v",
+			len(controller.applied),
+			store.jailsSaves,
+			store.events,
+		)
 	}
 
 	drift := updateLiveRecord("cccccccccc", "drift", jail.ResourceConfig{Memory: "256m"})
@@ -101,7 +124,11 @@ func TestUpdateResolutionFailurePartialSuccess(t *testing.T) {
 		t.Errorf("events = %+v", store.events)
 	}
 	service, _, _ = newUpdateService(record)
-	updated, err = service.Update(context.Background(), []string{"missing"}, UpdateOptions{Resources: jail.ResourceConfig{CPUs: "2"}})
+	updated, err = service.Update(
+		context.Background(),
+		[]string{"missing"},
+		UpdateOptions{Resources: jail.ResourceConfig{CPUs: "2"}},
+	)
 	if !errors.Is(err, ErrJailNotFound) || len(updated) != 0 {
 		t.Errorf("missing Update = %+v, %v", updated, err)
 	}
@@ -126,20 +153,30 @@ func TestUpdateLiveSuccessAndRestartOnly(t *testing.T) {
 		saved.RestartPolicy != jail.RestartAlways {
 		t.Errorf("saved = %+v", saved)
 	}
-	if len(controller.applied) != 1 || !reflect.DeepEqual(store.events[0].Detail["fields"], []string{"resources", "restart"}) {
+	if len(controller.applied) != 1 ||
+		!reflect.DeepEqual(store.events[0].Detail["fields"], []string{"resources", "restart"}) {
 		t.Errorf("applied=%+v events=%+v", controller.applied, store.events)
 	}
 
 	restartRecord := updateLiveRecord("a1b2c3d4e5", "web", jail.ResourceConfig{Memory: "256m"})
 	service, store, controller = newUpdateService(restartRecord)
-	updated, err = service.Update(context.Background(), []string{"web"}, UpdateOptions{RestartPolicy: jail.RestartUnlessStopped})
+	updated, err = service.Update(
+		context.Background(),
+		[]string{"web"},
+		UpdateOptions{RestartPolicy: jail.RestartUnlessStopped},
+	)
 	if err != nil || len(updated) != 1 {
 		t.Fatalf("restart-only Update = %+v, %v", updated, err)
 	}
 	if len(controller.applied) != 0 || store.jails.Jails[0].AppliedResources.Memory != "256m" ||
 		store.jails.Jails[0].RestartPolicy != jail.RestartUnlessStopped ||
 		!reflect.DeepEqual(store.events[0].Detail["fields"], []string{"restart"}) {
-		t.Errorf("restart-only state=%+v events=%+v applied=%d", store.jails.Jails[0], store.events, len(controller.applied))
+		t.Errorf(
+			"restart-only state=%+v events=%+v applied=%d",
+			store.jails.Jails[0],
+			store.events,
+			len(controller.applied),
+		)
 	}
 
 	paused := opsRecord("a1b2c3d4e5", "paused", jail.StatePaused)
@@ -218,7 +255,8 @@ func TestUpdateApplyFailureRecordsEventAndContinues(t *testing.T) {
 	two := updateLiveRecord("bbbbbbbbbb", "two", jail.ResourceConfig{CPUs: "1"})
 	service, store, controller := newUpdateService(one, two)
 	boom := errors.New("apply failed")
-	controller.applyHook = func(_ context.Context, target jail.Jail, spec limits.CanonicalLimits) (limits.AppliedLimits, error) {
+	controller.applyHook = func(_ context.Context, target jail.Jail,
+		spec limits.CanonicalLimits) (limits.AppliedLimits, error) {
 		if target.Name == "one" {
 			return limits.AppliedLimits{}, boom
 		}
@@ -274,7 +312,8 @@ func TestUpdateSaveFailureRestoresHostLimits(t *testing.T) {
 		boom, clearBoom, restoreBoom := errors.New("save failed"), errors.New("clear failed"), errors.New("restore failed")
 		store.saveJailsErr = boom
 		controller.clearHook = func(context.Context, jail.Jail) error { return clearBoom }
-		controller.applyHook = func(_ context.Context, _ jail.Jail, spec limits.CanonicalLimits) (limits.AppliedLimits, error) {
+		controller.applyHook = func(_ context.Context, _ jail.Jail,
+			spec limits.CanonicalLimits) (limits.AppliedLimits, error) {
 			if spec.CPUs == "1" {
 				return limits.AppliedLimits{}, restoreBoom
 			}
@@ -323,7 +362,11 @@ func TestUpdateNonLiveSaveFailureRecordsEventError(t *testing.T) {
 	service, store, _ := newUpdateService(record)
 	saveErr, eventErr := errors.New("save failed"), errors.New("event failed")
 	store.saveJailsErr, store.appendErr = saveErr, eventErr
-	_, err := service.Update(context.Background(), []string{"web"}, UpdateOptions{Resources: jail.ResourceConfig{CPUs: "2"}})
+	_, err := service.Update(
+		context.Background(),
+		[]string{"web"},
+		UpdateOptions{Resources: jail.ResourceConfig{CPUs: "2"}},
+	)
 	if !errors.Is(err, saveErr) || !errors.Is(err, eventErr) {
 		t.Fatalf("Update error = %v", err)
 	}
@@ -361,10 +404,14 @@ func TestSaveUpdatedJailBranches(t *testing.T) {
 	eventErr := errors.New("event")
 	store.appendErr = eventErr
 	updated := jail.ResourceConfig{CPUs: "2"}
-	if err := service.saveUpdatedJail(ctx, record.ID, updated, updated, jail.RestartAlways, true, true); !errors.Is(err, eventErr) {
+	if err := service.saveUpdatedJail(ctx, record.ID, updated, updated, jail.RestartAlways, true, true); !errors.Is(
+		err,
+		eventErr,
+	) {
 		t.Errorf("append error = %v", err)
 	}
-	if store.jails.Jails[0].Resources.CPUs != "1" || store.jails.Jails[0].RestartPolicy != jail.RestartNo || store.jailsSaves != 2 {
+	if store.jails.Jails[0].Resources.CPUs != "1" || store.jails.Jails[0].RestartPolicy != jail.RestartNo ||
+		store.jailsSaves != 2 {
 		t.Errorf("restored state=%+v saves=%d", store.jails.Jails[0], store.jailsSaves)
 	}
 

@@ -83,13 +83,41 @@ func TestRenderRedirectsRejectsInvalidInputs(t *testing.T) {
 	}{
 		{name: "empty interface", ifName: "", redirect: valid},
 		{name: "interface with a space", ifName: "em 0", redirect: valid},
-		{name: "invalid host address", ifName: "em0", redirect: Redirect{HostIP: "nope", HostPort: 8080, JailIP: "10.0.0.2", JailPort: 80, Protocol: "tcp"}},
-		{name: "invalid jail address", ifName: "em0", redirect: Redirect{HostIP: "0.0.0.0", HostPort: 8080, JailIP: "nope", JailPort: 80, Protocol: "tcp"}},
-		{name: "host port zero", ifName: "em0", redirect: Redirect{HostIP: "0.0.0.0", HostPort: 0, JailIP: "10.0.0.2", JailPort: 80, Protocol: "tcp"}},
-		{name: "host port too high", ifName: "em0", redirect: Redirect{HostIP: "0.0.0.0", HostPort: 65536, JailIP: "10.0.0.2", JailPort: 80, Protocol: "tcp"}},
-		{name: "jail port zero", ifName: "em0", redirect: Redirect{HostIP: "0.0.0.0", HostPort: 8080, JailIP: "10.0.0.2", JailPort: 0, Protocol: "tcp"}},
-		{name: "jail port too high", ifName: "em0", redirect: Redirect{HostIP: "0.0.0.0", HostPort: 8080, JailIP: "10.0.0.2", JailPort: 65536, Protocol: "tcp"}},
-		{name: "unknown protocol", ifName: "em0", redirect: Redirect{HostIP: "0.0.0.0", HostPort: 8080, JailIP: "10.0.0.2", JailPort: 80, Protocol: "icmp"}},
+		{
+			name:     "invalid host address",
+			ifName:   "em0",
+			redirect: Redirect{HostIP: "nope", HostPort: 8080, JailIP: "10.0.0.2", JailPort: 80, Protocol: "tcp"},
+		},
+		{
+			name:     "invalid jail address",
+			ifName:   "em0",
+			redirect: Redirect{HostIP: "0.0.0.0", HostPort: 8080, JailIP: "nope", JailPort: 80, Protocol: "tcp"},
+		},
+		{
+			name:     "host port zero",
+			ifName:   "em0",
+			redirect: Redirect{HostIP: "0.0.0.0", HostPort: 0, JailIP: "10.0.0.2", JailPort: 80, Protocol: "tcp"},
+		},
+		{
+			name:     "host port too high",
+			ifName:   "em0",
+			redirect: Redirect{HostIP: "0.0.0.0", HostPort: 65536, JailIP: "10.0.0.2", JailPort: 80, Protocol: "tcp"},
+		},
+		{
+			name:     "jail port zero",
+			ifName:   "em0",
+			redirect: Redirect{HostIP: "0.0.0.0", HostPort: 8080, JailIP: "10.0.0.2", JailPort: 0, Protocol: "tcp"},
+		},
+		{
+			name:     "jail port too high",
+			ifName:   "em0",
+			redirect: Redirect{HostIP: "0.0.0.0", HostPort: 8080, JailIP: "10.0.0.2", JailPort: 65536, Protocol: "tcp"},
+		},
+		{
+			name:     "unknown protocol",
+			ifName:   "em0",
+			redirect: Redirect{HostIP: "0.0.0.0", HostPort: 8080, JailIP: "10.0.0.2", JailPort: 80, Protocol: "icmp"},
+		},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -156,11 +184,12 @@ func TestApplyRedirectsIsRepeatable(t *testing.T) {
 
 func TestApplyRedirectsRejectsAnInvalidJailOrInterface(t *testing.T) {
 	adapter := NewPF(runner.NewFake()).WithExternalInterface("em0")
-	if _, err := adapter.ApplyRedirects(context.Background(), "bad", []Redirect{{JailIP: "10.0.0.2", HostPort: 8080, JailPort: 80, Protocol: "tcp"}}); err == nil {
+	redirect := []Redirect{{JailIP: "10.0.0.2", HostPort: 8080, JailPort: 80, Protocol: "tcp"}}
+	if _, err := adapter.ApplyRedirects(context.Background(), "bad", redirect); err == nil {
 		t.Fatal("ApplyRedirects accepted an invalid jail id")
 	}
 	adapter = NewPF(runner.NewFake())
-	if _, err := adapter.ApplyRedirects(context.Background(), "a1b2c3d4e5", []Redirect{{JailIP: "10.0.0.2", HostPort: 8080, JailPort: 80, Protocol: "tcp"}}); err == nil {
+	if _, err := adapter.ApplyRedirects(context.Background(), "a1b2c3d4e5", redirect); err == nil {
 		t.Fatal("ApplyRedirects accepted a missing external interface")
 	}
 }
@@ -174,17 +203,28 @@ func TestApplyRedirectsReportsFailures(t *testing.T) {
 		t.Fatalf("ApplyRedirects error = %v, want boom", err)
 	}
 
-	adapter = NewPF(runner.NewFake(runner.Response{ExitCode: 1, Stderr: fixture(t, "pf-not-enabled.txt")})).WithExternalInterface("em0")
+	adapter = NewPF(
+		runner.NewFake(runner.Response{ExitCode: 1, Stderr: fixture(t, "pf-not-enabled.txt")}),
+	).WithExternalInterface("em0")
 	if _, err := adapter.ApplyRedirects(context.Background(), "a1b2c3d4e5", redirects); !errors.Is(err, ErrPFDisabled) {
 		t.Fatalf("ApplyRedirects error = %v, want ErrPFDisabled", err)
 	}
 
-	adapter = NewPF(runner.NewFake(runner.Response{ExitCode: capturedExitCode(t, "pfctl-syntax-error.exit"), Stderr: capturedFixture(t, "pfctl-syntax-error.txt")})).WithExternalInterface("em0")
+	adapter = NewPF(
+		runner.NewFake(
+			runner.Response{
+				ExitCode: capturedExitCode(t, "pfctl-syntax-error.exit"),
+				Stderr:   capturedFixture(t, "pfctl-syntax-error.txt"),
+			},
+		),
+	).WithExternalInterface("em0")
 	if _, err := adapter.ApplyRedirects(context.Background(), "a1b2c3d4e5", redirects); !errors.Is(err, ErrPFSyntax) {
 		t.Fatalf("ApplyRedirects error = %v, want ErrPFSyntax", err)
 	}
 
-	adapter = NewPF(runner.NewFake(runner.Response{ExitCode: 1, Stderr: fixture(t, "pf-failure.txt")})).WithExternalInterface("em0")
+	adapter = NewPF(
+		runner.NewFake(runner.Response{ExitCode: 1, Stderr: fixture(t, "pf-failure.txt")}),
+	).WithExternalInterface("em0")
 	if _, err := adapter.ApplyRedirects(context.Background(), "a1b2c3d4e5", redirects); err == nil {
 		t.Fatal("ApplyRedirects returned no error for a pf failure")
 	}
@@ -235,14 +275,24 @@ func TestPruneRedirectsReportsFailures(t *testing.T) {
 		t.Fatalf("PruneRedirects error = %v, want boom", err)
 	}
 
-	adapter = NewPF(runner.NewFake(runner.Response{ExitCode: capturedExitCode(t, "pfctl-syntax-error.exit"), Stderr: capturedFixture(t, "pfctl-syntax-error.txt")}))
+	adapter = NewPF(
+		runner.NewFake(
+			runner.Response{
+				ExitCode: capturedExitCode(t, "pfctl-syntax-error.exit"),
+				Stderr:   capturedFixture(t, "pfctl-syntax-error.txt"),
+			},
+		),
+	)
 	if err := adapter.PruneRedirects(context.Background(), nil); !errors.Is(err, ErrPFSyntax) {
 		t.Fatalf("PruneRedirects error = %v, want ErrPFSyntax", err)
 	}
 
 	adapter = NewPF(runner.NewFake(
 		runner.Response{Stdout: []byte("harry/ffffffffff\n")},
-		runner.Response{ExitCode: capturedExitCode(t, "pfctl-syntax-error.exit"), Stderr: capturedFixture(t, "pfctl-syntax-error.txt")},
+		runner.Response{
+			ExitCode: capturedExitCode(t, "pfctl-syntax-error.exit"),
+			Stderr:   capturedFixture(t, "pfctl-syntax-error.txt"),
+		},
 	))
 	if err := adapter.PruneRedirects(context.Background(), nil); !errors.Is(err, ErrPFSyntax) {
 		t.Fatalf("PruneRedirects flush error = %v, want ErrPFSyntax", err)
@@ -321,7 +371,14 @@ func TestRemoveRedirectsReportsFailures(t *testing.T) {
 		t.Fatalf("RemoveRedirects error = %v, want boom", err)
 	}
 
-	adapter = NewPF(runner.NewFake(runner.Response{ExitCode: capturedExitCode(t, "pfctl-syntax-error.exit"), Stderr: capturedFixture(t, "pfctl-syntax-error.txt")}))
+	adapter = NewPF(
+		runner.NewFake(
+			runner.Response{
+				ExitCode: capturedExitCode(t, "pfctl-syntax-error.exit"),
+				Stderr:   capturedFixture(t, "pfctl-syntax-error.txt"),
+			},
+		),
+	)
 	if err := adapter.RemoveRedirects(context.Background(), "a1b2c3d4e5"); !errors.Is(err, ErrPFSyntax) {
 		t.Fatalf("RemoveRedirects error = %v, want ErrPFSyntax", err)
 	}
@@ -405,8 +462,19 @@ func TestListRedirectsReportsFailures(t *testing.T) {
 		want     error
 	}{
 		{name: "execution", response: runner.Response{Err: boom}, want: boom},
-		{name: "disabled", response: runner.Response{ExitCode: 1, Stderr: fixture(t, "pf-not-enabled.txt")}, want: ErrPFDisabled},
-		{name: "syntax", response: runner.Response{ExitCode: capturedExitCode(t, "pfctl-syntax-error.exit"), Stderr: capturedFixture(t, "pfctl-syntax-error.txt")}, want: ErrPFSyntax},
+		{
+			name:     "disabled",
+			response: runner.Response{ExitCode: 1, Stderr: fixture(t, "pf-not-enabled.txt")},
+			want:     ErrPFDisabled,
+		},
+		{
+			name: "syntax",
+			response: runner.Response{
+				ExitCode: capturedExitCode(t, "pfctl-syntax-error.exit"),
+				Stderr:   capturedFixture(t, "pfctl-syntax-error.txt"),
+			},
+			want: ErrPFSyntax,
+		},
 		{name: "unrelated", response: runner.Response{ExitCode: 1, Stderr: fixture(t, "pf-failure.txt")}},
 	}
 	for _, testCase := range cases {
