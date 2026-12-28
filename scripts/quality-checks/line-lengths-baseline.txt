@@ -1,8 +1,2 @@
 # Existing files above .editorconfig line-length limits. Remove entries as files are wrapped.
 # Format: path<TAB>maximum allowed over-limit lines
-scripts/awk/phase-exit-strip-pf-rules.awk	1
-scripts/bhyve-test-env/common.sh	2
-scripts/e2e.sh	1
-scripts/phase-exit/run.sh	2
-scripts/qemu-arm64-test-env.sh	3
-scripts/qemu-arm64/cidata/user-data	2
