@@ -72,7 +72,10 @@ func TestArchiveURLRejectsAnInvalidMirror(t *testing.T) {
 func TestArchiveURLRejectsAnUnsafeRelease(t *testing.T) {
 	cases := []string{"", "14.5/RELEASE", "..", "14.5 RELEASE", "-14.5", ".hidden"}
 	for _, release := range cases {
-		if _, err := ArchiveURL("https://download.freebsd.org/releases", release, "amd64"); !errors.Is(err, ErrInvalidMirror) {
+		if _, err := ArchiveURL("https://download.freebsd.org/releases", release, "amd64"); !errors.Is(
+			err,
+			ErrInvalidMirror,
+		) {
 			t.Errorf("ArchiveURL release %q error = %v, want ErrInvalidMirror", release, err)
 		}
 	}
@@ -80,7 +83,10 @@ func TestArchiveURLRejectsAnUnsafeRelease(t *testing.T) {
 
 func TestArchiveURLRejectsAnUnsupportedArchitecture(t *testing.T) {
 	for _, arch := range []string{"", "386", "riscv64"} {
-		if _, err := ArchiveURL("https://download.freebsd.org/releases", "14.5-RELEASE", arch); !errors.Is(err, ErrUnsupportedArchitecture) {
+		if _, err := ArchiveURL("https://download.freebsd.org/releases", "14.5-RELEASE", arch); !errors.Is(
+			err,
+			ErrUnsupportedArchitecture,
+		) {
 			t.Errorf("ArchiveURL arch %q error = %v, want ErrUnsupportedArchitecture", arch, err)
 		}
 	}

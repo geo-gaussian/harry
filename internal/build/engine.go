@@ -151,7 +151,12 @@ type buildSession struct {
 	warnings         []jailfile.Warning
 }
 
-func (e *Engine) buildLocked(ctx context.Context, options Options, planned plannedBuild, repo, tag string) (Result, error) {
+func (e *Engine) buildLocked(
+	ctx context.Context,
+	options Options,
+	planned plannedBuild,
+	repo, tag string,
+) (Result, error) {
 	builds, err := e.store.LoadBuilds(ctx)
 	if err != nil {
 		return Result{}, fmt.Errorf("loading builds: %w", err)

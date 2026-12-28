@@ -53,9 +53,14 @@ func TestPullRejectsADifferentDigestReferencedByAJail(t *testing.T) {
 	}
 	fixture.store.images.Images = []jail.Image{existing}
 	fixture.store.jails.Jails = []jail.Jail{{
-		ID:    "a1b2c3d4e5",
-		Name:  "demo",
-		Image: jail.ImageRef{Identity: existing.Identity, Repository: existing.Repository, Tag: existing.Tag, Digest: existing.Digest},
+		ID:   "a1b2c3d4e5",
+		Name: "demo",
+		Image: jail.ImageRef{
+			Identity:   existing.Identity,
+			Repository: existing.Repository,
+			Tag:        existing.Tag,
+			Digest:     existing.Digest,
+		},
 	}}
 
 	_, err := fixture.puller.Pull(context.Background(), "freebsd:14.5-RELEASE", fixture.options)
@@ -195,9 +200,14 @@ func TestPullHandlesAConcurrentTagConflict(t *testing.T) {
 		return state.ImagesFile{SchemaVersion: state.SchemaVersion}, nil
 	}
 	fixture.store.jails.Jails = []jail.Jail{{
-		ID:    "a1b2c3d4e5",
-		Name:  "demo",
-		Image: jail.ImageRef{Identity: existing.Identity, Repository: existing.Repository, Tag: existing.Tag, Digest: existing.Digest},
+		ID:   "a1b2c3d4e5",
+		Name: "demo",
+		Image: jail.ImageRef{
+			Identity:   existing.Identity,
+			Repository: existing.Repository,
+			Tag:        existing.Tag,
+			Digest:     existing.Digest,
+		},
 	}}
 
 	_, err := fixture.puller.Pull(context.Background(), "freebsd:14.5-RELEASE", fixture.options)

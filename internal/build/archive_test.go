@@ -16,7 +16,8 @@ import (
 	"github.com/geo-gaussian/harry/internal/jailfile"
 )
 
-const testBzip2Tar = "QlpoOTFBWSZTWfsLbNQAAG77gMmQAADAAV2AAIBiZJ5ACAggAFQ0oxMjExMTBoJKamjQ0aAGjJX3EZCCD0IRGcryUcIIEODtiejxWOEcMQ+QItRNSuBK0z5vgY0Z6NriIgNi7kinChIfYW2agA=="
+const testBzip2Tar = "QlpoOTFBWSZTWfsLbNQAAG77gMmQAADAAV2AAIBiZJ5ACAggAFQ0oxMjExMTBoJKamjQ0aAGjJX3EZCCD0IRGcryUcII" +
+	"EODtiejxWOEcMQ+QItRNSuBK0z5vgY0Z6NriIgNi7kinChIfYW2agA=="
 
 type tarSpec struct {
 	name     string
@@ -285,7 +286,8 @@ func TestArchiveExtractProfilesAndModifiers(t *testing.T) {
 		t.Errorf("BSD ownership = %+v", bsdOwners)
 	}
 	info, _ := os.Lstat(filepath.Join(bsdDest, "file"))
-	if info.Mode()&(os.ModeSetuid|os.ModeSetgid) != 0 || !strings.Contains(strings.Join(warnings, " "), "stripped implicit") {
+	if info.Mode()&(os.ModeSetuid|os.ModeSetgid) != 0 ||
+		!strings.Contains(strings.Join(warnings, " "), "stripped implicit") {
 		t.Errorf("BSD mode/warnings = %v / %v", info.Mode(), warnings)
 	}
 
@@ -329,9 +331,21 @@ func TestArchiveValidationRejectsUnsafeContent(t *testing.T) {
 		{name: "traversal", data: makeTar(t, tarSpec{name: "../evil"}), contains: "escapes"},
 		{name: "absolute", data: makeTar(t, tarSpec{name: "/evil"}), contains: "absolute"},
 		{name: "special", data: makeTar(t, tarSpec{name: "fifo", typeflag: tar.TypeFifo}), contains: "special"},
-		{name: "symlink escape", data: makeTar(t, tarSpec{name: "link", typeflag: tar.TypeSymlink, linkname: "../../evil"}), contains: "escapes"},
-		{name: "symlink absolute", data: makeTar(t, tarSpec{name: "link", typeflag: tar.TypeSymlink, linkname: "/evil"}), contains: "absolute"},
-		{name: "hardlink escape", data: makeTar(t, tarSpec{name: "hard", typeflag: tar.TypeLink, linkname: "../evil"}), contains: "escapes"},
+		{
+			name:     "symlink escape",
+			data:     makeTar(t, tarSpec{name: "link", typeflag: tar.TypeSymlink, linkname: "../../evil"}),
+			contains: "escapes",
+		},
+		{
+			name:     "symlink absolute",
+			data:     makeTar(t, tarSpec{name: "link", typeflag: tar.TypeSymlink, linkname: "/evil"}),
+			contains: "absolute",
+		},
+		{
+			name:     "hardlink escape",
+			data:     makeTar(t, tarSpec{name: "hard", typeflag: tar.TypeLink, linkname: "../evil"}),
+			contains: "escapes",
+		},
 		{name: "too many files", data: makeTar(t, tarSpec{name: "a", body: "a"}, tarSpec{name: "b", body: "b"}),
 			bounds: ArchiveBounds{MaxFiles: 1}, contains: "more than 1"},
 		{name: "too deep", data: makeTar(t, tarSpec{name: "a/b/c/file", body: "x"}),
@@ -409,11 +423,13 @@ func TestArchiveExtractErrorsAndCleanup(t *testing.T) {
 	)
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := handler.Extract(cancelled, bytes.NewReader(tarData), t.TempDir(), ExtractOptions{Mode: jailfile.ModeDocker}); !errors.Is(err, context.Canceled) {
+	if err := handler.Extract(cancelled, bytes.NewReader(tarData), t.TempDir(),
+		ExtractOptions{Mode: jailfile.ModeDocker}); !errors.Is(err, context.Canceled) {
 		t.Errorf("cancelled Extract error = %v", err)
 	}
 	missing := filepath.Join(t.TempDir(), "missing")
-	if err := handler.Extract(context.Background(), bytes.NewReader(tarData), missing, ExtractOptions{Mode: jailfile.ModeDocker}); err == nil {
+	if err := handler.Extract(context.Background(), bytes.NewReader(tarData), missing,
+		ExtractOptions{Mode: jailfile.ModeDocker}); err == nil {
 		t.Error("Extract accepted a missing destination")
 	}
 	if err := handler.Extract(context.Background(), &failingReader{readErr: errors.New("read")}, t.TempDir(),
@@ -535,7 +551,11 @@ func TestArchiveExtractAdditionalFailures(t *testing.T) {
 		t.Errorf("directory metadata error = %v", err)
 	}
 	// Hardlink metadata failure.
-	hardTar := makeTar(t, tarSpec{name: "file", body: "x"}, tarSpec{name: "hard", typeflag: tar.TypeLink, linkname: "file"})
+	hardTar := makeTar(
+		t,
+		tarSpec{name: "file", body: "x"},
+		tarSpec{name: "hard", typeflag: tar.TypeLink, linkname: "file"},
+	)
 	ops = ownerTrackingOps(new([]ownershipRecord))
 	ops.chown = func(path string, _, _ int) error {
 		if strings.HasSuffix(path, "hard") {
@@ -600,7 +620,8 @@ func TestCreateArchiveHardlinkConditionalErrors(t *testing.T) {
 		return os.Lstat(name)
 	}
 	ops.remove = func(string) error { return errors.New("remove") }
-	if err := createArchiveHardlink(ops, root, filepath.Join(root, "target"), filepath.Join(root, "source"), new([]string)); err == nil {
+	if err := createArchiveHardlink(ops, root, filepath.Join(root, "target"),
+		filepath.Join(root, "source"), new([]string)); err == nil {
 		t.Error("hardlink remove failure was ignored")
 	}
 	conditional := defaultFileOps()
@@ -610,7 +631,8 @@ func TestCreateArchiveHardlinkConditionalErrors(t *testing.T) {
 		}
 		return os.Lstat(name)
 	}
-	if err := createArchiveHardlink(conditional, root, filepath.Join(root, "target"), filepath.Join(root, "source"), new([]string)); err == nil {
+	if err := createArchiveHardlink(conditional, root, filepath.Join(root, "target"),
+		filepath.Join(root, "source"), new([]string)); err == nil {
 		t.Error("hardlink lstat failure was ignored")
 	}
 }

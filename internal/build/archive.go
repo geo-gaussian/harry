@@ -54,7 +54,8 @@ func (archiveHandler) Validate(archive io.Reader, options ExtractOptions) error 
 	return err
 }
 
-func (archiveHandler) Extract(ctx context.Context, archive io.Reader, destination string, options ExtractOptions) error {
+func (archiveHandler) Extract(ctx context.Context, archive io.Reader,
+	destination string, options ExtractOptions) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -200,7 +201,8 @@ func inspectArchive(raw []byte, options ExtractOptions) ([]validatedArchiveEntry
 	return entries, nil
 }
 
-func normalizeArchiveEntry(header *tar.Header, options ExtractOptions, bounds ArchiveBounds) (validatedArchiveEntry, error) {
+func normalizeArchiveEntry(header *tar.Header, options ExtractOptions,
+	bounds ArchiveBounds) (validatedArchiveEntry, error) {
 	name := header.Name
 	if name == "" || strings.ContainsRune(name, 0) {
 		return validatedArchiveEntry{}, fmt.Errorf("archive entry has an empty or invalid name")
@@ -222,7 +224,11 @@ func normalizeArchiveEntry(header *tar.Header, options ExtractOptions, bounds Ar
 		}
 	case tar.TypeDir, tar.TypeSymlink, tar.TypeLink:
 	default:
-		return validatedArchiveEntry{}, fmt.Errorf("archive entry %q has unsupported special type %q", name, header.Typeflag)
+		return validatedArchiveEntry{}, fmt.Errorf(
+			"archive entry %q has unsupported special type %q",
+			name,
+			header.Typeflag,
+		)
 	}
 	if header.Mode < 0 || header.Mode > 0o7777 {
 		return validatedArchiveEntry{}, fmt.Errorf("archive entry %q has an invalid mode %o", name, header.Mode)

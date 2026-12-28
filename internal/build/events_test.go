@@ -13,7 +13,8 @@ func TestAppendEventRecordsAndWrapsFailures(t *testing.T) {
 	h := newEngineHarness(t)
 	session := h.directSession(plannedBuild{})
 	ctx := context.Background()
-	if err := session.appendEvent(ctx, state.ActionBuildStart, state.OutcomeSuccess, map[string]any{"mode": "bsd"}); err != nil {
+	if err := session.appendEvent(ctx, state.ActionBuildStart, state.OutcomeSuccess,
+		map[string]any{"mode": "bsd"}); err != nil {
 		t.Fatalf("appendEvent error: %v", err)
 	}
 	if len(h.store.events) != 1 {

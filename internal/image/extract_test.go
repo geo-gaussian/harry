@@ -537,7 +537,8 @@ func TestExtractReportsFlagFailures(t *testing.T) {
 
 			cleared := false
 			for _, call := range fake.Calls() {
-				if call.Name == DefaultChflags && len(call.Args) == 4 && call.Args[0] == "-R" && call.Args[1] == "-h" && call.Args[2] == "0" {
+				if call.Name == DefaultChflags && len(call.Args) == 4 && call.Args[0] == "-R" && call.Args[1] == "-h" &&
+					call.Args[2] == "0" {
 					cleared = true
 				}
 			}

@@ -280,7 +280,8 @@ func TestNewPullerDefaults(t *testing.T) {
 	if puller.extractor == nil {
 		t.Error("extractor is nil")
 	}
-	if puller.newDownloader == nil || puller.encodeIdentity == nil || puller.createTemp == nil || puller.stat == nil || puller.now == nil {
+	if puller.newDownloader == nil || puller.encodeIdentity == nil || puller.createTemp == nil || puller.stat == nil ||
+		puller.now == nil {
 		t.Error("a pull seam is nil")
 	}
 	if _, ok := puller.newDownloader(http.DefaultClient, io.Discard).(*Downloader); !ok {
@@ -319,7 +320,8 @@ func TestPullRegistersAnImage(t *testing.T) {
 	if !image.CreatedAt.Equal(fixture.puller.now()) {
 		t.Errorf("CreatedAt = %v, want %v", image.CreatedAt, fixture.puller.now())
 	}
-	if !strings.HasPrefix(image.SourceURL, fixture.server.URL) || !strings.HasSuffix(image.SourceURL, "/amd64/amd64/14.5-RELEASE/base.txz") {
+	if !strings.HasPrefix(image.SourceURL, fixture.server.URL) ||
+		!strings.HasSuffix(image.SourceURL, "/amd64/amd64/14.5-RELEASE/base.txz") {
 		t.Errorf("SourceURL = %q", image.SourceURL)
 	}
 
