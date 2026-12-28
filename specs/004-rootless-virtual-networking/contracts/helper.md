@@ -97,6 +97,15 @@ before the helper boundary and never sent, persisted or rendered. See
 [capabilities.md](capabilities.md) for the full capability, CLI, state and
 security contract.
 
+The typed `build.run` operation streams the build-jail command's stdout and
+stderr to the owning client through `StreamFrame` `stdout`/`stderr` channels
+with per-channel ordering, bounded decoded chunks (≤32768 bytes), explicit EOF
+and cancellation that stops `jexec` and cleans up the build jail, resolver,
+address lease and working dataset. The helper never writes payload data to
+`audit.jsonl`, journals, state or logs; the CLI assembles, redacts, sanitises
+and bounds lines before rendering. See [build-output.md](build-output.md) for
+the full live output, flag, raw JSON and failure-handling contract.
+
 ## 🌲 Managed Roots, Paths and Source Checks
 
 - Root policy `managed.datasets` lists allowed dataset roots; all dataset

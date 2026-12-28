@@ -6,13 +6,13 @@
 
 **Created:** 26 December 2026
 
-**Amended:** 28 December 2026 (HP-625 typed jail capabilities)
+**Amended:** 28 December 2026 (HP-625 typed jail capabilities; HP-629 live build RUN output)
 
 **Status:** Draft — awaiting maintainer review
 
-**Input:** HP-540 (#540); HP-625 (#625); Phase 4 — Product epic (#528); BRD
-Phase 4 (FR-20, FR-23, FR-25, FR-26); HP-531 spike verdict (Discussion #530 and
-`spike/HP-531`); build-jail package bootstrap (#532)
+**Input:** HP-540 (#540); HP-625 (#625); HP-629 (#629); Phase 4 — Product epic
+(#528); BRD Phase 4 (FR-20, FR-23, FR-25, FR-26, FR-27); HP-531 spike verdict
+(Discussion #530 and `spike/HP-531`); build-jail package bootstrap (#532)
 
 ## 🎯 Overview
 Phase 4 delivers two coordinated foundations for harry: **rootless privilege
@@ -28,9 +28,10 @@ user/helper state ownership and configuration schema refresh are implemented
 first. Virtual networking is then built on those typed operations rather than
 direct root CLI calls. Alongside virtual networking, Phase 4 defines a closed,
 typed jail capability surface for private-namespace System V IPC workloads,
-validated, authorised and rendered through the same helper boundary. A
-build-jail package bootstrap default, architecture diagrams and clean-host
-verification complete the phase.
+validated, authorised and rendered through the same helper boundary. The build
+path also streams live `RUN` output through the helper with ephemeral terminal
+retention and an opt-in scrollback flag. A build-jail package bootstrap
+default, architecture diagrams and clean-host verification complete the phase.
 
 ```mermaid
 flowchart LR
@@ -45,7 +46,7 @@ Figure 1 is a conceptual privilege boundary. Package layout, wire schemas and
 host-command mapping are settled in the Phase 4 plan and interface contracts.
 
 ### 📐 Scope Boundary
-**In scope — BRD FR-20, FR-23, FR-25 and FR-26, plus the Phase 4
+**In scope — BRD FR-20, FR-23, FR-25, FR-26 and FR-27, plus the Phase 4
 package-bootstrap task:**
 
 - rootless CLI operation through a root-owned local helper service with
@@ -68,6 +69,11 @@ package-bootstrap task:**
   (`sysvshm`, `sysvsem` and `sysvmsg` rendered as `new`), with `--cap-add`/
   `--cap-drop`, root policy authorisation, persisted v3 state, structured
   inspection and E2E coverage for PostgreSQL/PostGIS-style workloads;
+- live progressive streaming of `RUN` stdout/stderr through the helper
+  boundary, with bounded redaction/sanitisation, default dynamic terminal tail
+  clearing on success, unconditional bounded failure retention,
+  `--keep-run-output` scrollback retention, `plain`/`rawjson`/`--quiet` modes,
+  cancellation cleanup and no persistent build output;
 - architecture and operational diagrams (Mermaid default, D2 only with
   documented justification), documentation, migration guide, 100% coverage and
   identical clean-host `amd64`/`arm64` Phase 4 exit evidence.
@@ -87,6 +93,9 @@ package-bootstrap task:**
   (`inherit`), arbitrary raw `allow.*` or jail parameter injection, Linux
   capability names, wildcard capability sets and `--privileged` semantics;
   unsupported capability requests fail explicitly before mutation;
+- persistent build log files, log collectors or remote log shipping, terminal
+  screen recording and image-embedded `RUN` output history; live output is
+  stream-only with bounded in-memory tails;
 - a general-purpose daemon, remote HTTP/gRPC API, setuid/setgid binary,
   per-command `sudo`/`doas` wrapper for normal operations, automatic privilege
   escalation or silent fallback to privileged direct execution;
@@ -122,6 +131,13 @@ package-bootstrap task:**
   `sysvsem` or `sysvmsg`) rendered as its corresponding FreeBSD jail parameter
   set to the private `new` namespace value; the CLI aggregate `sysvipc`
   expands to all three canonical capabilities and is never persisted.
+- **Build `RUN` output** — redacted, sanitised, line-oriented stdout/stderr
+  emitted while a build-jail `RUN` step executes; it is ephemeral progress
+  stream data and is never persisted in state, events, image metadata/history
+  or logs.
+- **Kept `RUN` output** — output retained in terminal scrollback when
+  `--keep-run-output` is set; it remains terminal-only and does not create
+  durable logs.
 - **Configuration schema refresh** — the clean-break nested kebab-case
   configuration keys and duration/mirror/path validation in FR-25.
 - **Bootstrap/repair** — the explicit root-only administrative mode that
@@ -397,6 +413,53 @@ PostgreSQL 16/PostGIS evidence separately from the deterministic CI fixture.
    host resources, records audit detail, and never exposes deprecated
    `allow.sysvipc` or `inherit` semantics.
 
+### 👤 User Story 9 — Follow live build `RUN` output (Priority: P2)
+An operator runs `harry build` and sees a `RUN` step's command output
+progressively while it executes: a dynamic terminal tail that clears
+successful output by default, always-retained bounded failure output, optional
+`--keep-run-output` scrollback retention, and line-oriented or structured
+output in `plain`/`rawjson` modes. Output is redacted, sanitised, bounded and
+never persisted, including on failure or cancellation.
+
+**Why this priority**: Build progress names each step but hides why a working
+or failing `RUN` step is slow or broken; live feedback is essential for
+package installs, PostgreSQL/image builds and CI diagnosis without weakening
+the helper boundary or leaking secrets.
+
+**Independent Test**: Build fixtures that emit timed stdout/stderr output,
+control characters, long lines and image ENV secrets; verify live ordering and
+bounded TTY tail clearing on success, failure retention, `--keep-run-output`
+scrollback retention, `plain`, `rawjson`, `--quiet`, cache-hit no output,
+redaction across chunks, cancellation/write-failure cleanup and zero persisted
+output or host residue.
+
+**Acceptance Scenarios**:
+
+1. **Given** a `RUN` step that emits timed stdout/stderr on a terminal with
+   default `auto`/`tty`, **When** the step runs, **Then** a bounded rolling
+   tail appears progressively with step status; **When** it succeeds, **Then**
+   the tail is cleared/collapsed and only the step result remains; **When** it
+   fails, **Then** a bounded redacted failure tail remains visible regardless
+   of `--keep-run-output`.
+2. **Given** `--keep-run-output` on a terminal, **When** a `RUN` step succeeds
+   or fails, **Then** its redacted sanitised lines are committed to terminal
+   scrollback as they arrive and are not cleared; the flag affects terminal
+   retention only and writes no state, event, image metadata/history or log
+   file.
+3. **Given** `plain` or non-terminal `auto`, **When** a `RUN` step runs,
+   **Then** redacted sanitised stdout/stderr lines stream in arrival order;
+   **Given** `rawjson`, **Then** valid NDJSON `log` records carry step/total/
+   stream/data/truncated fields with no human text; **Given** `--quiet`,
+   **Then** live output is suppressed, only final identity/digest prints on
+   success, errors remain on stderr and quiet takes precedence over
+   `--keep-run-output`.
+4. **Given** image `ENV` secrets, control/ANSI/CR/binary or very long output,
+   closed stdout, helper disconnect or cancellation, **When** the build runs,
+   **Then** secrets are redacted across chunk/line boundaries, unsafe
+   terminal/control data is sanitised and bounded, the build fails/cleans up
+   explicitly without state corruption or build-jail/resolver/lease/dataset
+   residue, and no output is persisted.
+
 ### ⚠️ Edge Cases
 - The helper is stopped, crashes, restarts, has a stale socket, rejects a
   protocol version or is upgraded while the CLI is running.
@@ -434,6 +497,12 @@ PostgreSQL 16/PostGIS evidence separately from the deterministic CI fixture.
   excludes a capability; persisted capability state is malformed or non-canonical;
   or migration/start/restart reads a v2 or existing v3 record without the
   capabilities field.
+- A `RUN` step emits binary/control/ANSI/carriage-return updates, very long or
+  unterminated lines, concurrent stdout/stderr, secrets split across chunks or
+  lines, or more output than fits on screen; stdout closes/blocks mid-stream;
+  the helper disconnects or the operator cancels; or a cache hit/skipped step
+  emits no output while rebuild/no-cache streams again. `--keep-run-output`
+  combines with `--quiet`, `--progress=auto|plain|tty|rawjson` or failure.
 
 ## 📋 Requirements
 ### ⚙️ Functional Requirements
@@ -603,6 +672,48 @@ PostgreSQL 16/PostGIS evidence separately from the deterministic CI fixture.
   fetches; PostgreSQL 16 initialisation and PostGIS availability MUST be
   recorded as clean-host or pinned-package validation evidence.
 
+#### 📣 Live Build RUN Output
+- **FR-206**: `RUN` stdout and stderr MUST stream progressively from the
+  build jail through the typed helper `build.run` operation using bounded
+  `stdout`/`stderr` stream frames with per-stream ordering and EOF, then through
+  the CLI progress renderer; cache-hit or skipped steps MUST emit no `RUN`
+  output. Cancellation, client disconnect or helper failure MUST terminate the
+  command and clean up the build jail, resolver, lease and working dataset.
+- **FR-207**: In terminal-oriented `auto`/`tty` mode the renderer MUST show a
+  bounded rolling output tail while `RUN` executes and clear/collapse successful
+  output on completion; failed `RUN` output MUST always be retained as a
+  bounded redacted tail regardless of flags, while existing final error and
+  FR-177 write/cleanup semantics remain. `harry build` MUST accept boolean
+  `--keep-run-output` (default false) to retain successful and failed output
+  lines in terminal scrollback as they arrive; it affects terminal retention
+  only and MUST NOT create durable logs or persisted output. `--quiet` takes
+  precedence over `--keep-run-output` and `--progress`.
+- **FR-208**: `plain` (and non-terminal `auto`) MUST render redacted sanitised
+  `RUN` stdout/stderr lines progressively on the progress stream in arrival
+  order between existing step records; `rawjson` MUST emit valid
+  newline-delimited JSON `log` records containing `type`, `step`, `total`,
+  `stream` (`stdout`|`stderr`), redacted `data` and optional `truncated`, with
+  no human text on stdout. `--keep-run-output` has no additional effect in
+  `plain`/`rawjson`, where line records are already retained, and
+  `--progress`/quiet semantics remain those of FR-176/FR-177.
+- **FR-209**: All emitted `RUN` output MUST redact every non-empty image `ENV`
+  value before display, including values split across chunks or lines; strip
+  ANSI/VT escape sequences and replace unsafe control characters (apart from
+  normalised line/tab handling) before rendering; bound each output line to
+  4096 bytes and the dynamic terminal tail to 8 lines with explicit truncation
+  markers/`truncated` state; and keep memory bounded independently of total
+  output. Output MUST NEVER be persisted in user/helper state, events, image
+  metadata/history/cache, audit logs or log files; helper audit MUST exclude
+  payload data; closed stdout or write failures MUST be reported explicitly
+  without masking build state or cleanup.
+- **FR-210**: Tests and FreeBSD 14.5 E2E MUST cover streaming stdout/stderr
+  ordering, all progress modes and `--quiet`, default success clearing and
+  unconditional failure retention, `--keep-run-output`, cache-hit silence,
+  multi-chunk secret redaction, control/ANSI/long output bounds, write failure,
+  cancellation/helper disconnect cleanup, zero residue and absence of persisted
+  output; T037/T038/T039 documentation and exit coverage MUST include live
+  `RUN` output.
+
 #### 🗂️ Ownership, Observability, Safety and Verification
 - **FR-197**: Owner UID MUST be recorded and enforced for networks, memberships,
   leases and all helper-managed resources; operators MUST not list, inspect or
@@ -649,6 +760,11 @@ PostgreSQL 16/PostGIS evidence separately from the deterministic CI fixture.
 - **Jail capability set**: closed canonical capability names (`sysvshm`,
   `sysvsem`, `sysvmsg`) with CLI aggregate expansion, root policy allowance,
   sorted persisted state and rendered private `new` jail configuration.
+- **Live build output**: transient `RUN` stdout/stderr stream frames and
+  bounded redacted line records (`type=log`, step, total, stream, data,
+  truncated) with a retention policy (clear successful dynamic tail by default,
+  always retain bounded failure tail, terminal-only `--keep-run-output`) and no
+  durable state.
 
 ### 🧱 Design Constraints
 - Target FreeBSD `14.5-RELEASE` on `amd64` and `arm64`; single Go binary without
@@ -666,6 +782,9 @@ PostgreSQL 16/PostGIS evidence separately from the deterministic CI fixture.
 - Jail capabilities default to empty, use only canonical private-namespace
   values and never accept raw jail parameters or deprecated
   `allow.sysvipc`/`inherit`; root helper policy gates each request.
+- Build `RUN` output is stream-only, redacted, sanitised and bounded; successful
+  terminal output clears by default while failures always retain bounded
+  output; `--keep-run-output` is scrollback-only and never durable state.
 
 ## 🎯 Success Criteria
 ### 📊 Measurable Outcomes
@@ -702,6 +821,12 @@ PostgreSQL 16/PostGIS evidence separately from the deterministic CI fixture.
   canonical capabilities persist across start/restart, appear in structured
   inspection, reject unsafe/unknown/unauthorised input before mutation with
   audit evidence and leave no residue.
+- **SC-047**: Live `RUN` output streams progressively in all modes; successful
+  terminal output clears by default and failed output is always retained
+  bounded/redacted; `--keep-run-output` retains terminal scrollback only;
+  `plain`/`rawjson`/quiet behave deterministically; secrets/control data are
+  redacted/sanitised/bounded; cancellation/write failure cleans up with no
+  residue and no output is persisted anywhere.
 
 ## 🧯 Failure Modes and Required Handling
 | Failure | Required handling |
@@ -717,6 +842,8 @@ PostgreSQL 16/PostGIS evidence separately from the deterministic CI fixture.
 | Cross-owner or concurrent mutation race | Serialise locks/leases, deny non-owner access, recover cleanly and record audit/event outcomes without lost updates. |
 | Unsupported, unsafe or non-canonical jail capability, including `allow.sysvipc` or `inherit` | Reject before any jail/dataset/state mutation with an explicit error; never render accepted input or substitute `allow.sysvipc`; audit rejected requests where helper context exists. |
 | Capability excluded by root helper policy or malformed persisted capability state | Deny as `unauthorized` or fail state validation before start/restart; preserve prior state, report an actionable policy/state error and never silently drop capabilities. |
+| `RUN` output leaks secrets, floods terminals or becomes durable state | Redact image `ENV` values before line rendering across chunk/line boundaries; strip ANSI/VT controls and sanitise output; bound lines/tail/window; clear successful TTY output by default and retain bounded failure output; `--keep-run-output` is scrollback-only; never persist output in state/events/image/logs/audit. |
+| `RUN` output stdout write fails, helper disconnects or build is cancelled | Report the write/stream error explicitly, cancel the helper command, restore resolver and clean the build jail, address lease and working dataset; retain bounded failure output where possible without corrupting state or leaving residue. |
 | Stale or inaccurate architecture/documentation diagrams | Update diagrams and docs in the same change as verified behaviour; unresolved D2 rendering is documented, never silently claimed. |
 
 ## 📌 Assumptions
@@ -747,6 +874,11 @@ PostgreSQL 16/PostGIS evidence separately from the deterministic CI fixture.
   parameters as disabled; PostgreSQL/PostGIS workloads need at least
   `sysvshm` and `sysvsem`, while `sysvmsg` completes the closed private
   namespace surface.
+- **Build output streaming:** helper stream frames carry bounded `RUN`
+  stdout/stderr chunks to the CLI; the CLI owns line assembly, redaction,
+  sanitisation and terminal rendering. No build log daemon or durable log
+  files exist; terminal capacity/ANSI support determines dynamic rendering and
+  non-terminal/plain/rawjson outputs remain deterministic.
 - **Build/network boundaries:** build jails and VNET workloads use the
   privilege-separated helper and existing ZFS layer model; `RUN --network`
   modifiers and advanced build syntax remain Phase 6.
@@ -781,6 +913,7 @@ PostgreSQL 16/PostGIS evidence separately from the deterministic CI fixture.
 | **OD-41** | Helper protocol and confinement | **Resolved by maintainer decision** | Versioned bounded length-prefixed strict JSON frames, typed operation allowlist, `os.Root`/`openat` managed-root confinement, dedicated grant/repair paths and caller-permission checks for bind/copy sources. | Provides implementable security requirements and testable failure cases. |
 | **OD-42** | Documentation diagram and evidence policy | **Resolved by maintainer decision** | Mermaid is the default inline format; D2 is an allowed exception with maintainer notification and deferred render automation; architecture diagrams and clean-host evidence are required phase outputs. | Keeps diagrams reviewable and avoids a premature rendering toolchain. |
 | **OD-43** | Typed jail capabilities and SysV IPC | **Resolved in this specification** | Closed canonical capabilities `sysvshm`, `sysvsem` and `sysvmsg` render only private `new` namespace values; `sysvipc` CLI alias expands to all three; no `inherit`, deprecated `allow.sysvipc` or raw jail parameters; root helper policy gates requests; canonical state persists in a T040 extension of jails.json v3. | Unblocks PostgreSQL/PostGIS without exposing host IPC or allowing raw jail-parameter injection. |
+| **OD-44** | Live build `RUN` output | **Resolved in this specification** | Stream `RUN` stdout/stderr through helper `build.run` stream frames; default dynamic TTY tail clears successful output on completion while failed output is always retained bounded/redacted; `--keep-run-output` retains terminal scrollback only; `plain`/`rawjson`/`--quiet` have explicit line/record/precedence contracts; output is redacted, sanitised, bounded and never persisted. | Delivers Docker-like progressive build feedback without leaking secrets, flooding terminals or creating durable log state. |
 
 ## 🔗 Traceability
 | BRD requirement | Specification coverage |
@@ -790,12 +923,13 @@ PostgreSQL 16/PostGIS evidence separately from the deterministic CI fixture.
 | FR-11 Build package/bootstrap compatibility | US-5; FR-190, FR-191; SC-041 |
 | FR-20 Virtual networks | US-3, US-4; FR-192 to FR-196; SC-042, SC-043 |
 | FR-26 Typed jail capabilities | US-8; FR-201 to FR-205; SC-046 |
+| FR-27 Live build `RUN` output | US-9; FR-206 to FR-210; SC-047 |
 | Phase 4 verification, diagrams and documentation | US-7; FR-199, FR-200; SC-044, SC-045 |
 | BRD BO-1, BO-4, BO-6 and security constraints | US-1, US-4, US-6; FR-181 to FR-186, FR-197, FR-198; Failure Modes |
 
 ## 📚 References
-- [BRD.md](../../BRD.md) — Phase 4 FR-20, FR-23, FR-25 and FR-26, risks and
-  assumptions.
+- [BRD.md](../../BRD.md) — Phase 4 FR-20, FR-23, FR-25, FR-26 and FR-27,
+  risks and assumptions.
 - [HP-531 spike verdict](https://github.com/geo-gaussian/harry/discussions/530) —
   peer credentials, helper boundary, path confinement and protocol findings.
 - [spike/HP-531](https://github.com/geo-gaussian/harry/tree/spike/HP-531) —
@@ -819,3 +953,4 @@ PostgreSQL 16/PostGIS evidence separately from the deterministic CI fixture.
 - #536, #537 — diagramming skill and architecture diagrams.
 - #540 — Phase 4 specification ticket.
 - #625 — Phase 4 typed jail capabilities specification amendment.
+- #629 — Phase 4 live build `RUN` output specification amendment.

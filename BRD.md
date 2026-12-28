@@ -1,7 +1,7 @@
 # 📋 Business Requirements
 
 **Project:** harry (binary `harry`, alias `hp`)
-**Document version:** 2.5 (Phase 4 typed jail capabilities amendment)
+**Document version:** 2.6 (Phase 4 typed jail capabilities and live RUN output amendments)
 **Status:** Phases 1–3 delivered as v0.2.0; Phase 4 and Phase 5 scope amended
 **Date:** 28 December 2026
 
@@ -29,8 +29,10 @@ The Phase 4 and Phase 5 scopes were expanded on 26 December 2026: Phase 4 now
 delivers rootless privilege separation before virtual networking, and Phase 5
 targets generic OCI image distribution. Phase 4 was extended on 28 December
 2026 with a closed, typed jail capability surface for private-namespace System
-V IPC workloads such as PostgreSQL/PostGIS. These scopes remain subject to
-reviewed specifications before implementation.
+V IPC workloads such as PostgreSQL/PostGIS. Phase 4 also adds live progressive
+streaming of `RUN` build-step output with ephemeral terminal retention and an
+opt-in scrollback flag. These scopes remain subject to reviewed specifications
+before implementation.
 
 The **final goal** is a single Go binary that offers a Docker-like command-line
 experience for FreeBSD jails backed by OpenZFS, covering jail lifecycle,
@@ -98,7 +100,7 @@ amended on 26 December 2026 as recorded in this document.
 | **Phase 1 — MVP core** | `host-setup`, base image `pull`, `run`/`ps`/`exec`/`stop`/`rm`, `images`/`rmi`, dual runtime modes, `pf` port mapping, durable state. | A jail can be pulled, run, inspected, executed into and removed on a clean FreeBSD host; state survives restart. |
 | **Phase 2 — Builds** | `init` Jailfile scaffolding, case-insensitive deterministic build-file discovery (`Jailfile`/`Potfile`/`Dockerfile`, `-f` override), strict Docker and BSD modes with explicit mode flags, `Jailfile` parsing with `WORKDIR`, bounded `ADD`, `USER`, `SHELL`, `LABEL`, deprecated `MAINTAINER` and `COPY`/`ADD` modifiers (`--chown`, octal/symbolic `--chmod`, `--exclude`), deferred-directive warnings, content-addressable ZFS layer caching, tags/history and clean-host `host-setup` ownership. | An unchanged `Jailfile` rebuild reuses every layer; a changed `COPY` invalidates only the affected layers; a clean host on `amd64` and `arm64` passes the Phase 2 exit. |
 | **Phase 3 — Operational parity** | Remaining jail lifecycle commands, logs, statistics, events, structured output, named/anonymous volumes with image `VOLUME` and `--volumes-from`, `rctl` limits, jail-to-image operations, live build progress and output controls, system inspection and pruning, and runtime directives `STOPSIGNAL` and `HEALTHCHECK`. | The README command surface is implemented or explicitly deferred, including the Phase 3 volume and runtime directives. |
-| **Phase 4 — Rootless privilege separation and virtual networking** | An unprivileged CLI backed by a narrow root-owned local helper service for privileged host operations, with user-private state and typed host-operation interfaces; a configuration schema refresh; `epair(4)`/`bridge(4)` virtual networks and VNET jails built on those interfaces, replacing Phase 1 address aliasing; and closed, typed jail capabilities for private-namespace System V IPC workloads such as PostgreSQL/PostGIS. Phase 4's timeline is extended to deliver both workstreams; build-time `RUN --network` modifiers remain Phase 6. | A non-root operator can complete the supported jail, volume, inspection and network workflows through the helper without the CLI itself running as root; jails have their own network stack, `pf` mapping still works, and approved capabilities such as private-namespace System V IPC can be enabled through the helper without raw jail parameters. |
+| **Phase 4 — Rootless privilege separation and virtual networking** | An unprivileged CLI backed by a narrow root-owned local helper service for privileged host operations, with user-private state and typed host-operation interfaces; a configuration schema refresh; `epair(4)`/`bridge(4)` virtual networks and VNET jails built on those interfaces, replacing Phase 1 address aliasing; closed, typed jail capabilities for private-namespace System V IPC workloads such as PostgreSQL/PostGIS; and live progressive `RUN` build output with ephemeral terminal retention. Phase 4's timeline is extended to deliver both workstreams; build-time `RUN --network` modifiers remain Phase 6. | A non-root operator can complete the supported jail, volume, inspection and network workflows through the helper without the CLI itself running as root; jails have their own network stack, `pf` mapping still works, approved capabilities such as private-namespace System V IPC can be enabled through the helper without raw jail parameters, and `RUN` output streams progressively without being persisted in image state or logs. |
 | **Phase 5 — OCI image distribution** | OCI-compatible registry `pull`/`push`/`login`/`logout`/`search` (where the registry exposes a compatible search API), OCI Image Layout `save`/`load`, remote `import`, and distribution of image metadata for `freebsd/amd64` and `freebsd/arm64` images, including multi-platform indexes. Generic OCI Distribution-compatible registries are supported; GHCR and Codeberg Packages are interoperability examples rather than hard-coded dependencies. OCI runtime execution and Linux images remain out of scope. | Images and metadata can be moved between hosts through any supported OCI-compatible registry or OCI Image Layout archive using digest-based identity; local registry conformance and reference-registry interoperability checks pass; unsupported platforms, media types or search APIs fail explicitly. |
 | **Phase 6 — Advanced builds** | `ARG`, `ONBUILD`, `RUN` heredocs, `RUN --mount`, `RUN --network` and similar BuildKit modifiers, `COPY --link`, remote/Git `ADD` sources, `xz`/`zstd` local tar formats, `ADD --unpack`, wildcard/JSON source forms, instruction environment substitution, multi-stage `FROM … AS`, `--target`, `COPY --from`, stage caching and cleanup, and remaining Dockerfile compatibility. | Advanced Dockerfile and BuildKit syntax is implemented with deterministic caching and clean failure semantics, and the compatibility matrix records the resulting coverage. |
 
@@ -147,7 +149,8 @@ privilege-separation foundation is specified and implemented first, and virtual
 networking is built on its typed host-operation boundary rather than direct
 privileged CLI calls. Phase 4 also provides a closed, typed jail capability
 surface for private-namespace System V IPC workloads through that same helper
-boundary. A timeboxed design spike must resolve the helper transport, caller
+boundary and live progressive streaming of `RUN` output with ephemeral
+terminal retention. A timeboxed design spike must resolve the helper transport, caller
 authentication, state ownership and failure model before the Phase 4
 specification is finalised. The phase exit covers both deliverables and the
 capability surface.
@@ -158,6 +161,7 @@ capability surface.
 | **FR-23** | **Rootless privilege separation** | Normal operation must use an unprivileged CLI and a narrow root-owned local helper service for privileged host operations. The helper must authenticate local callers, accept only typed, validated operations scoped to configured managed roots, and reject arbitrary host command execution and path escapes. All mutating command families from Phases 1–3 and Phase 4 virtual networking must operate through these interfaces, with user-private state, configuration, log and credential paths. The CLI must never be setuid or setgid; an explicit privileged bootstrap or repair mode remains available only where documented. |
 | **FR-25** | **Configuration schema refresh** | The Phase 4 configuration schema must use nested, unabbreviated kebab-case keys: `paths.state`, `paths.log`, `zfs.dataset`, `network.jail.interface`, `network.jail.cidr`, `network.published-interface`, `stop.timeout` as a duration string and `images.mirror`. Unused schema-only keys are removed; the phase defines a clean-break migration from v0.2.0 configuration and environment variables, and validates paths, CIDR, duration and HTTPS mirror values before mutation. |
 | **FR-26** | **Typed jail capabilities** | `run` and `create` must accept a closed, validated jail capability set through `--cap-add`/`--cap-drop` and the Phase 4 helper boundary, starting with private-namespace System V IPC parameters (`sysvshm`, `sysvsem` and `sysvmsg` set to `new`, with `sysvipc` expanding to those canonical capabilities). Deprecated `allow.sysvipc`, `inherit` exposure, raw jail parameters, wildcards and undefined capabilities must be rejected before mutation, capabilities must persist across start/restart, root helper policy must gate their use, and structured inspection must report them. |
+| **FR-27** | **Live build `RUN` output** | `build` must stream `RUN` command stdout and stderr progressively while the step executes through the Phase 4 helper boundary. Terminal-oriented modes show a bounded rolling live tail and clear/collapse successful output by default while failed output is always retained bounded and redacted; `--keep-run-output` retains successful output in terminal scrollback only; `plain`, `rawjson` and `--quiet` modes follow the documented progress contract. Output must be redacted, sanitised and bounded, never persisted in state, events, image history/metadata/cache or logs, and cancellation/write failure must clean up build resources without residue. |
 
 ### 📦 Phase 5 — OCI Image Distribution
 
@@ -469,6 +473,7 @@ unscheduled until its own specification is reviewed.
 | Phase 1 address aliasing becomes permanent because the migration path is ignored. | Record `network_mode`, keep `NetworkManager` abstract and schedule Phase 4 explicitly. |
 | A privileged helper becomes a root escalation path or blocks existing workflows. | Keep the protocol local, typed and capability-scoped; authenticate callers; validate paths and managed roots; cover authorization, path escape and helper-unavailable failures in unit and unprivileged E2E tests; keep admin bootstrap explicit. |
 | A jail capability exposes host IPC or becomes a raw jail-parameter escape. | Expose only canonical granular `sysvshm`, `sysvsem` and `sysvmsg` capabilities mapped to private `new` namespaces; reject deprecated `allow.sysvipc`, `inherit`, raw `allow.*`, wildcards and unknown values before mutation; gate requests through root helper policy and cover isolation in E2E. |
+| Build `RUN` output leaks secrets, floods terminals or becomes durable state. | Stream only redacted, sanitised, bounded lines through the helper boundary; clear successful TTY output by default and always retain bounded failure output; keep `--keep-run-output` terminal-scrollback-only and never persist output in state, events, image metadata/history/cache or logs; cover cancellation and write-failure cleanup in E2E. |
 | Phase 4 expanded scope delays virtual networking or skips privilege checks. | Deliver the privilege-separation foundation first within Phase 4, build VNET networking on it, and treat both workstreams as required for the Phase 4 exit. |
 | State drifts from reality after crashes or manual changes. | Reconcile against `jls` and `zfs list` on startup; verify teardown after failure injection. |
 | Base image archives are corrupted or tampered with. | Verify SHA256 against published checksums, pin mirrors and fail closed. |
@@ -522,10 +527,12 @@ and is amended only through a reviewed change.
   covering both deliverables. Phase 4 also adds typed allowlisted jail
   capabilities limited to private `new` System V IPC namespaces; deprecated
   `allow.sysvipc`, inherited host IPC namespaces and raw jail parameters remain
-  out of scope. A timeboxed design spike resolves the helper transport,
-  authentication, state ownership and failure model before the specification
-  is finalised. Phase 4 default path ownership and the v0.2.0 migration are
-  defined in that specification.
+  out of scope. Phase 4 also streams `RUN` build output progressively with
+  ephemeral terminal retention and an opt-in scrollback flag, without durable
+  build logs or persisted output. A timeboxed design spike resolves the helper
+  transport, authentication, state ownership and failure model before the
+  specification is finalised. Phase 4 default path ownership and the v0.2.0
+  migration are defined in that specification.
 - **Phase 5 OCI scope:** Phase 5 adopts the OCI Image Specification and OCI
   Distribution Specification for FreeBSD image storage and transfer, with OCI
   Image Layout as the canonical archive format. Any OCI Distribution-compatible

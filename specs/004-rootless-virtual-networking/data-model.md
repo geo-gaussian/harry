@@ -51,6 +51,7 @@ config cannot extend policy.
 | `StreamFrame` | `kind=stream`, `protocol`, `id`, `stream`, `channel`, `seq`, `data`, `eof` | channel enum; increasing seq; decoded data ≤32768 bytes; ordered cancellation |
 | `CancelFrame` | `kind=cancel`, `protocol`, `id`, `stream` | cancels one stream; no frames follow cancellation acknowledgement |
 | `JailCapabilitySet` | `capabilities[]` on typed `jail.start` params | canonical lowercase granular names only (`sysvshm`, `sysvsem`, `sysvmsg`), sorted unique; aggregate `sysvipc` never crosses the helper boundary; validated against `policy.allowed_capabilities` before mutation |
+| `BuildRunLogRecord` | `type=log`, `step`, `total`, `stream`, `data`, optional `truncated` | transient `rawjson` progress record for one redacted/sanitised `RUN` output line; `stream` is `stdout`/`stderr`, `data` ≤4096 UTF-8 bytes; no human text on stdout; never persisted |
 
 `role`: `peer_uid` always from kernel credentials. Optional descriptors are
 regular files owned by the peer UID for declared log/copy operations only.
@@ -144,6 +145,12 @@ environment values, credentials, contents and unbounded output excluded.
   `default_applied` flag, explicit override source and step outcome; never
   serialized into metadata/history/cache/state/logs. Cache hits avoid any
   build-jail lifecycle.
+- **BuildRunOutput**: transient stdout/stderr stream frames from `build.run`
+  with per-channel ordering/EOF and CLI line assembly; redacted/sanitised lines
+  bounded to 4096 bytes, dynamic TTY tail bounded to 8 lines, successful TTY
+  tail cleared by default while failed output is always retained bounded,
+  `--keep-run-output` terminal scrollback retention only, and never written to
+  state, events, image history/metadata/cache, helper audit or log files.
 - **JailCapabilitySet**: closed canonical capabilities (`sysvshm`, `sysvsem`,
   `sysvmsg`) rendered only as `sysvshm = "new";`, `sysvsem = "new";` and
   `sysvmsg = "new";` in helper-owned jail configuration. The CLI aggregate
@@ -171,3 +178,8 @@ environment values, credentials, contents and unbounded output excluded.
   `start`/`restart`, and discarded when the jail is removed. Invalid or
   policy-denied capabilities fail before any host, dataset, lease or state
   mutation; changing a capability set requires remove/recreate.
+- **Build `RUN` output**: streamed frames are assembled into redacted,
+  sanitised lines while a step executes; success clears the dynamic TTY tail
+  by default, failure always retains bounded output, cancellation/write
+  failure stops the step and cleans build resources, and no output enters
+  persisted state, events, image metadata/history/cache, audit or log files.

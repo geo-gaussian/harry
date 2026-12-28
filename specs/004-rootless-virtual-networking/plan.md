@@ -5,9 +5,9 @@
 **Branch**: `hp-551/phase-4-plan-tasks` | **Date**: 27 December 2026 |
 **Spec**: [spec.md](./spec.md)
 
-**Input**: Reviewed Phase 4 specification (#540, amended by #625), BRD FR-11,
-FR-20, FR-23, FR-25 and FR-26, approved OD-36 to OD-43 and the HP-531 spike
-verdict.
+**Input**: Reviewed Phase 4 specification (#540, amended by #625 and #629),
+BRD FR-11, FR-20, FR-23, FR-25, FR-26 and FR-27, approved OD-36 to OD-44 and
+the HP-531 spike verdict.
 
 ## 📝 Summary
 
@@ -20,11 +20,12 @@ and new VNET operations cross that boundary.
 
 The phase then delivers the clean-break configuration schema, managed
 `epair(4)`/`bridge(4)` networks and VNET jails, a closed typed jail capability
-surface for private-namespace System V IPC workloads, non-interactive
-build-jail package bootstrap, architecture diagrams, migration documentation
-and clean-host verification. Privilege separation, configuration and helper
-state are foundational; virtual networking and typed capabilities are built on
-top of them.
+surface for private-namespace System V IPC workloads, live progressive
+streaming of `RUN` build output with ephemeral terminal retention,
+non-interactive build-jail package bootstrap, architecture diagrams, migration
+documentation and clean-host verification. Privilege separation, configuration
+and helper state are foundational; virtual networking, typed capabilities and
+streamed build output are built on top of them.
 
 ## 🧰 Technical Context
 
@@ -66,7 +67,8 @@ no IPv6, overlay, multi-host, remote API, general daemon or OCI support.
 **Constraints**: short state locks plus ordered per-resource locks; no
 privileged host command from normal CLI paths; no inline generated scripts;
 jail capabilities default empty, accept only canonical private-namespace
-values and never render deprecated `allow.sysvipc` or `inherit`; 100% coverage
+values and never render deprecated `allow.sysvipc` or `inherit`; `RUN` output
+is stream-only, redacted/sanitised/bounded and never persisted; 100% coverage
 per package; British English and emoji headings; one-ticket PRs within 20
 files/800 added lines.
 
@@ -91,7 +93,7 @@ exception and remove blanket no-daemon wording.
 | I Host Safety First | Mutations stay within root-owned policy roots, helper state, managed datasets and delimited host blocks; privileged tests use isolated FreeBSD guests. |
 | II Testable Seams | Protocol, policy, confinement, state and operations sit behind narrow interfaces with fakes; fixed binaries and separate arguments. |
 | III Evidence Over Assertion | Every changed package targets 100%; security/VNET/package-bootstrap claims require E2E and clean-host evidence. |
-| IV Specification Before Implementation | Work maps to reviewed FR-11/20/23/25/26 and OD-36 to OD-43; no Phase 5/6 scope is pulled forward. |
+| IV Specification Before Implementation | Work maps to reviewed FR-11/20/23/25/26/27 and OD-36 to OD-44; no Phase 5/6 scope is pulled forward. |
 | V Deterministic and Reversible | Versioned JSON, atomic writes, journals, reconciliation and deterministic identities; migrations are explicit and reversible. |
 | VI Programs in Files | Embedded rc.d/policy/generator templates live as files; scripts and fixtures stay in standalone files. |
 | VII No Ticket, No Work | Planning ticket #551 owns these artefacts; one concrete ticket maps to each `TNNN` task under #528. |
@@ -111,6 +113,7 @@ specs/004-rootless-virtual-networking/
 ├── research.md             # Phase 0 implementation decisions R-43..R-53
 ├── data-model.md           # Entities, schemas, validation and transitions
 ├── contracts/
+│   ├── build-output.md     # Live RUN stream frames, progress modes, redaction and bounds
 │   ├── capabilities.md     # Typed jail capability allowlist, CLI, state and policy
 │   ├── helper.md           # Protocol, policy, service and operation catalogue
 │   ├── configuration.md    # User config schema, overrides and migration
@@ -151,23 +154,26 @@ operators.
 | M0 Helper core | Protocol framing/strict schemas, peer auth, policy, confinement, helper state/journals/audit, service lifecycle, bootstrap/repair | Unit and FreeBSD E2E prove identity, denial, path/bounds rejection, stale-socket recovery and fail-closed behaviour. |
 | M1 Config and rootless cutover | Nested schema/migration errors; helper-backed client seams and typed operations for Phase 1–3; ownership/state reconciliation | Representative rootless workflows pass with no privileged CLI path; legacy errors are actionable. |
 | M2 Virtual networks and typed capabilities | Authoritative network/IPAM/membership state, bridge/epair/NAT/pf adapters, `network` commands, VNET lifecycle and legacy gating; typed capability policy/render/CLI/state after jails v3 | Contract, failure injection, capability isolation/restart and residue E2E pass; `pf` publishing remains functional. |
-| M3 Build bootstrap and exit | Build-jail VNET and `ASSUME_ALWAYS_YES=yes`, helper-backed build/copy/transfer, docs/diagrams/migration, constitution wording amendment, clean-host exit | Bootstrap/cache/override tests, compatibility docs, constitution amendment and identical amd64/arm64 exit evidence complete. |
+| M3 Build bootstrap, output and exit | Build-jail VNET and `ASSUME_ALWAYS_YES=yes`, live `RUN` output streaming with `--keep-run-output`, helper-backed build/copy/transfer, docs/diagrams/migration, constitution wording amendment, clean-host exit | Bootstrap/cache/override and live-output mode/redaction/cleanup tests, compatibility docs, constitution amendment and identical amd64/arm64 exit evidence complete. |
 
 ## 🧪 Verification Strategy
 
 - Unit/fake tests: protocol bounds/strict decode, auth/policy, confinement,
   state/journals/audit, IPAM, bridge/epair commands, VNET config, typed
-  capability validation/rendering/policy, package-bootstrap precedence and
+  capability validation/rendering/policy, live `RUN` line assembly/redaction
+  across chunks/modes/bounds/write failures, package-bootstrap precedence and
   rollback.
 - Contract tests: stable error codes, streaming ordering/cancel/EOF, descriptor
-  validation, ownership denial, capability add/drop/inspect semantics, config
-  schema/env/legacy failures.
+  validation, ownership denial, capability add/drop/inspect semantics, live
+  output `log` record schema and quiet/keep precedence, config schema/env/legacy
+  failures.
 - FreeBSD 14.5 E2E: root helper plus unprivileged operators covering
   bootstrap/repair, allowed/forbidden callers, malformed/oversize frames, path
   escapes, unreadable bind/copy sources, stopped/restarted/stale helper,
   interrupted operations, config/state migration, private SysV IPC capability
-  isolation/restart, VNET connectivity, `pf` publishing/NAT, package bootstrap
-  and residue.
+  isolation/restart, live `RUN` progressive output/retention/redaction/cancel
+  cleanup, VNET connectivity, `pf` publishing/NAT, package bootstrap and
+  residue.
 - Repository checks and clean-host `scripts/phase-exit.sh` extended for Phase 4,
   run identically on `amd64` and `arm64`; no unverified item is claimed.
 
@@ -182,6 +188,7 @@ operators.
 | Silent legacy conversion | Explicit legacy errors/migration guide; remove/recreate only; repair requires explicit action. |
 | Package bootstrap leaks env/cache | Ephemeral runtime env copy only; exclude from metadata/hash/state/logs; override/cache-hit/failure tests. |
 | SysV IPC capability exposes host IPC or becomes a raw parameter escape | Canonical granular `sysvshm`/`sysvsem`/`sysvmsg` mapped only to private `new` namespaces; reject `allow.sysvipc`, `inherit`, raw parameters and wildcards before mutation; gate by root helper policy and verify isolation in E2E. |
+| Live `RUN` output leaks secrets, floods terminals or becomes persistent state | Stream bounded frames to the owning client, redact image ENV values across chunks/lines, sanitise control/ANSI bytes, bound per-line/tail memory, clear successful TTY tail by default, always retain bounded failure tail, keep `--keep-run-output` scrollback-only and never persist payload data; test cancellation and write failures in E2E. |
 | Stale blanket no-daemon claims or helper naming drift | Use `potter` service/`potter_enable` rcvar, describe it only as the narrow privilege helper without franchise branding or affiliation claims, and publish qualified daemon wording plus the `/speckit-constitution` amendment before Phase 4 exit. |
 | Privileged E2E unavailable locally | Unit/contract tests locally; privileged runs only in isolated FreeBSD 14.5 amd64/arm64 guests; report gaps. |
 

@@ -8,7 +8,7 @@
 
 **Tests**: every executable task includes focused unit/contract tests and relevant failure cases; documentation-only and governance tasks have no unit test task.
 
-**Organisation**: tasks are grouped by user story and dependency order. One task maps to exactly one ticket; implementation tickets are **#553–#590**, **#626–#627** and existing **#532** for T032 under parent epic **#528**. Planning ticket: HP-551 (#551); Phase 4 typed jail capability amendment: HP-625 (#625).
+**Organisation**: tasks are grouped by user story and dependency order. One task maps to exactly one ticket; implementation tickets are **#553–#590**, **#626–#627**, **#630–#631** and existing **#532** for T032 under parent epic **#528**. Planning ticket: HP-551 (#551); Phase 4 specification amendments: HP-625 (#625) and HP-629 (#629).
 
 ## Phase 1: Setup (Shared Infrastructure)
 
@@ -90,9 +90,9 @@
 **Goal**: US7 delivers constitution/docs/diagram updates and clean-host Phase 4 exit evidence.
 
 - [ ] T036 [P] [US7] Amend .specify/memory/constitution.md through /speckit-constitution with maintainer review to permit only the narrow potter privilege helper, retain no-general-purpose-daemon and synchronous-observability constraints, remove blanket no-daemon wording and update version/amendment metadata — files: .specify/memory/constitution.md; requirements: none (governance); ticket: #587; depends on: none
-- [ ] T037 [US7] Update README, generated CLI/config/network/capability reference, Docker compatibility table/badge, test-host runbook/config and add the v0.2.0 migration guide with qualified potter daemon wording, typed capability usage/security guidance and verified Phase 4 evidence — files: README.md, docs/cli-reference.md, docs/docker-compatibility.md, docs/migration-v0.2-to-v0.3.md, docs/test-host.md, docs/test-host-config.yaml; requirements: FR-189, FR-200, FR-26, US7, SC-044; ticket: #588; depends on: T026, T030, T032, T035, T036, T040, T041
-- [ ] T038 [US7] Update ARCHITECTURE.md Mermaid diagrams and prose for the implemented potter helper boundary, state ownership, config migration, typed capability policy/render flow, VNET/NAT/pf flows and build/OCI boundaries — files: ARCHITECTURE.md; requirements: FR-200, FR-26, US7, SC-044; ticket: #589; depends on: T028, T032, T035, T036, T040
-- [ ] T039 [US7] Extend scripts/phase-exit.sh and its helpers for potter bootstrap, rootless, typed capability, VNET, package-bootstrap and exit checks; run identical clean-host amd64/arm64 evidence and record the Phase 4 exit report — files: e2e/, scripts/phase-exit.sh, scripts/phase-exit/, specs/004-rootless-virtual-networking/quickstart.md; requirements: FR-199, FR-200, FR-26, SC-044, SC-045, US7; ticket: #590; depends on: T026, T030, T032, T035, T037, T038, T040, T041
+- [ ] T037 [US7] Update README, generated CLI/config/network/capability/build-output reference, Docker compatibility table/badge, test-host runbook/config and add the v0.2.0 migration guide with qualified potter daemon wording, typed capability usage/security guidance, live RUN output/`--keep-run-output` guidance and verified Phase 4 evidence — files: README.md, docs/cli-reference.md, docs/docker-compatibility.md, docs/migration-v0.2-to-v0.3.md, docs/test-host.md, docs/test-host-config.yaml; requirements: FR-189, FR-200, FR-26, FR-27, US7, SC-044; ticket: #588; depends on: T026, T030, T032, T035, T036, T040, T041, T042, T043
+- [ ] T038 [US7] Update ARCHITECTURE.md Mermaid diagrams and prose for the implemented potter helper boundary, state ownership, config migration, typed capability policy/render flow, live build RUN stream/progress flow, VNET/NAT/pf flows and build/OCI boundaries — files: ARCHITECTURE.md; requirements: FR-200, FR-26, FR-27, US7, SC-044; ticket: #589; depends on: T028, T031, T032, T035, T036, T040, T042
+- [ ] T039 [US7] Extend scripts/phase-exit.sh and its helpers for potter bootstrap, rootless, typed capability, live RUN output, VNET, package-bootstrap and exit checks; run identical clean-host amd64/arm64 evidence and record the Phase 4 exit report — files: e2e/, scripts/phase-exit.sh, scripts/phase-exit/, specs/004-rootless-virtual-networking/quickstart.md; requirements: FR-199, FR-200, FR-26, FR-27, SC-044, SC-045, US7; ticket: #590; depends on: T026, T030, T031, T032, T035, T037, T038, T040, T041, T042, T043
 
 ## Phase 10: User Story 8 — Typed private-namespace jail capabilities (Priority: P2)
 
@@ -100,6 +100,13 @@
 
 - [ ] T040 [US8] Implement typed allowlisted jail capabilities: canonical `sysvshm`/`sysvsem`/`sysvmsg` mapping to `new`, CLI `sysvipc` aggregate expansion, repeatable/comma-separated `--cap-add`/`--cap-drop` on `run`/`create` and shorthand commands, strict validation before mutation, typed config rendering separate from boolean `Params.Allow`, root `potter.yaml` `policy.allowed_capabilities`, typed `jail.start` fields/authorisation/audit, additive `jails.json` v3 `capabilities` extension after T027 with validation/migration/start/restart persistence, structured inspect output and security guidance — files: internal/jail/types.go, internal/jail/config.go, internal/state/files.go, internal/state/migrate.go, internal/helper/policy.go, internal/helper/policy_validate.go, internal/helper/ops/jail.go, internal/lifecycle/create.go, internal/lifecycle/start.go, internal/lifecycle/restart.go, internal/lifecycle/runtime.go, command/jail.go, command/run.go, command/jail_lifecycle.go, tests; requirements: FR-26, FR-201, FR-202, FR-203, FR-204, US8, SC-046; ticket: #626; depends on: T015, T018, T027
 - [ ] T041 [US8] Add FreeBSD 14.5 E2E coverage for typed private-namespace System V IPC capabilities through the helper path: deterministic default-jail failure and capability success, namespace isolation from host/other jails, policy/invalid-input rejection before mutation, inspect/restart persistence, helper audit/ownership and zero residue, with PostgreSQL 16/PostGIS clean-host or pinned-package evidence kept separate from network-dependent CI — files: e2e/capabilities_test.go, e2e/harness_test.go, fixtures; requirements: FR-26, FR-205, US8, SC-046, SC-045; ticket: #627; depends on: T020, T027, T040
+
+## Phase 11: User Story 9 — Live build `RUN` output (Priority: P2)
+
+**Goal**: US9 delivers progressive helper-streamed `RUN` output with safe bounded rendering, default success clearing, failure retention and `--keep-run-output`.
+
+- [ ] T042 [US9] Implement live `RUN` output streaming through the helper `build.run` client/seam and build renderer: stdout/stderr stream frames with ordering/EOF/cancel cleanup; dynamic TTY tail clearing successful output and always retaining bounded failure output; `--keep-run-output` scrollback retention; `plain` lines; `rawjson` `log` records with `step`/`total`/`stream`/`data`/`truncated`; `--quiet` precedence; ENV redaction across chunk/line boundaries; ANSI/VT/control sanitisation; 4096-byte lines, 8-line TTY tail, bounded memory; closed stdout/write failure and helper disconnect cleanup; no payload persistence or helper audit — files: internal/helper/ops/build_jail.go, internal/helper/client_build_jail.go, internal/jail/build.go, internal/build/execute.go, internal/build/progress.go, internal/build/render.go, internal/build/session.go, internal/build/interfaces.go, command/build.go, tests; requirements: FR-27, FR-206, FR-207, FR-208, FR-209, US9, SC-047; ticket: #630; depends on: T014, T031
+- [ ] T043 [US9] Add deterministic FreeBSD 14.5 E2E coverage for live `RUN` output across TTY/plain/rawjson/quiet/keep/failure modes, default success clearing and failure retention, cache-hit silence, multi-chunk ENV redaction, control/ANSI/long output bounds, closed stdout/write failure/cancellation/helper disconnect cleanup and zero residue or persisted output — files: e2e/build_output_test.go, e2e/build_phase2_helpers_test.go, e2e/harness_test.go, fixtures; requirements: FR-27, FR-210, US9, SC-047, SC-045; ticket: #631; depends on: T020, T031, T042
 
 ## 🔗 Dependencies and Execution Order
 
@@ -110,6 +117,7 @@
 - **US5 (T031–T032)** depends on build helper ops and VNET integration; #532 is T032.
 - **US6 (T033–T035)** depends on helper core, cutover and network operations; **US7 (T036–T039)** closes documentation, constitution, diagrams and clean-host exit evidence.
 - **US8 (T040–T041)** depends on helper jail operations/cutover (T015, T018), rootless E2E (T020) and the baseline jails v3 schema (T027). T040 extends jails v3 additively after T027 and is serialised with T028 because both change jail start/restart/config and helper jail operations; T041 follows T040 and feeds T037/T038/T039 documentation and exit evidence.
+- **US9 (T042–T043)** depends on typed helper build streams (T014), build-jail VNET integration (T031) and rootless E2E (T020). T042 is serialised with T031 because both change the build-jail helper/client seam; T043 follows T042 and feeds T037/T038/T039 documentation and exit evidence.
 
 ## ⚡ Parallel Opportunities
 
@@ -117,10 +125,11 @@
 - Domain helper operations and their tests can proceed in parallel across host/ZFS, image, build, jail, volume and network packages once the helper core is available.
 - E2E suites can be developed independently after their implementation dependencies but share harness files, so coordinate edits to `e2e/harness_test.go`.
 - T040 and T028 both change jail start/restart config and helper jail operations; keep them sequential rather than parallel.
+- T042 and T031 both change `build.run`/build-jail client seams; keep T042 after T031 or otherwise serialise them rather than editing in parallel.
 
 ## 🧭 Implementation Strategy
 
 1. Complete setup and foundational helper core, then land US1 rootless cutover and rootless E2E.
 2. Deliver US2 migration diagnostics and US3 network management, then US4 VNET jail/pf integration and the serialised US8 typed capability implementation (T040 after T027, before or after T028 without overlapping edits) and capability E2E (T041).
-3. Deliver US5 build VNET/package bootstrap and US6 ownership/repair/security coverage.
-4. Complete constitution/docs/diagrams, including typed capability documentation, and the identical clean-host amd64/arm64 Phase 4 exit evidence. Never tick a task before its ticket is complete.
+3. Deliver US5 build VNET/package bootstrap, then the serialised US9 live RUN output implementation (T042 after T031) and E2E (T043), and US6 ownership/repair/security coverage.
+4. Complete constitution/docs/diagrams, including typed capability and live build output documentation, and the identical clean-host amd64/arm64 Phase 4 exit evidence. Never tick a task before its ticket is complete.

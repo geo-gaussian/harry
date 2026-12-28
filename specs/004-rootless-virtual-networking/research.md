@@ -7,7 +7,7 @@
 
 **Recorded**: 27 December 2026, resolving implementation design for approved
 OD-36 to OD-42 without changing product decisions; extended 28 December 2026
-for OD-43 typed jail capabilities.
+for OD-43 typed jail capabilities and OD-44 live build `RUN` output.
 
 ## 🧱 Helper Service, Policy and Protocol
 
@@ -114,3 +114,37 @@ exposure or raw jail-parameter injection. **Alternatives**: `allow.sysvipc`
 leakage); rendering `disable` explicitly (unnecessary versus kernel default);
 persisting the `sysvipc` alias (ambiguous state); letting the helper accept raw
 jail parameters (violates FR-181/FR-204).
+
+## 📣 Live Build RUN Output
+
+### R-55 — Streaming build `RUN` output with ephemeral terminal retention
+
+**Decision**: The helper `build.run` operation streams the build-jail command's
+stdout and stderr to the owning client over typed `StreamFrame` `stdout`/
+`stderr` channels with bounded decoded chunks (≤32768 bytes), per-channel
+ordering, explicit EOF and cancellation that stops `jexec` and cleans up the
+build jail, resolver, address lease and working dataset. The CLI assembles
+chunks into lines, redacts every non-empty image `ENV` value to `***` across
+chunk/line boundaries, strips ANSI/VT escapes and unsafe control characters,
+bounds each line to 4096 bytes and the dynamic TTY tail to 8 lines, and never
+persists payload in state, events, image history/metadata/cache, helper audit,
+journals or log files. In terminal `auto`/`tty` mode successful `RUN` output
+shows as a bounded dynamic tail and clears/collapses on completion; failed
+output is always retained as a bounded tail regardless of flags. `harry build`
+adds boolean `--keep-run-output` (default false) to commit streamed lines to
+terminal scrollback only, including successful steps; `plain` streams
+redacted lines progressively in arrival order, `rawjson` emits NDJSON `log`
+records (`type`, `step`, `total`, `stream`, `data`, optional `truncated`), and
+`--quiet` takes precedence over progress and retention. Cache hits emit no
+`RUN` output. Closed stdout, write failures, helper disconnect and
+cancellation report errors, cancel/clean the command and resources, and leave
+no durable output or host residue.
+
+**Rationale**: Gives Docker/BuildKit-like progressive diagnostics without
+leaking secrets, flooding terminals, creating a log daemon/store or bypassing
+the Phase 4 typed helper boundary. **Alternatives**: keeping 4 KiB captured
+output only on failure (current Phase 3 gap); printing raw child bytes
+(control/ANSI injection and secret leakage); persisting full build logs
+(contradicts non-persistent goal and adds retention/security surface); writing
+output after the step completes (not live); using a terminal UI library/new
+dependency (unnecessary for bounded ANSI redraw and plain/rawjson fallbacks).

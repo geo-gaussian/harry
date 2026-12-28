@@ -111,6 +111,27 @@ names and no residue remains after removal. Record PostgreSQL 16 initialisation
 and PostGIS availability as clean-host or pinned-package evidence rather than a
 network-dependent CI step.
 
+## 📣 Live Build `RUN` Output
+
+Build an isolated fixture with a timed `RUN` step that writes to stdout and
+stderr, for example `RUN sh -c 'echo start; echo err >&2; sleep 1; echo done'`.
+Verify `bin/harry build -t output-demo .` in an interactive terminal shows a
+bounded dynamic tail while the step runs, clears/collapses successful output on
+completion, and leaves only the step result; assert no output appears in
+`builds.json`, `events.jsonl`, image history/config/cache or any log file.
+Repeat with a failing `RUN` and confirm bounded redacted output is always
+retained in the terminal and error, including under `--keep-run-output`.
+Verify `bin/harry build --keep-run-output -t output-demo .` commits successful
+lines to terminal scrollback without persisting them, and check
+`--progress=plain`, `--progress=rawjson` (valid NDJSON `log` records with
+`step`, `total`, `stream`, `data` and optional `truncated`) and `--quiet`
+suppresses live output and takes precedence over `--keep-run-output`. Build a
+step emitting image ENV values, ANSI/CR/control/binary bytes, long/unterminated
+lines and large output; confirm secrets are `***`, terminal controls are
+stripped/sanitised, lines/tail are bounded and cache hits emit no `RUN` output.
+Cancel a build and close stdout mid-step; confirm errors are explicit and no
+build jail, resolver, lease, working dataset or state residue remains.
+
 ## 🧪 Automated Verification and Exit Criteria
 
 Run the repository checks in [`DEVELOPMENT.md`](../../DEVELOPMENT.md):
