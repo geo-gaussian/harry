@@ -32,6 +32,7 @@ msgbuf
 MSYS
 myapp
 netif
+nfsd
 nullfs
 ONBUILD
 pfctl

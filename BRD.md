@@ -1,7 +1,7 @@
 # 📋 Business Requirements
 
 **Project:** harry (binary `harry`, alias `hp`)
-**Document version:** 2.6 (Phase 4 typed jail capabilities and live RUN output amendments)
+**Document version:** 2.7 (jail capability scope clarification)
 **Status:** Phases 1–3 delivered as v0.2.0; Phase 4 and Phase 5 scope amended
 **Date:** 28 December 2026
 
@@ -176,10 +176,12 @@ capability surface.
 | :--- | :--- | :--- |
 | **FR-22** | **Advanced build language and multi-stage builds** | `ARG` and `ONBUILD`; `RUN` heredocs; `RUN --mount`, `RUN --network` and similar BuildKit modifiers; `COPY --link`; remote/Git `ADD` sources; `xz`/`zstd` local tar extraction; `ADD --unpack`; wildcard and JSON source forms; instruction environment substitution; multiple `FROM … AS <stage>` stages; `--target` and `COPY --from`; stage caching and cleanup; and any remaining Dockerfile compatibility tracked in the compatibility matrix must be specified and implemented in Phase 6. |
 
-### 🚫 Out of Scope
+### 🚫 Not Currently Planned
 
-The following are not planned unless a later revision of this document adopts
-them explicitly:
+The following items are not currently planned. Adopting any of them requires an
+explicit later revision of this document and a reviewed specification. Security
+and architecture non-goals, such as a general-purpose daemon, a setuid/setgid
+CLI or arbitrary raw jail-parameter injection, remain out of scope.
 
 - OCI Runtime Specification execution, Linux and Windows OCI image
   compatibility, Docker Engine or containerd execution, OCI runtime bundles and
@@ -189,7 +191,20 @@ them explicitly:
 - a general-purpose background daemon with a REST or gRPC API; Phase 4's narrow
   root-owned local privilege helper service is in scope, while the CLI itself
   remains unprivileged and must not be installed setuid or setgid;
-- a graphical interface.
+- a graphical interface;
+- additional jail capabilities beyond the closed Phase 4 FR-26 allowlist;
+  optional candidates such as `mlock`, `raw_sockets` and `chflags` have no
+  scheduled task and, if adopted, require a future reviewed specification
+  amendment, closed canonical mapping, root helper-policy gate and
+  unit/FreeBSD E2E coverage;
+- raw and security-sensitive jail parameters are not exposed as operator
+  capabilities, including arbitrary `allow.*` parameters, broad `--privileged`
+  semantics, `allow.mount`/`allow.mount.*`, `allow.routing`, `allow.suser`,
+  `allow.unprivileged_parent_tampering`, `allow.unprivileged_proc_debug`,
+  `allow.read_msgbuf`, `allow.socket_af`, `allow.nfsd`, `allow.vmm`,
+  `allow.quotas`, deprecated `allow.sysvipc` and `inherit` System V IPC modes;
+  internal allowances such as `reserved_ports` and `mount.devfs` remain
+  helper-internal rather than user-facing capabilities.
 
 ### ⚠️ Known Phase 1 Limitations
 
