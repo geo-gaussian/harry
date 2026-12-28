@@ -267,7 +267,10 @@ func TestCreateVolumeValidationAndLockErrors(t *testing.T) {
 	store := newFakeVolumeStore()
 	datasets := &fakeVolumeZFS{ensureCreated: true}
 	service := newVolumeTestService(store, datasets)
-	if _, err := service.Create(context.Background(), CreateOptions{Name: "bad name"}); !errors.Is(err, ErrInvalidOptions) {
+	if _, err := service.Create(context.Background(), CreateOptions{Name: "bad name"}); !errors.Is(
+		err,
+		ErrInvalidOptions,
+	) {
 		t.Fatalf("invalid name error = %v", err)
 	}
 	if len(datasets.ensureCalls) != 0 || store.lockCalls != 0 {
@@ -362,7 +365,8 @@ func TestCreateVolumeStorageAndSaveFailures(t *testing.T) {
 		{name: "mountpoint error", setErr: boom, setErrAt: "mountpoint"},
 		{name: "compression error", setErr: boom, setErrAt: "compression"},
 		{name: "cleanup not found", setErr: boom, setErrAt: "mountpoint", destroyErr: zfs.ErrNotFound},
-		{name: "cleanup failure", setErr: boom, setErrAt: "mountpoint", destroyErr: errors.New("destroy boom"), wantJoined: true},
+		{name: "cleanup failure", setErr: boom, setErrAt: "mountpoint",
+			destroyErr: errors.New("destroy boom"), wantJoined: true},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			store = newFakeVolumeStore()

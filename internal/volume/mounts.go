@@ -121,7 +121,11 @@ func ParseMountSpec(spec string, volumes []jail.Volume) (jail.Mount, error) {
 	}
 	parts := strings.Split(spec, ":")
 	if len(parts) != 2 && len(parts) != 3 {
-		return jail.Mount{}, fmt.Errorf("%w: volume specification %q must be source:destination[:mode]", ErrInvalidMount, spec)
+		return jail.Mount{}, fmt.Errorf(
+			"%w: volume specification %q must be source:destination[:mode]",
+			ErrInvalidMount,
+			spec,
+		)
 	}
 	source, destination := parts[0], parts[1]
 	if source == "" {
@@ -140,7 +144,11 @@ func ParseMountSpec(spec string, volumes []jail.Volume) (jail.Mount, error) {
 	}
 	if strings.HasPrefix(source, "/") || strings.HasPrefix(source, ".") {
 		if !path.IsAbs(source) || source == "/" || path.Clean(source) != source || hasControl(source) {
-			return jail.Mount{}, fmt.Errorf("%w: bind source %q must be a normalized absolute non-root path", ErrInvalidMount, source)
+			return jail.Mount{}, fmt.Errorf(
+				"%w: bind source %q must be a normalized absolute non-root path",
+				ErrInvalidMount,
+				source,
+			)
 		}
 		return jail.Mount{
 			Source: source, Destination: destination, Type: jail.MountTypeBind,

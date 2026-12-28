@@ -100,9 +100,17 @@ func TestRuntimeDirectiveMetadataAndInspection(t *testing.T) {
 	}{
 		{name: "volume", parts: []string{"invalid", "volume"}, want: []string{"line 2", "VOLUME", "absolute"}},
 		{name: "signal", parts: []string{"invalid", "signal"}, want: []string{"line 2", "STOPSIGNAL", "unknown signal"}},
-		{name: "healthcheck", parts: []string{"invalid", "healthcheck"}, want: []string{"line 2", "HEALTHCHECK", "must be positive"}},
+		{name: "healthcheck", parts: []string{"invalid", "healthcheck"},
+			want: []string{"line 2", "HEALTHCHECK", "must be positive"}},
 	} {
-		bad := phase2Build(ctx, t, cli, env.config, "phase3-directives:bad-"+invalid.name, directiveFixture(h, invalid.parts...))
+		bad := phase2Build(
+			ctx,
+			t,
+			cli,
+			env.config,
+			"phase3-directives:bad-"+invalid.name,
+			directiveFixture(h, invalid.parts...),
+		)
 		if bad.exit == 0 {
 			t.Fatalf("invalid %s directive build succeeded", invalid.name)
 		}
@@ -336,7 +344,11 @@ func TestRuntimeDirectiveMetadataAndInspection(t *testing.T) {
 			t.Fatalf("anonymous image volume = %+v", volume)
 		}
 	}
-	requireQuickstartExit(t, run("exec", "directive-jail", "/bin/sh", "-c", "echo mounted > /data/probe"), "write image volume")
+	requireQuickstartExit(
+		t,
+		run("exec", "directive-jail", "/bin/sh", "-c", "echo mounted > /data/probe"),
+		"write image volume",
+	)
 	waitForExecOutput(ctx, t, cli, env.config, "directive-jail", "mounted", "/bin/sh", "-c", "cat /data/probe")
 	topResult := run("top", "directive-jail", "-ax", "-o", "pid,args")
 	requireQuickstartExit(t, topResult, "top directive jail")

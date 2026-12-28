@@ -33,7 +33,8 @@ func writeDocExampleContext(t *testing.T, dir string) {
 		gzipWriter := gzip.NewWriter(file)
 		tarWriter := tar.NewWriter(gzipWriter)
 		content := []byte("example\n")
-		if err := tarWriter.WriteHeader(&tar.Header{Name: "index.txt", Mode: 0o644, Size: int64(len(content))}); err != nil {
+		if err := tarWriter.WriteHeader(&tar.Header{Name: "index.txt", Mode: 0o644,
+			Size: int64(len(content))}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := tarWriter.Write(content); err != nil {
@@ -88,7 +89,13 @@ func writeDocExampleWrappers(t *testing.T, h *harness, binDir string, blocks []d
 	}
 }
 
-func runDocumentedShellExample(ctx context.Context, t *testing.T, block docexamples.Block, dir, binDir string, strict bool) string {
+func runDocumentedShellExample(
+	ctx context.Context,
+	t *testing.T,
+	block docexamples.Block,
+	dir, binDir string,
+	strict bool,
+) string {
 	t.Helper()
 	script := block.Content
 	if strict {

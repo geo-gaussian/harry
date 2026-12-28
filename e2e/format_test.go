@@ -107,13 +107,24 @@ func TestStructuredOutputContractE2E(t *testing.T) {
 	}
 	waitForJail(ctx, t, jail.New(h.host), "fmt-jail")
 
-	imageInspect := runQuickstartCLI(ctx, t, cli, env.config, "image", "inspect", "--format", "json", "phase3-format:latest")
+	imageInspect := runQuickstartCLI(
+		ctx,
+		t,
+		cli,
+		env.config,
+		"image",
+		"inspect",
+		"--format",
+		"json",
+		"phase3-format:latest",
+	)
 	requireQuickstartExit(t, imageInspect, "image inspect JSON")
 	if strings.Contains(imageInspect.stdout, "do-not-print") {
 		t.Fatalf("image inspect leaked an ENV value:\n%s", imageInspect.stdout)
 	}
 	imageRecords := decodeFormatJSON[[]map[string]any](t, imageInspect.stdout)
-	if len(imageRecords) != 1 || !strings.HasPrefix(imageRecords[0]["identity"].(string), "phase3-format:latest@sha256:") {
+	if len(imageRecords) != 1 ||
+		!strings.HasPrefix(imageRecords[0]["identity"].(string), "phase3-format:latest@sha256:") {
 		t.Fatalf("image inspect = %s", imageInspect.stdout)
 	}
 	config := formatMap(t, imageRecords[0]["config"])
@@ -197,7 +208,8 @@ func TestStructuredOutputContractE2E(t *testing.T) {
 	requireQuickstartExit(t, volumeJSON, "volume ls JSON")
 	volumes := decodeFormatJSON[[]map[string]any](t, volumeJSON.stdout)
 	volumeRecord := formatFindName(t, volumes, "name", "fmt-vol")
-	if volumeRecord["driver"] != "zfs" || volumeRecord["size_bytes"].(float64) != 1024 || volumeRecord["in_use"] != false {
+	if volumeRecord["driver"] != "zfs" || volumeRecord["size_bytes"].(float64) != 1024 ||
+		volumeRecord["in_use"] != false {
 		t.Fatalf("volume ls JSON = %+v", volumeRecord)
 	}
 	volumeInspect := runQuickstartCLI(ctx, t, cli, env.config, "volume", "inspect", "--format", "json", "fmt-vol")
@@ -260,21 +272,75 @@ func TestStructuredOutputContractE2E(t *testing.T) {
 		args  []string
 		wants []string
 	}{
-		{name: "ps", args: []string{"ps", "-a"}, wants: []string{"ID", "NAME", "IMAGE", "IP", "PORTS", "STATUS", "RESOURCES", "APPLIED", "fmt-jail"}},
-		{name: "images", args: []string{"images"}, wants: []string{"IDENTITY", "DIGEST", "SIZE", "AGE", "phase3-format:latest"}},
-		{name: "history", args: []string{"history", "phase3-format:latest"}, wants: []string{"LAYER", "INSTRUCTION", "FROM"}},
-		{name: "volume ls", args: []string{"volume", "ls"}, wants: []string{"NAME", "DRIVER", "MOUNTPOINT", "SIZE", "IN USE", "fmt-vol"}},
-		{name: "volume inspect", args: []string{"volume", "inspect", "fmt-vol"}, wants: []string{"NAME", "DRIVER", "DATASET", "MOUNTPOINT", "fmt-vol"}},
-		{name: "port", args: []string{"port", "fmt-jail"}, wants: []string{"HOST_IP", "HOST_PORT", "JAIL_PORT", "PROTOCOL", "18080", "80"}},
+		{
+			name:  "ps",
+			args:  []string{"ps", "-a"},
+			wants: []string{"ID", "NAME", "IMAGE", "IP", "PORTS", "STATUS", "RESOURCES", "APPLIED", "fmt-jail"},
+		},
+		{
+			name:  "images",
+			args:  []string{"images"},
+			wants: []string{"IDENTITY", "DIGEST", "SIZE", "AGE", "phase3-format:latest"},
+		},
+		{
+			name:  "history",
+			args:  []string{"history", "phase3-format:latest"},
+			wants: []string{"LAYER", "INSTRUCTION", "FROM"},
+		},
+		{
+			name:  "volume ls",
+			args:  []string{"volume", "ls"},
+			wants: []string{"NAME", "DRIVER", "MOUNTPOINT", "SIZE", "IN USE", "fmt-vol"},
+		},
+		{
+			name:  "volume inspect",
+			args:  []string{"volume", "inspect", "fmt-vol"},
+			wants: []string{"NAME", "DRIVER", "DATASET", "MOUNTPOINT", "fmt-vol"},
+		},
+		{
+			name:  "port",
+			args:  []string{"port", "fmt-jail"},
+			wants: []string{"HOST_IP", "HOST_PORT", "JAIL_PORT", "PROTOCOL", "18080", "80"},
+		},
 		{name: "inspect", args: []string{"inspect", "fmt-jail", "phase3-format:latest", "fmt-vol"},
 			wants: []string{"TYPE", "NAME", "SUMMARY", "jail", "image", "volume"}},
-		{name: "jail inspect", args: []string{"jail", "inspect", "fmt-created"}, wants: []string{"ID", "NAME", "IMAGE", "STATE", "fmt-created"}},
+		{
+			name:  "jail inspect",
+			args:  []string{"jail", "inspect", "fmt-created"},
+			wants: []string{"ID", "NAME", "IMAGE", "STATE", "fmt-created"},
+		},
 		{name: "image inspect", args: []string{"image", "inspect", "phase3-format:latest"},
-			wants: []string{"IDENTITY", "KIND", "ENV", "WORKDIR", "USER", "LABELS", "MAINTAINER", "org.example.role=web", "example@example.invalid"}},
-		{name: "stats", args: []string{"stats", "--no-stream", "fmt-jail"}, wants: []string{"ID", "NAME", "STATE", "CPU", "MEMORY", "PROCESSES", "fmt-jail"}},
-		{name: "system events", args: []string{"system", "events"}, wants: []string{"TIMESTAMP", "ACTION", "SUBJECT", "OUTCOME"}},
-		{name: "system df", args: []string{"system", "df"}, wants: []string{"SECTION", "ITEMS", "TOTAL", "STATUS", "images", "available"}},
-		{name: "system info", args: []string{"system", "info"}, wants: []string{"SECTION", "VALUE", "STATUS", "memory_total", "direct CLI (no daemon)"}},
+			wants: []string{
+				"IDENTITY",
+				"KIND",
+				"ENV",
+				"WORKDIR",
+				"USER",
+				"LABELS",
+				"MAINTAINER",
+				"org.example.role=web",
+				"example@example.invalid",
+			}},
+		{
+			name:  "stats",
+			args:  []string{"stats", "--no-stream", "fmt-jail"},
+			wants: []string{"ID", "NAME", "STATE", "CPU", "MEMORY", "PROCESSES", "fmt-jail"},
+		},
+		{
+			name:  "system events",
+			args:  []string{"system", "events"},
+			wants: []string{"TIMESTAMP", "ACTION", "SUBJECT", "OUTCOME"},
+		},
+		{
+			name:  "system df",
+			args:  []string{"system", "df"},
+			wants: []string{"SECTION", "ITEMS", "TOTAL", "STATUS", "images", "available"},
+		},
+		{
+			name:  "system info",
+			args:  []string{"system", "info"},
+			wants: []string{"SECTION", "VALUE", "STATUS", "memory_total", "direct CLI (no daemon)"},
+		},
 	}
 	for _, testCase := range tableCases {
 		t.Run("table "+testCase.name, func(t *testing.T) {
@@ -291,17 +357,33 @@ func TestStructuredOutputContractE2E(t *testing.T) {
 	}{
 		{name: "ps", args: []string{"ps", "-a", "--format", "{{.name}}"}, want: "fmt-jail"},
 		{name: "images", args: []string{"images", "--format", "{{.identity}}"}, want: "phase3-format:latest"},
-		{name: "history", args: []string{"history", "--format", "{{.instruction}}", "phase3-format:latest"}, want: "FROM freebsd:14.5-RELEASE"},
+		{
+			name: "history",
+			args: []string{"history", "--format", "{{.instruction}}", "phase3-format:latest"},
+			want: "FROM freebsd:14.5-RELEASE",
+		},
 		{name: "volume ls", args: []string{"volume", "ls", "--format", "{{.name}}"}, want: "fmt-vol"},
 		{name: "volume inspect", args: []string{"volume", "inspect", "--format", "{{.name}}", "fmt-vol"}, want: "fmt-vol"},
 		{name: "port", args: []string{"port", "--format", "{{.host_port}}", "fmt-jail"}, want: "18080"},
 		{name: "inspect", args: []string{"inspect", "--format", "{{.type}}", "fmt-jail"}, want: "jail"},
-		{name: "jail inspect", args: []string{"jail", "inspect", "--format", "{{.name}}", "fmt-created"}, want: "fmt-created"},
-		{name: "image inspect", args: []string{"image", "inspect", "--format", "{{.config.workdir}}", "phase3-format:latest"}, want: "/opt/app"},
+		{
+			name: "jail inspect",
+			args: []string{"jail", "inspect", "--format", "{{.name}}", "fmt-created"},
+			want: "fmt-created",
+		},
+		{
+			name: "image inspect",
+			args: []string{"image", "inspect", "--format", "{{.config.workdir}}", "phase3-format:latest"},
+			want: "/opt/app",
+		},
 		{name: "stats", args: []string{"stats", "--no-stream", "--format", "{{.name}}", "fmt-jail"}, want: "fmt-jail"},
 		{name: "system events", args: []string{"system", "events", "--format", "{{.action}}"}, want: "jail.start"},
 		{name: "system df", args: []string{"system", "df", "--format", "{{.images.status}}"}, want: "available"},
-		{name: "system info", args: []string{"system", "info", "--format", "{{.runtime.value}}"}, want: "direct CLI (no daemon)"},
+		{
+			name: "system info",
+			args: []string{"system", "info", "--format", "{{.runtime.value}}"},
+			want: "direct CLI (no daemon)",
+		},
 	}
 	for _, testCase := range templateCases {
 		t.Run("template "+testCase.name, func(t *testing.T) {

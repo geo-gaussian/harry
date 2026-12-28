@@ -455,7 +455,14 @@ func testDestroyFailure(t *testing.T, h *harness) {
 	env.assertNoJailAnchor(t, ctx, id)
 }
 
-func newFailureEnvironment(t *testing.T, ctx context.Context, h *harness, index int, hostSetup, pull bool, mirror string) *failureEnvironment {
+func newFailureEnvironment(
+	t *testing.T,
+	ctx context.Context,
+	h *harness,
+	index int,
+	hostSetup, pull bool,
+	mirror string,
+) *failureEnvironment {
 	t.Helper()
 	env := &failureEnvironment{
 		h:             h,

@@ -136,7 +136,14 @@ func TestVolumesMountsAndCleanup(t *testing.T) {
 	run := func(args ...string) quickstartResult {
 		return runQuickstartCLI(ctx, t, cli, env.config, args...)
 	}
-	built := phase2BuildAndLoad(ctx, t, cli, env, "phase3-volumes:latest", filepath.Join(h.root, "e2e", "testdata", "volumes"))
+	built := phase2BuildAndLoad(
+		ctx,
+		t,
+		cli,
+		env,
+		"phase3-volumes:latest",
+		filepath.Join(h.root, "e2e", "testdata", "volumes"),
+	)
 	if built.Kind != jail.ImageBuilt || strings.Join(built.Config.Volumes, ",") != "/var/lib/app" {
 		t.Fatalf("volume fixture image = %+v", built)
 	}
@@ -382,7 +389,9 @@ func TestVolumesMountsAndCleanup(t *testing.T) {
 	requireQuickstartExit(t, run("rm", "-v", "vol-source"), "rm -v vol-source")
 	requireJailRemoved(t, ctx, env, sourceRecord)
 	findTestVolume(t, loadTestVolumes(t, env), sharedAnonymous)
-	if exists, err := datasets.Exists(ctx, findTestVolume(t, loadTestVolumes(t, env), sharedAnonymous).Dataset); err != nil || !exists {
+	if exists, err := datasets.Exists(ctx,
+		findTestVolume(t, loadTestVolumes(t, env), sharedAnonymous).Dataset); err != nil ||
+		!exists {
 		t.Fatalf("shared anonymous volume removed while target remains (exists=%v err=%v)", exists, err)
 	}
 	findTestVolume(t, loadTestVolumes(t, env), "data")
@@ -415,11 +424,49 @@ func TestVolumesMountsAndCleanup(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"bad-volume", []string{"create", "--name", "bad-volume", "-v", "missing:/data", "freebsd:14.5-RELEASE", "true"}, "missing"},
-		{"bad-propagation", []string{"create", "--name", "bad-propagation", "-v", bindRoot + ":/data:shared", "freebsd:14.5-RELEASE", "true"}, "propagation"},
-		{"bad-relative", []string{"create", "--name", "bad-relative", "-v", "relative/path:/data", "freebsd:14.5-RELEASE", "true"}, "relative host path"},
-		{"bad-bind", []string{"create", "--name", "bad-bind", "-v", filepath.Join(t.TempDir(), "missing") + ":/data", "freebsd:14.5-RELEASE", "true"}, "mount source"},
-		{"bad-mount", []string{"create", "--name", "bad-mount", "-v", bindRoot + ":/first", "-v", bindRoot + ":/etc/passwd", "freebsd:14.5-RELEASE", "true"}, "creating mount target"},
+		{
+			"bad-volume",
+			[]string{"create", "--name", "bad-volume", "-v", "missing:/data", "freebsd:14.5-RELEASE", "true"},
+			"missing",
+		},
+		{
+			"bad-propagation",
+			[]string{"create", "--name", "bad-propagation", "-v", bindRoot + ":/data:shared", "freebsd:14.5-RELEASE", "true"},
+			"propagation",
+		},
+		{
+			"bad-relative",
+			[]string{"create", "--name", "bad-relative", "-v", "relative/path:/data", "freebsd:14.5-RELEASE", "true"},
+			"relative host path",
+		},
+		{
+			"bad-bind",
+			[]string{
+				"create",
+				"--name",
+				"bad-bind",
+				"-v",
+				filepath.Join(t.TempDir(), "missing") + ":/data",
+				"freebsd:14.5-RELEASE",
+				"true",
+			},
+			"mount source",
+		},
+		{
+			"bad-mount",
+			[]string{
+				"create",
+				"--name",
+				"bad-mount",
+				"-v",
+				bindRoot + ":/first",
+				"-v",
+				bindRoot + ":/etc/passwd",
+				"freebsd:14.5-RELEASE",
+				"true",
+			},
+			"creating mount target",
+		},
 	}
 	for _, testCase := range failures {
 		result := run(testCase.args...)

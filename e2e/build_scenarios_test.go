@@ -80,11 +80,38 @@ func TestPhase2BuildSelectionAndPolicy(t *testing.T) {
 		}{
 			{tag: "phase2-select:jail", fixture: "precedence", selected: "Jailfile", mode: "bsd", label: "jailfile"},
 			{tag: "phase2-select:pot", fixture: "pot-precedence", selected: "Potfile", mode: "bsd", label: "potfile"},
-			{tag: "phase2-select:docker", fixture: "only-docker", selected: "Dockerfile", mode: "docker", label: "dockerfile"},
+			{
+				tag:      "phase2-select:docker",
+				fixture:  "only-docker",
+				selected: "Dockerfile",
+				mode:     "docker",
+				label:    "dockerfile",
+			},
 			{tag: "phase2-select:variants", fixture: "variants", selected: "Jailfile", mode: "bsd", label: "canonical"},
-			{tag: "phase2-select:explicit", fixture: "explicit", extra: []string{"-f", filepath.Join(phase2Fixture(h, "selection", "explicit"), "custom.docker")}, selected: "custom.docker", mode: "docker", label: "custom"},
-			{tag: "phase2-select:forced-docker", fixture: "pot-precedence", extra: []string{"--strict-docker-mode"}, selected: "Potfile", mode: "docker", label: "potfile"},
-			{tag: "phase2-select:forced-bsd", fixture: "only-docker", extra: []string{"--strict-bsd-mode"}, selected: "Dockerfile", mode: "bsd", label: "dockerfile"},
+			{
+				tag:      "phase2-select:explicit",
+				fixture:  "explicit",
+				extra:    []string{"-f", filepath.Join(phase2Fixture(h, "selection", "explicit"), "custom.docker")},
+				selected: "custom.docker",
+				mode:     "docker",
+				label:    "custom",
+			},
+			{
+				tag:      "phase2-select:forced-docker",
+				fixture:  "pot-precedence",
+				extra:    []string{"--strict-docker-mode"},
+				selected: "Potfile",
+				mode:     "docker",
+				label:    "potfile",
+			},
+			{
+				tag:      "phase2-select:forced-bsd",
+				fixture:  "only-docker",
+				extra:    []string{"--strict-bsd-mode"},
+				selected: "Dockerfile",
+				mode:     "bsd",
+				label:    "dockerfile",
+			},
 		}
 		variantsDir := t.TempDir()
 		variantSource, err := os.ReadFile(phase2Fixture(h, "selection", "variants", "Jailfile"))
@@ -117,20 +144,44 @@ func TestPhase2BuildSelectionAndPolicy(t *testing.T) {
 		}
 
 		imagesBefore := phase2Images(ctx, t, env)
-		conflict := phase2Build(ctx, t, cli, env.config, "phase2-select:conflict", phase2Fixture(h, "selection", "only-docker"),
-			"--strict-docker-mode", "--strict-bsd-mode")
+		conflict := phase2Build(
+			ctx,
+			t,
+			cli,
+			env.config,
+			"phase2-select:conflict",
+			phase2Fixture(h, "selection", "only-docker"),
+			"--strict-docker-mode",
+			"--strict-bsd-mode",
+		)
 		if conflict.exit == 0 {
 			t.Fatal("build accepted both strict mode flags")
 		}
 		requireQuickstartOutput(t, conflict.stderr, "cannot be combined")
-		missingFile := phase2Build(ctx, t, cli, env.config, "phase2-select:missing", phase2Fixture(h, "selection", "precedence"),
-			"-f", filepath.Join(phase2Fixture(h, "selection", "precedence"), "missing"))
+		missingFile := phase2Build(
+			ctx,
+			t,
+			cli,
+			env.config,
+			"phase2-select:missing",
+			phase2Fixture(h, "selection", "precedence"),
+			"-f",
+			filepath.Join(phase2Fixture(h, "selection", "precedence"), "missing"),
+		)
 		if missingFile.exit == 0 {
 			t.Fatal("build accepted a missing explicit build file")
 		}
 		requireQuickstartOutput(t, missingFile.stderr, "does not exist")
-		unsupported := phase2Build(ctx, t, cli, env.config, "phase2-select:target", phase2Fixture(h, "selection", "precedence"),
-			"--target", "stage")
+		unsupported := phase2Build(
+			ctx,
+			t,
+			cli,
+			env.config,
+			"phase2-select:target",
+			phase2Fixture(h, "selection", "precedence"),
+			"--target",
+			"stage",
+		)
 		if unsupported.exit == 0 {
 			t.Fatal("build accepted an unsupported Phase 6 flag")
 		}
@@ -229,10 +280,25 @@ func TestPhase2BuildDirectivesModifiersAndLifecycle(t *testing.T) {
 	requireLayerFile(t, filepath.Join(mountpoint, "opt", "app", "env.txt"), "/opt/app\n", 0o644, 0, 0)
 	requireLayerFile(t, filepath.Join(mountpoint, "opt", "app", "shell.txt"), "yes\n", 0o644, 0, 0)
 	requireLayerFile(t, filepath.Join(mountpoint, "opt", "app", "pwd.txt"), "/opt/app\n", 0o644, 0, 0)
-	requireLayerFile(t, filepath.Join(mountpoint, "opt", "app", "writable", "uid.txt"), strconv.Itoa(uid)+"\n", 0o644, uid, gid)
-	requireLayerFile(t, filepath.Join(mountpoint, "opt", "app", "writable", "gid.txt"), strconv.Itoa(gid)+"\n", 0o644, uid, gid)
+	requireLayerFile(
+		t,
+		filepath.Join(mountpoint, "opt", "app", "writable", "uid.txt"),
+		strconv.Itoa(uid)+"\n",
+		0o644,
+		uid,
+		gid,
+	)
+	requireLayerFile(
+		t,
+		filepath.Join(mountpoint, "opt", "app", "writable", "gid.txt"),
+		strconv.Itoa(gid)+"\n",
+		0o644,
+		uid,
+		gid,
+	)
 
-	if raw, err := os.ReadFile(filepath.Join(env.dataDir, "events.jsonl")); err != nil || strings.Contains(string(raw), "do-not-print") {
+	if raw, err := os.ReadFile(filepath.Join(env.dataDir, "events.jsonl")); err != nil ||
+		strings.Contains(string(raw), "do-not-print") {
 		t.Errorf("events log leaked ENV value (err=%v)", err)
 	}
 	history := runQuickstartCLI(ctx, t, cli, env.config, "history", "phase2-app:latest")
@@ -346,7 +412,8 @@ func TestPhase2BuildCacheInvalidationAndNoCache(t *testing.T) {
 		t.Fatalf("first build layers = %v, want 2", first.Layers)
 	}
 
-	if err := os.WriteFile(filepath.Join(contextDir, "payload", "skip.tmp"), []byte("changed ignored\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(contextDir, "payload", "skip.tmp"),
+		[]byte("changed ignored\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	eventsBefore := len(loadFailureEvents(t, env.dataDir))
@@ -383,7 +450,11 @@ func TestPhase2BuildCacheInvalidationAndNoCache(t *testing.T) {
 	requireQuickstartOutput(t, noCache.stdout, "built phase2-cache:latest@"+second.Digest)
 	afterNoCache := phase2Images(ctx, t, env)
 	if len(afterNoCache.Layers) != len(beforeNoCache.Layers) {
-		t.Fatalf("--no-cache identical rebuild changed layers: %d -> %d", len(beforeNoCache.Layers), len(afterNoCache.Layers))
+		t.Fatalf(
+			"--no-cache identical rebuild changed layers: %d -> %d",
+			len(beforeNoCache.Layers),
+			len(afterNoCache.Layers),
+		)
 	}
 	phase2RequireNoBuildResidue(ctx, t, env)
 }

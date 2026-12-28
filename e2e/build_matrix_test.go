@@ -59,10 +59,29 @@ func TestPhase2BuiltImageCommandMatrix(t *testing.T) {
 		{name: "cmd shell", tag: "phase2-matrix-cmd-shell:latest", command: "cmd-shell"},
 		{name: "entry exec", tag: "phase2-matrix-entry-exec:latest", command: "entry"},
 		{name: "entry exec cmd exec", tag: "phase2-matrix-entry-exec-cmd-exec:latest", command: "entry cmd"},
-		{name: "entry exec cmd shell", tag: "phase2-matrix-entry-exec-cmd-shell:latest", command: "entry /bin/sh -c echo cmd-shell"},
-		{name: "entry shell ignores cmd and args", tag: "phase2-matrix-entry-shell:latest", args: []string{"ignored-argument"}, command: "entry-shell"},
-		{name: "runtime args replace cmd", tag: "phase2-matrix-cmd-exec:latest", args: []string{"/bin/echo", "runtime-override"}, command: "runtime-override"},
-		{name: "runtime args append to entrypoint", tag: "phase2-matrix-entry-exec-cmd-exec:latest", args: []string{"override"}, command: "entry override"},
+		{
+			name:    "entry exec cmd shell",
+			tag:     "phase2-matrix-entry-exec-cmd-shell:latest",
+			command: "entry /bin/sh -c echo cmd-shell",
+		},
+		{
+			name:    "entry shell ignores cmd and args",
+			tag:     "phase2-matrix-entry-shell:latest",
+			args:    []string{"ignored-argument"},
+			command: "entry-shell",
+		},
+		{
+			name:    "runtime args replace cmd",
+			tag:     "phase2-matrix-cmd-exec:latest",
+			args:    []string{"/bin/echo", "runtime-override"},
+			command: "runtime-override",
+		},
+		{
+			name:    "runtime args append to entrypoint",
+			tag:     "phase2-matrix-entry-exec-cmd-exec:latest",
+			args:    []string{"override"},
+			command: "entry override",
+		},
 		{name: "child entrypoint resets cmd", tag: "phase2-matrix-child:latest", command: "child"},
 		{name: "custom shell", tag: "phase2-matrix-shell-env:latest", command: "shell:yes"},
 	}

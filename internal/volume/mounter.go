@@ -21,7 +21,13 @@ type HostMounter struct {
 }
 
 func NewHostMounter(r runner.CommandRunner) *HostMounter {
-	return &HostMounter{runner: r, mountBinary: "/sbin/mount", umountBinary: "/sbin/umount", stat: os.Stat, mkdirAll: os.MkdirAll}
+	return &HostMounter{
+		runner:       r,
+		mountBinary:  "/sbin/mount",
+		umountBinary: "/sbin/umount",
+		stat:         os.Stat,
+		mkdirAll:     os.MkdirAll,
+	}
 }
 
 // Validate checks every mount source and destination before any host change.

@@ -203,7 +203,8 @@ func TestObservabilityLiveFlow(t *testing.T) {
 	for name, value := range map[string]observe.InfoValue{
 		"cpu_model": hostInfo.CPUModel, "cpu_count": hostInfo.CPUCount, "pf": hostInfo.PF, "rctl": hostInfo.RCTL,
 	} {
-		if value.Status != observe.StatusAvailable && (value.Status != observe.StatusUnavailable || value.Value != observe.Unavailable) {
+		if value.Status != observe.StatusAvailable &&
+			(value.Status != observe.StatusUnavailable || value.Value != observe.Unavailable) {
 			t.Errorf("optional info %s = %+v", name, value)
 		}
 	}
@@ -211,7 +212,8 @@ func TestObservabilityLiveFlow(t *testing.T) {
 	requireQuickstartExit(t, infoAlias, "info shorthand")
 	requireQuickstartOutput(t, infoAlias.stdout, "direct CLI (no daemon)", "memory_total")
 
-	script := `echo out-1; sleep 1; echo err-1 >&2; while [ ! -f /release ]; do sleep 1; done; echo live-out; sleep 1; echo live-in >&2; sleep 300`
+	script := `echo out-1; sleep 1; echo err-1 >&2; while [ ! -f /release ]; do sleep 1; done; ` +
+		`echo live-out; sleep 1; echo live-in >&2; sleep 300`
 	run := runQuickstartCLI(ctx, t, cli, env.config, "run", "-d", "--name", "obs-jail",
 		"freebsd:14.5-RELEASE", "/bin/sh", "-c", script)
 	requireQuickstartExit(t, run, "run observable jail")
@@ -244,11 +246,13 @@ func TestObservabilityLiveFlow(t *testing.T) {
 		t.Fatalf("log timestamp %q is not RFC3339: %v", firstField, err)
 	}
 	future := time.Now().UTC().Add(time.Hour).Format(time.RFC3339)
-	if filtered := runQuickstartCLI(ctx, t, cli, env.config, "logs", "--since", future, "obs-jail"); filtered.exit != 0 || filtered.stdout != "" {
+	if filtered := runQuickstartCLI(ctx, t, cli, env.config, "logs", "--since", future, "obs-jail"); filtered.exit != 0 ||
+		filtered.stdout != "" {
 		t.Fatalf("logs --since future exit=%d stdout=%q stderr=%q", filtered.exit, filtered.stdout, filtered.stderr)
 	}
 	past := time.Now().UTC().Add(-time.Hour).Format(time.RFC3339)
-	if filtered := runQuickstartCLI(ctx, t, cli, env.config, "logs", "--until", past, "obs-jail"); filtered.exit != 0 || filtered.stdout != "" {
+	if filtered := runQuickstartCLI(ctx, t, cli, env.config, "logs", "--until", past, "obs-jail"); filtered.exit != 0 ||
+		filtered.stdout != "" {
 		t.Fatalf("logs --until past exit=%d stdout=%q stderr=%q", filtered.exit, filtered.stdout, filtered.stderr)
 	}
 
@@ -505,7 +509,8 @@ func TestObservabilityFilteredDataAndErrors(t *testing.T) {
 	if strings.Contains(eventsUntil.stdout, "second.action") || !strings.Contains(eventsUntil.stdout, "first.action") {
 		t.Fatalf("events --until = %q", eventsUntil.stdout)
 	}
-	if invalid := runQuickstartCLI(ctx, t, cli, env.config, "system", "events", "--filter", "nope=1"); invalid.exit == 0 ||
+	if invalid := runQuickstartCLI(ctx, t, cli, env.config, "system", "events",
+		"--filter", "nope=1"); invalid.exit == 0 ||
 		!strings.Contains(invalid.stderr, "unsupported event filter") {
 		t.Fatalf("invalid event filter exit=%d stderr=%q", invalid.exit, invalid.stderr)
 	}
@@ -569,14 +574,16 @@ func TestObservabilityHostQueryFailures(t *testing.T) {
 		RuntimeMode: jail.RuntimeEntryPoint, NetworkMode: jail.NetworkLoopbackAlias,
 		RestartPolicy: jail.RestartNo, Dataset: "hp-missing/jails/bbbbbbbbbb",
 	}
-	if err := store.SaveJails(ctx, state.JailsFile{SchemaVersion: state.JailsSchemaVersion, Jails: []jail.Jail{ghost}}); err != nil {
+	if err := store.SaveJails(ctx, state.JailsFile{SchemaVersion: state.JailsSchemaVersion,
+		Jails: []jail.Jail{ghost}}); err != nil {
 		t.Fatalf("saving chroot jail state: %v", err)
 	}
 	volume := jail.Volume{
 		ID: "aaaaaaaaa1", Name: "ghostvol", Driver: "local", Scope: "local",
 		Dataset: "hp-missing/volumes/aaaaaaaaa1", Mountpoint: "/hp-missing/volumes/aaaaaaaaa1",
 	}
-	if err := store.SaveVolumes(ctx, state.VolumesFile{SchemaVersion: state.VolumesSchemaVersion, Volumes: []jail.Volume{volume}}); err != nil {
+	if err := store.SaveVolumes(ctx, state.VolumesFile{SchemaVersion: state.VolumesSchemaVersion,
+		Volumes: []jail.Volume{volume}}); err != nil {
 		t.Fatalf("saving chroot volume state: %v", err)
 	}
 	runChroot := func(args ...string) quickstartResult {

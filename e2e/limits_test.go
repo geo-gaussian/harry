@@ -148,7 +148,12 @@ func TestResourceLimitsInspectUpdateAndCleanup(t *testing.T) {
 		t.Fatalf("stopped applied resources = %+v", stoppedRecord.AppliedResources)
 	}
 	stoppedAgain := limitsJailRecord(ctx, t, cli, env.config, "limits-stopped")
-	limitsRequireResources(t, "stopped resources preserved", stoppedAgain["resources"], map[string]any{"cpuset_cpus": "0"})
+	limitsRequireResources(
+		t,
+		"stopped resources preserved",
+		stoppedAgain["resources"],
+		map[string]any{"cpuset_cpus": "0"},
+	)
 	limitsRequireResources(t, "stopped applied cleared", stoppedAgain["applied_resources"], map[string]any{})
 	requireQuickstartExit(t, runQuickstartCLI(ctx, t, cli, env.config, "rm", "limits-stopped"), "rm limits-stopped")
 	requireJailRemoved(t, ctx, env, stoppedRecord)
