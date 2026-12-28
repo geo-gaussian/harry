@@ -5,7 +5,9 @@
 **Feature**: `004-rootless-virtual-networking` | **Spec**: [spec.md](./spec.md) |
 **Plan**: [plan.md](./plan.md)
 
-**Recorded**: 27 December 2026, resolving implementation design for approved OD-36 to OD-42 without changing product decisions.
+**Recorded**: 27 December 2026, resolving implementation design for approved
+OD-36 to OD-42 without changing product decisions; extended 28 December 2026
+for OD-43 typed jail capabilities.
 
 ## 🧱 Helper Service, Policy and Protocol
 
@@ -76,3 +78,39 @@
 **Decision**: Add unit/contract tests and FreeBSD fixtures beside new packages and E2E scenarios run with a root helper and unprivileged operators covering auth/denial, malformed/oversize frames, path escapes, unreadable bind/copy sources, stopped/stale/restarted helper, config/state migration, journal recovery, VNET connectivity/pf/cleanup and package bootstrap. Extend `scripts/phase-exit.sh` to bootstrap the helper and run rootless/VNET checks identically on `amd64` and `arm64`. Update README, CLI/configuration/network references, migration guide, compatibility status, test-host runbook and Mermaid architecture diagrams with verified behaviour, replacing blanket no-daemon claims with qualified narrow-helper/no-general-daemon wording. Amend `.specify/memory/constitution.md` Principle V through `/speckit-constitution` with maintainer review to permit only the narrow helper and retain the no-general-daemon/observability constraints.
 
 **Rationale**: Phase evidence and docs must match verified host behaviour. **Alternatives**: unit-only privileged verification (insufficient); premature claims (forbidden); D2 by default (Mermaid is sufficient).
+
+## 🧩 Typed Jail Capabilities
+
+### R-54 — Closed private-namespace System V IPC capabilities
+
+**Decision**: FreeBSD 14.5 `jail(8)` marks `allow.sysvipc` deprecated because
+it is equivalent to `sysvmsg`, `sysvsem` and `sysvshm` all set to `inherit`,
+which exposes all host System V IPC objects. Phase 4 exposes only the closed,
+canonical granular capabilities `sysvshm`, `sysvsem` and `sysvmsg`, rendered by
+the helper as `sysvshm = "new";`, `sysvsem = "new";` and `sysvmsg = "new";`.
+`sysvipc` is a CLI aggregate alias expanded before validation and persistence;
+`inherit`, `allow.sysvipc`, raw `allow.*` parameters, Linux capability names,
+wildcards and undefined values are rejected before mutation. `--cap-add` and
+`--cap-drop` are accepted only on `run`/`create` and shorthands, start from an
+empty set, trim ASCII whitespace around repeatable/comma-separated tokens,
+treat duplicates idempotently, let drop win over add and reject invalid input.
+T040 extends T027's `jails.json` v3 schema additively with a sorted unique
+`capabilities[]` field and validates/migrates it; `start`/`restart` reapply the
+persisted set to helper-owned config and inspect output reports it. Root
+policy adds `policy.allowed_capabilities` (default `[sysvshm, sysvsem,
+sysvmsg]`, explicit empty denies all); typed `jail.start` fields validate the
+closed enum and policy, map malformed input to `invalid_argument` and policy
+denial to `unauthorized`, audit canonical capability names and never accept raw
+parameter names or values. Internal allowances such as `reserved_ports` remain
+separate. FreeBSD E2E uses a deterministic in-repo shared-memory/semaphore
+fixture for CI, verifies private namespace isolation and lifecycle/residue, and
+records PostgreSQL 16/PostGIS validation separately as clean-host or pinned
+package evidence.
+
+**Rationale**: PostgreSQL 16 needs System V shared memory and semaphores in a
+default jail; private `new` namespaces satisfy that workload without host IPC
+exposure or raw jail-parameter injection. **Alternatives**: `allow.sysvipc`
+(coarse, deprecated and inherits host IPC); exposing `inherit` (cross-jail/host
+leakage); rendering `disable` explicitly (unnecessary versus kernel default);
+persisting the `sysvipc` alias (ambiguous state); letting the helper accept raw
+jail parameters (violates FR-181/FR-204).

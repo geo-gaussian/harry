@@ -80,6 +80,37 @@ win, and `harry inspect` shows no injected variable in metadata/history/cache.
 Force a package or VNET failure and confirm build jail, epair/lease, resolver
 and working dataset cleanup leave prior tags/layers intact.
 
+## 🧩 Typed Jail Capabilities and SysV IPC
+
+Use a deterministic System V shared-memory/semaphore consumer or PostgreSQL 16
+`initdb` inside an isolated FreeBSD 14.5 guest. Confirm the default jail fails
+with `Function not implemented`/`ENOSYS` and renders no capability parameters.
+Then request the closed capability through an unprivileged helper workflow:
+
+```sh
+bin/harry run -d --name cap-demo --cap-add sysvipc freebsd:14.5-RELEASE \
+  /bin/sh -c '<ipc-consumer>'
+bin/harry inspect cap-demo --format json
+bin/harry restart cap-demo
+bin/harry stop cap-demo
+bin/harry start cap-demo
+bin/harry rm cap-demo
+```
+
+Verify the helper-owned jail config contains only the granular `"new"` lines
+(`sysvshm = "new";`, `sysvsem = "new";`, `sysvmsg = "new";`) and never
+`allow.sysvipc` or `inherit`; `sysvipc` expands to all three canonical names,
+which are persisted sorted and shown by `inspect`. Test granular
+`--cap-add sysvshm --cap-add sysvsem`, duplicate tokens, comma-separated
+whitespace, and `--cap-drop sysvmsg` winning over an aggregate add. Confirm
+unknown, mixed-case, blank, `ALL`, `inherit`, raw `allow.*` and `update`
+requests fail before mutation; remove a capability from
+`policy.allowed_capabilities` in a test host policy and confirm the helper
+returns `unauthorized` before mutation; check audit detail records canonical
+names and no residue remains after removal. Record PostgreSQL 16 initialisation
+and PostGIS availability as clean-host or pinned-package evidence rather than a
+network-dependent CI step.
+
 ## 🧪 Automated Verification and Exit Criteria
 
 Run the repository checks in [`DEVELOPMENT.md`](../../DEVELOPMENT.md):
