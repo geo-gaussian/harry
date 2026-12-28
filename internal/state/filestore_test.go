@@ -504,7 +504,10 @@ func TestBuildsStoreRoundtripAndFailures(t *testing.T) {
 	if err != nil || len(loaded.Builds) != 1 || loaded.Builds[0].ID != record.ID {
 		t.Fatalf("loaded builds = %+v, %v", loaded, err)
 	}
-	if err := store.SaveBuilds(ctx, BuildsFile{Builds: []jail.BuildRecord{{ID: "bad"}}}); !errors.Is(err, ErrStateCorrupt) {
+	if err := store.SaveBuilds(ctx, BuildsFile{Builds: []jail.BuildRecord{{ID: "bad"}}}); !errors.Is(
+		err,
+		ErrStateCorrupt,
+	) {
 		t.Fatalf("SaveBuilds invalid error = %v", err)
 	}
 	cancelCtx, cancel := context.WithCancel(context.Background())

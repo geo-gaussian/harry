@@ -168,7 +168,8 @@ func TestMigrateImagesRenamesAnOlderDataset(t *testing.T) {
 	datasets := newMigrationDatasets()
 	datasets.seed(oldDataset, migrationIdentity, "1")
 
-	if err := MigrateImages(context.Background(), store, datasets, migrationTargetVersion(), migrationVersionTwoEncoder); err != nil {
+	if err := MigrateImages(context.Background(), store, datasets,
+		migrationTargetVersion(), migrationVersionTwoEncoder); err != nil {
 		t.Fatalf("MigrateImages error: %v", err)
 	}
 
@@ -223,7 +224,8 @@ func TestMigrateImagesIsIdempotentAfterMigration(t *testing.T) {
 	datasets.seed(oldDataset, migrationIdentity, "1")
 
 	for attempt := 1; attempt <= 2; attempt++ {
-		if err := MigrateImages(context.Background(), store, datasets, migrationTargetVersion(), migrationVersionTwoEncoder); err != nil {
+		if err := MigrateImages(context.Background(), store, datasets,
+			migrationTargetVersion(), migrationVersionTwoEncoder); err != nil {
 			t.Fatalf("attempt %d: MigrateImages error: %v", attempt, err)
 		}
 	}
@@ -250,7 +252,8 @@ func TestMigrateImagesRecoversAfterRenameBeforeProperty(t *testing.T) {
 	datasets := newMigrationDatasets()
 	datasets.seed(newDataset, migrationIdentity, "1")
 
-	if err := MigrateImages(context.Background(), store, datasets, migrationTargetVersion(), migrationVersionTwoEncoder); err != nil {
+	if err := MigrateImages(context.Background(), store, datasets,
+		migrationTargetVersion(), migrationVersionTwoEncoder); err != nil {
 		t.Fatalf("MigrateImages error: %v", err)
 	}
 
@@ -282,7 +285,8 @@ func TestMigrateImagesRecoversAfterPropertyBeforeRecord(t *testing.T) {
 	datasets := newMigrationDatasets()
 	datasets.seed(newDataset, migrationIdentity, "2")
 
-	if err := MigrateImages(context.Background(), store, datasets, migrationTargetVersion(), migrationVersionTwoEncoder); err != nil {
+	if err := MigrateImages(context.Background(), store, datasets,
+		migrationTargetVersion(), migrationVersionTwoEncoder); err != nil {
 		t.Fatalf("MigrateImages error: %v", err)
 	}
 
@@ -313,7 +317,8 @@ func TestMigrateImagesLeavesMigratedRecordAlone(t *testing.T) {
 	datasets := newMigrationDatasets()
 	datasets.seed(newDataset, migrationIdentity, "2")
 
-	if err := MigrateImages(context.Background(), store, datasets, migrationTargetVersion(), migrationVersionTwoEncoder); err != nil {
+	if err := MigrateImages(context.Background(), store, datasets,
+		migrationTargetVersion(), migrationVersionTwoEncoder); err != nil {
 		t.Fatalf("MigrateImages error: %v", err)
 	}
 	if len(datasets.renames) != 0 || len(datasets.sets) != 0 {
@@ -513,7 +518,8 @@ func TestMigrateImagesSkipsBuiltImageDatasets(t *testing.T) {
 		t.Fatalf("saving built images: %v", err)
 	}
 	datasets := newMigrationDatasets()
-	if err := MigrateImages(context.Background(), store, datasets, migrationTargetVersion(), migrationVersionTwoEncoder); err != nil {
+	if err := MigrateImages(context.Background(), store, datasets,
+		migrationTargetVersion(), migrationVersionTwoEncoder); err != nil {
 		t.Fatalf("MigrateImages built error: %v", err)
 	}
 	if len(datasets.renames) != 0 || len(datasets.sets) != 0 {
@@ -528,7 +534,8 @@ func TestImagesSchemaMigrationFromV1(t *testing.T) {
 	dir := t.TempDir()
 	store := New(dir)
 	ctx := context.Background()
-	v1 := `{"schema_version":1,"images":[{"identity":"freebsd:14.5-RELEASE@sha256:0000","dataset":"zroot/harry/images/image","snapshot":"base","labels":{"legacy":"yes"}}]}`
+	v1 := `{"schema_version":1,"images":[{"identity":"freebsd:14.5-RELEASE@sha256:0000",` +
+		`"dataset":"zroot/harry/images/image","snapshot":"base","labels":{"legacy":"yes"}}]}`
 	path := filepath.Join(dir, ImagesName)
 	if err := os.WriteFile(path, []byte(v1), 0o600); err != nil {
 		t.Fatalf("write v1: %v", err)
@@ -685,7 +692,10 @@ func TestImagesSchemaMigrationFailuresAndSave(t *testing.T) {
 	if err := New(dir).MigrateImagesSchema(context.Background()); !errors.Is(err, ErrStateCorrupt) {
 		t.Fatalf("MigrateImagesSchema invalid error = %v", err)
 	}
-	if err := New(dir).SaveImages(context.Background(), ImagesFile{Images: []jail.Image{{Identity: ""}}}); !errors.Is(err, ErrStateCorrupt) {
+	if err := New(dir).SaveImages(context.Background(), ImagesFile{Images: []jail.Image{{Identity: ""}}}); !errors.Is(
+		err,
+		ErrStateCorrupt,
+	) {
 		t.Fatalf("SaveImages invalid error = %v", err)
 	}
 	// Write failure and a cancelled schema-context check are reported.

@@ -95,7 +95,8 @@ func TestImagesFileValidationV2(t *testing.T) {
 	base := validPulledImage()
 	digestParent := validLayer("d", base.Digest)
 	digestParent.Dataset = "zroot/harry/layers/" + strings.Repeat("d", 64)
-	if err := (ImagesFile{SchemaVersion: 2, Images: []jail.Image{base}, Layers: []jail.Layer{digestParent}}).validate("x"); err != nil {
+	if err := (ImagesFile{SchemaVersion: 2, Images: []jail.Image{base},
+		Layers: []jail.Layer{digestParent}}).validate("x"); err != nil {
 		t.Fatalf("layer with image digest parent error: %v", err)
 	}
 	scratchLayer := validLayer("e", jail.ScratchParent)

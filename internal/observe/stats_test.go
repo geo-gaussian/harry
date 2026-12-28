@@ -43,7 +43,12 @@ func statsRecord(id, name string, current jail.State) jail.Jail {
 	}
 }
 
-func newStatsFixture(t *testing.T, records []jail.Jail, jails *statsFakeJail, responses ...runner.Response) (*StatsReader, *runner.FakeRunner) {
+func newStatsFixture(
+	t *testing.T,
+	records []jail.Jail,
+	jails *statsFakeJail,
+	responses ...runner.Response,
+) (*StatsReader, *runner.FakeRunner) {
 	t.Helper()
 	store := &logTestStore{file: state.JailsFile{SchemaVersion: state.JailsSchemaVersion, Jails: records}}
 	fake := runner.NewFake(responses...)
@@ -115,7 +120,8 @@ func TestStatsSelectsOrdersSamplesAndShowsLimits(t *testing.T) {
 func TestStatsHandlesUnavailableDataAndErrors(t *testing.T) {
 	record := statsRecord("aaaaaaaaaa", "web", jail.StateRunning)
 	storeErr := &logTestStore{file: state.JailsFile{SchemaVersion: state.JailsSchemaVersion}, err: errors.New("load")}
-	if _, err := NewStatsReader(storeErr, &statsFakeJail{}, runner.NewFake()).Stats(context.Background(), nil, false); err == nil {
+	if _, err := NewStatsReader(storeErr, &statsFakeJail{}, runner.NewFake()).Stats(
+		context.Background(), nil, false); err == nil {
 		t.Fatal("store failure returned no error")
 	}
 	reader, _ := newStatsFixture(t, []jail.Jail{record}, &statsFakeJail{})
@@ -130,7 +136,8 @@ func TestStatsHandlesUnavailableDataAndErrors(t *testing.T) {
 
 	reader, _ = newStatsFixture(t, []jail.Jail{record}, &statsFakeJail{err: errors.New("jls")})
 	got, err := reader.Stats(context.Background(), nil, false)
-	if err != nil || len(got) != 1 || got[0].CPU.Usage != Unavailable || got[0].Memory.Usage != Unavailable || got[0].Processes.Usage != Unavailable {
+	if err != nil || len(got) != 1 || got[0].CPU.Usage != Unavailable || got[0].Memory.Usage != Unavailable ||
+		got[0].Processes.Usage != Unavailable {
 		t.Fatalf("list failure stats = %+v, %v", got, err)
 	}
 
@@ -154,8 +161,11 @@ func TestStatsHandlesUnavailableDataAndErrors(t *testing.T) {
 		cancelSample()
 		return runner.Result{}, errors.New("cancelled")
 	}}
-	reader = NewStatsReader(&logTestStore{file: state.JailsFile{SchemaVersion: state.JailsSchemaVersion, Jails: []jail.Jail{record}}},
-		&statsFakeJail{list: []jail.Runtime{{Name: "web", JID: 7}}}, cancelRunner)
+	reader = NewStatsReader(
+		&logTestStore{file: state.JailsFile{SchemaVersion: state.JailsSchemaVersion, Jails: []jail.Jail{record}}},
+		&statsFakeJail{list: []jail.Runtime{{Name: "web", JID: 7}}},
+		cancelRunner,
+	)
 	if _, err := reader.Stats(cancelSampleCtx, nil, false); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancelled sample error = %v", err)
 	}

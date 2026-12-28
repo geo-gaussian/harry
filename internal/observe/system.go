@@ -133,7 +133,8 @@ func appendFailure(failures []error, err error) []error {
 	return append(failures, err)
 }
 
-func (s *SystemReader) measure(ctx context.Context, name string, entries []usageEntry, loadErr error) (UsageSection, error) {
+func (s *SystemReader) measure(ctx context.Context, name string, entries []usageEntry,
+	loadErr error) (UsageSection, error) {
 	section := UsageSection{Name: name, Status: StatusAvailable, Total: humanBytes(0), Reclaimable: humanBytes(0),
 		Items: make([]UsageItem, 0, len(entries))}
 	if loadErr != nil {
@@ -378,7 +379,8 @@ func (s *SystemReader) sysctl(ctx context.Context, key string) (string, error) {
 		return "", fmt.Errorf("querying %s: %w", key, err)
 	}
 	if result.ExitCode != 0 {
-		return "", fmt.Errorf("querying %s exited with status %d: %s", key, result.ExitCode, strings.TrimSpace(string(result.Stderr)))
+		return "", fmt.Errorf("querying %s exited with status %d: %s",
+			key, result.ExitCode, strings.TrimSpace(string(result.Stderr)))
 	}
 	value := strings.TrimSpace(string(result.Stdout))
 	if value == "" {

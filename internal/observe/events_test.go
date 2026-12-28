@@ -38,9 +38,28 @@ func TestEventReaderReadsFiltersFormatsAndValidates(t *testing.T) {
 	t1 := time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC)
 	t2 := t1.Add(time.Minute)
 	t3 := t2.Add(time.Minute)
-	e1 := state.Event{SchemaVersion: state.SchemaVersion, Timestamp: t1, Action: "jail.start", Subject: "a", Outcome: state.OutcomeSuccess, Detail: map[string]any{"name": "web"}}
-	e2 := state.Event{SchemaVersion: state.SchemaVersion, Timestamp: t2, Action: "jail.stop", Subject: "a", Outcome: state.OutcomeWarning}
-	e3 := state.Event{SchemaVersion: state.SchemaVersion, Timestamp: t3, Action: "jail.rm", Subject: "b", Outcome: state.OutcomeFailure}
+	e1 := state.Event{
+		SchemaVersion: state.SchemaVersion,
+		Timestamp:     t1,
+		Action:        "jail.start",
+		Subject:       "a",
+		Outcome:       state.OutcomeSuccess,
+		Detail:        map[string]any{"name": "web"},
+	}
+	e2 := state.Event{
+		SchemaVersion: state.SchemaVersion,
+		Timestamp:     t2,
+		Action:        "jail.stop",
+		Subject:       "a",
+		Outcome:       state.OutcomeWarning,
+	}
+	e3 := state.Event{
+		SchemaVersion: state.SchemaVersion,
+		Timestamp:     t3,
+		Action:        "jail.rm",
+		Subject:       "b",
+		Outcome:       state.OutcomeFailure,
+	}
 	reader, _ := eventFixture(t, eventJSON(t, e1)+"\n", eventJSON(t, e2)+"\n", eventJSON(t, e3)+"\n")
 
 	var out bytes.Buffer
@@ -52,7 +71,8 @@ func TestEventReaderReadsFiltersFormatsAndValidates(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := reader.Read(context.Background(), EventOptions{Filter: "action=jail.stop,outcome=warning", Format: "{{.subject}}/{{.action}}"}, &out); err != nil {
+	if err := reader.Read(context.Background(),
+		EventOptions{Filter: "action=jail.stop,outcome=warning", Format: "{{.subject}}/{{.action}}"}, &out); err != nil {
 		t.Fatalf("filtered Read error: %v", err)
 	}
 	if out.String() != "a/jail.stop\n" {
@@ -69,7 +89,8 @@ func TestEventReaderReadsFiltersFormatsAndValidates(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := reader.Read(context.Background(), EventOptions{Filter: "subject=missing", Format: "json"}, &out); err != nil {
+	if err := reader.Read(context.Background(),
+		EventOptions{Filter: "subject=missing", Format: "json"}, &out); err != nil {
 		t.Fatalf("no-match Read error: %v", err)
 	}
 	if out.String() != "[]\n" {
@@ -78,25 +99,35 @@ func TestEventReaderReadsFiltersFormatsAndValidates(t *testing.T) {
 
 	missing := NewEventReader(t.TempDir())
 	out.Reset()
-	if err := missing.Read(context.Background(), EventOptions{Format: "json"}, &out); err != nil || out.String() != "[]\n" {
+	if err := missing.Read(context.Background(), EventOptions{Format: "json"}, &out); err != nil ||
+		out.String() != "[]\n" {
 		t.Fatalf("missing log Read = %v, %q", err, out.String())
 	}
 
 	if err := reader.Read(context.Background(), EventOptions{}, nil); !errors.Is(err, ErrInvalidOptions) {
 		t.Fatalf("nil writer error = %v", err)
 	}
-	if err := reader.Read(context.Background(), EventOptions{Format: "{{"}, &out); !errors.Is(err, format.ErrInvalidTemplate) {
+	if err := reader.Read(context.Background(), EventOptions{Format: "{{"}, &out); !errors.Is(
+		err,
+		format.ErrInvalidTemplate,
+	) {
 		t.Fatalf("invalid format error = %v", err)
 	}
 	for _, filter := range []string{"missing-equals", "=value", "action=", "other=value"} {
-		if err := reader.Read(context.Background(), EventOptions{Filter: filter}, &out); !errors.Is(err, ErrInvalidOptions) {
+		if err := reader.Read(context.Background(), EventOptions{Filter: filter}, &out); !errors.Is(
+			err,
+			ErrInvalidOptions,
+		) {
 			t.Errorf("filter %q error = %v, want ErrInvalidOptions", filter, err)
 		}
 	}
 	if err := ValidateEventFilter("action=jail.start"); err != nil {
 		t.Errorf("ValidateEventFilter error: %v", err)
 	}
-	if err := reader.Read(context.Background(), EventOptions{Since: t2, Until: t1}, &out); !errors.Is(err, ErrInvalidOptions) {
+	if err := reader.Read(context.Background(), EventOptions{Since: t2, Until: t1}, &out); !errors.Is(
+		err,
+		ErrInvalidOptions,
+	) {
 		t.Fatalf("reversed bounds error = %v", err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -121,10 +152,12 @@ func TestEventReaderReportsMalformedTruncatedAndWriteFailures(t *testing.T) {
 	}{
 		{name: "malformed json", bad: "{", wantOut: true},
 		{name: "blank line", bad: "", wantOut: true},
-		{name: "bad schema", bad: `{"schema_version":2,"timestamp":"2026-12-24T10:00:00Z","action":"x","outcome":"success"}`},
+		{name: "bad schema",
+			bad: `{"schema_version":2,"timestamp":"2026-12-24T10:00:00Z","action":"x","outcome":"success"}`},
 		{name: "missing timestamp", bad: `{"schema_version":1,"action":"x","outcome":"success"}`},
 		{name: "missing action", bad: `{"schema_version":1,"timestamp":"2026-12-24T10:00:00Z","outcome":"success"}`},
-		{name: "bad outcome", bad: `{"schema_version":1,"timestamp":"2026-12-24T10:00:00Z","action":"x","outcome":"maybe"}`},
+		{name: "bad outcome",
+			bad: `{"schema_version":1,"timestamp":"2026-12-24T10:00:00Z","action":"x","outcome":"maybe"}`},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			reader, _ := eventFixture(t, validLine+"\n", testCase.bad+"\n")
@@ -140,16 +173,25 @@ func TestEventReaderReportsMalformedTruncatedAndWriteFailures(t *testing.T) {
 	}
 	reader, _ := eventFixture(t, validLine)
 	var out bytes.Buffer
-	if err := reader.Read(context.Background(), EventOptions{Format: "json"}, &out); !errors.Is(err, ErrEventLogMalformed) || out.String() != "[]\n" {
+	if err := reader.Read(context.Background(), EventOptions{Format: "json"}, &out); !errors.Is(
+		err,
+		ErrEventLogMalformed,
+	) ||
+		out.String() != "[]\n" {
 		t.Fatalf("truncated only Read = %v, %q", err, out.String())
 	}
 	reader, _ = eventFixture(t, validLine+"\n", validLine[:10])
 	out.Reset()
-	if err := reader.Read(context.Background(), EventOptions{Format: "json"}, &out); !errors.Is(err, ErrEventLogMalformed) || !strings.Contains(out.String(), `"action":"jail.start"`) {
+	if err := reader.Read(context.Background(), EventOptions{Format: "json"}, &out); !errors.Is(
+		err,
+		ErrEventLogMalformed,
+	) ||
+		!strings.Contains(out.String(), `"action":"jail.start"`) {
 		t.Fatalf("truncated trailing Read = %v, %q", err, out.String())
 	}
 	reader, _ = eventFixture(t, validLine+"\n")
-	if err := reader.Read(context.Background(), EventOptions{Format: "json"}, failingLogWriter{}); err == nil || !strings.Contains(err.Error(), "write failed") {
+	if err := reader.Read(context.Background(), EventOptions{Format: "json"}, failingLogWriter{}); err == nil ||
+		!strings.Contains(err.Error(), "write failed") {
 		t.Fatalf("write failure error = %v", err)
 	}
 }

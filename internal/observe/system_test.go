@@ -65,7 +65,14 @@ func systemDiskFixture() (*SystemReader, *systemStore, *systemZFS) {
 	store := &systemStore{
 		images: state.ImagesFile{SchemaVersion: state.ImagesSchemaVersion,
 			Images: []jail.Image{
-				{ID: "img1", Identity: "demo:latest", Repository: "demo", Tag: "latest", Dataset: "pool/images/demo", Layers: []string{"used-layer"}},
+				{
+					ID:         "img1",
+					Identity:   "demo:latest",
+					Repository: "demo",
+					Tag:        "latest",
+					Dataset:    "pool/images/demo",
+					Layers:     []string{"used-layer"},
+				},
 				{ID: "img2", Identity: "unused:v1", Repository: "unused", Tag: "v1", Dataset: "pool/images/unused"},
 				{ID: "img3", Identity: "identity-only", Dataset: "pool/images/identity"},
 				{ID: "img4", Dataset: "pool/images/id"},
@@ -102,8 +109,9 @@ func TestDiskUsageMeasuresSectionsAndReclaimableTotals(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DiskUsage error: %v", err)
 	}
-	if usage.Images.Status != StatusAvailable || usage.Images.Total != "3.0 KiB" || usage.Images.Reclaimable != "1.0 KiB" ||
-		len(usage.Images.Items) != 4 || usage.Images.TotalBytes != 3072 {
+	if usage.Images.Status != StatusAvailable || usage.Images.Total != "3.0 KiB" ||
+		usage.Images.Reclaimable != "1.0 KiB" || len(usage.Images.Items) != 4 ||
+		usage.Images.TotalBytes != 3072 {
 		t.Errorf("images = %+v", usage.Images)
 	}
 	if usage.Jails.Status != StatusAvailable || usage.Jails.Total != "5.0 KiB" || usage.Jails.Reclaimable != "1.0 KiB" {
@@ -112,7 +120,8 @@ func TestDiskUsageMeasuresSectionsAndReclaimableTotals(t *testing.T) {
 	if usage.Layers.Status != StatusAvailable || usage.Layers.Total != "768 B" || usage.Layers.Reclaimable != "256 B" {
 		t.Errorf("layers = %+v", usage.Layers)
 	}
-	if usage.Volumes.Status != StatusAvailable || usage.Volumes.Total != "3.0 KiB" || usage.Volumes.Reclaimable != "1.0 KiB" {
+	if usage.Volumes.Status != StatusAvailable || usage.Volumes.Total != "3.0 KiB" ||
+		usage.Volumes.Reclaimable != "1.0 KiB" {
 		t.Errorf("volumes = %+v", usage.Volumes)
 	}
 }
@@ -281,7 +290,8 @@ func TestHostInfoMarksOptionalAndPrimaryFailures(t *testing.T) {
 	}
 	if info.CPUModel.Status != StatusUnavailable || info.CPUCount.Status != StatusUnavailable ||
 		info.MemoryTotal.Status != StatusUnavailable || info.ZFS.Status != StatusUnavailable ||
-		info.Jails.Status != StatusUnavailable || info.PF.Status != StatusUnavailable || info.RCTL.Status != StatusUnavailable {
+		info.Jails.Status != StatusUnavailable || info.PF.Status != StatusUnavailable ||
+		info.RCTL.Status != StatusUnavailable {
 		t.Errorf("partial info = %+v", info)
 	}
 
@@ -290,7 +300,8 @@ func TestHostInfoMarksOptionalAndPrimaryFailures(t *testing.T) {
 	}}
 	reader = NewSystemReader(&systemStore{}, datasets, failRunner, systemProber{err: errors.New("probe")}, "")
 	info, err = reader.HostInfo(context.Background())
-	if !errors.Is(err, ErrHostInfoUnavailable) || info.Release.Status != StatusUnavailable || info.Runtime.Status != StatusAvailable {
+	if !errors.Is(err, ErrHostInfoUnavailable) || info.Release.Status != StatusUnavailable ||
+		info.Runtime.Status != StatusAvailable {
 		t.Fatalf("failed HostInfo = %+v, %v", info, err)
 	}
 

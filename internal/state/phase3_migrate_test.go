@@ -142,7 +142,9 @@ func TestJailsSchemaMigrationFromV1(t *testing.T) {
 	dir := t.TempDir()
 	store := New(dir)
 	ctx := context.Background()
-	legacy := `{"schema_version":1,"jails":[{"id":"a1b2c3d4e5","name":"legacy","state":"stopped","runtime_mode":"entry-point","network_mode":"loopback-alias","mounts":[{"source":"/host/data","destination":"/data"}]}]}`
+	legacy := `{"schema_version":1,"jails":[{"id":"a1b2c3d4e5","name":"legacy","state":"stopped",` +
+		`"runtime_mode":"entry-point","network_mode":"loopback-alias",` +
+		`"mounts":[{"source":"/host/data","destination":"/data"}]}]}`
 	path := writeStateFile(t, dir, JailsName, legacy)
 	before, _ := os.ReadFile(path)
 
