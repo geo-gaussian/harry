@@ -105,7 +105,10 @@ func sourceProbeResult(code int) error {
 	if detail, ok := probeResults[code]; ok {
 		return detail
 	}
-	return protocol.ErrorDetail{Code: protocol.CodeInternal, Message: fmt.Sprintf("source probe failed with exit code %d", code)}
+	return protocol.ErrorDetail{
+		Code:    protocol.CodeInternal,
+		Message: fmt.Sprintf("source probe failed with exit code %d", code),
+	}
 }
 
 func executeProbeProcess(cmd *exec.Cmd) (int, error) {

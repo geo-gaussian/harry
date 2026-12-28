@@ -34,7 +34,8 @@ func TestSourceProberProbe(t *testing.T) {
 			t.Fatalf("Probe(%s) = %v", tc.kind, err)
 		}
 		wantArgs := []string{probeChildArgument, string(tc.kind), tc.path}
-		if !reflect.DeepEqual(got.peer, peer) || got.executable != "/usr/local/bin/harry" || !reflect.DeepEqual(got.args, wantArgs) {
+		if !reflect.DeepEqual(got.peer, peer) || got.executable != "/usr/local/bin/harry" ||
+			!reflect.DeepEqual(got.args, wantArgs) {
 			t.Fatalf("Probe(%s) call = %+v, want args %v", tc.kind, got, wantArgs)
 		}
 	}
@@ -60,7 +61,8 @@ func TestSourceProberProbe(t *testing.T) {
 		})
 	}
 	exeErr := &SourceProber{executable: func() (string, error) { return "", errors.New("exe") }, run: prober.run}
-	if err := exeErr.Probe(context.Background(), peer, SourceBind, "/srv/data"); err == nil || !strings.Contains(err.Error(), "resolving") {
+	if err := exeErr.Probe(context.Background(), peer, SourceBind, "/srv/data"); err == nil ||
+		!strings.Contains(err.Error(), "resolving") {
 		t.Fatalf("Probe(executable error) = %v", err)
 	}
 	runErr := &SourceProber{
@@ -69,7 +71,8 @@ func TestSourceProberProbe(t *testing.T) {
 			return 0, errors.New("run")
 		},
 	}
-	if err := runErr.Probe(context.Background(), peer, SourceBind, "/srv/data"); err == nil || !strings.Contains(err.Error(), "probing") {
+	if err := runErr.Probe(context.Background(), peer, SourceBind, "/srv/data"); err == nil ||
+		!strings.Contains(err.Error(), "probing") {
 		t.Fatalf("Probe(runner error) = %v", err)
 	}
 	for code, want := range map[int]protocol.ErrorCode{
@@ -109,7 +112,8 @@ func TestRunSourceProbeChildValidation(t *testing.T) {
 			t.Fatalf("RunSourceProbeChild(%v) = %d, %v; want %d, %v", tc.args, code, handled, tc.wantCode, tc.wantHandled)
 		}
 	}
-	if _, handled := RunSourceProbeChild([]string{probeChildArgument, string(SourceBind), "/definitely/missing"}); !handled {
+	if _, handled := RunSourceProbeChild(
+		[]string{probeChildArgument, string(SourceBind), "/definitely/missing"}); !handled {
 		t.Fatal("RunSourceProbeChild(valid) handled = false")
 	}
 }

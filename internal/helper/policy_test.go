@@ -44,7 +44,11 @@ func TestPolicyTemplateAndDefaults(t *testing.T) {
 	want := &Policy{
 		Version: 1,
 		Socket:  SocketPolicy{Path: DefaultSocketPath, Group: "harry", GroupID: 4500, Mode: 0o660},
-		State:   StatePolicy{Dir: DefaultStateDir, AuditLog: DefaultStateDir + "/audit.jsonl", MaxAuditBytes: DefaultMaxAuditBytes},
+		State: StatePolicy{
+			Dir:           DefaultStateDir,
+			AuditLog:      DefaultStateDir + "/audit.jsonl",
+			MaxAuditBytes: DefaultMaxAuditBytes,
+		},
 		Policy: AccessPolicy{AllowedUsers: []string{}, AllowedGroups: []string{"harry"},
 			AllowedUIDs: map[uint32]struct{}{}, AllowedGIDs: map[uint32]struct{}{4500: {}}},
 		Managed: ManagedRoots{
@@ -55,7 +59,13 @@ func TestPolicyTemplateAndDefaults(t *testing.T) {
 				netip.MustParsePrefix("172.16.0.0/12"), netip.MustParsePrefix("192.168.0.0/16")},
 			PublishedInterfaces: []string{"em0"},
 		},
-		Limits: Limits{MaxConnections: 32, MaxControlBytes: 65536, MaxStreamBytes: 32768, UnaryTimeout: 30 * time.Second, StreamIdleTimeout: 5 * time.Minute},
+		Limits: Limits{
+			MaxConnections:    32,
+			MaxControlBytes:   65536,
+			MaxStreamBytes:    32768,
+			UnaryTimeout:      30 * time.Second,
+			StreamIdleTimeout: 5 * time.Minute,
+		},
 	}
 	if !reflect.DeepEqual(policy, want) {
 		t.Fatalf("default policy = %+v, want %+v", policy, want)
@@ -107,16 +117,25 @@ func TestPolicyValidation(t *testing.T) {
 		"datasets pattern": replaced("datasets: [zroot/harry]", "datasets: [bad name]"),
 		"datasets part":    replaced("datasets: [zroot/harry]", "datasets: [zroot/../harry]"),
 		"datasets dup":     replaced("datasets: [zroot/harry]", "datasets: [zroot/harry, zroot/harry]"),
-		"host files":       replaced("host_files: [/etc/pf.conf, /etc/devfs.rules, /etc/rc.conf.d/netif]", "host_files: [relative]"),
-		"runtime dirs":     replaced("runtime_dirs: [/var/run/harry, /var/run/harry/jails]", "runtime_dirs: [relative]"),
-		"cidrs invalid":    replaced("network_cidrs: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]", "network_cidrs: [not-a-cidr]"),
-		"cidrs reserved":   replaced("network_cidrs: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]", "network_cidrs: [127.0.0.0/8]"),
-		"interfaces":       replaced("published_interfaces: [em0]", "published_interfaces: [bad name]"),
-		"connections":      replaced("max_connections: 32", "max_connections: 0"),
-		"control bytes":    replaced("max_control_bytes: 65536", "max_control_bytes: 65537"),
-		"stream bytes":     replaced("max_stream_bytes: 32768", "max_stream_bytes: 32769"),
-		"unary timeout":    replaced("unary_timeout: 30s", "unary_timeout: soon"),
-		"idle timeout":     replaced("stream_idle_timeout: 5m", "stream_idle_timeout: 0s"),
+		"host files": replaced(
+			"host_files: [/etc/pf.conf, /etc/devfs.rules, /etc/rc.conf.d/netif]",
+			"host_files: [relative]",
+		),
+		"runtime dirs": replaced("runtime_dirs: [/var/run/harry, /var/run/harry/jails]", "runtime_dirs: [relative]"),
+		"cidrs invalid": replaced(
+			"network_cidrs: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]",
+			"network_cidrs: [not-a-cidr]",
+		),
+		"cidrs reserved": replaced(
+			"network_cidrs: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]",
+			"network_cidrs: [127.0.0.0/8]",
+		),
+		"interfaces":    replaced("published_interfaces: [em0]", "published_interfaces: [bad name]"),
+		"connections":   replaced("max_connections: 32", "max_connections: 0"),
+		"control bytes": replaced("max_control_bytes: 65536", "max_control_bytes: 65537"),
+		"stream bytes":  replaced("max_stream_bytes: 32768", "max_stream_bytes: 32769"),
+		"unary timeout": replaced("unary_timeout: 30s", "unary_timeout: soon"),
+		"idle timeout":  replaced("stream_idle_timeout: 5m", "stream_idle_timeout: 0s"),
 	}
 	for name, text := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -156,7 +175,11 @@ func TestLoadPolicyFileChecks(t *testing.T) {
 		{"mode", writeFile(t, "mode.yaml", 0o644), nil},
 		{"owner", valid, func(d *policyDeps) { d.ownerUID = func(os.FileInfo) (uint32, bool) { return 1, true } }},
 		{"owner type", valid, func(d *policyDeps) { d.ownerUID = func(os.FileInfo) (uint32, bool) { return 0, false } }},
-		{"read", valid, func(d *policyDeps) { d.readFile = func(string) ([]byte, error) { return nil, errors.New("read") } }},
+		{
+			"read",
+			valid,
+			func(d *policyDeps) { d.readFile = func(string) ([]byte, error) { return nil, errors.New("read") } },
+		},
 		{"size", valid, func(d *policyDeps) { d.readFile = func(string) ([]byte, error) { return tooBig, nil } }},
 	}
 	for _, tc := range cases {

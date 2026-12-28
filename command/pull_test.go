@@ -244,7 +244,9 @@ func TestPullReconcilesBeforePulling(t *testing.T) {
 	resetPull(t)
 	reconciler := &stubReconciler{}
 	reconcileFactory = func() (reconcileService, error) { return reconciler, nil }
-	service := &stubPullService{record: jail.Image{Identity: "freebsd:14.5-RELEASE", Dataset: "zroot/harry/images/freebsd"}}
+	service := &stubPullService{
+		record: jail.Image{Identity: "freebsd:14.5-RELEASE", Dataset: "zroot/harry/images/freebsd"},
+	}
 	pullFactory = func() (pullService, image.PullOptions, error) { return service, image.PullOptions{}, nil }
 
 	if err := runPull(pullCommand, []string{"freebsd:14.5-RELEASE"}); err != nil {

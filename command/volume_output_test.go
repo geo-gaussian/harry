@@ -339,7 +339,9 @@ func TestVolumeOutputFormattingHelpers(t *testing.T) {
 	}
 	resources := map[string]any{"cpus": "1", "memory": "256m", "pids_limit": json.Number("64"), "cpuset_cpus": ""}
 	if resourceCell(resources) != "cpus=1,memory=256m,pids_limit=64" || resourceCell(map[string]any{}) != "-" ||
-		resourceCell("x") != "-" || resourceCell(map[string]any{"cpuset_cpus": "0", "pids_limit": json.Number("0")}) != "cpuset_cpus=0" {
+		resourceCell(
+			"x",
+		) != "-" || resourceCell(map[string]any{"cpuset_cpus": "0", "pids_limit": json.Number("0")}) != "cpuset_cpus=0" {
 		t.Error("resourceCell mismatch")
 	}
 	if commandCell(map[string]any{"form": "exec", "args": []any{"/app", "--x"}}) != "exec /app --x" ||
@@ -349,7 +351,8 @@ func TestVolumeOutputFormattingHelpers(t *testing.T) {
 	}
 	hc := map[string]any{"form": "shell", "command": "true", "interval": "30s", "timeout": "5s",
 		"start_period": "0s", "retries": json.Number("3")}
-	if healthcheckCell(hc) != "shell true interval=30s timeout=5s start_period=0s retries=3" || healthcheckCell(nil) != "-" {
+	if healthcheckCell(hc) != "shell true interval=30s timeout=5s start_period=0s retries=3" ||
+		healthcheckCell(nil) != "-" {
 		t.Error("healthcheckCell mismatch")
 	}
 	zeroRetries := map[string]any{"form": "exec", "args": []any{"/bin/check"},

@@ -57,7 +57,12 @@ func TestVolumePruneForceOptionsOutputAndErrors(t *testing.T) {
 	_ = command.Flags().Set("force", "true")
 	command.SetOut(failingWriter{})
 	err = runVolumePrune(command, nil)
-	pruneCmdCheck(t, errors.Is(err, boom) && strings.Contains(err.Error(), "writing output"), "prune/writer error = %v", err)
+	pruneCmdCheck(
+		t,
+		errors.Is(err, boom) && strings.Contains(err.Error(), "writing output"),
+		"prune/writer error = %v",
+		err,
+	)
 }
 
 func TestVolumePruneValidationFactoryAndNonInteractive(t *testing.T) {

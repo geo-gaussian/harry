@@ -25,7 +25,10 @@ func OpenManagedRoot(path string) (*ManagedRoot, error) {
 		return nil, mapManagedError(err)
 	}
 	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
-		return nil, protocol.ErrorDetail{Code: protocol.CodeInvalidPath, Message: "managed root must be a directory, not a symbolic link"}
+		return nil, protocol.ErrorDetail{
+			Code:    protocol.CodeInvalidPath,
+			Message: "managed root must be a directory, not a symbolic link",
+		}
 	}
 	root, err := os.OpenRoot(path)
 	if err != nil {
@@ -80,12 +83,18 @@ func (r *ManagedRoot) WriteRegular(name string, data []byte, mode os.FileMode) e
 
 func validateRelativePath(name string) error {
 	if name == "" || name == "." || hasControl(name) || filepath.IsAbs(name) || filepath.VolumeName(name) != "" {
-		return protocol.ErrorDetail{Code: protocol.CodeInvalidPath, Message: "managed path must be a non-empty relative path"}
+		return protocol.ErrorDetail{
+			Code:    protocol.CodeInvalidPath,
+			Message: "managed path must be a non-empty relative path",
+		}
 	}
 	clean := filepath.Clean(name)
 	if clean != name || clean == "." || clean == ".." ||
 		strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
-		return protocol.ErrorDetail{Code: protocol.CodeInvalidPath, Message: "managed path must not contain traversal or non-canonical segments"}
+		return protocol.ErrorDetail{
+			Code:    protocol.CodeInvalidPath,
+			Message: "managed path must not contain traversal or non-canonical segments",
+		}
 	}
 	return nil
 }
@@ -102,7 +111,10 @@ func requireRegular(info os.FileInfo) error {
 
 func validateFileMode(mode os.FileMode) error {
 	if mode&^os.ModePerm != 0 {
-		return protocol.ErrorDetail{Code: protocol.CodeInvalidArgument, Message: "managed file mode must contain only permission bits"}
+		return protocol.ErrorDetail{
+			Code:    protocol.CodeInvalidArgument,
+			Message: "managed file mode must contain only permission bits",
+		}
 	}
 	return nil
 }
