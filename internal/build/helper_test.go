@@ -95,7 +95,10 @@ func (h *engineHarness) makeWorkingDir(t *testing.T, dataset string) string {
 	return dir
 }
 
-func (h *engineHarness) publishLayer(_ context.Context, workDataset, layerDataset, identity, parent, mode string) error {
+func (h *engineHarness) publishLayer(
+	_ context.Context,
+	workDataset, layerDataset, identity, parent, mode string,
+) error {
 	dir := h.zfs.property(workDataset, "mountpoint")
 	h.zfs.addSnapshot(layerDataset, LayerSnapshotName)
 	if dir != "" {

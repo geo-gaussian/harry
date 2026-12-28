@@ -167,7 +167,10 @@ func deferredWarningSummary(warnings []jailfile.Warning) string {
 	if deferred == 0 {
 		return ""
 	}
-	return fmt.Sprintf("%d deferred directive(s) were skipped; the resulting image may differ from a Docker build", deferred)
+	return fmt.Sprintf(
+		"%d deferred directive(s) were skipped; the resulting image may differ from a Docker build",
+		deferred,
+	)
 }
 
 func (s *buildSession) emitDeferredSummary() error {

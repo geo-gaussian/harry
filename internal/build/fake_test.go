@@ -383,8 +383,14 @@ func (p *fakeLayerPublisher) Snapshot(ctx context.Context, dataset, snapshot str
 	return p.snapshotErr
 }
 
-func (p *fakeLayerPublisher) Publish(ctx context.Context, workDataset, layerDataset, layerIdentity, parent, mode string) (bool, error) {
-	p.publishCalls = append(p.publishCalls, strings.Join([]string{workDataset, layerDataset, layerIdentity, parent, mode}, "|"))
+func (p *fakeLayerPublisher) Publish(
+	ctx context.Context,
+	workDataset, layerDataset, layerIdentity, parent, mode string,
+) (bool, error) {
+	p.publishCalls = append(
+		p.publishCalls,
+		strings.Join([]string{workDataset, layerDataset, layerIdentity, parent, mode}, "|"),
+	)
 	renamed := !p.publishNotRenamed
 	if p.onPublish != nil {
 		if err := p.onPublish(ctx, workDataset, layerDataset, layerIdentity, parent, mode); err != nil {

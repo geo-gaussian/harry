@@ -79,7 +79,8 @@ func TestParseAllSupportedInstructions(t *testing.T) {
 	if instructions[15].Form != CommandShell || instructions[15].Command != "echo hi" {
 		t.Errorf("CMD = %+v", instructions[15])
 	}
-	if instructions[16].Kind != "VOLUME" || strings.Join(instructions[16].Args, "|") != "/data" || instructions[16].Skipped {
+	if instructions[16].Kind != "VOLUME" || strings.Join(instructions[16].Args, "|") != "/data" ||
+		instructions[16].Skipped {
 		t.Errorf("VOLUME = %+v", instructions[16])
 	}
 	if instructions[17].Kind != "STOPSIGNAL" || instructions[17].Args[0] != "SIGTERM" || instructions[17].Skipped {

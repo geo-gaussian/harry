@@ -101,11 +101,17 @@ func TestProgressFormattingSanitizationAndWriter(t *testing.T) {
 		t.Errorf("nil writer error: %v", err)
 	}
 	boom := errors.New("closed")
-	if err := writeProgress(&progressFailWriter{err: boom}, ProgressEvent{Type: ProgressTypePlan}); !errors.Is(err, boom) ||
+	if err := writeProgress(&progressFailWriter{err: boom}, ProgressEvent{Type: ProgressTypePlan}); !errors.Is(
+		err,
+		boom,
+	) ||
 		!strings.Contains(err.Error(), "writing build progress") {
 		t.Errorf("writer error = %v", err)
 	}
-	if err := writeProgress(progressShortWriter{}, ProgressEvent{Type: ProgressTypePlan}); !errors.Is(err, io.ErrShortWrite) {
+	if err := writeProgress(progressShortWriter{}, ProgressEvent{Type: ProgressTypePlan}); !errors.Is(
+		err,
+		io.ErrShortWrite,
+	) {
 		t.Errorf("short write error = %v", err)
 	}
 	long := strings.Repeat("x", maxProgressText+5)

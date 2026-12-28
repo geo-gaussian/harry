@@ -27,7 +27,8 @@ func TestDiffBuildsArgumentsAndParsesFixture(t *testing.T) {
 	if !reflect.DeepEqual(paths, want) {
 		t.Fatalf("Diff paths = %#v, want %#v", paths, want)
 	}
-	if calls := fake.Calls(); len(calls) != 1 || strings.Join(calls[0].Args, " ") != "diff -H pool/base@base pool/build/id" {
+	if calls := fake.Calls(); len(calls) != 1 ||
+		strings.Join(calls[0].Args, " ") != "diff -H pool/base@base pool/build/id" {
 		t.Fatalf("Diff calls = %+v", calls)
 	}
 }

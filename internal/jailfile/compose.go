@@ -20,11 +20,20 @@ func Compose(base jail.ImageConfig, instructions []Instruction) (jail.ImageConfi
 
 // ComposeWithDatabases applies metadata instructions and resolves USER names
 // against the supplied image /etc/passwd and /etc/group contents.
-func ComposeWithDatabases(base jail.ImageConfig, instructions []Instruction, passwd, group []byte) (jail.ImageConfig, error) {
+func ComposeWithDatabases(
+	base jail.ImageConfig,
+	instructions []Instruction,
+	passwd, group []byte,
+) (jail.ImageConfig, error) {
 	return compose(base, instructions, passwd, group, true)
 }
 
-func compose(base jail.ImageConfig, instructions []Instruction, passwd, group []byte, resolveUsers bool) (jail.ImageConfig, error) {
+func compose(
+	base jail.ImageConfig,
+	instructions []Instruction,
+	passwd, group []byte,
+	resolveUsers bool,
+) (jail.ImageConfig, error) {
 	config := base.Clone()
 	cmdInChild := false
 
@@ -132,7 +141,11 @@ func compose(base jail.ImageConfig, instructions []Instruction, passwd, group []
 				config.Healthcheck = &health
 				config.HealthcheckCleared = false
 			default:
-				return jail.ImageConfig{}, errorAt(instruction.Line, "HEALTHCHECK", "requires normalized active or cleared metadata")
+				return jail.ImageConfig{}, errorAt(
+					instruction.Line,
+					"HEALTHCHECK",
+					"requires normalized active or cleared metadata",
+				)
 			}
 		case "CMD":
 			spec, err := composeCommandSpec(instruction)

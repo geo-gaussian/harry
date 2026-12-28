@@ -51,9 +51,27 @@ func TestParseAndResolveProgressModes(t *testing.T) {
 
 func TestRenderProgressModesAndErrors(t *testing.T) {
 	plan := ProgressEvent{Type: ProgressTypePlan, Mode: "docker", Source: "Jailfile"}
-	stepSuccess := ProgressEvent{Type: ProgressTypeStep, Step: 1, Total: 2, Instruction: "COPY app", Outcome: ProgressOutcomeSuccess}
-	stepFailure := ProgressEvent{Type: ProgressTypeStep, Step: 2, Total: 2, Instruction: "RUN false", Outcome: ProgressOutcomeFailure}
-	stepSkipped := ProgressEvent{Type: ProgressTypeStep, Step: 2, Total: 2, Instruction: "ARG", Outcome: ProgressOutcomeSkipped}
+	stepSuccess := ProgressEvent{
+		Type:        ProgressTypeStep,
+		Step:        1,
+		Total:       2,
+		Instruction: "COPY app",
+		Outcome:     ProgressOutcomeSuccess,
+	}
+	stepFailure := ProgressEvent{
+		Type:        ProgressTypeStep,
+		Step:        2,
+		Total:       2,
+		Instruction: "RUN false",
+		Outcome:     ProgressOutcomeFailure,
+	}
+	stepSkipped := ProgressEvent{
+		Type:        ProgressTypeStep,
+		Step:        2,
+		Total:       2,
+		Instruction: "ARG",
+		Outcome:     ProgressOutcomeSkipped,
+	}
 	warning := ProgressEvent{Type: ProgressTypeWarning, Message: "careful"}
 	result := ProgressEvent{Type: ProgressTypeResult, Identity: "demo:latest@sha256:abc", Digest: "sha256:abc"}
 
@@ -64,7 +82,8 @@ func TestRenderProgressModesAndErrors(t *testing.T) {
 		}
 	}
 	if strings.Contains(plain.String(), "\x1b[") ||
-		plain.String() != "using Jailfile (docker mode)\n[1/2] COPY app (success)\nwarning: careful\nbuilt demo:latest@sha256:abc\n" {
+		plain.String() != "using Jailfile (docker mode)\n[1/2] COPY app (success)\nwarning: careful\n"+
+			"built demo:latest@sha256:abc\n" {
 		t.Errorf("plain progress = %q", plain.String())
 	}
 
@@ -92,7 +111,8 @@ func TestRenderProgressModesAndErrors(t *testing.T) {
 		t.Errorf("tty fallback = %q", fallback.String())
 	}
 	invalid := &bytes.Buffer{}
-	if err := RenderProgress(invalid, plan, ProgressMode("other"), true, false); err != nil || invalid.String() != fallback.String() {
+	if err := RenderProgress(invalid, plan, ProgressMode("other"), true, false); err != nil ||
+		invalid.String() != fallback.String() {
 		t.Errorf("invalid mode fallback = %q, %v", invalid.String(), err)
 	}
 
@@ -112,7 +132,8 @@ func TestRenderProgressModesAndErrors(t *testing.T) {
 		t.Errorf("nil writer error: %v", err)
 	}
 	ignored := &bytes.Buffer{}
-	if err := RenderProgress(ignored, ProgressEvent{Type: "unknown"}, ProgressModeRawJSON, true, false); err != nil || ignored.Len() != 0 {
+	if err := RenderProgress(ignored, ProgressEvent{Type: "unknown"}, ProgressModeRawJSON, true, false); err != nil ||
+		ignored.Len() != 0 {
 		t.Errorf("unknown event = %q, %v", ignored.String(), err)
 	}
 	if progressLine(ProgressEvent{Type: "unknown"}) != "" || ttyProgressLine(ProgressEvent{Type: "unknown"}) != "" {
@@ -255,7 +276,8 @@ func TestBuildProgressRawJSONQuietTTYAndInvalidMode(t *testing.T) {
 	quiet.useFixture(t, "basic.jailfile")
 	quietOut := &bytes.Buffer{}
 	options = quiet.options("demo:latest")
-	options.Progress, options.ProgressMode, options.ProgressTerminal, options.Quiet = quietOut, ProgressModeRawJSON, true, true
+	options.Progress, options.ProgressMode = quietOut, ProgressModeRawJSON
+	options.ProgressTerminal, options.Quiet = true, true
 	quietResult, err := quiet.engine.Build(context.Background(), options)
 	if err != nil {
 		t.Fatalf("quiet Build error: %v", err)

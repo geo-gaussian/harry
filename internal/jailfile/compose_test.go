@@ -170,24 +170,56 @@ func TestComposeInstructionErrors(t *testing.T) {
 		want         string
 	}{
 		{name: "ENV no args", instructions: []Instruction{{Kind: "ENV", Line: 2}}, want: "key/value"},
-		{name: "ENV no equals", instructions: []Instruction{{Kind: "ENV", Line: 2, Args: []string{"A"}}}, want: "KEY=value"},
-		{name: "ENV empty key", instructions: []Instruction{{Kind: "ENV", Line: 2, Args: []string{"=x"}}}, want: "KEY=value"},
+		{
+			name:         "ENV no equals",
+			instructions: []Instruction{{Kind: "ENV", Line: 2, Args: []string{"A"}}},
+			want:         "KEY=value",
+		},
+		{
+			name:         "ENV empty key",
+			instructions: []Instruction{{Kind: "ENV", Line: 2, Args: []string{"=x"}}},
+			want:         "KEY=value",
+		},
 		{name: "LABEL no args", instructions: []Instruction{{Kind: "LABEL", Line: 2}}, want: "key/value"},
 		{name: "WORKDIR args", instructions: []Instruction{{Kind: "WORKDIR", Line: 2}}, want: "one resolved path"},
 		{name: "USER args", instructions: []Instruction{{Kind: "USER", Line: 2}}, want: "one user"},
 		{name: "SHELL empty", instructions: []Instruction{{Kind: "SHELL", Line: 2}}, want: "non-empty JSON array"},
 		{name: "MAINTAINER args", instructions: []Instruction{{Kind: "MAINTAINER", Line: 2}}, want: "author string"},
 		{name: "ENTRYPOINT no form", instructions: []Instruction{{Kind: "ENTRYPOINT", Line: 2}}, want: "exec or shell"},
-		{name: "ENTRYPOINT empty exec", instructions: []Instruction{{Kind: "ENTRYPOINT", Line: 2, Form: CommandExec}}, want: "exec form"},
-		{name: "CMD empty shell", instructions: []Instruction{{Kind: "CMD", Line: 2, Form: CommandShell}}, want: "shell form"},
-		{name: "STOPSIGNAL args", instructions: []Instruction{{Kind: "STOPSIGNAL", Line: 2}}, want: "one normalized signal"},
-		{name: "HEALTHCHECK missing", instructions: []Instruction{{Kind: "HEALTHCHECK", Line: 2}}, want: "normalized active or cleared"},
+		{
+			name:         "ENTRYPOINT empty exec",
+			instructions: []Instruction{{Kind: "ENTRYPOINT", Line: 2, Form: CommandExec}},
+			want:         "exec form",
+		},
+		{
+			name:         "CMD empty shell",
+			instructions: []Instruction{{Kind: "CMD", Line: 2, Form: CommandShell}},
+			want:         "shell form",
+		},
+		{
+			name:         "STOPSIGNAL args",
+			instructions: []Instruction{{Kind: "STOPSIGNAL", Line: 2}},
+			want:         "one normalized signal",
+		},
+		{
+			name:         "HEALTHCHECK missing",
+			instructions: []Instruction{{Kind: "HEALTHCHECK", Line: 2}},
+			want:         "normalized active or cleared",
+		},
 		{name: "HEALTHCHECK both", instructions: []Instruction{{Kind: "HEALTHCHECK", Line: 2,
 			Healthcheck:        &jail.Healthcheck{Form: jail.CommandShell, Command: "check", Interval: "30s", Timeout: "30s"},
 			HealthcheckCleared: true}}, want: "normalized active or cleared"},
 		{name: "unknown", instructions: []Instruction{{Kind: "MYSTERY", Line: 2}}, want: "unknown metadata"},
-		{name: "invalid env key", instructions: []Instruction{{Kind: "ENV", Line: 2, Args: []string{"1BAD=x"}}}, want: "invalid environment"},
-		{name: "invalid workdir", instructions: []Instruction{{Kind: "WORKDIR", Line: 2, Args: []string{"relative"}}}, want: "workdir"},
+		{
+			name:         "invalid env key",
+			instructions: []Instruction{{Kind: "ENV", Line: 2, Args: []string{"1BAD=x"}}},
+			want:         "invalid environment",
+		},
+		{
+			name:         "invalid workdir",
+			instructions: []Instruction{{Kind: "WORKDIR", Line: 2, Args: []string{"relative"}}},
+			want:         "workdir",
+		},
 		{name: "invalid shell", instructions: []Instruction{{Kind: "SHELL", Line: 2, Args: []string{""}}}, want: "shell"},
 	}
 	for _, testCase := range cases {
@@ -215,16 +247,53 @@ func TestEffectiveCommandMatrix(t *testing.T) {
 		wantErr bool
 	}{
 		{name: "none none no args", config: jail.ImageConfig{}, wantErr: true},
-		{name: "none none runtime args", config: jail.ImageConfig{}, args: []string{"echo", "hi"}, want: []string{"echo", "hi"}},
+		{
+			name:   "none none runtime args",
+			config: jail.ImageConfig{},
+			args:   []string{"echo", "hi"},
+			want:   []string{"echo", "hi"},
+		},
 		{name: "none exec cmd", config: jail.ImageConfig{Cmd: exec("cmd", "p1")}, want: []string{"cmd", "p1"}},
-		{name: "none exec cmd runtime args", config: jail.ImageConfig{Cmd: exec("cmd", "p1")}, args: []string{"runtime"}, want: []string{"runtime"}},
+		{
+			name:   "none exec cmd runtime args",
+			config: jail.ImageConfig{Cmd: exec("cmd", "p1")},
+			args:   []string{"runtime"},
+			want:   []string{"runtime"},
+		},
 		{name: "none shell cmd", config: jail.ImageConfig{Cmd: shell("cmd p1")}, want: []string{"/bin/sh", "-c", "cmd p1"}},
-		{name: "none shell cmd runtime args", config: jail.ImageConfig{Cmd: shell("cmd p1")}, args: []string{"runtime"}, want: []string{"runtime"}},
-		{name: "exec entry no cmd", config: jail.ImageConfig{Entrypoint: exec("entry", "p1")}, want: []string{"entry", "p1"}},
-		{name: "exec entry runtime args", config: jail.ImageConfig{Entrypoint: exec("entry", "p1")}, args: []string{"runtime"}, want: []string{"entry", "p1", "runtime"}},
-		{name: "exec entry exec cmd", config: jail.ImageConfig{Entrypoint: exec("entry", "p1"), Cmd: exec("cmd", "p2")}, want: []string{"entry", "p1", "cmd", "p2"}},
-		{name: "exec entry exec cmd runtime", config: jail.ImageConfig{Entrypoint: exec("entry", "p1"), Cmd: exec("cmd", "p2")}, args: []string{"runtime"}, want: []string{"entry", "p1", "runtime"}},
-		{name: "exec entry shell cmd", config: jail.ImageConfig{Entrypoint: exec("entry", "p1"), Cmd: shell("cmd p2")}, want: []string{"entry", "p1", "/bin/sh", "-c", "cmd p2"}},
+		{
+			name:   "none shell cmd runtime args",
+			config: jail.ImageConfig{Cmd: shell("cmd p1")},
+			args:   []string{"runtime"},
+			want:   []string{"runtime"},
+		},
+		{
+			name:   "exec entry no cmd",
+			config: jail.ImageConfig{Entrypoint: exec("entry", "p1")},
+			want:   []string{"entry", "p1"},
+		},
+		{
+			name:   "exec entry runtime args",
+			config: jail.ImageConfig{Entrypoint: exec("entry", "p1")},
+			args:   []string{"runtime"},
+			want:   []string{"entry", "p1", "runtime"},
+		},
+		{
+			name:   "exec entry exec cmd",
+			config: jail.ImageConfig{Entrypoint: exec("entry", "p1"), Cmd: exec("cmd", "p2")},
+			want:   []string{"entry", "p1", "cmd", "p2"},
+		},
+		{
+			name:   "exec entry exec cmd runtime",
+			config: jail.ImageConfig{Entrypoint: exec("entry", "p1"), Cmd: exec("cmd", "p2")},
+			args:   []string{"runtime"},
+			want:   []string{"entry", "p1", "runtime"},
+		},
+		{
+			name:   "exec entry shell cmd",
+			config: jail.ImageConfig{Entrypoint: exec("entry", "p1"), Cmd: shell("cmd p2")},
+			want:   []string{"entry", "p1", "/bin/sh", "-c", "cmd p2"},
+		},
 		{
 			name: "custom shell for shell cmd",
 			config: jail.ImageConfig{
