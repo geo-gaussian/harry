@@ -30,12 +30,16 @@ values and defaults.
 Root-owned `0600` strict file: `version: 1`; `socket {path, group, mode}`
 (defaults `/var/run/harry/potter.sock`, `harry`, `0660`); `state {dir,
 audit_log, max_audit_bytes}` (defaults `/var/db/potter`, ...); `policy
-{allowed_users[], allowed_groups[]}` (names resolved at startup; root always
-admin; default group `harry`); `managed {datasets[], host_files[],
-runtime_dirs[], network_cidrs[], published_interfaces[]}`; `limits
-{max_connections, max_control_bytes, max_stream_bytes, unary_timeout,
-stream_idle_timeout}`. Unknown fields, symlinks, unsafe modes, empty managed
-roots or unknown accounts fail startup; user config cannot extend policy.
+{allowed_users[], allowed_groups[], allowed_capabilities[]}` (accounts
+resolved at startup; root always admin; default group `harry`;
+`allowed_capabilities` defaults to `[sysvshm, sysvsem, sysvmsg]` and accepts
+only canonical granular names, with explicit empty denying all); `managed
+{datasets[], host_files[], runtime_dirs[], network_cidrs[],
+published_interfaces[]}`; `limits {max_connections, max_control_bytes,
+max_stream_bytes, unary_timeout, stream_idle_timeout}`. Unknown fields,
+symlinks, unsafe modes, empty managed roots, unknown accounts, duplicate or
+unknown capability names or aggregate aliases in policy fail startup; user
+config cannot extend policy.
 
 ## 🔐 Protocol and Operations
 
@@ -46,13 +50,17 @@ roots or unknown accounts fail startup; user config cannot extend policy.
 | `Response` | `kind=response`, `protocol`, `id`, `ok`, `result` or `error` | error `{code, message, retryable}`; stable codes; no secrets/host internals |
 | `StreamFrame` | `kind=stream`, `protocol`, `id`, `stream`, `channel`, `seq`, `data`, `eof` | channel enum; increasing seq; decoded data ≤32768 bytes; ordered cancellation |
 | `CancelFrame` | `kind=cancel`, `protocol`, `id`, `stream` | cancels one stream; no frames follow cancellation acknowledgement |
+| `JailCapabilitySet` | `capabilities[]` on typed `jail.start` params | canonical lowercase granular names only (`sysvshm`, `sysvsem`, `sysvmsg`), sorted unique; aggregate `sysvipc` never crosses the helper boundary; validated against `policy.allowed_capabilities` before mutation |
 
 `role`: `peer_uid` always from kernel credentials. Optional descriptors are
 regular files owned by the peer UID for declared log/copy operations only.
 Closed operations are listed in `contracts/helper.md`; no generic command,
 shell, raw host tool or arbitrary path exists. Ownership authorization uses
 helper state per resource ID; root `helper.repair` may transfer ownership with
-audit.
+audit. Capability authorisation uses the root policy allowlist; malformed
+capability input returns `invalid_argument` and policy denial returns
+`unauthorized` before mutation, with canonical capability names in audit
+detail. See [contracts/capabilities.md](./contracts/capabilities.md).
 
 ## 🗂️ Authoritative Helper State
 
@@ -114,8 +122,15 @@ environment values, credentials, contents and unbounded output excluded.
 - `jails.json` v3: existing fields plus VNET endpoint records (`network_id`,
   `network_name`, `epair_host`, `epair_jail`, `ip_address`, `aliases[]`) and
   `network_mode` accepting `vnet` (new) or legacy `loopback-alias` (read-only
-  inspect/removal). v2 reads migrate in memory; writes emit v3 with
-  `state.migrate`; legacy loopback records never start or convert silently.
+  inspect/removal). T040 extends the same v3 schema additively with an optional
+  `capabilities` field: a sorted unique array of canonical granular names
+  (`sysvshm`, `sysvsem`, `sysvmsg`), omitted or empty when none; validation
+  rejects aliases, duplicates, non-canonical ordering, unknown values, raw
+  parameters and control input. v2 reads migrate in memory and default
+  capabilities to empty; resulting records without the field are also valid.
+  Writes emit v3 with `state.migrate`; legacy loopback records never start or
+  convert silently. T040 owns this additive field after T027 establishes the
+  baseline v3 schema.
 - Existing `images.json` v3, `volumes.json` v1, `builds.json` v1, `ports.json`
   v1 and `events.jsonl` v1 stay compatible; optional network-aware lease fields
   only where needed. Helper state remains separate and authoritative; user
@@ -129,6 +144,13 @@ environment values, credentials, contents and unbounded output excluded.
   `default_applied` flag, explicit override source and step outcome; never
   serialized into metadata/history/cache/state/logs. Cache hits avoid any
   build-jail lifecycle.
+- **JailCapabilitySet**: closed canonical capabilities (`sysvshm`, `sysvsem`,
+  `sysvmsg`) rendered only as `sysvshm = "new";`, `sysvsem = "new";` and
+  `sysvmsg = "new";` in helper-owned jail configuration. The CLI aggregate
+  `sysvipc` expands to all three before validation and persistence; no
+  `allow.sysvipc`, `inherit`, raw `allow.*` or arbitrary jail parameter crosses
+  the boundary. The default set is empty; results are sorted unique;
+  `--cap-drop` wins over `--cap-add` for the same canonical capability.
 - `MigrationStatus`: detected legacy keys/env, loopback jails, root-owned
   v0.2.0 paths, legacy anchors/interfaces and required manual steps; reports
   planned actions before mutation.
@@ -144,3 +166,8 @@ environment values, credentials, contents and unbounded output excluded.
 - **Jail network mode**: legacy v2 loopback is inspect/remove only; the
   documented migration recreates the jail as VNET. VNET memberships persist
   across stop/start with stable addresses.
+- **Jail capabilities**: validated on `create`/`run` before mutation, stored
+  sorted unique in the user record, revalidated and reapplied on
+  `start`/`restart`, and discarded when the jail is removed. Invalid or
+  policy-denied capabilities fail before any host, dataset, lease or state
+  mutation; changing a capability set requires remove/recreate.

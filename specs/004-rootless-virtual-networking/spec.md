@@ -6,10 +6,12 @@
 
 **Created:** 26 December 2026
 
+**Amended:** 28 December 2026 (HP-625 typed jail capabilities)
+
 **Status:** Draft — awaiting maintainer review
 
-**Input:** HP-540 (#540); Phase 4 — Product epic (#528); BRD Phase 4
-(FR-20, FR-23, FR-25); HP-531 spike verdict (Discussion #530 and
+**Input:** HP-540 (#540); HP-625 (#625); Phase 4 — Product epic (#528); BRD
+Phase 4 (FR-20, FR-23, FR-25, FR-26); HP-531 spike verdict (Discussion #530 and
 `spike/HP-531`); build-jail package bootstrap (#532)
 
 ## 🎯 Overview
@@ -24,8 +26,11 @@ stacks attached to managed `epair(4)`/`bridge(4)` networks.
 The order is deliberate: the rootless helper, typed host-operation boundary,
 user/helper state ownership and configuration schema refresh are implemented
 first. Virtual networking is then built on those typed operations rather than
-direct root CLI calls. A build-jail package bootstrap default, architecture
-diagrams and clean-host verification complete the phase.
+direct root CLI calls. Alongside virtual networking, Phase 4 defines a closed,
+typed jail capability surface for private-namespace System V IPC workloads,
+validated, authorised and rendered through the same helper boundary. A
+build-jail package bootstrap default, architecture diagrams and clean-host
+verification complete the phase.
 
 ```mermaid
 flowchart LR
@@ -40,8 +45,8 @@ Figure 1 is a conceptual privilege boundary. Package layout, wire schemas and
 host-command mapping are settled in the Phase 4 plan and interface contracts.
 
 ### 📐 Scope Boundary
-**In scope — BRD FR-20, FR-23 and FR-25, plus the Phase 4 package-bootstrap
-task:**
+**In scope — BRD FR-20, FR-23, FR-25 and FR-26, plus the Phase 4
+package-bootstrap task:**
 
 - rootless CLI operation through a root-owned local helper service with
   kernel-verified peer authentication, typed operations, bounded protocol,
@@ -59,6 +64,10 @@ task:**
 - managed virtual networks and VNET jails: `network create`, `connect`,
   `disconnect`, `inspect`, `ls`, `rm`, `prune`, jail network attachment and
   preserved `pf` port publishing;
+- typed allowlisted jail capabilities for private-namespace System V IPC
+  (`sysvshm`, `sysvsem` and `sysvmsg` rendered as `new`), with `--cap-add`/
+  `--cap-drop`, root policy authorisation, persisted v3 state, structured
+  inspection and E2E coverage for PostgreSQL/PostGIS-style workloads;
 - architecture and operational diagrams (Mermaid default, D2 only with
   documented justification), documentation, migration guide, 100% coverage and
   identical clean-host `amd64`/`arm64` Phase 4 exit evidence.
@@ -74,6 +83,10 @@ task:**
   VXLAN or multi-host networking, network links/link-local addresses, IPAM
   driver options and non-local scopes; unsupported flags fail explicitly
   before mutation rather than being silently accepted;
+- deprecated `allow.sysvipc`, inherited host System V IPC namespaces
+  (`inherit`), arbitrary raw `allow.*` or jail parameter injection, Linux
+  capability names, wildcard capability sets and `--privileged` semantics;
+  unsupported capability requests fail explicitly before mutation;
 - a general-purpose daemon, remote HTTP/gRPC API, setuid/setgid binary,
   per-command `sudo`/`doas` wrapper for normal operations, automatic privilege
   escalation or silent fallback to privileged direct execution;
@@ -105,6 +118,10 @@ task:**
   virtual networks through `epair(4)` pairs and a `bridge(4)`.
 - **Internal network** — a virtual network that does not expose external
   forwarding; published ports on it are rejected or isolated as specified.
+- **Jail capability** — a closed, canonical capability name (`sysvshm`,
+  `sysvsem` or `sysvmsg`) rendered as its corresponding FreeBSD jail parameter
+  set to the private `new` namespace value; the CLI aggregate `sysvipc`
+  expands to all three canonical capabilities and is never persisted.
 - **Configuration schema refresh** — the clean-break nested kebab-case
   configuration keys and duration/mirror/path validation in FR-25.
 - **Bootstrap/repair** — the explicit root-only administrative mode that
@@ -335,6 +352,51 @@ identical clean-host Phase 4 checklist on `amd64` and `arm64`.
    steps and any architecture-specific differences are recorded in the Phase 4
    exit report; no unverified item is claimed complete.
 
+### 👤 User Story 8 — Enable typed private-namespace jail capabilities (Priority: P2)
+An operator runs PostgreSQL/PostGIS or another workload that needs System V
+IPC inside a jail by requesting an approved capability on `run`/`create`.
+The helper validates the closed capability set against root policy, renders
+private `new` namespace parameters, persists the canonical set and reports it
+through structured inspection; unsafe or unsupported requests fail before
+mutation.
+
+**Why this priority**: PostgreSQL 16 cannot initialise a default jail without
+System V IPC, yet exposing raw jail parameters or inherited host IPC would
+weaken the Phase 4 helper and confinement boundary.
+
+**Independent Test**: On FreeBSD 14.5, verify a System V shared-memory or
+semaphore consumer fails in a default jail and succeeds with the approved
+capability through an unprivileged helper workflow; verify canonical state,
+inspect output, stop/start/restart persistence, policy denial, private
+namespace isolation, unsupported input rejection and zero residue; record
+PostgreSQL 16/PostGIS evidence separately from the deterministic CI fixture.
+
+**Acceptance Scenarios**:
+
+1. **Given** a default jail and a System V IPC consumer or PostgreSQL 16
+   `initdb`, **When** it runs without capabilities, **Then** it fails with the
+   expected unimplemented-shared-memory error and no capability parameters are
+   rendered. **When** the operator runs with `--cap-add sysvipc` or explicit
+   `--cap-add sysvshm --cap-add sysvsem`, **Then** the helper renders the
+   canonical `new` namespace parameters and the workload succeeds.
+2. **Given** `--cap-add`/`--cap-drop` combinations, **When** the operator uses
+   the `sysvipc` aggregate, granular names, duplicates, whitespace around
+   comma-separated tokens or a drop that conflicts with an add, **Then** the
+   aggregate expands to canonical capabilities, duplicates are idempotent,
+   drop wins, the result is stored sorted and unique, and `--cap-drop` of a
+   known absent capability is accepted with no effect. Unknown, blank,
+   mixed-case, `ALL`, `inherit`, `allow.sysvipc`, raw-parameter or `update`
+   requests fail before mutation.
+3. **Given** persisted canonical capabilities, **When** the jail is inspected,
+   stopped, started or restarted, **Then** structured inspection shows the
+   sorted canonical list and start/restart reapply the same `new` namespace
+   configuration; removal discards the state and leaves no residue.
+4. **Given** root helper policy excludes a requested capability or a request
+   is malformed, **When** an unprivileged operator invokes `run`/`create`,
+   **Then** the helper rejects it with a stable error before mutating state or
+   host resources, records audit detail, and never exposes deprecated
+   `allow.sysvipc` or `inherit` semantics.
+
 ### ⚠️ Edge Cases
 - The helper is stopped, crashes, restarts, has a stale socket, rejects a
   protocol version or is upgraded while the CLI is running.
@@ -367,6 +429,11 @@ identical clean-host Phase 4 checklist on `amd64` and `arm64`.
 - Read-only commands run without helper connectivity or permission; helper
   unavailable/unauthorised responses must not be confused with empty results;
   code/architecture diagrams become stale after a plan decision.
+- A jail request uses unsupported, mixed-case, blank, wildcard, `inherit`,
+  deprecated `allow.sysvipc` or raw-parameter capabilities; the helper policy
+  excludes a capability; persisted capability state is malformed or non-canonical;
+  or migration/start/restart reads a v2 or existing v3 record without the
+  capabilities field.
 
 ## 📋 Requirements
 ### ⚙️ Functional Requirements
@@ -487,6 +554,55 @@ identical clean-host Phase 4 checklist on `amd64` and `arm64`.
   permitted. Internal-network publishing/isolation, unsupported network flags
   and invalid membership MUST fail explicitly before mutation.
 
+#### 🧩 Typed Jail Capabilities
+- **FR-201**: The only Phase 4 jail capabilities MUST be the canonical lowercase
+  granular names `sysvshm`, `sysvsem` and `sysvmsg`, rendered in helper-owned
+  jail configuration as `sysvshm = "new";`, `sysvsem = "new";` and
+  `sysvmsg = "new";` respectively. The CLI alias `sysvipc` MUST expand to all
+  three canonical capabilities before validation and state persistence.
+  Deprecated `allow.sysvipc`, `inherit`, raw `allow.*` or arbitrary jail
+  parameters, Linux capability names, wildcards such as `ALL` and unsupported
+  values MUST be rejected before mutation; absent capabilities leave the
+  FreeBSD default disabled.
+- **FR-202**: `run` and `create` (including grouped and shorthand commands)
+  MUST accept repeatable and comma-separated `--cap-add`/`--cap-drop` tokens
+  using the closed vocabulary and `sysvipc` alias. Surrounding whitespace is
+  trimmed; blank, mixed-case, unknown or unsupported tokens fail before
+  mutation. Duplicates are idempotent, the default capability set is empty,
+  `--cap-drop` removes resolved capabilities and wins over `--cap-add` for the
+  same canonical capability, and dropping a known absent capability has no
+  effect. Capabilities are immutable after creation: `update` does not accept
+  these flags, `start`/`restart` reuse persisted state, and changing
+  capabilities requires remove/recreate. `--privileged` remains unsupported.
+- **FR-203**: `jails.json` v3 MUST extend T027's baseline with an optional
+  sorted, unique `capabilities` array of canonical names; absent or empty means
+  none. Validation MUST reject aliases, duplicates, non-canonical ordering,
+  unknown values and raw or control input. v2-to-v3 migration and existing v3
+  records without the field MUST default to empty; `start`/`restart` MUST
+  reapply persisted capabilities and removal MUST discard them with the jail.
+  Structured jail inspection output MUST expose `capabilities` as a sorted
+  canonical array (an empty array when none are enabled) deterministically.
+- **FR-204**: Root helper policy `potter.yaml` MUST define
+  `policy.allowed_capabilities`, a root-only list of canonical granular
+  capabilities defaulting to `sysvshm`, `sysvsem` and `sysvmsg`; an explicit
+  empty list denies all, and aggregate aliases, duplicates or unknown values
+  fail policy loading. The typed `jail.start` operation MUST accept only the
+  closed canonical capability fields, reject malformed or non-canonical input
+  as `invalid_argument` and capabilities outside policy as `unauthorized`
+  before host mutation, render the helper-owned configuration, and record
+  canonical capability names with outcome in audit detail without raw
+  parameter injection. Internal allowances such as `reserved_ports` MUST
+  remain separate from user-requested capabilities.
+- **FR-205**: Tests and FreeBSD 14.5 E2E MUST cover default-jail
+  `Function not implemented`/`ENOSYS` failure and success with approved
+  capabilities, private `new` namespace isolation from the host and other
+  jails, policy denial, CLI add/drop/alias validation, persistence across
+  stop/start/restart and inspect output, invalid state validation, helper
+  audit/ownership and zero residue. Automated E2E MUST use a deterministic
+  in-repo System V shared-memory/semaphore fixture and avoid network package
+  fetches; PostgreSQL 16 initialisation and PostGIS availability MUST be
+  recorded as clean-host or pinned-package validation evidence.
+
 #### 🗂️ Ownership, Observability, Safety and Verification
 - **FR-197**: Owner UID MUST be recorded and enforced for networks, memberships,
   leases and all helper-managed resources; operators MUST not list, inspect or
@@ -530,6 +646,9 @@ identical clean-host Phase 4 checklist on `amd64` and `arm64`.
   explicit override source and step result without metadata leakage.
 - **Migration/repair record**: legacy config/state/network entries, planned and
   applied reconciliation actions and resulting audit/event entries.
+- **Jail capability set**: closed canonical capability names (`sysvshm`,
+  `sysvsem`, `sysvmsg`) with CLI aggregate expansion, root policy allowance,
+  sorted persisted state and rendered private `new` jail configuration.
 
 ### 🧱 Design Constraints
 - Target FreeBSD `14.5-RELEASE` on `amd64` and `arm64`; single Go binary without
@@ -544,6 +663,9 @@ identical clean-host Phase 4 checklist on `amd64` and `arm64`.
   atomic, locked, event-logged and recoverable after interruption.
 - Mermaid is the default diagram format; D2 is an exception documented by the
   diagramming skill rather than a CI dependency.
+- Jail capabilities default to empty, use only canonical private-namespace
+  values and never accept raw jail parameters or deprecated
+  `allow.sysvipc`/`inherit`; root helper policy gates each request.
 
 ## 🎯 Success Criteria
 ### 📊 Measurable Outcomes
@@ -575,6 +697,11 @@ identical clean-host Phase 4 checklist on `amd64` and `arm64`.
 - **SC-045**: Every included package reaches 100% statement coverage, the
   FreeBSD 14.5 E2E suite passes helper/VNET failure and residue checks, and
   identical clean-host `amd64`/`arm64` Phase 4 exit evidence is recorded.
+- **SC-046**: A default jail rejects System V IPC workloads and approved
+  capabilities enable them through the helper with private `new` namespaces;
+  canonical capabilities persist across start/restart, appear in structured
+  inspection, reject unsafe/unknown/unauthorised input before mutation with
+  audit evidence and leave no residue.
 
 ## 🧯 Failure Modes and Required Handling
 | Failure | Required handling |
@@ -588,6 +715,8 @@ identical clean-host Phase 4 checklist on `amd64` and `arm64`.
 | Network removal/prune with attached or running jails | Protect attached/running networks and report per-item failures; never remove active interfaces or `pf` rules. |
 | Package bootstrap/build network failure | Bound output and clean up build jail, epair/address lease, resolver and working dataset; preserve prior layers/tags. |
 | Cross-owner or concurrent mutation race | Serialise locks/leases, deny non-owner access, recover cleanly and record audit/event outcomes without lost updates. |
+| Unsupported, unsafe or non-canonical jail capability, including `allow.sysvipc` or `inherit` | Reject before any jail/dataset/state mutation with an explicit error; never render accepted input or substitute `allow.sysvipc`; audit rejected requests where helper context exists. |
+| Capability excluded by root helper policy or malformed persisted capability state | Deny as `unauthorized` or fail state validation before start/restart; preserve prior state, report an actionable policy/state error and never silently drop capabilities. |
 | Stale or inaccurate architecture/documentation diagrams | Update diagrams and docs in the same change as verified behaviour; unresolved D2 rendering is documented, never silently claimed. |
 
 ## 📌 Assumptions
@@ -612,6 +741,12 @@ identical clean-host Phase 4 checklist on `amd64` and `arm64`.
 - **Migration:** v0.2.0 root-owned state/config and loopback-alias jails are not
   silently converted; the migration guide defines explicit export/recreate or
   remove/rebuild steps and the helper admin repair path.
+- **SysV IPC capabilities:** FreeBSD 14.5 `jail(8)` provides granular
+  `sysvmsg`, `sysvsem` and `sysvshm` parameters with `new`, `inherit` and
+  `disable` values. Phase 4 uses only `new` values and treats absent
+  parameters as disabled; PostgreSQL/PostGIS workloads need at least
+  `sysvshm` and `sysvsem`, while `sysvmsg` completes the closed private
+  namespace surface.
 - **Build/network boundaries:** build jails and VNET workloads use the
   privilege-separated helper and existing ZFS layer model; `RUN --network`
   modifiers and advanced build syntax remain Phase 6.
@@ -645,6 +780,7 @@ identical clean-host Phase 4 checklist on `amd64` and `arm64`.
 | **OD-40** | Build package bootstrap | **Resolved by maintainer decision** | Inject build-jail-only `ASSUME_ALWAYS_YES=yes` unless explicitly set; preserve overrides; never persist in image metadata/cache; validate through VNET build networking. | Makes pristine-image `RUN pkg` work non-interactively without changing image content. |
 | **OD-41** | Helper protocol and confinement | **Resolved by maintainer decision** | Versioned bounded length-prefixed strict JSON frames, typed operation allowlist, `os.Root`/`openat` managed-root confinement, dedicated grant/repair paths and caller-permission checks for bind/copy sources. | Provides implementable security requirements and testable failure cases. |
 | **OD-42** | Documentation diagram and evidence policy | **Resolved by maintainer decision** | Mermaid is the default inline format; D2 is an allowed exception with maintainer notification and deferred render automation; architecture diagrams and clean-host evidence are required phase outputs. | Keeps diagrams reviewable and avoids a premature rendering toolchain. |
+| **OD-43** | Typed jail capabilities and SysV IPC | **Resolved in this specification** | Closed canonical capabilities `sysvshm`, `sysvsem` and `sysvmsg` render only private `new` namespace values; `sysvipc` CLI alias expands to all three; no `inherit`, deprecated `allow.sysvipc` or raw jail parameters; root helper policy gates requests; canonical state persists in a T040 extension of jails.json v3. | Unblocks PostgreSQL/PostGIS without exposing host IPC or allowing raw jail-parameter injection. |
 
 ## 🔗 Traceability
 | BRD requirement | Specification coverage |
@@ -653,11 +789,12 @@ identical clean-host Phase 4 checklist on `amd64` and `arm64`.
 | FR-25 Configuration schema refresh | US-2; FR-187 to FR-189; SC-040 |
 | FR-11 Build package/bootstrap compatibility | US-5; FR-190, FR-191; SC-041 |
 | FR-20 Virtual networks | US-3, US-4; FR-192 to FR-196; SC-042, SC-043 |
+| FR-26 Typed jail capabilities | US-8; FR-201 to FR-205; SC-046 |
 | Phase 4 verification, diagrams and documentation | US-7; FR-199, FR-200; SC-044, SC-045 |
 | BRD BO-1, BO-4, BO-6 and security constraints | US-1, US-4, US-6; FR-181 to FR-186, FR-197, FR-198; Failure Modes |
 
 ## 📚 References
-- [BRD.md](../../BRD.md) — Phase 4 FR-20, FR-23 and FR-25, risks and
+- [BRD.md](../../BRD.md) — Phase 4 FR-20, FR-23, FR-25 and FR-26, risks and
   assumptions.
 - [HP-531 spike verdict](https://github.com/geo-gaussian/harry/discussions/530) —
   peer credentials, helper boundary, path confinement and protocol findings.
@@ -681,3 +818,4 @@ identical clean-host Phase 4 checklist on `amd64` and `arm64`.
 - #532 — build-jail package bootstrap task.
 - #536, #537 — diagramming skill and architecture diagrams.
 - #540 — Phase 4 specification ticket.
+- #625 — Phase 4 typed jail capabilities specification amendment.

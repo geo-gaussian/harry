@@ -38,6 +38,11 @@ is incompatible or authorization is denied; there is no direct root fallback,
 - Root policy `allowed_users` and `allowed_groups` are resolved to numeric IDs
   at startup; root UID 0 is always administrator; default group is `harry`.
   Default deny applies if identity does not match.
+- Root policy `policy.allowed_capabilities` lists canonical granular jail
+  capabilities (`sysvshm`, `sysvsem`, `sysvmsg`) allowed for requests,
+  defaulting to all three private-namespace capabilities; an explicit empty
+  list denies all. Aggregate aliases, duplicates or unknown values fail policy
+  startup, and user configuration cannot extend the allowlist.
 - Request identity is never taken from JSON or environment. Every request's
   owner UID is the kernel peer UID; ownership checks use helper-private state.
 - Cross-owner read or mutation is rejected; root-only `helper.repair` may
@@ -80,6 +85,17 @@ No operation executes a generic command, shell, raw `zfs`/`jail`/`pfctl`/`devfs`
 command or arbitrary path. Handler parameters use validated resource IDs/names
 and policy-confined data; fixed binaries and argument vectors are compiled
 into handlers and never interpolated into a shell.
+
+The typed `jail.start` operation carries an optional sorted, unique
+`capabilities[]` field using only canonical granular names (`sysvshm`,
+`sysvsem`, `sysvmsg`). The helper validates the closed set and
+`policy.allowed_capabilities`, returns `invalid_argument` for malformed or
+non-canonical values and `unauthorized` for policy denial before host
+mutation, then renders only private `new` namespace parameters in
+helper-owned jail configuration. The aggregate `sysvipc` CLI alias is expanded
+before the helper boundary and never sent, persisted or rendered. See
+[capabilities.md](capabilities.md) for the full capability, CLI, state and
+security contract.
 
 ## 🌲 Managed Roots, Paths and Source Checks
 

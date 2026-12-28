@@ -54,6 +54,9 @@ speckit
 subr
 sysrc
 sysvipc
+sysvshm
+sysvsem
+sysvmsg
 tmpfs
 cloudinit
 nuageinit

@@ -43,6 +43,12 @@ semantics and the configured timeout. Resolution must not let user config
 change helper-managed roots; selecting a value outside helper policy fails
 before host/state mutation.
 
+Jail capabilities are not user configuration keys: they are requested per jail
+with `run`/`create` `--cap-add`/`--cap-drop`, persisted in `jails.json` v3 and
+gated by root helper policy `policy.allowed_capabilities`. Unknown config keys
+such as `capabilities` or `cap-add` are rejected by strict schema validation.
+See [capabilities.md](capabilities.md).
+
 ## 🚫 Unknown and Legacy Keys
 
 Decode the raw YAML map and scan `HARRY_*` environment names before binding;
