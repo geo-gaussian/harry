@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
+	"strings"
 )
 
 func applyBootstrapActions(ctx context.Context, actions []bootstrapAction) error {
@@ -29,6 +31,47 @@ func runUndo(undoStack []func() error) error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+func (b *Bootstrap) groupCreateAction() bootstrapAction {
+	return bootstrapAction{apply: func(ctx context.Context) (func() error, error) {
+		if err := b.runCommand(ctx, b.pwCommand, "groupadd", "-n", DefaultSocketGroup); err != nil {
+			return nil, fmt.Errorf("creating group %s: %w", DefaultSocketGroup, err)
+		}
+		return func() error {
+			if err := b.runCommand(context.Background(), b.pwCommand, "groupdel", "-n", DefaultSocketGroup); err != nil {
+				return fmt.Errorf("removing group %s: %w", DefaultSocketGroup, err)
+			}
+			return nil
+		}, nil
+	}}
+}
+
+func (b *Bootstrap) serviceAction(action string) bootstrapAction {
+	return bootstrapAction{apply: func(ctx context.Context) (func() error, error) {
+		if err := b.runCommand(ctx, b.serviceCommand, "potter", action); err != nil {
+			return nil, fmt.Errorf("service potter %s: %w", action, err)
+		}
+		return nil, nil
+	}}
+}
+
+func (b *Bootstrap) datasetAction(name string) bootstrapAction {
+	return bootstrapAction{apply: func(ctx context.Context) (func() error, error) {
+		created, err := b.datasets.EnsureDataset(ctx, name)
+		if err != nil {
+			return nil, fmt.Errorf("creating managed dataset %s: %w", name, err)
+		}
+		if !created {
+			return nil, nil
+		}
+		return func() error {
+			if err := b.datasets.Destroy(context.Background(), name, false); err != nil {
+				return fmt.Errorf("removing managed dataset %s: %w", name, err)
+			}
+			return nil
+		}, nil
+	}}
 }
 
 func (b *Bootstrap) mkdirAction(path string, mode os.FileMode) bootstrapAction {
@@ -94,4 +137,22 @@ func (b *Bootstrap) writeAction(
 			return nil
 		}, nil
 	}}
+}
+
+func (b *Bootstrap) runCommand(ctx context.Context, name string, args ...string) error {
+	result, err := b.runner.Run(ctx, name, args...)
+	if err != nil {
+		return fmt.Errorf("%s: %w", filepath.Base(name), err)
+	}
+	if result.ExitCode != 0 {
+		message := strings.TrimSpace(string(result.Stderr))
+		if message == "" {
+			message = strings.TrimSpace(string(result.Stdout))
+		}
+		if message == "" {
+			message = fmt.Sprintf("exit status %d", result.ExitCode)
+		}
+		return fmt.Errorf("%s: %s", filepath.Base(name), message)
+	}
+	return nil
 }
