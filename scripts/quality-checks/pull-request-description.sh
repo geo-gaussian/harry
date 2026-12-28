@@ -203,7 +203,8 @@ fi
 
 if [ "$req_count" -ne 1 ]; then
 	fail "body must contain exactly one 'Requirements: ...' line (found $req_count)"
-elif ! printf '%s\n' "$req_value" | grep -E -q '^(none( \([^()]+\))?|(FR|US|OD|SC)-?[0-9]+(, (FR|US|OD|SC)-?[0-9]+)*)[[:space:]]*$'; then
+elif ! printf '%s\n' "$req_value" | grep -E -q \
+		'^(none( \([^()]+\))?|(FR|US|OD|SC)-?[0-9]+(, (FR|US|OD|SC)-?[0-9]+)*)[[:space:]]*$'; then
 	fail "Requirements line must list FR/US/OD/SC IDs or none (reason)"
 fi
 

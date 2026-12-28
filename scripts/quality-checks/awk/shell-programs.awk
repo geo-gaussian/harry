@@ -16,6 +16,8 @@ BEGIN {
 	temp = line
 	double = gsub(/"/, "\"", temp)
 	if (single % 2 == 1 || (single == 0 && double % 2 == 1)) {
-		printf "FAIL: %s:%d: multi-line inline filter/program must live in a standalone file and use -f/-c\n", f, NR
+		format = "FAIL: %s:%d: multi-line inline filter/program must live in a standalone file " \
+			"and use -f/-c\n"
+		printf format, f, NR
 	}
 }

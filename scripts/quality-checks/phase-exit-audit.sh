@@ -164,11 +164,13 @@ if [ -s "$tmp/carryovers" ]; then
 	cat "$tmp/carryovers"
 fi
 
+pass_format='PASS: phase %s house is clean for exit (%s open ticket(s), %s approved carry-over(s), '
+pass_format="${pass_format}"'%s open partition epic(s) to close with the exit).\n'
+fail_format='FAIL: phase %s has %s finding(s) blocking exit; close the tickets or obtain a maintainer-approved '
+fail_format="${fail_format}"'carry-over.\n'
 if [ "$findings" -eq 0 ]; then
-	printf 'PASS: phase %s house is clean for exit (%s open ticket(s), %s approved carry-over(s), %s open partition epic(s) to close with the exit).\n' \
-		"$phase" "$open_tickets" "$approved" "$epics"
+	printf "$pass_format" "$phase" "$open_tickets" "$approved" "$epics"
 	exit 0
 fi
-printf 'FAIL: phase %s has %s finding(s) blocking exit; close the tickets or obtain a maintainer-approved carry-over.\n' \
-	"$phase" "$findings" >&2
+printf "$fail_format" "$phase" "$findings" >&2
 exit 1

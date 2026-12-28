@@ -142,7 +142,8 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           EVENT_REF: ${{ github.ref }}
-          BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          BASE_REF: ${{ github.event_name == 'pull_request' &&
+            github.event.pull_request.base.sha || github.event.before }}
           HEAD_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
         run: scripts/quality-checks/e2e-scope.sh >> "$GITHUB_OUTPUT"
 
@@ -178,7 +179,8 @@ jobs:
       - name: Run the E2E suite
         if: steps.changes.outputs.skip_e2e != 'true'
         shell: freebsd {0}
-        run: HP_E2E_MIRROR=https://mirror.math.princeton.edu/pub/FreeBSD/releases HP_E2E_BINARY=bin/e2e.test sh ./scripts/e2e.sh
+        run: HP_E2E_MIRROR=https://mirror.math.princeton.edu/pub/FreeBSD/releases
+          HP_E2E_BINARY=bin/e2e.test sh ./scripts/e2e.sh
 
       - name: Upload E2E logs
         if: always() && steps.changes.outputs.skip_e2e != 'true'

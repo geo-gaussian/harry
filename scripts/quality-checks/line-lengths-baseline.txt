@@ -1,23 +1,8 @@
 # Existing files above .editorconfig line-length limits. Remove entries as files are wrapped.
 # Format: path<TAB>maximum allowed over-limit lines
-.forgejo/workflows/quality-assurance.yaml	1
-.githooks/pre-commit	1
-.github/DISCUSSION_TEMPLATE/spikes.yml	1
-.github/workflows/quality-assurance.yaml	2
-Makefile	1
 scripts/awk/phase-exit-strip-pf-rules.awk	1
 scripts/bhyve-test-env/common.sh	2
 scripts/e2e.sh	1
 scripts/phase-exit/run.sh	2
 scripts/qemu-arm64-test-env.sh	3
 scripts/qemu-arm64/cidata/user-data	2
-scripts/quality-checks/awk/go-raw.awk	2
-scripts/quality-checks/awk/shell-programs.awk	1
-scripts/quality-checks/docker-compatibility.sh	1
-scripts/quality-checks/e2e-scope.sh	1
-scripts/quality-checks/file-extensions.sh	1
-scripts/quality-checks/phase-exit-audit.sh	2
-scripts/quality-checks/pull-request-description.sh	1
-scripts/quality-checks/pull-request-size.sh	2
-scripts/quality-checks/sensitive-assets.sh	1
-scripts/quality-checks/ticket-audit.sh	1

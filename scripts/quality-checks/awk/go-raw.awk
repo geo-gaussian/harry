@@ -26,15 +26,22 @@ BEGIN { inside_raw = 0; start = 0; raw = "" }
 	}
 	raw = raw "\n" line
 }
-function check_raw(file, line_number, content, parts, total, part, line) {
+function check_raw(file, line_number, content, parts, total, part, line, pattern, format) {
 	if (content !~ /\n/) {
 		return
 	}
 	total = split(content, parts, "\n")
 	for (part = 1; part <= total; part++) {
 		line = parts[part]
-		if (line ~ /^[[:space:]]*(#!|FROM[[:space:]]|RUN[[:space:]]|COPY[[:space:]]|ADD[[:space:]]|ENV[[:space:]]|EXPOSE[[:space:]]|WORKDIR[[:space:]]|USER[[:space:]]|SHELL[[:space:]]|LABEL[[:space:]]|MAINTAINER[[:space:]]|ENTRYPOINT[[:space:]]|CMD[[:space:]]|VOLUME[[:space:]]|STOPSIGNAL[[:space:]]|HEALTHCHECK[[:space:]]|ARG[[:space:]]|ONBUILD[[:space:]]|set -e[[:space:]]*$|exec[[:space:]]|\/bin\/|\/usr\/[^\/]*\/)/) {
-			printf "FAIL: %s:%d: multi-line program/build text must live in a file (testdata or template)\n", file, line_number
+		pattern = "^[[:space:]]*(#!|FROM[[:space:]]|RUN[[:space:]]|COPY[[:space:]]|ADD[[:space:]]|" \
+			"ENV[[:space:]]|EXPOSE[[:space:]]|WORKDIR[[:space:]]|USER[[:space:]]|SHELL[[:space:]]|" \
+			"LABEL[[:space:]]|MAINTAINER[[:space:]]|ENTRYPOINT[[:space:]]|CMD[[:space:]]|" \
+			"VOLUME[[:space:]]|STOPSIGNAL[[:space:]]|HEALTHCHECK[[:space:]]|ARG[[:space:]]|" \
+			"ONBUILD[[:space:]]|set -e[[:space:]]*$|exec[[:space:]]|/bin/|/usr/[^/]*/)"
+		if (line ~ pattern) {
+			format = "FAIL: %s:%d: multi-line program/build text must live in a file " \
+				"(testdata or template)\n"
+			printf format, file, line_number
 			return
 		}
 	}

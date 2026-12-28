@@ -3,7 +3,10 @@ ALIASES    := hp
 MODULE     := github.com/geo-gaussian/harry
 DESTDIR    ?= /usr/local/bin
 
-.PHONY: build clean docs install uninstall vet fmt check-fmt check-yaml-ext check-docs check-docker-compat check-file-length check-line-length check-inline-programs check-pr-size check-windows check-spelling check-spike-assets test coverage coverage-gate coverage-report e2e audit-tickets audit-phase-exit tidy
+.PHONY: build clean docs install uninstall vet fmt check-fmt check-yaml-ext check-docs
+.PHONY: check-docker-compat check-file-length check-line-length check-inline-programs
+.PHONY: check-pr-size check-windows check-spelling check-spike-assets test coverage
+.PHONY: coverage-gate coverage-report e2e audit-tickets audit-phase-exit tidy
 
 SPIKE_ASSETS ?= bin/spikes
 
