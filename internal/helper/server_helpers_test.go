@@ -74,9 +74,11 @@ func withServerHooks(t *testing.T, set func()) {
 	t.Helper()
 	oldGeteuid, oldListen, oldOwner := serverGeteuid, serverListen, serverOwner
 	oldRemove, oldChown, oldChmod, oldDial := serverRemove, serverChown, serverChmod, serverDial
+	oldAuth, oldDrain := serverAuthenticate, serverDrainTimeout
 	t.Cleanup(func() {
 		serverGeteuid, serverListen, serverOwner = oldGeteuid, oldListen, oldOwner
 		serverRemove, serverChown, serverChmod, serverDial = oldRemove, oldChown, oldChmod, oldDial
+		serverAuthenticate, serverDrainTimeout = oldAuth, oldDrain
 	})
 	set()
 }
@@ -87,6 +89,10 @@ func installTestServerHooks(t *testing.T) {
 		serverGeteuid = func() int { return 0 }
 		serverOwner = func(os.FileInfo) (uint32, bool) { return 0, true }
 		serverChown = func(string, int, int) error { return nil }
+		serverAuthenticate = func(net.Conn, *Policy) (PeerIdentity, error) {
+			return PeerIdentity{UID: 1000, GID: 4500, Groups: []uint32{4500}}, nil
+		}
+		serverDrainTimeout = 100 * time.Millisecond
 	})
 }
 
