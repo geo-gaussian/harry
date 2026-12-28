@@ -131,7 +131,13 @@ func TestJailPruneInteractiveConfirmation(t *testing.T) {
 		{name: "no", input: bytes.NewBufferString("n\n"), want: false, wantText: "Remove 1 stopped jail(s)? [y/N]: "},
 		{name: "y eof", input: bytes.NewBufferString(" Y "), want: true, wantText: "Remove 1 stopped jail(s)? [y/N]: "},
 		{name: "cancel", input: bytes.NewBufferString(""), cancel: true, want: false, wantErr: context.Canceled},
-		{name: "read error", input: failingPruneReader{err: readBoom}, want: false, wantErr: readBoom, wantText: "reading confirmation"},
+		{
+			name:     "read error",
+			input:    failingPruneReader{err: readBoom},
+			want:     false,
+			wantErr:  readBoom,
+			wantText: "reading confirmation",
+		},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -149,22 +155,24 @@ func TestJailPruneInteractiveConfirmation(t *testing.T) {
 				ctx = cancelCtx
 				jailPruneCommand.SetContext(ctx)
 			}
-			service := &stubPruneService{hook: func(callCtx context.Context, options lifecycle.PruneOptions) (lifecycle.PruneReport, error) {
-				if options.Confirm == nil {
-					return lifecycle.PruneReport{}, errors.New("missing confirm")
-				}
-				ok, err := options.Confirm(callCtx, []jail.Jail{{ID: "a1b2c3d4e5", Name: "demo"}})
-				if err != nil {
-					return lifecycle.PruneReport{}, err
-				}
-				if ok != testCase.want {
-					t.Errorf("confirm = %v, want %v", ok, testCase.want)
-				}
-				if ok {
-					return lifecycle.PruneReport{Removed: []jail.Jail{{ID: "a1b2c3d4e5", Name: "demo"}}}, nil
-				}
-				return lifecycle.PruneReport{}, nil
-			}}
+			service := &stubPruneService{
+				hook: func(callCtx context.Context, options lifecycle.PruneOptions) (lifecycle.PruneReport, error) {
+					if options.Confirm == nil {
+						return lifecycle.PruneReport{}, errors.New("missing confirm")
+					}
+					ok, err := options.Confirm(callCtx, []jail.Jail{{ID: "a1b2c3d4e5", Name: "demo"}})
+					if err != nil {
+						return lifecycle.PruneReport{}, err
+					}
+					if ok != testCase.want {
+						t.Errorf("confirm = %v, want %v", ok, testCase.want)
+					}
+					if ok {
+						return lifecycle.PruneReport{Removed: []jail.Jail{{ID: "a1b2c3d4e5", Name: "demo"}}}, nil
+					}
+					return lifecycle.PruneReport{}, nil
+				},
+			}
 			pruneFactory = func() (pruneService, error) { return service, nil }
 			err := runJailPrune(jailPruneCommand, nil)
 			if testCase.wantErr != nil && !errors.Is(err, testCase.wantErr) {

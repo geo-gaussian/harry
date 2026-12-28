@@ -340,7 +340,11 @@ func runUpdate(invoked *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	records, err := service.Update(invoked.Context(), args, lifecycle.UpdateOptions{Resources: resources, RestartPolicy: restart})
+	records, err := service.Update(
+		invoked.Context(),
+		args,
+		lifecycle.UpdateOptions{Resources: resources, RestartPolicy: restart},
+	)
 	writeJailStates(invoked, records)
 	return err
 }

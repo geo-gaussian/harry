@@ -98,7 +98,10 @@ func TestStatePortServiceListsSortedMappingsAndErrors(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := (&statePortService{store: ambiguousStore}).List(ctx, "bbbbbbbbbb"); !errors.Is(err, errPortJailAmbiguous) {
+	if _, err := (&statePortService{store: ambiguousStore}).List(ctx, "bbbbbbbbbb"); !errors.Is(
+		err,
+		errPortJailAmbiguous,
+	) {
 		t.Fatalf("ambiguous jail error = %v", err)
 	}
 

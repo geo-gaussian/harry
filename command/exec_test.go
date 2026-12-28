@@ -24,7 +24,13 @@ type stubExecService struct {
 	calls    int
 }
 
-func (s *stubExecService) Exec(_ context.Context, ref string, command []string, attached bool, stdout, stderr io.Writer) (int, error) {
+func (s *stubExecService) Exec(
+	_ context.Context,
+	ref string,
+	command []string,
+	attached bool,
+	stdout, stderr io.Writer,
+) (int, error) {
 	s.calls++
 	s.ref = ref
 	s.command = append([]string(nil), command...)

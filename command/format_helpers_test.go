@@ -167,7 +167,10 @@ func TestRenderQuietTableAndErrors(t *testing.T) {
 	if err := renderQuiet(&bytes.Buffer{}, "ps", "{{", values, idColumns(), records); err == nil {
 		t.Fatal("renderQuiet invalid format returned no error")
 	}
-	if err := renderStructured(&bytes.Buffer{}, "ps", "", nil, []idOutput{{ID: "one"}}); !errors.Is(err, format.ErrMissingColumns) {
+	if err := renderStructured(&bytes.Buffer{}, "ps", "", nil, []idOutput{{ID: "one"}}); !errors.Is(
+		err,
+		format.ErrMissingColumns,
+	) {
 		t.Fatalf("renderStructured table error = %v", err)
 	}
 }

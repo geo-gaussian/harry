@@ -318,7 +318,9 @@ func TestStatsRejectsInvalidFormatBeforeFactoryAndReportsFailures(t *testing.T) 
 		t.Fatalf("service error = %v", err)
 	}
 	resetStats(t)
-	statsFactory = func() (statsService, error) { return &stubStatsService{records: []observe.StatsRecord{{ID: "a"}}}, nil }
+	statsFactory = func() (statsService, error) {
+		return &stubStatsService{records: []observe.StatsRecord{{ID: "a"}}}, nil
+	}
 	if err := statsCommand.Flags().Set("no-stream", "true"); err != nil {
 		t.Fatal(err)
 	}
@@ -468,7 +470,10 @@ func TestEventsRejectsInvalidInputsBeforeReading(t *testing.T) {
 		{name: "unsupported filter", flag: map[string]string{"filter": "other=value"}},
 		{name: "bad since", flag: map[string]string{"since": "bad"}},
 		{name: "bad until", flag: map[string]string{"until": "bad"}},
-		{name: "reversed bounds", flag: map[string]string{"since": "2026-12-24T11:00:00Z", "until": "2026-12-24T10:00:00Z"}},
+		{
+			name: "reversed bounds",
+			flag: map[string]string{"since": "2026-12-24T11:00:00Z", "until": "2026-12-24T10:00:00Z"},
+		},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {

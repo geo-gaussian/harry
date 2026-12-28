@@ -24,7 +24,10 @@ type stubImagePruneService struct {
 	calls   int
 }
 
-func (s *stubImagePruneService) Prune(ctx context.Context, options lifecycle.ImagePruneOptions) (lifecycle.ImagePruneReport, error) {
+func (s *stubImagePruneService) Prune(
+	ctx context.Context,
+	options lifecycle.ImagePruneOptions,
+) (lifecycle.ImagePruneReport, error) {
 	s.calls++
 	s.options = options
 	if s.hook != nil {
@@ -205,22 +208,24 @@ func TestImagePruneInteractiveConfirmation(t *testing.T) {
 				cancel()
 				imagePruneCommand.SetContext(ctx)
 			}
-			service := &stubImagePruneService{hook: func(callCtx context.Context, options lifecycle.ImagePruneOptions) (lifecycle.ImagePruneReport, error) {
-				if options.Confirm == nil {
-					return lifecycle.ImagePruneReport{}, errors.New("missing confirm")
-				}
-				ok, err := options.Confirm(callCtx, []jail.Image{{Identity: "demo:latest"}})
-				if testCase.wantErr != "" {
-					if err == nil || !strings.Contains(err.Error(), testCase.wantErr) {
-						t.Fatalf("confirm error = %v, want %q", err, testCase.wantErr)
+			service := &stubImagePruneService{
+				hook: func(callCtx context.Context, options lifecycle.ImagePruneOptions) (lifecycle.ImagePruneReport, error) {
+					if options.Confirm == nil {
+						return lifecycle.ImagePruneReport{}, errors.New("missing confirm")
 					}
-					return lifecycle.ImagePruneReport{}, err
-				}
-				if err != nil || ok != testCase.want {
-					t.Fatalf("confirm = %v, %v; want %v", ok, err, testCase.want)
-				}
-				return lifecycle.ImagePruneReport{}, nil
-			}}
+					ok, err := options.Confirm(callCtx, []jail.Image{{Identity: "demo:latest"}})
+					if testCase.wantErr != "" {
+						if err == nil || !strings.Contains(err.Error(), testCase.wantErr) {
+							t.Fatalf("confirm error = %v, want %q", err, testCase.wantErr)
+						}
+						return lifecycle.ImagePruneReport{}, err
+					}
+					if err != nil || ok != testCase.want {
+						t.Fatalf("confirm = %v, %v; want %v", ok, err, testCase.want)
+					}
+					return lifecycle.ImagePruneReport{}, nil
+				},
+			}
 			imagePruneFactory = func() (imagePruneService, error) { return service, nil }
 			err := runImagePrune(imagePruneCommand, nil)
 			if testCase.wantErr != "" {
@@ -399,27 +404,29 @@ func TestSystemPruneInteractiveConfirmation(t *testing.T) {
 				cancel()
 				systemPruneCommand.SetContext(ctx)
 			}
-			service := &stubSystemPruneService{hook: func(callCtx context.Context, options observe.PruneOptions) (observe.PruneReport, error) {
-				if options.Confirm == nil {
-					return observe.PruneReport{}, errors.New("missing confirm")
-				}
-				targets := []observe.PruneTarget{
-					{Kind: observe.PruneKindImage, Name: "demo:latest"},
-					{Kind: observe.PruneKindJail, Name: "old"},
-					{Kind: observe.PruneKindVolume, Name: "alpha"},
-				}
-				ok, err := options.Confirm(callCtx, targets)
-				if testCase.wantErr != "" {
-					if err == nil || !strings.Contains(err.Error(), testCase.wantErr) {
-						t.Fatalf("confirm error = %v, want %q", err, testCase.wantErr)
+			service := &stubSystemPruneService{
+				hook: func(callCtx context.Context, options observe.PruneOptions) (observe.PruneReport, error) {
+					if options.Confirm == nil {
+						return observe.PruneReport{}, errors.New("missing confirm")
 					}
-					return observe.PruneReport{}, err
-				}
-				if err != nil || ok != testCase.want {
-					t.Fatalf("confirm = %v, %v; want %v", ok, err, testCase.want)
-				}
-				return observe.PruneReport{}, nil
-			}}
+					targets := []observe.PruneTarget{
+						{Kind: observe.PruneKindImage, Name: "demo:latest"},
+						{Kind: observe.PruneKindJail, Name: "old"},
+						{Kind: observe.PruneKindVolume, Name: "alpha"},
+					}
+					ok, err := options.Confirm(callCtx, targets)
+					if testCase.wantErr != "" {
+						if err == nil || !strings.Contains(err.Error(), testCase.wantErr) {
+							t.Fatalf("confirm error = %v, want %q", err, testCase.wantErr)
+						}
+						return observe.PruneReport{}, err
+					}
+					if err != nil || ok != testCase.want {
+						t.Fatalf("confirm = %v, %v; want %v", ok, err, testCase.want)
+					}
+					return observe.PruneReport{}, nil
+				},
+			}
 			systemPruneFactory = func() (systemPruneService, error) { return service, nil }
 			err := runSystemPrune(systemPruneCommand, nil)
 			if testCase.wantErr != "" {

@@ -119,7 +119,9 @@ func healthcheckCell(value any) string {
 	if !ok || len(entries) == 0 {
 		return "-"
 	}
-	command := commandCell(map[string]any{"form": entries["form"], "args": entries["args"], "command": entries["command"]})
+	command := commandCell(
+		map[string]any{"form": entries["form"], "args": entries["args"], "command": entries["command"]},
+	)
 	parts := []string{command}
 	for _, key := range []string{"interval", "timeout", "start_period", "retries"} {
 		raw, present := entries[key]

@@ -48,7 +48,8 @@ func TestExtractReportsReadAndFenceErrors(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "open.md"), []byte("```sh\nhp ps\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Extract(root, "open.md"); err == nil || !strings.Contains(err.Error(), "open.md:1: unclosed code block") {
+	if _, err := Extract(root, "open.md"); err == nil ||
+		!strings.Contains(err.Error(), "open.md:1: unclosed code block") {
 		t.Fatalf("unclosed fence error = %v", err)
 	}
 }

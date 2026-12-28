@@ -135,7 +135,10 @@ func TestStructuredOutputRecordModelsCoverContract(t *testing.T) {
 			}
 
 			for _, invalid := range []string{"{{", "{{.missing}}"} {
-				if err := formatter.RenderSpec(&bytes.Buffer{}, invalid, testCase.records); !errors.Is(err, format.ErrInvalidTemplate) {
+				if err := formatter.RenderSpec(&bytes.Buffer{}, invalid, testCase.records); !errors.Is(
+					err,
+					format.ErrInvalidTemplate,
+				) {
 					t.Errorf("invalid format %q error = %v", invalid, err)
 				}
 			}
@@ -147,13 +150,22 @@ func TestStructuredOutputRecordModelsCoverContract(t *testing.T) {
 }
 
 func TestStructuredOutputEncodingAndTemplateErrors(t *testing.T) {
-	if err := renderStructured(&bytes.Buffer{}, "test", "json", nil, make(chan int)); !errors.Is(err, format.ErrUnsupportedValue) {
+	if err := renderStructured(&bytes.Buffer{}, "test", "json", nil, make(chan int)); !errors.Is(
+		err,
+		format.ErrUnsupportedValue,
+	) {
 		t.Fatalf("encoding error = %v, want ErrUnsupportedValue", err)
 	}
-	if err := renderStructured(&bytes.Buffer{}, "test", "{{", nil, []idOutput{{ID: "one"}}); !errors.Is(err, format.ErrInvalidTemplate) {
+	if err := renderStructured(&bytes.Buffer{}, "test", "{{", nil, []idOutput{{ID: "one"}}); !errors.Is(
+		err,
+		format.ErrInvalidTemplate,
+	) {
 		t.Fatalf("malformed template error = %v", err)
 	}
-	if err := renderStructured(&bytes.Buffer{}, "test", "{{.missing}}", nil, []idOutput{{ID: "one"}}); !errors.Is(err, format.ErrInvalidTemplate) {
+	if err := renderStructured(&bytes.Buffer{}, "test", "{{.missing}}", nil, []idOutput{{ID: "one"}}); !errors.Is(
+		err,
+		format.ErrInvalidTemplate,
+	) {
 		t.Fatalf("unknown field error = %v", err)
 	}
 }

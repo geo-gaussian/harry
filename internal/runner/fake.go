@@ -65,7 +65,12 @@ func (f *FakeRunner) Stream(_ context.Context, stdout io.Writer, name string, ar
 
 // RunOutput implements CommandRunner by writing scripted stdout and stderr to
 // the supplied writers.
-func (f *FakeRunner) RunOutput(_ context.Context, stdout, stderr io.Writer, name string, args ...string) (Result, error) {
+func (f *FakeRunner) RunOutput(
+	_ context.Context,
+	stdout, stderr io.Writer,
+	name string,
+	args ...string,
+) (Result, error) {
 	result, err := f.record(Call{Name: name, Args: args})
 	if len(result.Stdout) > 0 {
 		if stdout == nil {
