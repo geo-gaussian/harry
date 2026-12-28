@@ -171,7 +171,10 @@ func parseChangeConfig(base jail.ImageConfig, changes []string) (jail.ImageConfi
 	if len(changes) > 0 {
 		for _, change := range changes {
 			if strings.TrimSpace(change) == "" || containsControl(change) {
-				return jail.ImageConfig{}, fmt.Errorf("%w: change instruction is empty or contains control characters", ErrInvalidOptions)
+				return jail.ImageConfig{}, fmt.Errorf(
+					"%w: change instruction is empty or contains control characters",
+					ErrInvalidOptions,
+				)
 			}
 		}
 		source := "FROM commit:latest\n" + strings.Join(changes, "\n") + "\n"

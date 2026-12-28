@@ -89,7 +89,8 @@ func TestRegisterCommitAndFailureEventBranches(t *testing.T) {
 		t.Errorf("commitFailureEvent error: %v", err)
 	}
 	fixture.store.lockErr = errors.New("locked")
-	if err := fixture.ops.commitFailureEvent(ctx, fixture.record.ID, errBoom); err == nil || !strings.Contains(err.Error(), "locked") {
+	if err := fixture.ops.commitFailureEvent(ctx, fixture.record.ID, errBoom); err == nil ||
+		!strings.Contains(err.Error(), "locked") {
 		t.Errorf("failure event lock error = %v", err)
 	}
 	fixture = newCommitFixture(t, nil)
@@ -115,13 +116,15 @@ func TestSignalBranches(t *testing.T) {
 	fixture = newCommitFixture(t, func(f *commitFixture) {
 		f.jails.execResult = runner.Result{ExitCode: 1, Stderr: []byte("denied")}
 	})
-	if err := fixture.ops.signal(ctx, fixture.record, "-STOP", "pausing"); err == nil || !strings.Contains(err.Error(), "denied") {
+	if err := fixture.ops.signal(ctx, fixture.record, "-STOP", "pausing"); err == nil ||
+		!strings.Contains(err.Error(), "denied") {
 		t.Errorf("signal stderr error = %v", err)
 	}
 	fixture = newCommitFixture(t, func(f *commitFixture) {
 		f.jails.execResult = runner.Result{ExitCode: 7}
 	})
-	if err := fixture.ops.signal(ctx, fixture.record, "-STOP", "pausing"); err == nil || !strings.Contains(err.Error(), "exit status 7") {
+	if err := fixture.ops.signal(ctx, fixture.record, "-STOP", "pausing"); err == nil ||
+		!strings.Contains(err.Error(), "exit status 7") {
 		t.Errorf("signal exit error = %v", err)
 	}
 }

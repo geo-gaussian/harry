@@ -263,9 +263,18 @@ func TestValidateHealthcheck(t *testing.T) {
 		{name: "negative interval", hc: Healthcheck{Form: CommandShell, Command: "check", Interval: "-1s", Timeout: "5s"}},
 		{name: "zero timeout", hc: Healthcheck{Form: CommandShell, Command: "check", Interval: "30s", Timeout: "0s"}},
 		{name: "bad timeout", hc: Healthcheck{Form: CommandShell, Command: "check", Interval: "30s", Timeout: "bad"}},
-		{name: "bad start period", hc: Healthcheck{Form: CommandShell, Command: "check", Interval: "30s", Timeout: "5s", StartPeriod: "bad"}},
-		{name: "negative start period", hc: Healthcheck{Form: CommandShell, Command: "check", Interval: "30s", Timeout: "5s", StartPeriod: "-1s"}},
-		{name: "negative retries", hc: Healthcheck{Form: CommandShell, Command: "check", Interval: "30s", Timeout: "5s", Retries: -1}},
+		{
+			name: "bad start period",
+			hc:   Healthcheck{Form: CommandShell, Command: "check", Interval: "30s", Timeout: "5s", StartPeriod: "bad"},
+		},
+		{
+			name: "negative start period",
+			hc:   Healthcheck{Form: CommandShell, Command: "check", Interval: "30s", Timeout: "5s", StartPeriod: "-1s"},
+		},
+		{
+			name: "negative retries",
+			hc:   Healthcheck{Form: CommandShell, Command: "check", Interval: "30s", Timeout: "5s", Retries: -1},
+		},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {

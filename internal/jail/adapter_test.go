@@ -28,7 +28,8 @@ func TestNewAdapterDefaults(t *testing.T) {
 	if adapter.runner == nil {
 		t.Error("runner is nil")
 	}
-	if adapter.jailBinary != DefaultJailBinary || adapter.jlsBinary != DefaultJLSBinary || adapter.jexecBinary != DefaultJExecBinary {
+	if adapter.jailBinary != DefaultJailBinary || adapter.jlsBinary != DefaultJLSBinary ||
+		adapter.jexecBinary != DefaultJExecBinary {
 		t.Error("binary paths are not the defaults")
 	}
 	if adapter.mkdirAll == nil || adapter.writeFile == nil {
@@ -557,7 +558,8 @@ func TestUnmountReportsFailures(t *testing.T) {
 	}
 
 	adapter = New(runner.NewFake(runner.Response{ExitCode: 1, Stderr: []byte("not mounted")}))
-	if err := adapter.Unmount(context.Background(), "/path"); err == nil || !strings.Contains(err.Error(), "not mounted") {
+	if err := adapter.Unmount(context.Background(), "/path"); err == nil ||
+		!strings.Contains(err.Error(), "not mounted") {
 		t.Fatalf("Unmount error = %v", err)
 	}
 
@@ -612,7 +614,12 @@ func (r *recordingRunner) Stream(_ context.Context, _ io.Writer, name string, ar
 	return r.record("Stream", name, args...)
 }
 
-func (r *recordingRunner) RunOutput(_ context.Context, _, _ io.Writer, name string, args ...string) (runner.Result, error) {
+func (r *recordingRunner) RunOutput(
+	_ context.Context,
+	_, _ io.Writer,
+	name string,
+	args ...string,
+) (runner.Result, error) {
 	return r.record("RunOutput", name, args...)
 }
 
@@ -647,7 +654,11 @@ func TestAdapterBuildsJailCommands(t *testing.T) {
 				return err
 			},
 			want: []recordedCall{
-				{method: "Run", name: DefaultJLSBinary, args: []string{"--libxo=json", "jid", "name", "host.hostname", "path", "ip4.addr"}},
+				{
+					method: "Run",
+					name:   DefaultJLSBinary,
+					args:   []string{"--libxo=json", "jid", "name", "host.hostname", "path", "ip4.addr"},
+				},
 			},
 		},
 		{

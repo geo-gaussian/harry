@@ -149,7 +149,10 @@ func TestRenderStartScriptWithMetadata(t *testing.T) {
 			t.Errorf("script missing %q:\n%s", want, text)
 		}
 	}
-	if _, err := RenderStartScriptWith([]string{"/bin/echo", "bad\narg"}, LaunchOptions{}); !errors.Is(err, ErrInvalidParams) {
+	if _, err := RenderStartScriptWith([]string{"/bin/echo", "bad\narg"}, LaunchOptions{}); !errors.Is(
+		err,
+		ErrInvalidParams,
+	) {
 		t.Errorf("RenderStartScriptWith control error = %v", err)
 	}
 	defaultScript, err := RenderStartScriptWith(nil, LaunchOptions{})

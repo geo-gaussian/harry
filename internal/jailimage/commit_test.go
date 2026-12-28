@@ -155,7 +155,10 @@ func TestCommitDefaultTagReusesLayerAndReplacesTags(t *testing.T) {
 		t.Fatal(err)
 	}
 	delete(fixture.datasets.snapshots, first.Dataset+"@layer")
-	if _, err := fixture.ops.Commit(ctx, CommitOptions{Jail: "demo", DatasetRoot: "tank/harry"}); !errors.Is(err, ErrSourceUnavailable) {
+	if _, err := fixture.ops.Commit(ctx, CommitOptions{Jail: "demo", DatasetRoot: "tank/harry"}); !errors.Is(
+		err,
+		ErrSourceUnavailable,
+	) {
 		t.Fatalf("missing layer snapshot error = %v", err)
 	}
 	fixture = newCommitFixture(t, nil)
@@ -163,7 +166,10 @@ func TestCommitDefaultTagReusesLayerAndReplacesTags(t *testing.T) {
 		t.Fatal(err)
 	}
 	fixture.datasets.snapshotExistsErr = errBoom
-	if _, err := fixture.ops.Commit(ctx, CommitOptions{Jail: "demo", DatasetRoot: "tank/harry"}); !errors.Is(err, errBoom) {
+	if _, err := fixture.ops.Commit(ctx, CommitOptions{Jail: "demo", DatasetRoot: "tank/harry"}); !errors.Is(
+		err,
+		errBoom,
+	) {
 		t.Fatalf("snapshot check error = %v", err)
 	}
 }
@@ -190,7 +196,8 @@ func TestCommitPauseVariants(t *testing.T) {
 					t.Fatal(err)
 				}
 			})
-			if _, err := fixture.ops.Commit(ctx, CommitOptions{Jail: "demo", Pause: testCase.pause, DatasetRoot: "tank/harry"}); err != nil {
+			if _, err := fixture.ops.Commit(ctx, CommitOptions{Jail: "demo", Pause: testCase.pause,
+				DatasetRoot: "tank/harry"}); err != nil {
 				t.Fatalf("Commit error: %v", err)
 			}
 			if len(fixture.jails.calls) != testCase.signals {
@@ -236,7 +243,10 @@ func TestCommitValidationErrors(t *testing.T) {
 	cancelled, cancel := context.WithCancel(ctx)
 	cancel()
 	fixture := newCommitFixture(t, nil)
-	if _, err := fixture.ops.Commit(cancelled, CommitOptions{Jail: "demo", DatasetRoot: "tank/harry"}); !errors.Is(err, context.Canceled) {
+	if _, err := fixture.ops.Commit(cancelled, CommitOptions{Jail: "demo", DatasetRoot: "tank/harry"}); !errors.Is(
+		err,
+		context.Canceled,
+	) {
 		t.Errorf("cancelled error = %v", err)
 	}
 	if _, err := fixture.ops.Commit(ctx, CommitOptions{DatasetRoot: "tank/harry"}); !errors.Is(err, ErrInvalidOptions) {
@@ -245,12 +255,18 @@ func TestCommitValidationErrors(t *testing.T) {
 	if _, err := fixture.ops.Commit(ctx, CommitOptions{Jail: "demo"}); !errors.Is(err, ErrInvalidOptions) {
 		t.Errorf("blank root error = %v", err)
 	}
-	if _, err := fixture.ops.Commit(ctx, CommitOptions{Jail: "missing", DatasetRoot: "tank/harry"}); !errors.Is(err, ErrJailNotFound) {
+	if _, err := fixture.ops.Commit(ctx, CommitOptions{Jail: "missing", DatasetRoot: "tank/harry"}); !errors.Is(
+		err,
+		ErrJailNotFound,
+	) {
 		t.Errorf("missing jail error = %v", err)
 	}
 	for _, tag := range []string{"bad@digest", "bad tag", "Bad Tag"} {
 		fixture = newCommitFixture(t, nil)
-		if _, err := fixture.ops.Commit(ctx, CommitOptions{Jail: "demo", Tag: tag, DatasetRoot: "tank/harry"}); !errors.Is(err, ErrInvalidOptions) {
+		if _, err := fixture.ops.Commit(ctx, CommitOptions{Jail: "demo", Tag: tag, DatasetRoot: "tank/harry"}); !errors.Is(
+			err,
+			ErrInvalidOptions,
+		) {
 			t.Errorf("tag %q error = %v", tag, err)
 		}
 	}
@@ -262,7 +278,8 @@ func TestCommitValidationErrors(t *testing.T) {
 		{"ENV"},
 	} {
 		fixture = newCommitFixture(t, nil)
-		if _, err := fixture.ops.Commit(ctx, CommitOptions{Jail: "demo", DatasetRoot: "tank/harry", Changes: changes}); !errors.Is(err, ErrInvalidOptions) {
+		if _, err := fixture.ops.Commit(ctx,
+			CommitOptions{Jail: "demo", DatasetRoot: "tank/harry", Changes: changes}); !errors.Is(err, ErrInvalidOptions) {
 			t.Errorf("changes %q error = %v", changes, err)
 		}
 	}
@@ -270,17 +287,26 @@ func TestCommitValidationErrors(t *testing.T) {
 		f.record.State = jail.StateCreating
 		_ = f.store.SaveJails(ctx, state.JailsFile{SchemaVersion: state.JailsSchemaVersion, Jails: []jail.Jail{f.record}})
 	})
-	if _, err := fixture.ops.Commit(ctx, CommitOptions{Jail: "demo", DatasetRoot: "tank/harry"}); !errors.Is(err, ErrInvalidOptions) {
+	if _, err := fixture.ops.Commit(ctx, CommitOptions{Jail: "demo", DatasetRoot: "tank/harry"}); !errors.Is(
+		err,
+		ErrInvalidOptions,
+	) {
 		t.Errorf("creating state error = %v", err)
 	}
 	fixture = newCommitFixture(t, nil)
 	fixture.setDiff(zfs.DiffEntry{Path: fixture.diffPath("/missing"), Kind: DiffAdded})
-	if _, err := fixture.ops.Commit(ctx, CommitOptions{Jail: "demo", DatasetRoot: "tank/harry"}); !errors.Is(err, ErrSourceUnavailable) {
+	if _, err := fixture.ops.Commit(ctx, CommitOptions{Jail: "demo", DatasetRoot: "tank/harry"}); !errors.Is(
+		err,
+		ErrSourceUnavailable,
+	) {
 		t.Errorf("missing changed path error = %v", err)
 	}
 	fixture = newCommitFixture(t, nil)
 	fixture.datasets.diffErr = errBoom
-	if _, err := fixture.ops.Commit(ctx, CommitOptions{Jail: "demo", DatasetRoot: "tank/harry"}); !errors.Is(err, errBoom) {
+	if _, err := fixture.ops.Commit(ctx, CommitOptions{Jail: "demo", DatasetRoot: "tank/harry"}); !errors.Is(
+		err,
+		errBoom,
+	) {
 		t.Errorf("diff error = %v", err)
 	}
 }
@@ -296,12 +322,16 @@ func TestCommitLayerPreparationErrorsAndCleanup(t *testing.T) {
 		{name: "ensure dataset", configure: func(f *commitFixture) { f.datasets.ensureErr = errBoom }, want: errBoom},
 		{name: "snapshot jail", configure: func(f *commitFixture) { f.datasets.snapshotErr = errBoom }, want: errBoom},
 		{name: "send receive", configure: func(f *commitFixture) { f.datasets.sendReceiveErr = errBoom }, want: errBoom},
-		{name: "destroy temp snapshot", configure: func(f *commitFixture) { f.datasets.destroySnapshotErr = errBoom }, want: errBoom,
+		{
+			name:      "destroy temp snapshot",
+			configure: func(f *commitFixture) { f.datasets.destroySnapshotErr = errBoom },
+			want:      errBoom,
 			check: func(t *testing.T, f *commitFixture) {
 				if countCalls(f.datasets.calls, "destroy:tank/harry/layers/") == 0 {
 					t.Errorf("layer not cleaned: %+v", f.datasets.calls)
 				}
-			}},
+			},
+		},
 		{name: "set property", configure: func(f *commitFixture) {
 			f.datasets.setPropertyErrAt, f.datasets.setPropertyErr = "harry:parent", errBoom
 		}, want: errBoom},
@@ -339,7 +369,8 @@ func TestCommitLayerPreparationErrorsAndCleanup(t *testing.T) {
 			} else if !errors.Is(err, testCase.want) {
 				t.Fatalf("Commit error = %v, want %v", err, testCase.want)
 			}
-			if len(fixture.store.events) == 0 || fixture.store.events[len(fixture.store.events)-1].Outcome != state.OutcomeFailure {
+			if len(fixture.store.events) == 0 ||
+				fixture.store.events[len(fixture.store.events)-1].Outcome != state.OutcomeFailure {
 				t.Errorf("failure event missing: %+v", fixture.store.events)
 			}
 			if testCase.check != nil {
@@ -388,18 +419,25 @@ func TestCommitRegistrationErrors(t *testing.T) {
 	ctx := context.Background()
 	// Lock failure.
 	fixture := newCommitFixture(t, func(f *commitFixture) { f.store.lockErr = errors.New("locked") })
-	if _, err := fixture.ops.Commit(ctx, CommitOptions{Jail: "demo", DatasetRoot: "tank/harry"}); err == nil || !strings.Contains(err.Error(), "locked") {
+	if _, err := fixture.ops.Commit(ctx, CommitOptions{Jail: "demo", DatasetRoot: "tank/harry"}); err == nil ||
+		!strings.Contains(err.Error(), "locked") {
 		t.Errorf("lock error = %v", err)
 	}
 	// Load images failure during registration.
 	fixture = newCommitFixture(t, nil)
 	fixture.store.loadImagesErr = errBoom
-	if _, err := fixture.ops.Commit(ctx, CommitOptions{Jail: "demo", DatasetRoot: "tank/harry"}); !errors.Is(err, errBoom) {
+	if _, err := fixture.ops.Commit(ctx, CommitOptions{Jail: "demo", DatasetRoot: "tank/harry"}); !errors.Is(
+		err,
+		errBoom,
+	) {
 		t.Errorf("load images error = %v", err)
 	}
 	// Save images failure.
 	fixture = newCommitFixture(t, func(f *commitFixture) { f.store.saveImagesErr = errBoom })
-	if _, err := fixture.ops.Commit(ctx, CommitOptions{Jail: "demo", DatasetRoot: "tank/harry"}); !errors.Is(err, errBoom) {
+	if _, err := fixture.ops.Commit(ctx, CommitOptions{Jail: "demo", DatasetRoot: "tank/harry"}); !errors.Is(
+		err,
+		errBoom,
+	) {
 		t.Errorf("save images error = %v", err)
 	}
 	// Event failure restores previous images and destroys the new layer.
@@ -444,13 +482,19 @@ func TestCommitRegistrationErrors(t *testing.T) {
 func TestCommitRemainingErrorBranches(t *testing.T) {
 	ctx := context.Background()
 	fixture := newCommitFixture(t, func(f *commitFixture) { f.datasets.mountpoints[f.record.Dataset] = "none" })
-	if _, err := fixture.ops.Commit(ctx, CommitOptions{Jail: "demo", DatasetRoot: "tank/harry"}); !errors.Is(err, ErrSourceUnavailable) {
+	if _, err := fixture.ops.Commit(ctx, CommitOptions{Jail: "demo", DatasetRoot: "tank/harry"}); !errors.Is(
+		err,
+		ErrSourceUnavailable,
+	) {
 		t.Errorf("jailRoot error = %v", err)
 	}
 	fixture = newCommitFixture(t, func(f *commitFixture) {
 		f.store.loadImagesErr, f.store.loadImagesErrAt = errBoom, 2
 	})
-	if _, err := fixture.ops.Commit(ctx, CommitOptions{Jail: "demo", DatasetRoot: "tank/harry"}); !errors.Is(err, errBoom) {
+	if _, err := fixture.ops.Commit(ctx, CommitOptions{Jail: "demo", DatasetRoot: "tank/harry"}); !errors.Is(
+		err,
+		errBoom,
+	) {
 		t.Errorf("second load images error = %v", err)
 	}
 	fixture = newCommitFixture(t, nil)
@@ -460,14 +504,20 @@ func TestCommitRemainingErrorBranches(t *testing.T) {
 	}
 	fixture.datasets.snapshotExistsErr = errBoom
 	fixture.datasets.snapshotExistsErrAt = first.Dataset + "@layer"
-	if _, err := fixture.ops.Commit(ctx, CommitOptions{Jail: "demo", DatasetRoot: "tank/harry"}); !errors.Is(err, errBoom) {
+	if _, err := fixture.ops.Commit(ctx, CommitOptions{Jail: "demo", DatasetRoot: "tank/harry"}); !errors.Is(
+		err,
+		errBoom,
+	) {
 		t.Errorf("layer snapshot error = %v", err)
 	}
 	fixture = newCommitFixture(t, func(f *commitFixture) {
 		f.store.saveImagesErr = errBoom
 		f.datasets.destroyErr = errors.New("destroy failed")
 	})
-	if _, err := fixture.ops.Commit(ctx, CommitOptions{Jail: "demo", DatasetRoot: "tank/harry"}); !errors.Is(err, errBoom) ||
+	if _, err := fixture.ops.Commit(ctx, CommitOptions{Jail: "demo", DatasetRoot: "tank/harry"}); !errors.Is(
+		err,
+		errBoom,
+	) ||
 		!strings.Contains(err.Error(), "destroy failed") {
 		t.Errorf("destroy join error = %v", err)
 	}

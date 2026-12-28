@@ -195,16 +195,65 @@ func TestImportValidationErrorsLeaveNoResidue(t *testing.T) {
 		want      error
 		contains  string
 	}{
-		{name: "cancelled", ctx: cancelled, options: ImportOptions{Source: "-", Stdin: bytes.NewReader(validTar), DatasetRoot: "tank/harry"}, want: context.Canceled},
-		{name: "no dataset root", options: ImportOptions{Source: "-", Stdin: bytes.NewReader(validTar)}, want: ErrInvalidOptions},
-		{name: "invalid tag", options: ImportOptions{Source: "-", Stdin: bytes.NewReader(validTar), DatasetRoot: "tank/harry", Tag: "bad@digest"}, want: ErrInvalidOptions},
-		{name: "bad tag", options: ImportOptions{Source: "-", Stdin: bytes.NewReader(validTar), DatasetRoot: "tank/harry", Tag: "Bad Tag"}, want: ErrInvalidOptions},
-		{name: "file mutating change", options: ImportOptions{Source: "-", Stdin: bytes.NewReader(validTar), DatasetRoot: "tank/harry", Changes: []string{"RUN echo hi"}}, want: ErrInvalidOptions},
+		{
+			name:    "cancelled",
+			ctx:     cancelled,
+			options: ImportOptions{Source: "-", Stdin: bytes.NewReader(validTar), DatasetRoot: "tank/harry"},
+			want:    context.Canceled,
+		},
+		{
+			name:    "no dataset root",
+			options: ImportOptions{Source: "-", Stdin: bytes.NewReader(validTar)},
+			want:    ErrInvalidOptions,
+		},
+		{
+			name: "invalid tag",
+			options: ImportOptions{
+				Source:      "-",
+				Stdin:       bytes.NewReader(validTar),
+				DatasetRoot: "tank/harry",
+				Tag:         "bad@digest",
+			},
+			want: ErrInvalidOptions,
+		},
+		{
+			name:    "bad tag",
+			options: ImportOptions{Source: "-", Stdin: bytes.NewReader(validTar), DatasetRoot: "tank/harry", Tag: "Bad Tag"},
+			want:    ErrInvalidOptions,
+		},
+		{
+			name: "file mutating change",
+			options: ImportOptions{
+				Source:      "-",
+				Stdin:       bytes.NewReader(validTar),
+				DatasetRoot: "tank/harry",
+				Changes:     []string{"RUN echo hi"},
+			},
+			want: ErrInvalidOptions,
+		},
 		{name: "blank source", options: ImportOptions{Source: " ", DatasetRoot: "tank/harry"}, want: ErrInvalidOptions},
-		{name: "remote https", options: ImportOptions{Source: "https://example.invalid/a.tar", DatasetRoot: "tank/harry"}, want: ErrInvalidOptions, contains: "Phase 5"},
-		{name: "remote git", options: ImportOptions{Source: "git@example.invalid:a.tar", DatasetRoot: "tank/harry"}, want: ErrInvalidOptions, contains: "Phase 5"},
-		{name: "stdin unavailable", options: ImportOptions{Source: "-", DatasetRoot: "tank/harry"}, want: ErrInvalidOptions},
-		{name: "missing file", options: ImportOptions{Source: "/missing/import.tar", DatasetRoot: "tank/harry"}, want: ErrSourceUnavailable},
+		{
+			name:     "remote https",
+			options:  ImportOptions{Source: "https://example.invalid/a.tar", DatasetRoot: "tank/harry"},
+			want:     ErrInvalidOptions,
+			contains: "Phase 5",
+		},
+		{
+			name:     "remote git",
+			options:  ImportOptions{Source: "git@example.invalid:a.tar", DatasetRoot: "tank/harry"},
+			want:     ErrInvalidOptions,
+			contains: "Phase 5",
+		},
+		{
+			name:    "stdin unavailable",
+			options: ImportOptions{Source: "-", DatasetRoot: "tank/harry"},
+			want:    ErrInvalidOptions,
+		},
+		{
+			name:    "missing file",
+			options: ImportOptions{Source: "/missing/import.tar", DatasetRoot: "tank/harry"},
+			want:    ErrSourceUnavailable,
+		},
 		{name: "file read error", configure: func(f *commitFixture) {
 			f.ops.open = func(string) (io.ReadCloser, error) { return failingReader{failRead: true}, nil }
 		}, options: ImportOptions{Source: "archive.tar", DatasetRoot: "tank/harry"}, contains: "reading import archive"},
@@ -216,25 +265,142 @@ func TestImportValidationErrorsLeaveNoResidue(t *testing.T) {
 				return failingReader{failRead: true, failClose: true}, nil
 			}
 		}, options: ImportOptions{Source: "archive.tar", DatasetRoot: "tank/harry"}, want: errBoom},
-		{name: "plain archive", options: ImportOptions{Source: "-", Stdin: bytes.NewReader([]byte("plain")), DatasetRoot: "tank/harry"}, want: ErrInvalidOptions, contains: "invalid archive"},
-		{name: "empty archive", options: ImportOptions{Source: "-", Stdin: bytes.NewReader(nil), DatasetRoot: "tank/harry"}, want: ErrInvalidOptions, contains: "invalid archive"},
-		{name: "traversal", options: ImportOptions{Source: "-", Stdin: bytes.NewReader(makeImportTar(t, importTarSpec{name: "../evil", body: "x"})), DatasetRoot: "tank/harry"}, want: ErrInvalidOptions, contains: "escapes"},
-		{name: "absolute path", options: ImportOptions{Source: "-", Stdin: bytes.NewReader(makeImportTar(t, importTarSpec{name: "/evil", body: "x"})), DatasetRoot: "tank/harry"}, want: ErrInvalidOptions, contains: "absolute"},
-		{name: "special file", options: ImportOptions{Source: "-", Stdin: bytes.NewReader(makeImportTar(t, importTarSpec{name: "fifo", typeflag: tar.TypeFifo})), DatasetRoot: "tank/harry"}, want: ErrInvalidOptions, contains: "special"},
-		{name: "absolute symlink", options: ImportOptions{Source: "-", Stdin: bytes.NewReader(makeImportTar(t, importTarSpec{name: "link", typeflag: tar.TypeSymlink, linkname: "/etc/passwd"})), DatasetRoot: "tank/harry"}, want: ErrInvalidOptions, contains: "absolute"},
-		{name: "escaping symlink", options: ImportOptions{Source: "-", Stdin: bytes.NewReader(makeImportTar(t, importTarSpec{name: "link", typeflag: tar.TypeSymlink, linkname: "../../evil"})), DatasetRoot: "tank/harry"}, want: ErrInvalidOptions, contains: "escapes"},
-		{name: "corrupt gzip", options: ImportOptions{Source: "-", Stdin: bytes.NewReader([]byte{0x1f, 0x8b, 0x00}), DatasetRoot: "tank/harry"}, want: ErrInvalidOptions, contains: "gzip"},
-		{name: "xz deferred", options: ImportOptions{Source: "-", Stdin: bytes.NewReader([]byte{0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00}), DatasetRoot: "tank/harry"}, want: ErrInvalidOptions, contains: "Phase 6"},
-		{name: "zstd deferred", options: ImportOptions{Source: "-", Stdin: bytes.NewReader([]byte{0x28, 0xb5, 0x2f, 0xfd}), DatasetRoot: "tank/harry"}, want: ErrInvalidOptions, contains: "Phase 6"},
-		{name: "truncated archive", options: ImportOptions{Source: "-", Stdin: bytes.NewReader(validTar[:515]), DatasetRoot: "tank/harry"}, want: ErrInvalidOptions, contains: "invalid archive"},
-		{name: "missing passwd", options: ImportOptions{Source: "-", Stdin: bytes.NewReader(makeImportTar(t, importTarSpec{name: "file", body: "x"})), DatasetRoot: "tank/harry", Changes: []string{"USER app"}}, want: ErrInvalidOptions, contains: "etc/passwd"},
-		{name: "missing group", options: ImportOptions{Source: "-", Stdin: bytes.NewReader(makeImportTar(t, importTarSpec{name: "etc/passwd", body: "app:x:1:1::/:/bin/sh\n"})), DatasetRoot: "tank/harry", Changes: []string{"USER app"}}, want: ErrInvalidOptions, contains: "etc/group"},
-		{name: "unknown user", options: ImportOptions{Source: "-", Stdin: bytes.NewReader(makeImportTar(t,
+		{
+			name:     "plain archive",
+			options:  ImportOptions{Source: "-", Stdin: bytes.NewReader([]byte("plain")), DatasetRoot: "tank/harry"},
+			want:     ErrInvalidOptions,
+			contains: "invalid archive",
+		},
+		{
+			name:     "empty archive",
+			options:  ImportOptions{Source: "-", Stdin: bytes.NewReader(nil), DatasetRoot: "tank/harry"},
+			want:     ErrInvalidOptions,
+			contains: "invalid archive",
+		},
+		{
+			name: "traversal",
+			options: ImportOptions{
+				Source:      "-",
+				Stdin:       bytes.NewReader(makeImportTar(t, importTarSpec{name: "../evil", body: "x"})),
+				DatasetRoot: "tank/harry",
+			},
+			want:     ErrInvalidOptions,
+			contains: "escapes",
+		},
+		{
+			name: "absolute path",
+			options: ImportOptions{
+				Source:      "-",
+				Stdin:       bytes.NewReader(makeImportTar(t, importTarSpec{name: "/evil", body: "x"})),
+				DatasetRoot: "tank/harry",
+			},
+			want:     ErrInvalidOptions,
+			contains: "absolute",
+		},
+		{
+			name: "special file",
+			options: ImportOptions{
+				Source:      "-",
+				Stdin:       bytes.NewReader(makeImportTar(t, importTarSpec{name: "fifo", typeflag: tar.TypeFifo})),
+				DatasetRoot: "tank/harry",
+			},
+			want:     ErrInvalidOptions,
+			contains: "special",
+		},
+		{
+			name: "absolute symlink",
+			options: ImportOptions{
+				Source: "-",
+				Stdin: bytes.NewReader(
+					makeImportTar(t, importTarSpec{name: "link", typeflag: tar.TypeSymlink, linkname: "/etc/passwd"}),
+				),
+				DatasetRoot: "tank/harry",
+			},
+			want:     ErrInvalidOptions,
+			contains: "absolute",
+		},
+		{
+			name: "escaping symlink",
+			options: ImportOptions{
+				Source: "-",
+				Stdin: bytes.NewReader(
+					makeImportTar(t, importTarSpec{name: "link", typeflag: tar.TypeSymlink, linkname: "../../evil"}),
+				),
+				DatasetRoot: "tank/harry",
+			},
+			want:     ErrInvalidOptions,
+			contains: "escapes",
+		},
+		{
+			name:     "corrupt gzip",
+			options:  ImportOptions{Source: "-", Stdin: bytes.NewReader([]byte{0x1f, 0x8b, 0x00}), DatasetRoot: "tank/harry"},
+			want:     ErrInvalidOptions,
+			contains: "gzip",
+		},
+		{
+			name: "xz deferred",
+			options: ImportOptions{
+				Source:      "-",
+				Stdin:       bytes.NewReader([]byte{0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00}),
+				DatasetRoot: "tank/harry",
+			},
+			want:     ErrInvalidOptions,
+			contains: "Phase 6",
+		},
+		{
+			name: "zstd deferred",
+			options: ImportOptions{
+				Source:      "-",
+				Stdin:       bytes.NewReader([]byte{0x28, 0xb5, 0x2f, 0xfd}),
+				DatasetRoot: "tank/harry",
+			},
+			want:     ErrInvalidOptions,
+			contains: "Phase 6",
+		},
+		{
+			name:     "truncated archive",
+			options:  ImportOptions{Source: "-", Stdin: bytes.NewReader(validTar[:515]), DatasetRoot: "tank/harry"},
+			want:     ErrInvalidOptions,
+			contains: "invalid archive",
+		},
+		{
+			name: "missing passwd",
+			options: ImportOptions{
+				Source:      "-",
+				Stdin:       bytes.NewReader(makeImportTar(t, importTarSpec{name: "file", body: "x"})),
+				DatasetRoot: "tank/harry",
+				Changes:     []string{"USER app"},
+			},
+			want:     ErrInvalidOptions,
+			contains: "etc/passwd",
+		},
+		{
+			name: "missing group",
+			options: ImportOptions{
+				Source: "-",
+				Stdin: bytes.NewReader(
+					makeImportTar(t, importTarSpec{name: "etc/passwd", body: "app:x:1:1::/:/bin/sh\n"}),
+				),
+				DatasetRoot: "tank/harry",
+				Changes:     []string{"USER app"},
+			},
+			want:     ErrInvalidOptions,
+			contains: "etc/group",
+		},
+		{name: "unknown user", options: ImportOptions{Source: "-", Stdin: bytes.NewReader(makeImportTar(
+			t,
 			importTarSpec{name: "etc/passwd", body: "other:x:1:1::/:/bin/sh\n"},
-			importTarSpec{name: "etc/group", body: "staff:x:1:\n"})), DatasetRoot: "tank/harry", Changes: []string{"USER app"}}, want: ErrInvalidOptions, contains: "resolving image USER"},
+			importTarSpec{
+				name: "etc/group",
+				body: "staff:x:1:\n",
+			},
+		)), DatasetRoot: "tank/harry", Changes: []string{"USER app"}},
+			want: ErrInvalidOptions, contains: "resolving image USER"},
 		{name: "database read error", configure: func(f *commitFixture) {
 			f.ops.archives = importArchiveHandler{ArchiveHandler: build.NewArchiveHandler()}
-		}, options: ImportOptions{Source: "-", Stdin: bytes.NewReader([]byte{0x1f, 0x8b, 0x00}), DatasetRoot: "tank/harry", Changes: []string{"USER app"}}, want: ErrInvalidOptions, contains: "archive user databases"},
+		}, options: ImportOptions{Source: "-", Stdin: bytes.NewReader([]byte{0x1f, 0x8b, 0x00}),
+			DatasetRoot: "tank/harry", Changes: []string{"USER app"}},
+			want: ErrInvalidOptions, contains: "archive user databases"},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {

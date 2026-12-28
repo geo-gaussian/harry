@@ -132,7 +132,8 @@ func TestBaseReferenceFormsAndErrors(t *testing.T) {
 			if withDigest {
 				f.record.Image.Digest = f.base.Digest
 			}
-			if err := f.store.SaveJails(ctx, state.JailsFile{SchemaVersion: state.JailsSchemaVersion, Jails: []jail.Jail{f.record}}); err != nil {
+			if err := f.store.SaveJails(ctx, state.JailsFile{SchemaVersion: state.JailsSchemaVersion,
+				Jails: []jail.Jail{f.record}}); err != nil {
 				t.Fatal(err)
 			}
 		})
@@ -155,24 +156,28 @@ func TestBaseReferenceFormsAndErrors(t *testing.T) {
 		{"no dataset", func(f *commitFixture) {
 			base := f.base
 			base.Dataset, base.Snapshot = "", ""
-			if err := f.store.SaveImages(ctx, state.ImagesFile{SchemaVersion: state.ImagesSchemaVersion, Images: []jail.Image{base}}); err != nil {
+			if err := f.store.SaveImages(ctx, state.ImagesFile{SchemaVersion: state.ImagesSchemaVersion,
+				Images: []jail.Image{base}}); err != nil {
 				t.Fatal(err)
 			}
 		}},
 		{"no digest", func(f *commitFixture) {
 			base := f.base
 			base.Digest, base.Identity = "", "freebsd:14.5-RELEASE"
-			if err := f.store.SaveImages(ctx, state.ImagesFile{SchemaVersion: state.ImagesSchemaVersion, Images: []jail.Image{base}}); err != nil {
+			if err := f.store.SaveImages(ctx, state.ImagesFile{SchemaVersion: state.ImagesSchemaVersion,
+				Images: []jail.Image{base}}); err != nil {
 				t.Fatal(err)
 			}
 			f.record.Image = jail.ImageRef{Repository: "freebsd", Tag: "14.5-RELEASE"}
-			if err := f.store.SaveJails(ctx, state.JailsFile{SchemaVersion: state.JailsSchemaVersion, Jails: []jail.Jail{f.record}}); err != nil {
+			if err := f.store.SaveJails(ctx, state.JailsFile{SchemaVersion: state.JailsSchemaVersion,
+				Jails: []jail.Jail{f.record}}); err != nil {
 				t.Fatal(err)
 			}
 		}},
 		{"no jail dataset", func(f *commitFixture) {
 			f.record.Dataset = ""
-			if err := f.store.SaveJails(ctx, state.JailsFile{SchemaVersion: state.JailsSchemaVersion, Jails: []jail.Jail{f.record}}); err != nil {
+			if err := f.store.SaveJails(ctx, state.JailsFile{SchemaVersion: state.JailsSchemaVersion,
+				Jails: []jail.Jail{f.record}}); err != nil {
 				t.Fatal(err)
 			}
 		}},
@@ -231,8 +236,16 @@ func TestPathHelpersAndJailRoot(t *testing.T) {
 	}{
 		{"mounted error", func(f *commitFixture) { f.datasets.getErrAt, f.datasets.getErr = "mounted", errBoom }, errBoom},
 		{"not mounted", func(f *commitFixture) { f.datasets.mounted[f.record.Dataset] = "no" }, ErrSourceUnavailable},
-		{"mountpoint error", func(f *commitFixture) { f.datasets.getErrAt, f.datasets.getErr = "mountpoint", errBoom }, errBoom},
-		{"unusable mountpoint", func(f *commitFixture) { f.datasets.mountpoints[f.record.Dataset] = "none" }, ErrSourceUnavailable},
+		{
+			"mountpoint error",
+			func(f *commitFixture) { f.datasets.getErrAt, f.datasets.getErr = "mountpoint", errBoom },
+			errBoom,
+		},
+		{
+			"unusable mountpoint",
+			func(f *commitFixture) { f.datasets.mountpoints[f.record.Dataset] = "none" },
+			ErrSourceUnavailable,
+		},
 	}
 	for _, testCase := range jailRootErrors {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -250,7 +263,8 @@ func TestDiffEntryKindNormalization(t *testing.T) {
 			t.Errorf("normalizeDiffKind(%q) = %q, %v", kind, got, err)
 		}
 	}
-	if _, err := normalizeDiffKind("other"); !errors.Is(err, ErrSourceUnavailable) || !strings.Contains(err.Error(), "other") {
+	if _, err := normalizeDiffKind("other"); !errors.Is(err, ErrSourceUnavailable) ||
+		!strings.Contains(err.Error(), "other") {
 		t.Errorf("unknown kind error = %v", err)
 	}
 }
