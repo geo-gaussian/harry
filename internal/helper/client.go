@@ -18,6 +18,9 @@ import (
 const (
 	// DefaultClientUnaryTimeout bounds unary helper requests.
 	DefaultClientUnaryTimeout = 30 * time.Second
+	// DefaultClientStreamIdleTimeout bounds idle stream reads.
+	DefaultClientStreamIdleTimeout = 5 * time.Minute
+	clientCancelTimeout            = 100 * time.Millisecond
 )
 
 var (
@@ -36,8 +39,9 @@ var (
 
 // ClientOptions configures a local helper client.
 type ClientOptions struct {
-	SocketPath   string
-	UnaryTimeout time.Duration
+	SocketPath        string
+	UnaryTimeout      time.Duration
+	StreamIdleTimeout time.Duration
 }
 
 // CallOptions describes one typed helper request.
@@ -45,14 +49,16 @@ type CallOptions struct {
 	Operation  string
 	Params     any
 	Descriptor *os.File
+	OnStream   StreamHandler
 }
 
 // Client sends typed requests to the local helper over its Unix socket.
 type Client struct {
-	socketPath   string
-	unaryTimeout time.Duration
-	dial         func(context.Context, string) (net.Conn, error)
-	idSource     func() (string, error)
+	socketPath        string
+	unaryTimeout      time.Duration
+	streamIdleTimeout time.Duration
+	dial              func(context.Context, string) (net.Conn, error)
+	idSource          func() (string, error)
 }
 
 // NewClient validates options and creates a helper client with safe defaults.
@@ -64,16 +70,19 @@ func NewClient(options ClientOptions) (*Client, error) {
 	if _, err := validatePath("helper socket", path); err != nil {
 		return nil, err
 	}
-	if options.UnaryTimeout < 0 {
-		return nil, errors.New("helper client unary timeout must not be negative")
+	if options.UnaryTimeout < 0 || options.StreamIdleTimeout < 0 {
+		return nil, errors.New("helper client timeouts must not be negative")
 	}
-	unary := options.UnaryTimeout
+	unary, idle := options.UnaryTimeout, options.StreamIdleTimeout
 	if unary == 0 {
 		unary = DefaultClientUnaryTimeout
 	}
+	if idle == 0 {
+		idle = DefaultClientStreamIdleTimeout
+	}
 	dialer := &net.Dialer{Timeout: unary}
 	return &Client{
-		socketPath: path, unaryTimeout: unary,
+		socketPath: path, unaryTimeout: unary, streamIdleTimeout: idle,
 		dial: func(ctx context.Context, address string) (net.Conn, error) {
 			return dialer.DialContext(ctx, "unix", address)
 		},
@@ -89,25 +98,41 @@ func newRequestID() (string, error) {
 	return hex.EncodeToString(raw[:]), nil
 }
 
-// Call performs one bounded unary helper request and decodes its result.
+// Call performs one helper request and decodes its response result. Unary
+// calls are bounded by the unary timeout; streaming calls deliver validated
+// frames to OnStream and use the stream idle timeout.
 func (c *Client) Call(ctx context.Context, options CallOptions, result any) error {
-	ctx, cancel := context.WithTimeout(ctx, c.unaryTimeout)
-	defer cancel()
-	if err := ctx.Err(); err != nil {
+	if options.OnStream == nil {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, c.unaryTimeout)
+		defer cancel()
+	}
+	session, err := c.Open(ctx, options)
+	if err != nil {
 		return err
+	}
+	defer session.Close()
+	return session.Receive(ctx, options.OnStream, result)
+}
+
+// Open sends one request and returns its stream session without waiting for a
+// response. Callers must close the session; Receive closes it on completion.
+func (c *Client) Open(ctx context.Context, options CallOptions) (*Session, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	if options.Descriptor != nil {
 		if err := validateDescriptor(options.Descriptor); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	id, err := c.idSource()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	raw, err := marshalParams(options.Params)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	request := protocol.Request{
 		Kind: protocol.KindRequest, Protocol: protocol.Version, ID: id,
@@ -115,55 +140,31 @@ func (c *Client) Call(ctx context.Context, options CallOptions, result any) erro
 	}
 	body, err := protocol.EncodeMessage(request)
 	if err != nil {
-		return mapProtocolError(err)
+		return nil, mapProtocolError(err)
 	}
 	conn, err := c.dial(ctx, c.socketPath)
 	if err != nil {
-		return dialError(ctx, c.socketPath, err)
+		return nil, dialError(ctx, c.socketPath, err)
 	}
-	defer conn.Close()
-	stop := context.AfterFunc(ctx, func() {
-		_ = conn.SetWriteDeadline(time.Now())
-		_ = conn.SetReadDeadline(time.Now())
-	})
-	defer stop()
-	if err := writeRequest(conn, body, options.Descriptor); err != nil {
+	stop := context.AfterFunc(ctx, func() { _ = conn.SetWriteDeadline(time.Now()) })
+	err = writeRequest(conn, body, options.Descriptor)
+	stop()
+	if err != nil {
+		_ = conn.Close()
 		if errors.Is(err, ErrDescriptorUnsupported) {
-			return err
+			return nil, err
 		}
 		if ctx.Err() != nil {
-			return ctx.Err()
+			return nil, ctx.Err()
 		}
-		return fmt.Errorf("%w: writing helper request: %v", ErrHelperUnavailable, err)
+		return nil, fmt.Errorf("%w: writing helper request: %v", ErrHelperUnavailable, err)
 	}
-	responseBody, err := protocol.ReadFrame(conn)
-	if err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		return clientReadError(err)
-	}
-	message, err := protocol.DecodeMessage(responseBody)
-	if err != nil {
-		return mapProtocolError(err)
-	}
-	response, ok := message.(protocol.Response)
-	if !ok {
-		return protocol.ErrorDetail{Code: protocol.CodeBadFrame, Message: "expected a helper response frame"}
-	}
-	if response.ID != id {
-		return protocol.ErrorDetail{Code: protocol.CodeBadFrame, Message: "helper response id mismatch"}
-	}
-	if response.Error != nil {
-		return mapProtocolError(*response.Error)
-	}
-	if result == nil {
-		return nil
-	}
-	if err := json.Unmarshal(response.Result, result); err != nil {
-		return fmt.Errorf("decoding helper result: %w", err)
-	}
-	return nil
+	return &Session{
+		conn: conn, id: id, streamIdleTimeout: c.streamIdleTimeout,
+		outgoing: make(map[streamKey]*streamState),
+		incoming: make(map[streamKey]*streamState),
+		canceled: make(map[uint32]bool),
+	}, nil
 }
 
 func marshalParams(params any) (json.RawMessage, error) {
