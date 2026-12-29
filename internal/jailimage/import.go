@@ -120,25 +120,11 @@ func (o *Operations) Import(ctx context.Context, options ImportOptions) (record 
 		Instruction: jailfile.Instruction{Kind: "IMPORT", Args: []string{contentDigest, build.RawDigest(configJSON)}},
 	})
 	layerDataset, _ := build.LayerDataset(options.DatasetRoot, layerIdentity)
-	existingImages, err := o.store.LoadImages(ctx)
+	layerRecord, layerExists, err := o.findLayer(
+		ctx, layerIdentity, layerDataset, build.LayerSnapshotName,
+	)
 	if err != nil {
-		return jail.Image{}, fmt.Errorf("loading images: %w", err)
-	}
-	layerExists := false
-	var layerRecord jail.Layer
-	for _, layer := range existingImages.Layers {
-		if layer.Identity != layerIdentity {
-			continue
-		}
-		exists, err := o.datasets.SnapshotExists(ctx, layer.Dataset, layer.Snapshot)
-		if err != nil {
-			return jail.Image{}, fmt.Errorf("checking layer snapshot %s: %w", layer.Identity, err)
-		}
-		if !exists {
-			return jail.Image{}, fmt.Errorf("%w: layer %s snapshot is missing", ErrSourceUnavailable, layer.Identity)
-		}
-		layerRecord, layerExists = layer, true
-		break
+		return jail.Image{}, err
 	}
 	now := o.now().UTC()
 	topDataset, topSnapshot := layerDataset, build.LayerSnapshotName
