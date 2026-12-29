@@ -197,8 +197,12 @@ func TestHelperOperationBinder(t *testing.T) {
 	if err := binder(policy, nil, helper.NewDispatcher()); err == nil {
 		t.Fatal("binder accepted nil state")
 	}
-	oldRegistry, oldHost, oldZFS := newHelperRegistry, newHelperHostHandler, newHelperZFSHandler
-	t.Cleanup(func() { newHelperRegistry, newHelperHostHandler, newHelperZFSHandler = oldRegistry, oldHost, oldZFS })
+	oldRegistry, oldHost, oldZFS, oldImage :=
+		newHelperRegistry, newHelperHostHandler, newHelperZFSHandler, newHelperImageHandler
+	t.Cleanup(func() {
+		newHelperRegistry, newHelperHostHandler, newHelperZFSHandler, newHelperImageHandler =
+			oldRegistry, oldHost, oldZFS, oldImage
+	})
 	newHelperRegistry = func(*ops.Framework) (*ops.Registry, error) { return nil, errors.New("registry") }
 	if err := binder(policy, state, helper.NewDispatcher()); err == nil {
 		t.Fatal("binder ignored registry error")
@@ -230,6 +234,19 @@ func TestHelperOperationBinder(t *testing.T) {
 		t.Fatal("binder ignored zfs registration error")
 	}
 	newHelperZFSHandler = oldZFS
+	newHelperImageHandler = func(runner.CommandRunner) (*ops.ImageHandler, error) {
+		return nil, errors.New("image factory")
+	}
+	if err := binder(policy, state, helper.NewDispatcher()); err == nil {
+		t.Fatal("binder ignored image factory error")
+	}
+	newHelperImageHandler = func(runner.CommandRunner) (*ops.ImageHandler, error) {
+		return &ops.ImageHandler{}, nil
+	}
+	if err := binder(policy, state, helper.NewDispatcher()); err == nil {
+		t.Fatal("binder ignored image registration error")
+	}
+	newHelperImageHandler = oldImage
 	occupied := helper.NewDispatcher()
 	if err := occupied.Register("zfs.exists", helper.HandlerFunc(func(context.Context, helper.PeerIdentity,
 		protocol.Request) (any, error) {
