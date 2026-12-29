@@ -136,14 +136,7 @@ type ClientJail struct {
 	stderr io.Writer
 }
 
-var (
-	_ jail.Manager      = (*ClientJail)(nil)
-	_ jail.ConfigOwner  = (*ClientJail)(nil)
-	_ jail.Attacher     = (*ClientJail)(nil)
-	_ jail.TopManager   = (*ClientJail)(nil)
-	_ jail.PauseManager = (*ClientJail)(nil)
-	_ jail.Waiter       = (*ClientJail)(nil)
-)
+var _ jail.ConfigOwner = (*ClientJail)(nil)
 
 // NewJailClient validates the helper client and returns jail operations.
 func NewJailClient(client *Client) (*ClientJail, error) {
