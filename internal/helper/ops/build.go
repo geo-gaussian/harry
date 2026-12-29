@@ -9,6 +9,7 @@ import (
 	buildpkg "github.com/geo-gaussian/harry/internal/build"
 	"github.com/geo-gaussian/harry/internal/helper"
 	"github.com/geo-gaussian/harry/internal/helper/protocol"
+	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/runner"
 	"github.com/geo-gaussian/harry/internal/zfs"
 )
@@ -130,6 +131,14 @@ func buildOperationError(err error) error {
 		return protocol.ErrorDetail{Code: protocol.CodeBusy, Message: "zfs resource is busy"}
 	case errors.Is(err, zfs.ErrPermission):
 		return protocol.ErrorDetail{Code: protocol.CodeUnauthorized, Message: "zfs operation is not permitted"}
+	case errors.Is(err, jail.ErrInvalidParams):
+		return protocol.ErrorDetail{Code: protocol.CodeInvalidArgument, Message: err.Error()}
+	case errors.Is(err, jail.ErrNotFound):
+		return protocol.ErrorDetail{Code: protocol.CodeNotFound, Message: err.Error()}
+	case errors.Is(err, jail.ErrExists):
+		return protocol.ErrorDetail{Code: protocol.CodeConflict, Message: err.Error()}
+	case errors.Is(err, jail.ErrPermission):
+		return protocol.ErrorDetail{Code: protocol.CodeUnauthorized, Message: err.Error()}
 	default:
 		return protocol.ErrorDetail{Code: protocol.CodeInvalidArgument, Message: err.Error()}
 	}
