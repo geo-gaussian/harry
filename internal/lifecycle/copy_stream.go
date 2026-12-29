@@ -14,7 +14,13 @@ import (
 )
 
 func (s *CopyService) copyStreamOut(jailAbs, jailPath, root string, options CopyOptions) error {
-	entries, err := collectCopyTree(s.ops, jailAbs, root, true, options.FollowLink)
+	return writeStreamArchive(s.ops, root, jailAbs, jailPath, options)
+}
+
+func writeStreamArchive(
+	ops *copyOps, root, jailAbs, jailPath string, options CopyOptions,
+) error {
+	entries, err := collectCopyTree(ops, jailAbs, root, true, options.FollowLink)
 	if err != nil {
 		return err
 	}
@@ -50,7 +56,7 @@ func (s *CopyService) copyStreamOut(jailAbs, jailPath, root string, options Copy
 		if entry.linkTarget != "" || entry.info.IsDir() {
 			continue
 		}
-		source, err := s.ops.open(entry.source)
+		source, err := ops.open(entry.source)
 		if err != nil {
 			return fmt.Errorf("opening copy source %s: %w", entry.source, err)
 		}
@@ -80,6 +86,13 @@ type streamEntry struct {
 }
 
 func (s *CopyService) copyStreamIn(jailAbs, jailRoot string, options CopyOptions) error {
+	return readStreamArchive(s.ops, jailRoot, jailAbs, options, -1, -1)
+}
+
+func readStreamArchive(
+	ops *copyOps, jailRoot, jailAbs string, options CopyOptions,
+	fallbackUID, fallbackGID int,
+) error {
 	input := options.Stdin
 	if input == nil {
 		input = os.Stdin
@@ -97,47 +110,61 @@ func (s *CopyService) copyStreamIn(jailAbs, jailRoot string, options CopyOptions
 	defer func() {
 		if !success {
 			for i := len(created) - 1; i >= 0; i-- {
-				_ = s.ops.removeAll(created[i])
+				_ = ops.removeAll(created[i])
 			}
 		}
 	}()
-	if err := ensureJailCopyParent(s.ops, jailRoot, filepath.Dir(jailAbs), &created); err != nil {
+	before := len(created)
+	if err := ensureJailCopyParent(ops, jailRoot, filepath.Dir(jailAbs), &created); err != nil {
 		return err
 	}
-	if err := ensureCopyDir(s.ops, jailAbs, &created); err != nil {
+	if err := ensureCopyDir(ops, jailAbs, &created); err != nil {
+		return err
+	}
+	if err := applyFallbackCreated(ops, created[before:], fallbackUID, fallbackGID); err != nil {
 		return err
 	}
 	for _, entry := range entries {
 		target := filepath.Join(jailAbs, filepath.FromSlash(entry.name))
-		if err := ensureJailCopyParent(s.ops, jailRoot, filepath.Dir(target), &created); err != nil {
+		before = len(created)
+		if err := ensureJailCopyParent(ops, jailRoot, filepath.Dir(target), &created); err != nil {
 			return err
 		}
+		if err := applyFallbackCreated(ops, created[before:], fallbackUID, fallbackGID); err != nil {
+			return err
+		}
+		before = len(created)
 		switch {
 		case entry.isDir:
-			if err := ensureCopyDir(s.ops, target, &created); err != nil {
+			if err := ensureCopyDir(ops, target, &created); err != nil {
 				return err
 			}
-			if err := s.ops.chmod(target, entry.mode); err != nil {
+			if err := applyFallbackCreated(ops, created[before:], fallbackUID, fallbackGID); err != nil {
+				return err
+			}
+			if err := ops.chmod(target, entry.mode); err != nil {
 				return fmt.Errorf("setting mode on archive directory %s: %w", target, err)
 			}
 		case entry.isLink:
-			if err := replaceCopyTarget(s.ops, target); err != nil {
+			if err := replaceCopyTarget(ops, target); err != nil {
 				return err
 			}
-			if err := s.ops.symlink(entry.link, target); err != nil {
+			if err := ops.symlink(entry.link, target); err != nil {
 				return fmt.Errorf("creating archive symlink %s: %w", target, err)
 			}
 			created = append(created, target)
 			if options.Archive {
-				if err := applyCopyIDs(s.ops, target, entry.uid, entry.gid, true); err != nil {
+				if err := applyCopyIDs(ops, target, entry.uid, entry.gid, true); err != nil {
 					return err
 				}
-			}
-		default:
-			if err := replaceCopyTarget(s.ops, target); err != nil {
+			} else if err := applyFallbackOwner(ops, target, true, fallbackUID, fallbackGID); err != nil {
 				return err
 			}
-			writer, err := s.ops.create(target, 0o600)
+		default:
+			if err := replaceCopyTarget(ops, target); err != nil {
+				return err
+			}
+			writer, err := ops.create(target, 0o600)
 			if err != nil {
 				return fmt.Errorf("creating archive file %s: %w", target, err)
 			}
@@ -149,20 +176,21 @@ func (s *CopyService) copyStreamIn(jailAbs, jailRoot string, options CopyOptions
 			if err := writer.Close(); err != nil {
 				return fmt.Errorf("closing archive file %s: %w", target, err)
 			}
-			if err := s.ops.chmod(target, entry.mode); err != nil {
+			if err := ops.chmod(target, entry.mode); err != nil {
 				return fmt.Errorf("setting mode on archive file %s: %w", target, err)
 			}
 			if options.Archive {
-				if err := applyCopyIDs(s.ops, target, entry.uid, entry.gid, false); err != nil {
+				if err := applyCopyIDs(ops, target, entry.uid, entry.gid, false); err != nil {
 					return err
 				}
+			} else if err := applyFallbackOwner(ops, target, false, fallbackUID, fallbackGID); err != nil {
+				return err
 			}
 		}
 	}
 	success = true
 	return nil
 }
-
 func validateStreamArchive(raw []byte) ([]streamEntry, error) {
 	reader := tar.NewReader(bytes.NewReader(raw))
 	entries := make([]streamEntry, 0)
@@ -257,4 +285,29 @@ func copyOwner(info os.FileInfo) (uid, gid int, ok bool) {
 		return 0, 0, false
 	}
 	return int(uidValue.Uint()), int(gidValue.Uint()), true
+}
+
+func applyFallbackCreated(ops *copyOps, paths []string, uid, gid int) error {
+	for _, target := range paths {
+		if err := applyFallbackOwner(ops, target, false, uid, gid); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func applyFallbackOwner(ops *copyOps, target string, link bool, uid, gid int) error {
+	if uid < 0 || gid < 0 {
+		return nil
+	}
+	var err error
+	if link {
+		err = ops.lchown(target, uid, gid)
+	} else {
+		err = ops.chown(target, uid, gid)
+	}
+	if err != nil {
+		return fmt.Errorf("setting owner on archive path %s: %w", target, err)
+	}
+	return nil
 }
