@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/jailfile"
 	"github.com/geo-gaussian/harry/internal/zfs"
 )
@@ -127,4 +128,77 @@ func ApplyDirectories(ctx context.Context, options ApplyOptions, paths []string)
 		}
 	}
 	return nil
+}
+
+// PublishRequest identifies one working build dataset to snapshot and publish
+// as an immutable layer dataset.
+type PublishRequest struct {
+	DatasetRoot    string
+	WorkingDataset string
+	LayerIdentity  string
+	Parent         string
+	Mode           string
+}
+
+// PublishResult reports the deterministic layer dataset and whether the
+// working dataset was renamed to it.
+type PublishResult struct {
+	LayerDataset string
+	Published    bool
+}
+
+// CleanupRequest identifies helper-owned build session resources to remove.
+type CleanupRequest struct {
+	BuildID        string
+	WorkingDataset string
+	LayerDataset   string
+}
+
+// BuildSessionService runs build-jail commands, publishes layers and cleans up
+// build session resources through a helper.
+type BuildSessionService interface {
+	BuildJail
+	Publish(ctx context.Context, request PublishRequest) (PublishResult, error)
+	Cleanup(ctx context.Context, request CleanupRequest) error
+}
+
+// ValidLayerIdentity reports whether identity is a canonical layer identity.
+func ValidLayerIdentity(identity string) bool {
+	return layerIdentityPattern.MatchString(identity)
+}
+
+// PublishBuildLayer snapshots the working dataset as an immutable layer and
+// renames it to the deterministic layer dataset with matching properties.
+func PublishBuildLayer(
+	ctx context.Context, datasets zfs.Manager, request PublishRequest,
+) (PublishResult, error) {
+	if err := ctx.Err(); err != nil {
+		return PublishResult{}, err
+	}
+	if datasets == nil {
+		return PublishResult{}, fmt.Errorf("build publish requires a dataset manager")
+	}
+	if strings.TrimSpace(request.DatasetRoot) == "" {
+		return PublishResult{}, fmt.Errorf("build dataset root is empty")
+	}
+	if strings.TrimSpace(request.WorkingDataset) == "" {
+		return PublishResult{}, fmt.Errorf("build working dataset is empty")
+	}
+	if request.Mode != string(jailfile.ModeDocker) && request.Mode != string(jailfile.ModeBSD) {
+		return PublishResult{}, fmt.Errorf("build mode %q is invalid", request.Mode)
+	}
+	layerDataset, err := LayerDataset(request.DatasetRoot, request.LayerIdentity)
+	if err != nil {
+		return PublishResult{}, err
+	}
+	if request.Parent != jail.ScratchParent && !ValidLayerIdentity(request.Parent) {
+		return PublishResult{}, fmt.Errorf("parent layer identity %q is invalid", request.Parent)
+	}
+	publisher := newZFSLayerPublisher(datasets)
+	if err := publisher.Snapshot(ctx, request.WorkingDataset, LayerSnapshotName); err != nil {
+		return PublishResult{LayerDataset: layerDataset}, err
+	}
+	published, err := publisher.Publish(ctx, request.WorkingDataset, layerDataset,
+		request.LayerIdentity, request.Parent, request.Mode)
+	return PublishResult{LayerDataset: layerDataset, Published: published}, err
 }

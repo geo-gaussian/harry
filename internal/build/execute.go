@@ -149,8 +149,9 @@ func (s *buildSession) applyInstruction(instruction jailfile.Instruction,
 			return fmt.Errorf("reading host resolver configuration: %w", err)
 		}
 		spec := BuildJailSpec{
-			ID: s.id, Name: s.jailName, Path: mountpoint, DevfsRuleset: s.options.DevfsRuleset,
-			ConfigPath: s.configPath, Address: s.address, Command: command, Env: config.Env,
+			ID: s.id, Name: s.jailName, Path: mountpoint, WorkingDataset: s.workingDataset,
+			DevfsRuleset: s.options.DevfsRuleset,
+			ConfigPath:   s.configPath, Address: s.address, Command: command, Env: config.Env,
 			WorkDir: config.WorkDir, UserID: config.UserID, GroupID: config.GroupID,
 			ResolverConfig: resolverConfig,
 		}
