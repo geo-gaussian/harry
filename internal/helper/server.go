@@ -230,12 +230,18 @@ func (s *Server) handleConn(ctx context.Context, conn net.Conn) {
 
 func (s *Server) dispatchRequest(ctx context.Context, conn net.Conn, peer PeerIdentity, request protocol.Request) {
 	requestCtx, cancel := context.WithCancelCause(ctx)
-	timer := time.AfterFunc(s.policy.Limits.UnaryTimeout, func() { cancel(errRequestTimeout) })
-	defer timer.Stop()
+	deadline := newRequestDeadline(s.policy.Limits.UnaryTimeout, cancel)
+	defer deadline.stop()
+	transport := newServerRequestStream(
+		requestCtx, conn, request.ID, s.policy.Limits.UnaryTimeout,
+		s.policy.Limits.StreamIdleTimeout,
+		func() { deadline.extend(s.policy.Limits.StreamIdleTimeout) },
+	)
+	requestCtx = WithRequestStream(requestCtx, transport)
 	watcherDone := make(chan struct{})
 	go func() {
 		defer close(watcherDone)
-		watchRequest(conn, request.ID, cancel)
+		watchRequest(requestCtx, conn, request.ID, cancel, transport)
 	}()
 	result, handlerErr := s.dispatcher.Dispatch(requestCtx, peer, request)
 	response := protocol.Response{Kind: protocol.KindResponse, Protocol: protocol.Version, ID: request.ID}
@@ -269,28 +275,10 @@ func (s *Server) dispatchRequest(ctx context.Context, conn net.Conn, peer PeerId
 		})
 		response.OK, response.Result, response.Error = false, nil, &auditDetail
 	}
-	_ = writeMessage(conn, time.Now().Add(s.policy.Limits.UnaryTimeout), response)
+	_ = transport.writeResponse(response)
+	cancel(nil)
 	_ = conn.Close()
 	<-watcherDone
-}
-
-func watchRequest(conn net.Conn, requestID string, cancel context.CancelCauseFunc) {
-	body, err := protocol.ReadFrame(conn)
-	if err != nil {
-		cancel(readFailureCause(err))
-		return
-	}
-	message, err := protocol.DecodeMessage(body)
-	if err != nil {
-		cancel(readFailureCause(err))
-		return
-	}
-	frame, ok := message.(protocol.CancelFrame)
-	if !ok || frame.ID != requestID {
-		cancel(protocol.ErrorDetail{Code: protocol.CodeBadFrame, Message: "expected a matching cancel frame"})
-		return
-	}
-	cancel(errRequestCancelled)
 }
 
 func readFailureCause(err error) error {
