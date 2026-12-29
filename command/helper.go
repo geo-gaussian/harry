@@ -45,6 +45,9 @@ var (
 	newHelperBuildHandler = func(r runner.CommandRunner) (*ops.BuildHandler, error) {
 		return ops.NewBuildHandler(r)
 	}
+	newHelperBuildJailHandler = func(r runner.CommandRunner) (*ops.BuildJailHandler, error) {
+		return ops.NewBuildJailHandler(r)
+	}
 )
 
 func helperOperationBinder(commandRunner runner.CommandRunner) helper.OperationBinder {
@@ -83,6 +86,13 @@ func helperOperationBinder(commandRunner runner.CommandRunner) helper.OperationB
 			return err
 		}
 		if err := buildHandler.Register(registry); err != nil {
+			return err
+		}
+		buildJailHandler, err := newHelperBuildJailHandler(commandRunner)
+		if err != nil {
+			return err
+		}
+		if err := buildJailHandler.Register(registry); err != nil {
 			return err
 		}
 		return registry.Bind(dispatcher)
