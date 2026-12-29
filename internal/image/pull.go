@@ -80,6 +80,7 @@ type Puller struct {
 	createTemp     func(string, string) (tempFile, error)
 	stat           func(string) (os.FileInfo, error)
 	now            func() time.Time
+	materializer   Materializer
 }
 
 // NewPuller returns a pull service. A nil client uses the bounded default;
@@ -227,7 +228,46 @@ func (p *Puller) pullDataset(
 	if err := VerifyFile(temporaryPath, checksum); err != nil {
 		return jail.Image{}, err
 	}
+	if p.materializer != nil {
+		request := MaterializeRequest{
+			DatasetRoot: options.DatasetRoot, Identity: identity, Repository: parsed.Repository,
+			Tag: parsed.Tag, Digest: checksum, SourceURL: archiveURL,
+			Architecture: architecture, Release: release,
+		}
+		record, err := p.materializer.Materialize(ctx, request, temporaryPath)
+		if err != nil {
+			return jail.Image{}, err
+		}
+		saved, _, err := p.save(ctx, record)
+		if err != nil {
+			if cleanupErr := p.materializer.Remove(ctx, record.Identity, []string{record.Dataset}); cleanupErr != nil {
+				err = errors.Join(err, fmt.Errorf("pull: removing partial dataset %s: %w", record.Dataset, cleanupErr))
+			}
+			return jail.Image{}, err
+		}
+		return saved, nil
+	}
+	return p.storeMaterialized(ctx, materializeInput{
+		parsed: parsed, dataset: dataset, identity: identity, checksum: checksum,
+		archiveURL: archiveURL, release: release, architecture: architecture,
+		archivePath: temporaryPath, size: info.Size(),
+	})
+}
 
+type materializeInput struct {
+	parsed       jail.ImageRef
+	dataset      string
+	identity     string
+	checksum     string
+	archiveURL   string
+	release      string
+	architecture string
+	archivePath  string
+	size         int64
+}
+
+func (p *Puller) storeMaterialized(ctx context.Context, input materializeInput) (image jail.Image, err error) {
+	dataset := input.dataset
 	created := false
 	defer func() {
 		if err == nil || !created {
@@ -272,10 +312,10 @@ func (p *Puller) pullDataset(
 		return jail.Image{}, fmt.Errorf("pull: dataset %s has an unusable mountpoint %q", dataset, mountpoint)
 	}
 
-	if err := p.extractor.Extract(ctx, temporaryPath, mountpoint); err != nil {
-		return jail.Image{}, fmt.Errorf("pull: extracting %s into %s: %w", temporaryPath, mountpoint, err)
+	if err := p.extractor.Extract(ctx, input.archivePath, mountpoint); err != nil {
+		return jail.Image{}, fmt.Errorf("pull: extracting %s into %s: %w", input.archivePath, mountpoint, err)
 	}
-	if err := p.datasets.SetProperty(ctx, dataset, "harry:identity", identity); err != nil {
+	if err := p.datasets.SetProperty(ctx, dataset, "harry:identity", input.identity); err != nil {
 		return jail.Image{}, fmt.Errorf("pull: recording the identity on %s: %w", dataset, err)
 	}
 	if err := p.datasets.SetProperty(ctx, dataset, "harry:encoding", strconv.Itoa(encode.Version)); err != nil {
@@ -286,16 +326,16 @@ func (p *Puller) pullDataset(
 	}
 
 	record := jail.Image{
-		Identity:        identity,
+		Identity:        input.identity,
 		Kind:            jail.ImagePulled,
-		Repository:      parsed.Repository,
-		Tag:             parsed.Tag,
-		Digest:          checksum,
-		SourceURL:       archiveURL,
-		Checksum:        checksum,
-		SizeBytes:       info.Size(),
-		Architecture:    architecture,
-		Release:         release,
+		Repository:      input.parsed.Repository,
+		Tag:             input.parsed.Tag,
+		Digest:          input.checksum,
+		SourceURL:       input.archiveURL,
+		Checksum:        input.checksum,
+		SizeBytes:       input.size,
+		Architecture:    input.architecture,
+		Release:         input.release,
 		Dataset:         dataset,
 		Snapshot:        SnapshotName,
 		EncodingVersion: encode.Version,
