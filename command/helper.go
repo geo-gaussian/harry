@@ -42,6 +42,9 @@ var (
 	newHelperImageHandler = func(r runner.CommandRunner) (*ops.ImageHandler, error) {
 		return ops.NewImageHandler(r)
 	}
+	newHelperBuildHandler = func(r runner.CommandRunner) (*ops.BuildHandler, error) {
+		return ops.NewBuildHandler(r)
+	}
 )
 
 func helperOperationBinder(commandRunner runner.CommandRunner) helper.OperationBinder {
@@ -73,6 +76,13 @@ func helperOperationBinder(commandRunner runner.CommandRunner) helper.OperationB
 			return err
 		}
 		if err := imageHandler.Register(registry); err != nil {
+			return err
+		}
+		buildHandler, err := newHelperBuildHandler(commandRunner)
+		if err != nil {
+			return err
+		}
+		if err := buildHandler.Register(registry); err != nil {
 			return err
 		}
 		return registry.Bind(dispatcher)
