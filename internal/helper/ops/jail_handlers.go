@@ -19,6 +19,9 @@ func (h *JailHandler) Register(registry *Registry) error {
 		"jail.start":  HandlerFunc(h.start),
 		"jail.stop":   HandlerFunc(h.stop),
 		"jail.remove": HandlerFunc(h.remove),
+		"jail.exec":   HandlerFunc(h.exec),
+		"jail.attach": HandlerFunc(h.attach),
+		"jail.top":    HandlerFunc(h.top),
 		"jail.rename": HandlerFunc(h.rename),
 	}
 	names := make([]string, 0, len(handlers))
