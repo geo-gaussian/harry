@@ -115,10 +115,17 @@ cross-builds on Ubuntu, and a FreeBSD 14.5 E2E job on pull requests; the
 Forgejo workflow runs analogous jobs on its configured runner. Both workflows
 keep one `ci-<pull-request-number>` concurrency group with cancellation enabled
 for pull requests, while pushes use their ref group without cancellation so
-`main` pushes queue sequentially. A leading `draft-check` job cancels draft
-pull-request workflow runs before code jobs start; every non-draft
-pull-request event runs the full pipeline so the latest run owns all check
-contexts. Pull requests
+`main` pushes queue sequentially. Automatic pull-request jobs run only when the
+pull request's direct base is `main`: native GitHub stacks trigger workflows
+as if every layer targets the stack base, so upper layers skip automated jobs
+until they are retargeted to `main` after the layers below merge. Keep upper
+layers draft while they are skipped, because skipped required checks report
+success. Manual `workflow_dispatch` runs execute the full pipeline on the
+selected branch; the Forgejo workflow relies on its `branches: [main]` filter
+because Forgejo does not have stack-aware triggers. A leading `draft-check`
+job cancels draft pull-request workflow runs before code jobs start; every
+non-draft pull-request event runs the full pipeline so the latest run owns all
+check contexts. Pull requests
 whose changed paths are all explicitly allowlisted non-runtime paths skip the
 E2E build, FreeBSD guest and suite while the required `E2E (freebsd/amd64)` job
 reports success; `scripts/quality-checks/e2e-scope.sh` classifies the pull-request range,
@@ -206,8 +213,12 @@ no-loophole rules are in
 Adapter tests replay golden fixtures under `testdata/`, captured from a real
 FreeBSD host. `scripts/capture-fixtures.sh` records a set into
 `testdata-capture/`; the `capture-fixtures` workflow job runs it on the
-`vmactions` guest and uploads the output as an artefact. Download the artefact
-and commit the reviewed files. To refresh them by hand:
+`vmactions` guest and uploads the output as an artefact when a manual
+`workflow_dispatch` sets the boolean `capture-fixtures` input to `true`
+(default `false`), for example
+`gh workflow run quality-assurance.yaml -f capture-fixtures=true`. This keeps
+manual CI runs on stack layers from starting fixture capture unless requested.
+Download the artefact and commit the reviewed files. To refresh them by hand:
 
 1. Confirm the host runs the pinned release, `14.5-RELEASE` with its current
    patch level (`14.5-RELEASE-p5` on the reference host).
@@ -568,10 +579,12 @@ and do not manually wrap issue, discussion or pull request prose. Reference list
 lists rather than comma-separated links. The Lint job in the single CI/CD
 workflows under `.github/workflows/` and `.forgejo/workflows/` runs
 `scripts/quality-checks/pull-request-description.sh` for every non-draft
-pull-request event and exempts Dependabot. The leading draft-check job cancels
-draft pull-request runs before code jobs start, and pull-request concurrency
-cancels superseded runs so the latest non-draft event owns every check context.
-Edit the description when the check fails.
+pull-request event and exempts Dependabot. Automatic pull-request jobs run
+only when the direct base is `main`, so upper stack layers skip until they are
+retargeted. The leading draft-check job cancels draft pull-request runs before
+code jobs start, and pull-request concurrency cancels superseded runs so the
+latest non-draft event owns every check context. Edit the description when the
+check fails.
 
 ### 🔍 Documentation Audit
 
