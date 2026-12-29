@@ -65,11 +65,19 @@ type CopyService struct {
 	datasets   zfs.Manager
 	store      state.Store
 	ops        *copyOps
+	remote     CopyRemote
 }
 
 // NewCopy returns a copy service over reconciled state and the dataset adapter.
 func NewCopy(reconciler ReconcileService, datasets zfs.Manager, store state.Store) *CopyService {
 	return &CopyService{reconciler: reconciler, datasets: datasets, store: store, ops: defaultCopyOps()}
+}
+
+// WithRemote configures a helper-backed jail transfer implementation. A nil
+// remote keeps local host filesystem copying.
+func (s *CopyService) WithRemote(remote CopyRemote) *CopyService {
+	s.remote = remote
+	return s
 }
 
 // Copy copies between exactly one jail endpoint and one host endpoint.
@@ -109,20 +117,38 @@ func (s *CopyService) Copy(ctx context.Context, src, dst string, options CopyOpt
 	if err != nil {
 		return err
 	}
+	detail := map[string]any{"jail_path": jailPath, "archive": options.Archive, "follow_link": options.FollowLink}
+	if source.stream || dest.stream {
+		if source.stream {
+			detail["stream"] = "in"
+		} else {
+			detail["stream"] = "out"
+		}
+		if s.remote != nil {
+			streamErr := s.copyRemote(ctx, target, jailPath, source, dest, options)
+			if streamErr != nil {
+				return errors.Join(streamErr, s.recordCopy(ctx, target.ID, state.OutcomeFailure, detail))
+			}
+			return s.recordCopy(ctx, target.ID, state.OutcomeSuccess, detail)
+		}
+	}
+	if s.remote != nil {
+		copyErr := s.copyRemote(ctx, target, jailPath, source, dest, options)
+		if copyErr != nil {
+			return errors.Join(copyErr, s.recordCopy(ctx, target.ID, state.OutcomeFailure, detail))
+		}
+		return s.recordCopy(ctx, target.ID, state.OutcomeSuccess, detail)
+	}
 	root, err := s.jailRoot(ctx, target)
 	if err != nil {
 		return err
 	}
 	jailAbs := joinJailPath(root, jailPath)
-
-	detail := map[string]any{"jail_path": jailPath, "archive": options.Archive, "follow_link": options.FollowLink}
 	if source.stream || dest.stream {
 		var streamErr error
 		if source.stream {
-			detail["stream"] = "in"
 			streamErr = s.copyStreamIn(jailAbs, root, options)
 		} else {
-			detail["stream"] = "out"
 			streamErr = s.copyStreamOut(jailAbs, jailPath, root, options)
 		}
 		if streamErr != nil {
