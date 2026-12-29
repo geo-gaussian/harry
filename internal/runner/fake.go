@@ -93,6 +93,36 @@ func (f *FakeRunner) RunOutput(
 	return result, err
 }
 
+// RunStream implements CommandRunner and writes scripted output to the writers.
+func (f *FakeRunner) RunStream(
+	_ context.Context,
+	_ io.Reader,
+	stdout, stderr io.Writer,
+	name string,
+	args ...string,
+) (Result, error) {
+	result, err := f.record(Call{Name: name, Args: args})
+	if len(result.Stdout) > 0 {
+		if stdout == nil {
+			return result, errors.New("nil stdout writer")
+		}
+		if _, writeErr := stdout.Write(result.Stdout); writeErr != nil && err == nil {
+			err = writeErr
+		}
+		result.Stdout = nil
+	}
+	if len(result.Stderr) > 0 {
+		if stderr == nil {
+			return result, errors.New("nil stderr writer")
+		}
+		if _, writeErr := stderr.Write(result.Stderr); writeErr != nil && err == nil {
+			err = writeErr
+		}
+		result.Stderr = nil
+	}
+	return result, err
+}
+
 // Calls returns the calls recorded so far, in order.
 func (f *FakeRunner) Calls() []Call {
 	f.mu.Lock()

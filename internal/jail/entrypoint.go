@@ -2,6 +2,9 @@ package jail
 
 import (
 	_ "embed"
+	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -32,4 +35,21 @@ func RenderAttachedScript() []byte {
 // command keeps running.
 func RenderStartScript(command []string) ([]byte, error) {
 	return RenderStartScriptWith(command, LaunchOptions{})
+}
+
+// WriteStartScript writes the entry-point launcher beneath a jail mountpoint.
+func WriteStartScript(root string, script []byte) error {
+	if root == "" || !filepath.IsAbs(root) || filepath.Clean(root) != root || hasControl(root) {
+		return fmt.Errorf("%w: start script root %q must be a clean absolute path", ErrInvalidParams, root)
+	}
+	opened, err := os.OpenRoot(root)
+	if err != nil {
+		return fmt.Errorf("opening jail root %s: %w", root, err)
+	}
+	defer func() { _ = opened.Close() }()
+	name := strings.TrimPrefix(DefaultStartScript, "/")
+	if err := opened.WriteFile(name, script, 0o700); err != nil {
+		return fmt.Errorf("writing start script beneath %s: %w", root, err)
+	}
+	return nil
 }

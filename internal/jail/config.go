@@ -1,6 +1,7 @@
 package jail
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"net/netip"
@@ -39,6 +40,37 @@ var (
 // ValidName reports whether name is safe to use as a jail name and block name.
 func ValidName(name string) bool {
 	return jailNamePattern.MatchString(name)
+}
+
+// ConfigPath returns the helper-owned jail configuration path for name.
+func ConfigPath(dir, name string) (string, error) {
+	if dir == "" || !filepath.IsAbs(dir) || filepath.Clean(dir) != dir || hasControl(dir) {
+		return "", fmt.Errorf("%w: config directory %q must be a clean absolute path", ErrInvalidParams, dir)
+	}
+	if !ValidName(name) {
+		return "", fmt.Errorf("%w: name %q is not a valid jail name", ErrInvalidParams, name)
+	}
+	return filepath.Join(dir, name+".conf"), nil
+}
+
+// RenameConfigHeader updates the jail block name in a generated config.
+func RenameConfigHeader(data []byte, oldName, newName string) ([]byte, bool) {
+	oldBlock := []byte(oldName + " {")
+	newBlock := []byte(newName + " {")
+	if bytes.HasPrefix(data, oldBlock) {
+		out := append([]byte(nil), newBlock...)
+		return append(out, data[len(oldBlock):]...), true
+	}
+	marker := []byte("\n" + oldName + " {")
+	index := bytes.Index(data, marker)
+	if index < 0 {
+		return data, false
+	}
+	out := make([]byte, 0, len(data)+len(newName)-len(oldName))
+	out = append(out, data[:index+1]...)
+	out = append(out, newBlock...)
+	out = append(out, data[index+1+len(oldBlock):]...)
+	return out, true
 }
 
 // RenderConfig returns the jail(8) configuration for params.

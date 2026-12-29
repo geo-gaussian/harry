@@ -3,9 +3,12 @@ package runner
 import (
 	"context"
 	"errors"
+	"io"
+	"os/exec"
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 func skipPOSIXShell(t *testing.T) {
@@ -222,5 +225,102 @@ func TestFakeRunnerRunOutputRequiresWritersAndReportsWriteFailures(t *testing.T)
 	fake = NewFake(Response{Stdout: []byte("out"), Err: errors.New("run")})
 	if _, err := fake.RunOutput(context.Background(), runnerFailingWriter{}, &strings.Builder{}, "/bin/x"); err == nil {
 		t.Fatal("RunOutput ignored run error")
+	}
+}
+
+func TestRunStreamStreamsInputAndOutput(t *testing.T) {
+	skipPOSIXShell(t)
+	var stdout, stderr strings.Builder
+	result, err := New().RunStream(
+		context.Background(), strings.NewReader("input"),
+		&stdout, &stderr, "/bin/sh", "-c", "cat; printf err >&2; exit 3",
+	)
+	if err != nil {
+		t.Fatalf("RunStream error: %v", err)
+	}
+	if result.ExitCode != 3 || stdout.String() != "input" || stderr.String() != "err" {
+		t.Fatalf("RunStream = %+v out=%q err=%q", result, stdout.String(), stderr.String())
+	}
+}
+
+func TestRunStreamCapturesNilWritersAndErrors(t *testing.T) {
+	skipPOSIXShell(t)
+	result, err := New().RunStream(
+		context.Background(), nil, nil, nil, "/bin/sh", "-c", "printf out; printf err >&2",
+	)
+	if err != nil || string(result.Stdout) != "out" || string(result.Stderr) != "err" {
+		t.Fatalf("captured RunStream = %+v, %v", result, err)
+	}
+	if _, err := New().RunStream(
+		context.Background(), nil, nil, nil, "/definitely/missing/harry-command",
+	); err == nil {
+		t.Fatal("missing binary RunStream returned no error")
+	}
+	if _, err := New().RunStream(
+		context.Background(), strings.NewReader("x"), nil, nil, "/definitely/missing/harry-command",
+	); err == nil {
+		t.Fatal("missing binary RunStream with stdin returned no error")
+	}
+	if _, err := New().RunStream(
+		context.Background(), nil, runnerFailingWriter{}, nil, "/bin/sh", "-c", "printf out",
+	); err == nil {
+		t.Fatal("failing writer RunStream returned no error")
+	}
+	oldPipe := stdinPipe
+	stdinPipe = func(*exec.Cmd) (io.WriteCloser, error) { return nil, errors.New("pipe") }
+	defer func() { stdinPipe = oldPipe }()
+	if _, err := New().RunStream(
+		context.Background(), strings.NewReader("x"), nil, nil, "/bin/true",
+	); err == nil {
+		t.Fatal("stdin pipe failure ignored")
+	}
+}
+
+func TestRunStreamCancellationAndSignalExit(t *testing.T) {
+	skipPOSIXShell(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	if _, err := New().RunStream(ctx, nil, nil, nil, "/bin/sh", "-c", "sleep 1"); !errors.Is(
+		err, context.DeadlineExceeded,
+	) {
+		t.Fatalf("cancelled RunStream error = %v", err)
+	}
+	result, err := New().RunStream(context.Background(), nil, nil, nil, "/bin/sh", "-c", "kill -TERM $$")
+	if err != nil || result.ExitCode != 143 {
+		t.Fatalf("signalled RunStream = %+v, %v", result, err)
+	}
+}
+
+func TestFakeRunnerRunStreamWritesOutputAndFailures(t *testing.T) {
+	fake := NewFake(Response{Stdout: []byte("out"), Stderr: []byte("err")})
+	var stdout, stderr strings.Builder
+	result, err := fake.RunStream(
+		context.Background(), strings.NewReader("ignored"), &stdout, &stderr, "/usr/sbin/jexec",
+	)
+	if err != nil || stdout.String() != "out" || stderr.String() != "err" || result.Stdout != nil ||
+		result.Stderr != nil {
+		t.Fatalf("RunStream = %+v out=%q err=%q err=%v", result, stdout.String(), stderr.String(), err)
+	}
+	for _, tc := range []struct {
+		response Response
+	}{
+		{Response{Stdout: []byte("out")}},
+		{Response{Stderr: []byte("err")}},
+	} {
+		fake = NewFake(tc.response)
+		if _, err := fake.RunStream(context.Background(), nil, nil, nil, "/bin/x"); err == nil {
+			t.Fatal("nil RunStream writer ignored")
+		}
+	}
+	for _, response := range []Response{
+		{Stdout: []byte("out")}, {Stderr: []byte("err")},
+		{Stdout: []byte("out"), Err: errors.New("run")},
+	} {
+		fake = NewFake(response)
+		if _, err := fake.RunStream(
+			context.Background(), nil, runnerFailingWriter{}, runnerFailingWriter{}, "/bin/x",
+		); err == nil {
+			t.Fatal("RunStream write failure ignored")
+		}
 	}
 }
