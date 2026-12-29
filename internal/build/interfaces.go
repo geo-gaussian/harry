@@ -84,6 +84,7 @@ type ApplyOptions struct {
 	Mode            jailfile.Mode
 	Profile         jailfile.Profile
 	DestinationRoot string
+	WorkingDataset  string
 	Passwd          []byte
 	Group           []byte
 	Bounds          ArchiveBounds
