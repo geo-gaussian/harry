@@ -21,12 +21,25 @@ type serviceServer interface {
 	Serve(context.Context) error
 }
 
+// OperationBinder registers typed domain operation handlers on the helper
+// dispatcher after helper.info is available.
+type OperationBinder func(policy *Policy, state *HelperState, dispatcher *Dispatcher) error
+
 // Service runs the root helper foreground entry point with recovery checks.
 type Service struct {
-	isRoot     func() bool
-	loadPolicy func(string) (*Policy, error)
-	openState  func(string, string, int64) (*HelperState, error)
-	newServer  func(*Policy, *HelperState, *Dispatcher) (serviceServer, error)
+	isRoot         func() bool
+	loadPolicy     func(string) (*Policy, error)
+	openState      func(string, string, int64) (*HelperState, error)
+	newServer      func(*Policy, *HelperState, *Dispatcher) (serviceServer, error)
+	bindOperations OperationBinder
+}
+
+// WithOperations configures typed operation handlers for the service.
+func (s *Service) WithOperations(binder OperationBinder) *Service {
+	if s != nil {
+		s.bindOperations = binder
+	}
+	return s
 }
 
 // NewService returns the helper foreground service with production seams.
@@ -81,6 +94,11 @@ func (s *Service) Run(ctx context.Context, configPath string) error {
 	}
 	dispatcher := NewDispatcher()
 	_ = dispatcher.Register("helper.info", helperInfoHandler(policy))
+	if s.bindOperations != nil {
+		if err := s.bindOperations(policy, state, dispatcher); err != nil {
+			return err
+		}
+	}
 	server, err := s.newServer(policy, state, dispatcher)
 	if err != nil {
 		return err

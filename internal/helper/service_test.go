@@ -175,3 +175,25 @@ func TestServiceDefaultSeams(t *testing.T) {
 		t.Fatal("default server factory accepted invalid policy")
 	}
 }
+
+func TestServiceOperationBinder(t *testing.T) {
+	service, policy, server := newServiceFixture(t)
+	called := false
+	service.WithOperations(func(gotPolicy *Policy, gotState *HelperState, dispatcher *Dispatcher) error {
+		called = gotPolicy == policy && gotState != nil && dispatcher != nil
+		return nil
+	})
+	if err := service.Run(context.Background(), "/etc/harry/potter.yaml"); err != nil || !called || server.calls != 1 {
+		t.Fatalf("Run() = %v called=%v calls=%d", err, called, server.calls)
+	}
+	service, _, _ = newServiceFixture(t)
+	service.WithOperations(func(*Policy, *HelperState, *Dispatcher) error {
+		return errors.New("bind failed")
+	})
+	if err := service.Run(context.Background(), "/etc/harry/potter.yaml"); err == nil {
+		t.Fatal("binder error ignored")
+	}
+	if (*Service)(nil).WithOperations(nil) != nil {
+		t.Fatal("nil service WithOperations returned non-nil")
+	}
+}

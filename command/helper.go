@@ -7,6 +7,7 @@ import (
 	"syscall"
 
 	"github.com/geo-gaussian/harry/internal/helper"
+	"github.com/geo-gaussian/harry/internal/helper/ops"
 	"github.com/geo-gaussian/harry/internal/runner"
 	"github.com/geo-gaussian/harry/internal/zfs"
 	"github.com/spf13/cobra"
@@ -30,8 +31,50 @@ var helperSetupFactory = func(cmd *cobra.Command) (helperSetupService, helper.Bo
 	return service, helper.BootstrapOptions{DryRun: dryRun, Yes: yes}, nil
 }
 
+var (
+	newHelperRegistry    = ops.NewRegistry
+	newHelperHostHandler = func(r runner.CommandRunner) (*ops.HostHandler, error) {
+		return ops.NewHostHandler(r)
+	}
+	newHelperZFSHandler = func(r runner.CommandRunner) (*ops.ZFSHandler, error) {
+		return ops.NewZFSHandler(zfs.New(r))
+	}
+)
+
+func helperOperationBinder(commandRunner runner.CommandRunner) helper.OperationBinder {
+	return func(policy *helper.Policy, state *helper.HelperState, dispatcher *helper.Dispatcher) error {
+		framework, err := ops.NewFramework(state, policy)
+		if err != nil {
+			return err
+		}
+		registry, err := newHelperRegistry(framework)
+		if err != nil {
+			return err
+		}
+		hostHandler, err := newHelperHostHandler(commandRunner)
+		if err != nil {
+			return err
+		}
+		if err := hostHandler.Register(registry); err != nil {
+			return err
+		}
+		zfsHandler, err := newHelperZFSHandler(commandRunner)
+		if err != nil {
+			return err
+		}
+		if err := zfsHandler.Register(registry); err != nil {
+			return err
+		}
+		return registry.Bind(dispatcher)
+	}
+}
+
+func defaultHelperServeService() helperServeService {
+	return helper.NewService().WithOperations(helperOperationBinder(runner.New()))
+}
+
 var helperServeFactory = func(*cobra.Command) (helperServeService, string, error) {
-	return helper.NewService(), configFile, nil
+	return defaultHelperServeService(), configFile, nil
 }
 
 func helperPreRun(cmd *cobra.Command, _ []string) error {
