@@ -196,9 +196,12 @@ func (s *Server) handleConn(ctx context.Context, conn net.Conn) {
 		return
 	}
 	_ = conn.SetReadDeadline(time.Now().Add(s.policy.Limits.UnaryTimeout))
-	body, err := protocol.ReadFrame(conn)
+	body, descriptor, err := readInitialFrame(conn)
 	if err != nil {
 		return
+	}
+	if descriptor != nil {
+		defer func() { _ = descriptor.Close() }()
 	}
 	_ = conn.SetReadDeadline(time.Time{})
 	deadline := time.Now().Add(s.policy.Limits.UnaryTimeout)
@@ -224,6 +227,21 @@ func (s *Server) handleConn(ctx context.Context, conn net.Conn) {
 			Code: protocol.CodeBadFrame, Message: "expected a request frame",
 		}))
 		return
+	}
+	if descriptor != nil {
+		if !allowsRequestDescriptor(request.Operation) {
+			_ = writeMessage(conn, deadline, errorResponse(request.ID, protocol.ErrorDetail{
+				Code:    protocol.CodeInvalidArgument,
+				Message: "operation does not accept a descriptor",
+			}))
+			return
+		}
+		if err := validateServerDescriptor(peer, descriptor); err != nil {
+			detail, _ := protocol.AsErrorDetail(err)
+			_ = writeMessage(conn, deadline, errorResponse(request.ID, detail))
+			return
+		}
+		ctx = WithRequestDescriptor(ctx, descriptor)
 	}
 	s.dispatchRequest(ctx, conn, peer, request)
 }
