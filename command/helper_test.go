@@ -5,10 +5,14 @@ import (
 	"context"
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/geo-gaussian/harry/internal/helper"
+	"github.com/geo-gaussian/harry/internal/helper/ops"
+	"github.com/geo-gaussian/harry/internal/helper/protocol"
+	"github.com/geo-gaussian/harry/internal/runner"
 	"github.com/spf13/cobra"
 )
 
@@ -171,5 +175,69 @@ func TestHelperServeCommandPersistentConfig(t *testing.T) {
 	}
 	if service.path != "/etc/harry/potter.yaml" || service.ctx == nil {
 		t.Fatalf("captured path=%q ctx=%v", service.path, service.ctx != nil)
+	}
+}
+
+func TestHelperOperationBinder(t *testing.T) {
+	dir := t.TempDir()
+	state, err := helper.OpenHelperState(dir, filepath.Join(dir, "audit.jsonl"), 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	policy := &helper.Policy{
+		Version: helper.PolicyVersion,
+		State:   helper.StatePolicy{Dir: dir, AuditLog: filepath.Join(dir, "audit.jsonl"), MaxAuditBytes: 1 << 20},
+		Managed: helper.ManagedRoots{Datasets: []string{"zroot/harry"}},
+	}
+	binder := helperOperationBinder(runner.NewFake())
+	dispatcher := helper.NewDispatcher()
+	if err := binder(policy, state, dispatcher); err != nil {
+		t.Fatalf("binder success = %v", err)
+	}
+	if err := binder(policy, nil, helper.NewDispatcher()); err == nil {
+		t.Fatal("binder accepted nil state")
+	}
+	oldRegistry, oldHost, oldZFS := newHelperRegistry, newHelperHostHandler, newHelperZFSHandler
+	t.Cleanup(func() { newHelperRegistry, newHelperHostHandler, newHelperZFSHandler = oldRegistry, oldHost, oldZFS })
+	newHelperRegistry = func(*ops.Framework) (*ops.Registry, error) { return nil, errors.New("registry") }
+	if err := binder(policy, state, helper.NewDispatcher()); err == nil {
+		t.Fatal("binder ignored registry error")
+	}
+	newHelperRegistry = oldRegistry
+	newHelperHostHandler = func(runner.CommandRunner) (*ops.HostHandler, error) {
+		return nil, errors.New("host factory")
+	}
+	if err := binder(policy, state, helper.NewDispatcher()); err == nil {
+		t.Fatal("binder ignored host factory error")
+	}
+	newHelperHostHandler = func(runner.CommandRunner) (*ops.HostHandler, error) {
+		return &ops.HostHandler{}, nil
+	}
+	if err := binder(policy, state, helper.NewDispatcher()); err == nil {
+		t.Fatal("binder ignored host registration error")
+	}
+	newHelperHostHandler = oldHost
+	newHelperZFSHandler = func(runner.CommandRunner) (*ops.ZFSHandler, error) {
+		return nil, errors.New("zfs factory")
+	}
+	if err := binder(policy, state, helper.NewDispatcher()); err == nil {
+		t.Fatal("binder ignored zfs factory error")
+	}
+	newHelperZFSHandler = func(runner.CommandRunner) (*ops.ZFSHandler, error) {
+		return &ops.ZFSHandler{}, nil
+	}
+	if err := binder(policy, state, helper.NewDispatcher()); err == nil {
+		t.Fatal("binder ignored zfs registration error")
+	}
+	newHelperZFSHandler = oldZFS
+	occupied := helper.NewDispatcher()
+	if err := occupied.Register("zfs.exists", helper.HandlerFunc(func(context.Context, helper.PeerIdentity,
+		protocol.Request) (any, error) {
+		return nil, nil
+	})); err != nil {
+		t.Fatal(err)
+	}
+	if err := binder(policy, state, occupied); err == nil {
+		t.Fatal("binder ignored bind error")
 	}
 }
