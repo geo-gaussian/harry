@@ -78,24 +78,14 @@ func (o *Operations) Commit(ctx context.Context, options CommitOptions) (jail.Im
 		CreatedAt: now,
 	}
 
-	existingImages, err := o.store.LoadImages(ctx)
+	foundLayer, layerExists, err := o.findLayer(
+		ctx, layerIdentity, layerDataset, build.LayerSnapshotName,
+	)
 	if err != nil {
-		return jail.Image{}, fmt.Errorf("loading images: %w", err)
+		return jail.Image{}, err
 	}
-	layerExists := false
-	for _, layer := range existingImages.Layers {
-		if layer.Identity == layerIdentity {
-			snapshot, err := o.datasets.SnapshotExists(ctx, layer.Dataset, layer.Snapshot)
-			if err != nil {
-				return jail.Image{}, fmt.Errorf("checking layer snapshot %s: %w", layer.Identity, err)
-			}
-			if !snapshot {
-				return jail.Image{}, fmt.Errorf("%w: layer %s snapshot is missing", ErrSourceUnavailable, layer.Identity)
-			}
-			layerRecord = layer
-			layerExists = true
-			break
-		}
+	if layerExists {
+		layerRecord = foundLayer
 	}
 
 	paused, snapshotCreated, createdLayer := false, false, false

@@ -80,19 +80,26 @@ type DatasetManager interface {
 
 // Operations implements Service over state, ZFS and jail seams.
 type Operations struct {
-	store      state.Store
-	datasets   DatasetManager
-	jails      jail.Manager
-	now        func() time.Time
-	readFile   func(string) ([]byte, error)
-	readDir    func(string) ([]os.DirEntry, error)
-	lstat      func(string) (os.FileInfo, error)
-	readLink   func(string) (string, error)
-	open       func(string) (io.ReadCloser, error)
-	createTemp func(string, string) (importTempFile, error)
-	removeFile func(string) error
-	archives   build.ArchiveHandler
+	store       state.Store
+	datasets    DatasetManager
+	jails       jail.Manager
+	now         func() time.Time
+	readFile    func(string) ([]byte, error)
+	readDir     func(string) ([]os.DirEntry, error)
+	lstat       func(string) (os.FileInfo, error)
+	readLink    func(string) (string, error)
+	open        func(string) (io.ReadCloser, error)
+	createTemp  func(string, string) (importTempFile, error)
+	removeFile  func(string) error
+	archives    build.ArchiveHandler
+	layerLookup LayerLookup
 }
+
+// LayerLookup resolves an existing immutable layer for helper-backed storage.
+type LayerLookup func(context.Context, string, string, string) (jail.Layer, bool, error)
+
+// MaxImportArchiveBytes is the largest compressed import archive accepted.
+const MaxImportArchiveBytes = 1 << 30
 
 // New returns a jail image service.
 func New(store state.Store, datasets DatasetManager, jails jail.Manager) *Operations {
