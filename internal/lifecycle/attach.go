@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/geo-gaussian/harry/internal/jail"
+	"github.com/geo-gaussian/harry/internal/runner"
 	"github.com/geo-gaussian/harry/internal/state"
 )
 
@@ -48,15 +49,23 @@ func (s *LifecycleService) Attach(ctx context.Context, ref string, options Attac
 		"detach_keys": options.DetachKeys != "", "no_stdin": options.NoStdin,
 		"sig_proxy": options.SigProxy,
 	}
-	result, err := s.jails.Exec(ctx, target.Name, command, true)
-	if err != nil {
+	exitCode := 0
+	var runErr error
+	if attacher, ok := s.jails.(jail.Attacher); ok {
+		exitCode, runErr = attacher.AttachShell(ctx, target.Name, options.NoStdin, nil, nil, nil)
+	} else {
+		var result runner.Result
+		result, runErr = s.jails.Exec(ctx, target.Name, command, true)
+		exitCode = result.ExitCode
+	}
+	if err := runErr; err != nil {
 		return errors.Join(err, s.recordEvent(ctx, state.Event{
 			Action: "jail.attach", Subject: target.ID, Outcome: state.OutcomeFailure, Detail: state.SafeDetail(detail),
 		}))
 	}
-	if result.ExitCode != 0 {
+	if exitCode != 0 {
 		return errors.Join(
-			fmt.Errorf("attach: jail %s shell exited with status %d", target.Name, result.ExitCode),
+			fmt.Errorf("attach: jail %s shell exited with status %d", target.Name, exitCode),
 			s.recordEvent(ctx, state.Event{
 				Action: "jail.attach", Subject: target.ID, Outcome: state.OutcomeFailure, Detail: state.SafeDetail(detail),
 			}),

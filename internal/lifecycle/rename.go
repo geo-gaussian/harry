@@ -1,7 +1,6 @@
 package lifecycle
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -128,7 +127,8 @@ func (s *LifecycleService) renameTarget(
 	configPath := target.ConfigPath
 	var configOriginal []byte
 	configChanged := false
-	if configPath != "" {
+	ownsConfig := jail.OwnsConfig(s.jails)
+	if configPath != "" && !ownsConfig {
 		data, err := s.readFile(configPath)
 		if err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("reading jail config %s: %w", configPath, err)
@@ -157,7 +157,7 @@ func (s *LifecycleService) renameTarget(
 
 	renamer, canRename := s.jails.(jailRenamer)
 	hostRenamed := false
-	if targetLive(target, runtimes) {
+	if ownsConfig || targetLive(target, runtimes) {
 		if !canRename {
 			return errors.Join(
 				fmt.Errorf("renaming jail %s: adapter cannot rename a live jail", target.Name),
@@ -195,22 +195,7 @@ func (s *LifecycleService) renameTarget(
 }
 
 func renameConfigHeader(data []byte, oldName, newName string) ([]byte, bool) {
-	oldBlock := []byte(oldName + " {")
-	newBlock := []byte(newName + " {")
-	if bytes.HasPrefix(data, oldBlock) {
-		out := append([]byte(nil), newBlock...)
-		return append(out, data[len(oldBlock):]...), true
-	}
-	marker := []byte("\n" + oldName + " {")
-	index := bytes.Index(data, marker)
-	if index < 0 {
-		return data, false
-	}
-	out := make([]byte, 0, len(data)+len(newName)-len(oldName))
-	out = append(out, data[:index+1]...)
-	out = append(out, newBlock...)
-	out = append(out, data[index+1+len(oldBlock):]...)
-	return out, true
+	return jail.RenameConfigHeader(data, oldName, newName)
 }
 
 func (s *LifecycleService) renameState(ctx context.Context, id, oldName, newName string) error {
