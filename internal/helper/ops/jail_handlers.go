@@ -15,14 +15,19 @@ func (h *JailHandler) Register(registry *Registry) error {
 		return errors.New("jail handler is not configured")
 	}
 	handlers := map[string]Handler{
-		"jail.list":   HandlerFunc(h.list),
-		"jail.start":  HandlerFunc(h.start),
-		"jail.stop":   HandlerFunc(h.stop),
-		"jail.remove": HandlerFunc(h.remove),
-		"jail.exec":   HandlerFunc(h.exec),
-		"jail.attach": HandlerFunc(h.attach),
-		"jail.top":    HandlerFunc(h.top),
-		"jail.rename": HandlerFunc(h.rename),
+		"jail.list":    HandlerFunc(h.list),
+		"jail.start":   HandlerFunc(h.start),
+		"jail.stop":    HandlerFunc(h.stop),
+		"jail.remove":  HandlerFunc(h.remove),
+		"jail.exec":    HandlerFunc(h.exec),
+		"jail.attach":  HandlerFunc(h.attach),
+		"jail.copy":    HandlerFunc(h.copy),
+		"jail.top":     HandlerFunc(h.top),
+		"jail.rename":  HandlerFunc(h.rename),
+		"jail.pause":   HandlerFunc(h.pause),
+		"jail.unpause": HandlerFunc(h.unpause),
+		"jail.wait":    HandlerFunc(h.wait),
+		"jail.prune":   HandlerFunc(h.prune),
 	}
 	names := make([]string, 0, len(handlers))
 	for name := range handlers {
