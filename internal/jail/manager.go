@@ -2,6 +2,7 @@ package jail
 
 import (
 	"context"
+	"io"
 	"time"
 
 	"github.com/geo-gaussian/harry/internal/runner"
@@ -21,18 +22,23 @@ type Params struct {
 	WorkDir      string
 	UserID       *int
 	GroupID      *int
+	Dataset      string
 	ConfigPath   string
 	LogPath      string
+	// LogWriter receives captured jail output instead of LogPath when set.
+	LogWriter io.Writer
+	// Attach selects the placeholder launcher for an attached entry-point run.
+	Attach bool
 	// Allow lists jail allow.* parameters without the "allow." prefix.
 	Allow []string
 }
 
 // Runtime is one running jail as reported by the host.
 type Runtime struct {
-	JID  int
-	Name string
-	Path string
-	IP   string
+	JID  int    `json:"jid"`
+	Name string `json:"name"`
+	Path string `json:"path"`
+	IP   string `json:"ip"`
 }
 
 // Manager starts, lists and stops jails.

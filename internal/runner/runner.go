@@ -44,12 +44,20 @@ type CommandRunner interface {
 	// RunOutput executes name with args, writing standard output to stdout and
 	// standard error to stderr. Nil writers capture that stream like Run.
 	RunOutput(ctx context.Context, stdout, stderr io.Writer, name string, args ...string) (Result, error)
+
+	// RunStream executes name with args, streaming stdin, stdout and stderr.
+	// Nil writers capture that stream like Run.
+	RunStream(
+		ctx context.Context, stdin io.Reader, stdout, stderr io.Writer, name string, args ...string,
+	) (Result, error)
 }
 
 // osExecRunner is the only implementation that executes a host command. It is
 // excluded from the per-package coverage gate and exercised with harmless real
 // commands instead.
 type osExecRunner struct{}
+
+var stdinPipe = func(cmd *exec.Cmd) (io.WriteCloser, error) { return cmd.StdinPipe() }
 
 var _ CommandRunner = osExecRunner{}
 
@@ -86,6 +94,63 @@ func (r osExecRunner) RunOutput(
 	args ...string,
 ) (Result, error) {
 	return r.execute(ctx, nil, stdout, stderr, false, name, args...)
+}
+
+// RunStream implements CommandRunner with a managed stdin pipe so process exit
+// never waits for a blocked input reader.
+func (r osExecRunner) RunStream(
+	ctx context.Context,
+	stdin io.Reader,
+	stdout, stderr io.Writer,
+	name string,
+	args ...string,
+) (Result, error) {
+	cmd := exec.CommandContext(ctx, name, args...)
+	var capturedOut, capturedErr bytes.Buffer
+	if stdout == nil {
+		stdout = &capturedOut
+	}
+	if stderr == nil {
+		stderr = &capturedErr
+	}
+	cmd.Stdout, cmd.Stderr = stdout, stderr
+	var input io.WriteCloser
+	if stdin != nil {
+		pipe, err := stdinPipe(cmd)
+		if err != nil {
+			return Result{}, err
+		}
+		input = pipe
+	}
+	if err := cmd.Start(); err != nil {
+		if input != nil {
+			_ = input.Close()
+		}
+		return Result{}, err
+	}
+	if input != nil {
+		go func() {
+			_, _ = io.Copy(input, stdin)
+			_ = input.Close()
+		}()
+	}
+	err := cmd.Wait()
+	result := Result{Stdout: capturedOut.Bytes(), Stderr: capturedErr.Bytes()}
+	if err == nil {
+		return result, nil
+	}
+	if ctx.Err() != nil {
+		return result, ctx.Err()
+	}
+	var exitError *exec.ExitError
+	if errors.As(err, &exitError) {
+		result.ExitCode = exitError.ExitCode()
+		if code, ok := signalExitCode(exitError); ok {
+			result.ExitCode = code
+		}
+		return result, nil
+	}
+	return result, err
 }
 
 func (r osExecRunner) execute(

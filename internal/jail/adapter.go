@@ -158,6 +158,26 @@ func (a *Adapter) Exec(ctx context.Context, ref string, command []string, attach
 	return result, nil
 }
 
+// ExecStream runs command in ref through jexec while streaming standard input
+// and output to the supplied readers and writers.
+func (a *Adapter) ExecStream(
+	ctx context.Context,
+	ref string,
+	command []string,
+	stdin io.Reader,
+	stdout, stderr io.Writer,
+) (runner.Result, error) {
+	if ref == "" || len(command) == 0 {
+		return runner.Result{}, fmt.Errorf("%w: exec needs a jail and a command", ErrInvalidParams)
+	}
+	args := append([]string{ref}, command...)
+	result, err := a.runner.RunStream(ctx, stdin, stdout, stderr, a.jexecBinary, args...)
+	if err != nil {
+		return runner.Result{}, fmt.Errorf("executing in jail %s: %w", ref, err)
+	}
+	return result, nil
+}
+
 // Stop asks jail(8) to stop ref. The timeout bounds the clean shutdown; the
 // lifecycle stop service applies signal escalation and records the state.
 func (a *Adapter) Stop(ctx context.Context, ref string, _ string, timeout time.Duration) error {

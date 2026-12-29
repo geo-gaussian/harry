@@ -333,6 +333,11 @@ func (r *streamRunner) RunAttached(context.Context, string, ...string) (runner.R
 func (r *streamRunner) Stream(context.Context, io.Writer, string, ...string) (runner.Result, error) {
 	return runner.Result{}, nil
 }
+func (r *streamRunner) RunStream(
+	context.Context, io.Reader, io.Writer, io.Writer, string, ...string,
+) (runner.Result, error) {
+	return runner.Result{}, nil
+}
 
 func (r *streamRunner) RunOutput(
 	_ context.Context,

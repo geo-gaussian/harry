@@ -70,6 +70,9 @@ func openLogFile(path string) (io.WriteCloser, error) {
 
 func (a *Adapter) startJail(ctx context.Context, params Params) (runner.Result, error) {
 	args := []string{"-f", params.ConfigPath, "-c"}
+	if params.LogWriter != nil {
+		return a.runner.RunOutput(ctx, params.LogWriter, params.LogWriter, a.jailBinary, args...)
+	}
 	if params.LogPath == "" {
 		return a.runner.Run(ctx, a.jailBinary, args...)
 	}
