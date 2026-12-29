@@ -81,7 +81,7 @@ func (s *LifecycleService) setPaused(ctx context.Context, ref string, pause bool
 		}
 		return fmt.Errorf("%w: %s is %s", ErrJailNotPaused, ref, target.State)
 	}
-	if err := s.signalJail(ctx, target, signal, verb); err != nil {
+	if err := s.signalPaused(ctx, target, pause, signal, verb); err != nil {
 		return errors.Join(err, s.recordEvent(ctx, state.Event{
 			Action: action, Subject: target.ID, Outcome: state.OutcomeFailure,
 			Detail: state.SafeDetail(map[string]any{"state": string(target.State)}),
@@ -90,13 +90,31 @@ func (s *LifecycleService) setPaused(ctx context.Context, ref string, pause bool
 	saved, err := s.savePausedState(ctx, target.ID, nextState, action)
 	if err != nil {
 		if !saved {
-			if rollbackErr := s.signalJail(ctx, target, rollbackSignal, "restoring "+verb); rollbackErr != nil {
+			if rollbackErr := s.signalPaused(ctx, target, !pause, rollbackSignal, "restoring "+verb); rollbackErr != nil {
 				return errors.Join(err, rollbackErr)
 			}
 		}
 		return err
 	}
 	return nil
+}
+
+func (s *LifecycleService) signalPaused(
+	ctx context.Context, target jail.Jail, pause bool, signal, verb string,
+) error {
+	if pauseManager, ok := s.jails.(jail.PauseManager); ok {
+		var err error
+		if pause {
+			err = pauseManager.Pause(ctx, target.Name)
+		} else {
+			err = pauseManager.Unpause(ctx, target.Name)
+		}
+		if err != nil {
+			return fmt.Errorf("%s jail %s: %w", verb, target.Name, err)
+		}
+		return nil
+	}
+	return s.signalJail(ctx, target, signal, verb)
 }
 
 func (s *LifecycleService) signalJail(ctx context.Context, target jail.Jail, signal, verb string) error {

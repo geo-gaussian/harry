@@ -294,7 +294,7 @@ func (r *Runner) rollback(ctx context.Context, plan runPlan, aliasAdded, cloned,
 				plan.addressCIDR, plan.interfaceName, err))
 		}
 	}
-	if err := r.remove(record.ConfigPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := r.removeConfig(record); err != nil {
 		failures = append(failures, fmt.Errorf("removing config %s: %w", record.ConfigPath, err))
 	}
 	if record.LogPath != "" {

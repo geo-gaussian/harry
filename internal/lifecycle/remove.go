@@ -103,7 +103,7 @@ func (s *RemoveService) removeWithOptions(
 	if err := s.removeDataset(ctx, target); err != nil {
 		return jail.Jail{}, err
 	}
-	if target.ConfigPath != "" {
+	if target.ConfigPath != "" && !jail.OwnsConfig(s.jails) {
 		if err := s.removeFile(target.ConfigPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return jail.Jail{}, fmt.Errorf("removing %s: %w", target.ConfigPath, err)
 		}
@@ -154,6 +154,12 @@ func (s *RemoveService) RemoveAllWithOptions(ctx context.Context, refs []string,
 }
 
 func (s *RemoveService) removeJail(ctx context.Context, target jail.Jail) error {
+	if jail.OwnsConfig(s.jails) {
+		if err := s.jails.Remove(ctx, target.Name); err != nil && !errors.Is(err, jail.ErrNotFound) {
+			return err
+		}
+		return nil
+	}
 	runtimes, err := s.jails.List(ctx)
 	if err != nil {
 		return err
