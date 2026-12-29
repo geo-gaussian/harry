@@ -39,6 +39,9 @@ var (
 	newHelperZFSHandler = func(r runner.CommandRunner) (*ops.ZFSHandler, error) {
 		return ops.NewZFSHandler(zfs.New(r))
 	}
+	newHelperImageHandler = func(r runner.CommandRunner) (*ops.ImageHandler, error) {
+		return ops.NewImageHandler(r)
+	}
 )
 
 func helperOperationBinder(commandRunner runner.CommandRunner) helper.OperationBinder {
@@ -63,6 +66,13 @@ func helperOperationBinder(commandRunner runner.CommandRunner) helper.OperationB
 			return err
 		}
 		if err := zfsHandler.Register(registry); err != nil {
+			return err
+		}
+		imageHandler, err := newHelperImageHandler(commandRunner)
+		if err != nil {
+			return err
+		}
+		if err := imageHandler.Register(registry); err != nil {
 			return err
 		}
 		return registry.Bind(dispatcher)
