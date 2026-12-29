@@ -87,3 +87,36 @@ func TestPublishBuildLayer(t *testing.T) {
 		t.Fatalf("property failure = %+v, %v", result, err)
 	}
 }
+
+func TestDestroyBuildDataset(t *testing.T) {
+	ctx := context.Background()
+	fake := newFakeEngineZFS()
+	fake.datasets["tank/harry/build/a1b2c3d4e5"] = true
+	if err := DestroyBuildDataset(ctx, fake, "tank/harry/build/a1b2c3d4e5"); err != nil {
+		t.Fatalf("DestroyBuildDataset = %v", err)
+	}
+	if fake.datasets["tank/harry/build/a1b2c3d4e5"] {
+		t.Fatal("dataset was not destroyed")
+	}
+	if err := DestroyBuildDataset(ctx, fake, "tank/harry/build/missing"); err != nil {
+		t.Fatalf("missing dataset = %v", err)
+	}
+	cancelled, cancel := context.WithCancel(ctx)
+	cancel()
+	if err := DestroyBuildDataset(cancelled, fake, "ds"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled cleanup = %v", err)
+	}
+	if err := DestroyBuildDataset(ctx, nil, "ds"); err == nil {
+		t.Fatal("nil datasets accepted")
+	}
+	if err := DestroyBuildDataset(ctx, fake, " "); err == nil {
+		t.Fatal("blank dataset accepted")
+	}
+	failure := newFakeEngineZFS()
+	failure.datasets["ds"] = true
+	failure.fail("destroy", errors.New("destroy failed"))
+	if err := DestroyBuildDataset(ctx, failure, "ds"); err == nil ||
+		!strings.Contains(err.Error(), "destroy failed") {
+		t.Fatalf("destroy error = %v", err)
+	}
+}

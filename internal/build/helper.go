@@ -202,3 +202,18 @@ func PublishBuildLayer(
 		request.LayerIdentity, request.Parent, request.Mode)
 	return PublishResult{LayerDataset: layerDataset, Published: published}, err
 }
+
+// DestroyBuildDataset unmounts and recursively destroys a managed build or
+// layer dataset, treating an absent dataset as already cleaned.
+func DestroyBuildDataset(ctx context.Context, datasets zfs.Manager, dataset string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if datasets == nil {
+		return fmt.Errorf("build cleanup requires a dataset manager")
+	}
+	if strings.TrimSpace(dataset) == "" {
+		return fmt.Errorf("build cleanup dataset is empty")
+	}
+	return newZFSLayerPublisher(datasets).DestroyWorking(ctx, dataset)
+}
