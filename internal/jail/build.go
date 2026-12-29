@@ -17,6 +17,7 @@ type BuildJailSpec struct {
 	ID             string
 	Name           string
 	Path           string
+	WorkingDataset string
 	DevfsRuleset   string
 	ConfigPath     string
 	Address        string
