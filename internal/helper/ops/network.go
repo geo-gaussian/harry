@@ -36,11 +36,12 @@ func (h *NetworkHandler) Register(registry *Registry) error {
 		return errors.New("network handler is not configured")
 	}
 	handlers := map[string]Handler{
-		"network.connect": HandlerFunc(h.connect),
-		"network.create":  HandlerFunc(h.create),
-		"network.inspect": HandlerFunc(h.inspect),
-		"network.list":    HandlerFunc(h.list),
-		"network.remove":  HandlerFunc(h.remove),
+		"network.connect":    HandlerFunc(h.connect),
+		"network.create":     HandlerFunc(h.create),
+		"network.disconnect": HandlerFunc(h.disconnect),
+		"network.inspect":    HandlerFunc(h.inspect),
+		"network.list":       HandlerFunc(h.list),
+		"network.remove":     HandlerFunc(h.remove),
 	}
 	names := make([]string, 0, len(handlers))
 	for name := range handlers {
