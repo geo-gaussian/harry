@@ -197,15 +197,16 @@ func TestHelperOperationBinder(t *testing.T) {
 	if err := binder(policy, nil, helper.NewDispatcher()); err == nil {
 		t.Fatal("binder accepted nil state")
 	}
-	oldRegistry, oldHost, oldZFS, oldImage, oldBuild, oldBuildJail, oldJail, oldVolume, oldLimits :=
+	oldRegistry, oldHost, oldZFS, oldImage, oldBuild, oldBuildJail, oldJail, oldVolume, oldLimits, oldObserve :=
 		newHelperRegistry, newHelperHostHandler, newHelperZFSHandler,
 		newHelperImageHandler, newHelperBuildHandler, newHelperBuildJailHandler,
-		newHelperJailHandler, newHelperVolumeHandler, newHelperLimitsHandler
+		newHelperJailHandler, newHelperVolumeHandler, newHelperLimitsHandler, newHelperObserveHandler
 	t.Cleanup(func() {
 		newHelperRegistry, newHelperHostHandler, newHelperZFSHandler,
 			newHelperImageHandler, newHelperBuildHandler, newHelperBuildJailHandler,
-			newHelperJailHandler, newHelperVolumeHandler, newHelperLimitsHandler =
-			oldRegistry, oldHost, oldZFS, oldImage, oldBuild, oldBuildJail, oldJail, oldVolume, oldLimits
+			newHelperJailHandler, newHelperVolumeHandler, newHelperLimitsHandler, newHelperObserveHandler =
+			oldRegistry, oldHost, oldZFS, oldImage, oldBuild, oldBuildJail, oldJail, oldVolume, oldLimits,
+			oldObserve
 	})
 	newHelperRegistry = func(*ops.Framework) (*ops.Registry, error) { return nil, errors.New("registry") }
 	if err := binder(policy, state, helper.NewDispatcher()); err == nil {
@@ -316,6 +317,19 @@ func TestHelperOperationBinder(t *testing.T) {
 		t.Fatal("binder ignored limits registration error")
 	}
 	newHelperLimitsHandler = oldLimits
+	newHelperObserveHandler = func(runner.CommandRunner) (*ops.ObserveHandler, error) {
+		return nil, errors.New("observe factory")
+	}
+	if err := binder(policy, state, helper.NewDispatcher()); err == nil {
+		t.Fatal("binder ignored observe factory error")
+	}
+	newHelperObserveHandler = func(runner.CommandRunner) (*ops.ObserveHandler, error) {
+		return &ops.ObserveHandler{}, nil
+	}
+	if err := binder(policy, state, helper.NewDispatcher()); err == nil {
+		t.Fatal("binder ignored observe registration error")
+	}
+	newHelperObserveHandler = oldObserve
 	occupied := helper.NewDispatcher()
 	if err := occupied.Register("zfs.exists", helper.HandlerFunc(func(context.Context, helper.PeerIdentity,
 		protocol.Request) (any, error) {
