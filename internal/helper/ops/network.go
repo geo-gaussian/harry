@@ -36,6 +36,7 @@ func (h *NetworkHandler) Register(registry *Registry) error {
 		return errors.New("network handler is not configured")
 	}
 	handlers := map[string]Handler{
+		"network.connect": HandlerFunc(h.connect),
 		"network.create":  HandlerFunc(h.create),
 		"network.inspect": HandlerFunc(h.inspect),
 		"network.list":    HandlerFunc(h.list),
@@ -252,7 +253,8 @@ func networkOperationError(err error) error {
 		errors.Is(err, network.ErrInvalidInterface), errors.Is(err, network.ErrInvalidGateway),
 		errors.Is(err, network.ErrInvalidBlock), errors.Is(err, network.ErrPFSyntax):
 		return protocol.ErrorDetail{Code: protocol.CodeInvalidArgument, Message: err.Error()}
-	case errors.Is(err, vnet.ErrOverlap), errors.Is(err, vnet.ErrDuplicateNetwork):
+	case errors.Is(err, vnet.ErrOverlap), errors.Is(err, vnet.ErrDuplicateNetwork),
+		errors.Is(err, vnet.ErrAddressExhausted):
 		return protocol.ErrorDetail{Code: protocol.CodeConflict, Message: err.Error()}
 	case errors.Is(err, vnet.ErrUnmanagedSubnet):
 		return protocol.ErrorDetail{Code: protocol.CodeUnauthorized, Message: err.Error()}
