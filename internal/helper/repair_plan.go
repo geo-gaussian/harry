@@ -78,7 +78,8 @@ func buildRepairPlan(
 	if err != nil {
 		return plan, fmt.Errorf("loading leases: %w", err)
 	}
-	if _, err := state.LoadNetworks(); err != nil {
+	networks, err := state.LoadNetworks()
+	if err != nil {
 		return plan, fmt.Errorf("loading networks: %w", err)
 	}
 	plan.ownership, plan.leases = ownership, leases
@@ -92,6 +93,9 @@ func buildRepairPlan(
 		hostSet[host] = true
 	}
 	planManagedRoots(policy, hostSet, &plan)
+	reconcileNetworkOwnership(networks.Networks, &plan)
+	planVolumeDatasets(policy, hosts, &plan)
+	reconcileLeases(networks.Networks, &plan)
 	if err := planJournals(ctx, state, policy, datasets, hostSet, &plan); err != nil {
 		return plan, err
 	}
