@@ -8,11 +8,9 @@ import (
 
 	"github.com/geo-gaussian/harry/internal/config"
 	"github.com/geo-gaussian/harry/internal/format"
-	"github.com/geo-gaussian/harry/internal/host"
+	"github.com/geo-gaussian/harry/internal/helper"
 	"github.com/geo-gaussian/harry/internal/observe"
-	"github.com/geo-gaussian/harry/internal/runner"
 	"github.com/geo-gaussian/harry/internal/state"
-	"github.com/geo-gaussian/harry/internal/zfs"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
@@ -28,9 +26,11 @@ var systemFactory = func() (systemService, error) {
 	if err != nil {
 		return nil, err
 	}
-	hostRunner := runner.New()
-	store := state.New(cfg.DataDir)
-	return observe.NewSystemReader(store, zfs.New(hostRunner), hostRunner, host.NewProber(hostRunner), Version), nil
+	client, err := newHelperClient()
+	if err != nil {
+		return nil, err
+	}
+	return helper.NewObserveClient(client, state.New(cfg.DataDir), Version)
 }
 
 var systemCommand = &cobra.Command{

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/geo-gaussian/harry/internal/helper"
 	"github.com/geo-gaussian/harry/internal/observe"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -302,5 +303,30 @@ func TestSystemFactoryUsesConfiguration(t *testing.T) {
 	viper.Set("zfs.enabled", "not-a-boolean")
 	if _, err := systemFactory(); err == nil || !strings.Contains(err.Error(), "decoding") {
 		t.Fatalf("systemFactory invalid config error = %v", err)
+	}
+}
+
+func TestObserveAndSystemFactoriesReportHelperErrors(t *testing.T) {
+	resetStats(t)
+	resetSystem(t)
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	oldClient := newHelperClient
+	t.Cleanup(func() { newHelperClient = oldClient })
+
+	boom := errors.New("helper client")
+	newHelperClient = func() (*helper.Client, error) { return nil, boom }
+	if _, err := statsFactory(); !errors.Is(err, boom) {
+		t.Fatalf("statsFactory helper client error = %v", err)
+	}
+	if _, err := systemFactory(); !errors.Is(err, boom) {
+		t.Fatalf("systemFactory helper client error = %v", err)
+	}
+	newHelperClient = func() (*helper.Client, error) { return nil, nil }
+	if _, err := statsFactory(); err == nil {
+		t.Fatal("statsFactory accepted a nil helper client")
+	}
+	if _, err := systemFactory(); err == nil {
+		t.Fatal("systemFactory accepted a nil helper client")
 	}
 }
