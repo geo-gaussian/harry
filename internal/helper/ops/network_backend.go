@@ -16,6 +16,8 @@ import (
 type networkBackend interface {
 	Create(ctx context.Context, record vnet.NetworkRecord, policy *helper.Policy) error
 	Remove(ctx context.Context, record vnet.NetworkRecord, policy *helper.Policy) error
+	Attach(ctx context.Context, network vnet.NetworkRecord, membership vnet.NetworkMembership) error
+	Detach(ctx context.Context, network vnet.NetworkRecord, membership vnet.NetworkMembership) error
 }
 
 type networkOperations struct {
@@ -85,6 +87,24 @@ func (o *networkOperations) Remove(
 		}
 	}
 	return o.vnet.DeleteBridge(ctx, record.Bridge)
+}
+
+func (o *networkOperations) Attach(
+	ctx context.Context, network vnet.NetworkRecord, membership vnet.NetworkMembership,
+) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return o.vnet.AttachEpair(ctx, network.Bridge, membership.EpairHost, membership.EpairJail)
+}
+
+func (o *networkOperations) Detach(
+	ctx context.Context, network vnet.NetworkRecord, membership vnet.NetworkMembership,
+) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return o.vnet.DetachEpair(ctx, network.Bridge, membership.EpairHost)
 }
 
 func bridgeGatewayCIDR(record vnet.NetworkRecord) (string, error) {

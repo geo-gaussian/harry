@@ -1,3 +1,5 @@
+// cspell:ignore hvabcdef
+
 package ops
 
 import (
@@ -15,8 +17,12 @@ import (
 type fakeNetworkVNet struct {
 	ensureErr   error
 	deleteErr   error
+	attachErr   error
+	detachErr   error
 	ensureCalls []string
 	deleteCalls []string
+	attachCalls []string
+	detachCalls []string
 }
 
 func (f *fakeNetworkVNet) EnsureBridge(
@@ -31,12 +37,14 @@ func (f *fakeNetworkVNet) DeleteBridge(_ context.Context, ifName string) error {
 	return f.deleteErr
 }
 
-func (f *fakeNetworkVNet) AttachEpair(context.Context, string, string, string) error {
-	return nil
+func (f *fakeNetworkVNet) AttachEpair(_ context.Context, bridge, host, jail string) error {
+	f.attachCalls = append(f.attachCalls, bridge+"|"+host+"|"+jail)
+	return f.attachErr
 }
 
-func (f *fakeNetworkVNet) DetachEpair(context.Context, string, string) error {
-	return nil
+func (f *fakeNetworkVNet) DetachEpair(_ context.Context, bridge, host string) error {
+	f.detachCalls = append(f.detachCalls, bridge+"|"+host)
+	return f.detachErr
 }
 
 type fakeNetworkRules struct {
@@ -231,5 +239,42 @@ func TestNetworkBackendRemove(t *testing.T) {
 	fakeVNet.deleteErr = boom
 	if err := backend.Remove(ctx, record, externalPolicy()); !errors.Is(err, boom) {
 		t.Fatalf("Remove delete error = %v", err)
+	}
+}
+
+func TestNetworkBackendAttachDetach(t *testing.T) {
+	ctx := context.Background()
+	backend, fakeVNet, _, _ := networkBackendFixture()
+	network := networkBackendRecord()
+	membership := vnet.NetworkMembership{EpairHost: "hvabcdef01a", EpairJail: "hvabcdef01b"}
+	if err := backend.Attach(ctx, network, membership); err != nil {
+		t.Fatalf("Attach error: %v", err)
+	}
+	if len(fakeVNet.attachCalls) != 1 ||
+		fakeVNet.attachCalls[0] != "harryabcdef|hvabcdef01a|hvabcdef01b" {
+		t.Fatalf("attach calls = %v", fakeVNet.attachCalls)
+	}
+	if err := backend.Detach(ctx, network, membership); err != nil {
+		t.Fatalf("Detach error: %v", err)
+	}
+	if len(fakeVNet.detachCalls) != 1 || fakeVNet.detachCalls[0] != "harryabcdef|hvabcdef01a" {
+		t.Fatalf("detach calls = %v", fakeVNet.detachCalls)
+	}
+	canceled, cancel := context.WithCancel(ctx)
+	cancel()
+	if err := backend.Attach(canceled, network, membership); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled Attach = %v", err)
+	}
+	if err := backend.Detach(canceled, network, membership); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled Detach = %v", err)
+	}
+	boom := errors.New("boom")
+	backend, fakeVNet, _, _ = networkBackendFixture()
+	fakeVNet.attachErr, fakeVNet.detachErr = boom, boom
+	if err := backend.Attach(ctx, network, membership); !errors.Is(err, boom) {
+		t.Fatalf("Attach error = %v", err)
+	}
+	if err := backend.Detach(ctx, network, membership); !errors.Is(err, boom) {
+		t.Fatalf("Detach error = %v", err)
 	}
 }
