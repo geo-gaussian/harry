@@ -548,10 +548,10 @@ func TestObservabilityFilteredDataAndErrors(t *testing.T) {
 	}
 }
 
-// TestObservabilityHostQueryFailures runs the CLI inside a chroot without host
-// tools or datasets so unavailable markers and non-zero primary-query failures
-// are verified end to end.
-func TestObservabilityHostQueryFailures(t *testing.T) {
+// TestObservabilityFailsClosedWithoutHelper runs the CLI inside a chroot
+// without the helper socket so read-only observe commands fail closed even
+// when local state is present.
+func TestObservabilityFailsClosedWithoutHelper(t *testing.T) {
 	h := requireHarness(t)
 	ctx, cancel := testContext(t)
 	defer cancel()
@@ -596,51 +596,22 @@ func TestObservabilityHostQueryFailures(t *testing.T) {
 		return quickstartResult{stdout: string(result.Stdout), stderr: string(result.Stderr), exit: result.ExitCode}
 	}
 
-	info := runChroot("system", "info", "--format", "json")
-	if info.exit == 0 || !strings.Contains(info.stderr, "host information unavailable") {
-		t.Fatalf("chroot system info exit=%d stderr=%q", info.exit, info.stderr)
-	}
-	var hostInfo observe.HostInfo
-	if err := json.Unmarshal([]byte(info.stdout), &hostInfo); err != nil {
-		t.Fatalf("decoding failed system info JSON: %v\n%s", err, info.stdout)
-	}
-	for name, value := range map[string]observe.InfoValue{
-		"release": hostInfo.Release, "architecture": hostInfo.Architecture,
-		"cpu_model": hostInfo.CPUModel, "cpu_count": hostInfo.CPUCount, "memory_total": hostInfo.MemoryTotal,
-		"zfs": hostInfo.ZFS, "jails": hostInfo.Jails, "pf": hostInfo.PF, "rctl": hostInfo.RCTL,
+	for _, testCase := range []struct {
+		name string
+		args []string
+	}{
+		{name: "system info", args: []string{"system", "info", "--format", "json"}},
+		{name: "system df", args: []string{"system", "df", "--format", "json"}},
+		{name: "stats", args: []string{"stats", "--no-stream", "--format", "json", "ghost"}},
 	} {
-		if value.Status != observe.StatusUnavailable || value.Value != observe.Unavailable {
-			t.Errorf("chroot system info %s = %+v", name, value)
-		}
-	}
-	if hostInfo.Runtime.Status != observe.StatusAvailable || hostInfo.Version.Status != observe.StatusAvailable {
-		t.Errorf("chroot system info runtime/version = %+v/%+v", hostInfo.Runtime, hostInfo.Version)
-	}
-
-	df := runChroot("system", "df", "--format", "json")
-	if df.exit == 0 || df.stderr == "" {
-		t.Fatalf("chroot system df exit=%d stderr=%q", df.exit, df.stderr)
-	}
-	var usage observe.DiskUsage
-	if err := json.Unmarshal([]byte(df.stdout), &usage); err != nil {
-		t.Fatalf("decoding failed system df JSON: %v\n%s", err, df.stdout)
-	}
-	if usage.Jails.Status != observe.StatusUnavailable || len(usage.Jails.Items) != 1 ||
-		usage.Jails.Items[0].Name != "ghost" || usage.Jails.Items[0].Status != observe.StatusUnavailable ||
-		usage.Volumes.Status != observe.StatusUnavailable || len(usage.Volumes.Items) != 1 ||
-		usage.Volumes.Items[0].Name != "ghostvol" || usage.Volumes.Items[0].Status != observe.StatusUnavailable {
-		t.Fatalf("chroot system df = %+v", usage)
-	}
-
-	stats := runChroot("stats", "--no-stream", "--format", "json", "ghost")
-	requireQuickstartExit(t, stats, "chroot stats")
-	var records []observe.StatsRecord
-	if err := json.Unmarshal([]byte(stats.stdout), &records); err != nil {
-		t.Fatalf("decoding chroot stats JSON: %v\n%s", err, stats.stdout)
-	}
-	if len(records) != 1 || records[0].ID != ghost.ID || records[0].Name != ghost.Name ||
-		records[0].State != "running" || records[0].CPU.Usage != observe.Unavailable ||
-		records[0].Memory.Usage != observe.Unavailable || records[0].Processes.Usage != observe.Unavailable {
-		t.Fatalf("chroot stats = %+v", records)
+		t.Run(testCase.name, func(t *testing.T) {
+			result := runChroot(testCase.args...)
+			if result.exit == 0 || !strings.Contains(result.stderr, "helper is unavailable") {
+				t.Fatalf("chroot %s exit=%d stderr=%q", testCase.name, result.exit, result.stderr)
+			}
+			if result.stdout != "" {
+				t.Fatalf("chroot %s rendered stdout %q", testCase.name, result.stdout)
+			}
+		})
 	}
 }

@@ -9,9 +9,8 @@ import (
 
 	"github.com/geo-gaussian/harry/internal/config"
 	"github.com/geo-gaussian/harry/internal/format"
-	"github.com/geo-gaussian/harry/internal/jail"
+	"github.com/geo-gaussian/harry/internal/helper"
 	"github.com/geo-gaussian/harry/internal/observe"
-	"github.com/geo-gaussian/harry/internal/runner"
 	"github.com/geo-gaussian/harry/internal/state"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
@@ -87,8 +86,11 @@ var statsFactory = func() (statsService, error) {
 	if err != nil {
 		return nil, err
 	}
-	hostRunner := runner.New()
-	return observe.NewStatsReader(state.New(cfg.DataDir), jail.New(hostRunner), hostRunner), nil
+	client, err := newHelperClient()
+	if err != nil {
+		return nil, err
+	}
+	return helper.NewObserveClient(client, state.New(cfg.DataDir), Version)
 }
 
 // statsInterval controls the stats sampling period; tests may shorten it.
