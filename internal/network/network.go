@@ -51,3 +51,22 @@ type Manager interface {
 	RemoveRedirects(ctx context.Context, jailID string) error
 	ListRedirects(ctx context.Context, jailID string) ([]Redirect, error)
 }
+
+// BridgeManager creates and removes managed bridge interfaces.
+type BridgeManager interface {
+	EnsureBridge(ctx context.Context, ifName, gatewayCIDR string, dryRun bool) (Report, error)
+	DeleteBridge(ctx context.Context, ifName string) error
+}
+
+// EpairManager creates and removes deterministic epair pairs attached to a
+// managed bridge.
+type EpairManager interface {
+	AttachEpair(ctx context.Context, bridge, hostName, jailName string) error
+	DetachEpair(ctx context.Context, bridge, hostName string) error
+}
+
+// VNetManager manages managed bridges and epair attachments.
+type VNetManager interface {
+	BridgeManager
+	EpairManager
+}
