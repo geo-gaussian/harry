@@ -48,6 +48,7 @@ type handlerFakeJail struct {
 	topParams helper.JailTopParams
 	topArgs   []string
 	topOut    io.Writer
+	topOutput string
 	topCode   int
 	topStderr string
 	topErr    error
@@ -125,6 +126,9 @@ func (f *handlerFakeJail) Top(
 ) (helper.JailTopResult, error) {
 	f.topParams = helper.JailTopParams{Ref: ref, Args: args}
 	f.topArgs, f.topOut = args, stdout
+	if stdout != nil && f.topOutput != "" {
+		_, _ = io.WriteString(stdout, f.topOutput)
+	}
 	return helper.JailTopResult{ExitCode: f.topCode, Stderr: f.topStderr}, f.topErr
 }
 
@@ -182,6 +186,7 @@ func jailHandlerFixture(
 	framework, _, dir := testFramework(t)
 	framework.policy.Managed.Datasets = []string{"tank/harry"}
 	framework.policy.Managed.RuntimeDirs = runtimeDirs
+	framework.policy.Limits.MaxStreamBytes = 1024
 	if runtimeDirs == nil {
 		framework.policy.Managed.RuntimeDirs = []string{helper.DefaultRuntimeJailDir}
 	}
