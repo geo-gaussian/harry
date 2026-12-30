@@ -11,6 +11,7 @@ import (
 
 	"github.com/geo-gaussian/harry/internal/helper"
 	"github.com/geo-gaussian/harry/internal/helper/protocol"
+	"github.com/geo-gaussian/harry/internal/vnet"
 )
 
 func testFramework(t *testing.T) (*Framework, *helper.HelperState, string) {
@@ -93,6 +94,9 @@ func TestFrameworkConstructionAndSeams(t *testing.T) {
 	}
 	if err := framework.UpdateLeases(context.Background(), nil); err == nil {
 		t.Fatal("nil lease mutation accepted")
+	}
+	if err := framework.UpdateNetworks(context.Background(), nil); err == nil {
+		t.Fatal("nil network mutation accepted")
 	}
 }
 
@@ -185,6 +189,30 @@ func TestFrameworkStateMutations(t *testing.T) {
 	}
 	if err := framework.UpdateLeases(context.Background(), func(*helper.LeasesFile) error { return nil }); err == nil {
 		t.Fatal("UpdateLeases ignored corrupt state")
+	}
+	if err := framework.UpdateNetworks(
+		context.Background(), func(*helper.NetworksFile) error { return nil },
+	); err != nil {
+		t.Fatalf("UpdateNetworks success = %v", err)
+	}
+	if err := framework.UpdateNetworks(
+		context.Background(), func(*helper.NetworksFile) error { return boom },
+	); !errors.Is(err, boom) {
+		t.Fatalf("UpdateNetworks mutation error = %v", err)
+	}
+	if err := framework.UpdateNetworks(context.Background(), func(file *helper.NetworksFile) error {
+		file.Networks = []vnet.NetworkRecord{{ID: "bad"}}
+		return nil
+	}); err == nil {
+		t.Fatal("UpdateNetworks saved invalid records")
+	}
+	if err := os.WriteFile(filepath.Join(dir, helper.NetworksFileName), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := framework.UpdateNetworks(
+		context.Background(), func(*helper.NetworksFile) error { return nil },
+	); err == nil {
+		t.Fatal("UpdateNetworks ignored corrupt state")
 	}
 }
 
