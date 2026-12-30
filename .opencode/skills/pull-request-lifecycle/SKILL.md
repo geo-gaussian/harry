@@ -122,7 +122,11 @@ authorises that action; stop at ready for maintainer review and merge.
 1. When a ticket needs more than one pull request, plan the layers and use the
    repository's documented native stack mechanism before opening the pull
    requests. Do not create disconnected branch-to-branch pull requests without
-   the required native stack.
+   the required native stack. Keep each native stack vertical, targeting at
+   most three pull requests and never exceeding four. If the work needs a
+   fifth layer, stop and split the remaining scope into a new task and ticket
+   before opening or promoting another layer; do not create horizontal
+   client, backend or handler chains to stay under the line limit.
 2. Create each layer from the branch below it and target the previous layer
    branch unless the documented stack process assigns targets. Keep title and
    body tied to the same ticket and task, with `Refs #<issue>` until the final

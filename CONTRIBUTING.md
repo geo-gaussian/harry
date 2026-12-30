@@ -44,9 +44,13 @@ Pull requests are limited to **20 changed files and 800 added lines**, excluding
 fixture files under `testdata/` directories. The limit is enforced by
 `make check-pr-size` in CI and applies to human- and agent-authored changes;
 automated Dependabot updates are exempt in the GitHub workflow. Split a story
-or ticket by task when it needs more, or use stacked pull requests, and treat a
-fixture capture or refresh as its own pull request, as
-[testdata/README.md](./testdata/README.md) requires. Do not open an oversized
+or ticket by task when it needs more, and treat a fixture capture or refresh as
+its own pull request, as [testdata/README.md](./testdata/README.md) requires.
+When stacked pull requests are needed, use a native stack targeting at most
+three pull requests and never exceeding four; split the task into a new task
+and ticket before opening a fifth layer. Keep each layer a vertical,
+independently testable slice; do not create horizontal client, backend or
+handler chains to stay under the line limit. Do not open an oversized
 pull request and explain why it cannot be split: split the work first. Keep the
 pull request description brief, summarise checks in Testing (for example
 `Lint checks passed`) instead of itemising every lint command, and keep commits within
@@ -126,9 +130,9 @@ identifiers and are not renumbered, mapped or rewritten.
 
 ### 🧩 Tasks and Tickets
 
-Every task `TNNN` in a phase tasks list is one concrete, reviewable deliverable with expected files or packages, requirement references, dependencies and a size suitable for one pull request under the size guide in this document. If a task is larger than the guide, split it during task planning before creating tickets; a maintainer-approved exception is recorded before work starts.
+Every task `TNNN` in a phase tasks list is one concrete, reviewable deliverable with expected files or packages, requirement references, dependencies and a size suitable for one pull request under the size guide in this document. If a task is larger than the guide, split it during task planning before creating tickets; a maintainer-approved exception is recorded before work starts. A task may use a vertical native stack targeting at most three pull requests and never exceeding four; if it needs a fifth layer, split the remaining scope into a new task and ticket before opening that layer.
 
-Each task maps to exactly one concrete ticket, and each ticket maps to exactly one task. Never bundle several tasks into one ticket. A task may need several pull requests for stacking or review logistics, but every PR carries the same ticket and task references and the ticket closes only when the whole task definition of done is complete. Stacked pull requests MUST form a GitHub native stack created or linked with `gh stack` and verified with `gh stack view`; if that is unavailable, stop and report the blocker instead of opening disconnected stacked pull requests. Historical phases are not remapped.
+Each task maps to exactly one concrete ticket, and each ticket maps to exactly one task. Never bundle several tasks into one ticket. A task may need several pull requests for stacking or review logistics, but every PR carries the same ticket and task references and the ticket closes only when the whole task definition of done is complete. Stacked pull requests MUST form a GitHub native stack created or linked with `gh stack` and verified with `gh stack view`, within the four-pull-request hard cap; if the tooling is unavailable, stop and report the blocker instead of opening disconnected stacked pull requests. Historical phases are not remapped.
 
 Tickets record these tracking fields:
 

@@ -13,7 +13,9 @@ relevant changes.
   tickets or stacked pull requests before opening one. A stacked change MUST be
   created and linked as a GitHub native stack with `gh stack`; do not open
   disconnected branch-to-branch pull requests without a native stack. Keep
-  fixture captures separate.
+  each native stack vertical, targeting at most three pull requests and never
+  exceeding four; split the task into a new task and ticket before opening a
+  fifth layer. Keep fixture captures separate.
 - Work only from a ticket. Create or cite the issue before branching, including
   for documentation and process changes; capture mid-flight scope first.
   Ticket identifiers use `<ticket-key>-<NNN>`, where `ticket-key` is read from
@@ -32,7 +34,7 @@ relevant changes.
   before branching.
 - Hand leftover scope to a follow-up ticket; never tick an unfinished item or
   reopen a closed ticket. Strike the item and link the follow-up.
-- Map one task to one ticket: every `TNNN` task in a phase tasks list is owned by exactly one concrete ticket, and one ticket cannot bundle multiple tasks. Size each task for one pull request within the review limit unless a maintainer explicitly approves an exception before work starts; multiple PRs may complete one ticket. Tickets carry `Spec task: TNNN` (or `none (reason)`), `Requirements:` and `Depends on:`; PR descriptions carry `Task:` and `Requirements:`; tick the completed task and close the ticket in the final PR.
+- Map one task to one ticket: every `TNNN` task in a phase tasks list is owned by exactly one concrete ticket, and one ticket cannot bundle multiple tasks. Size each task for one pull request within the review limit unless a maintainer explicitly approves an exception before work starts; multiple PRs may complete one ticket only as a vertical native stack of at most four pull requests, targeting three, and never by adding a fifth layer. Tickets carry `Spec task: TNNN` (or `none (reason)`), `Requirements:` and `Depends on:`; PR descriptions carry `Task:` and `Requirements:`; tick the completed task and close the ticket in the final PR.
 - Track each phase with one phase milestone and one or more partition epics,
   such as `Phase 3 — Product` and `Phase 3 — Housekeeping`. Every concrete
   issue is a direct sub-issue of exactly one partition epic, carries the same
