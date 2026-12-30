@@ -109,6 +109,24 @@ func (f *Framework) UpdateLeases(ctx context.Context, mutate func(*helper.Leases
 	})
 }
 
+// UpdateNetworks loads, mutates and atomically saves network state under the
+// helper state lock.
+func (f *Framework) UpdateNetworks(ctx context.Context, mutate func(*helper.NetworksFile) error) error {
+	if mutate == nil {
+		return errors.New("networks mutation callback must not be nil")
+	}
+	return f.WithStateLock(ctx, func(state *helper.HelperState) error {
+		file, err := state.LoadNetworks()
+		if err != nil {
+			return err
+		}
+		if err := mutate(&file); err != nil {
+			return err
+		}
+		return state.SaveNetworks(file)
+	})
+}
+
 // NewJournal creates a pending operation journal with a generated ID.
 func (f *Framework) NewJournal(
 	peer helper.PeerIdentity, operation, resourceID string, sentinels helper.JournalSentinels,
