@@ -54,6 +54,9 @@ var (
 	newHelperVolumeHandler = func(r runner.CommandRunner) (*ops.VolumeHandler, error) {
 		return ops.NewVolumeHandler(r)
 	}
+	newHelperLimitsHandler = func(r runner.CommandRunner) (*ops.LimitsHandler, error) {
+		return ops.NewLimitsHandler(r)
+	}
 )
 
 func helperOperationBinder(commandRunner runner.CommandRunner) helper.OperationBinder {
@@ -113,6 +116,13 @@ func helperOperationBinder(commandRunner runner.CommandRunner) helper.OperationB
 			return err
 		}
 		if err := volumeHandler.Register(registry); err != nil {
+			return err
+		}
+		limitsHandler, err := newHelperLimitsHandler(commandRunner)
+		if err != nil {
+			return err
+		}
+		if err := limitsHandler.Register(registry); err != nil {
 			return err
 		}
 		return registry.Bind(dispatcher)

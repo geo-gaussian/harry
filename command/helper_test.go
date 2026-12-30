@@ -197,15 +197,15 @@ func TestHelperOperationBinder(t *testing.T) {
 	if err := binder(policy, nil, helper.NewDispatcher()); err == nil {
 		t.Fatal("binder accepted nil state")
 	}
-	oldRegistry, oldHost, oldZFS, oldImage, oldBuild, oldBuildJail, oldJail, oldVolume :=
+	oldRegistry, oldHost, oldZFS, oldImage, oldBuild, oldBuildJail, oldJail, oldVolume, oldLimits :=
 		newHelperRegistry, newHelperHostHandler, newHelperZFSHandler,
 		newHelperImageHandler, newHelperBuildHandler, newHelperBuildJailHandler,
-		newHelperJailHandler, newHelperVolumeHandler
+		newHelperJailHandler, newHelperVolumeHandler, newHelperLimitsHandler
 	t.Cleanup(func() {
 		newHelperRegistry, newHelperHostHandler, newHelperZFSHandler,
 			newHelperImageHandler, newHelperBuildHandler, newHelperBuildJailHandler,
-			newHelperJailHandler, newHelperVolumeHandler =
-			oldRegistry, oldHost, oldZFS, oldImage, oldBuild, oldBuildJail, oldJail, oldVolume
+			newHelperJailHandler, newHelperVolumeHandler, newHelperLimitsHandler =
+			oldRegistry, oldHost, oldZFS, oldImage, oldBuild, oldBuildJail, oldJail, oldVolume, oldLimits
 	})
 	newHelperRegistry = func(*ops.Framework) (*ops.Registry, error) { return nil, errors.New("registry") }
 	if err := binder(policy, state, helper.NewDispatcher()); err == nil {
@@ -303,6 +303,19 @@ func TestHelperOperationBinder(t *testing.T) {
 		t.Fatal("binder ignored volume registration error")
 	}
 	newHelperVolumeHandler = oldVolume
+	newHelperLimitsHandler = func(runner.CommandRunner) (*ops.LimitsHandler, error) {
+		return nil, errors.New("limits factory")
+	}
+	if err := binder(policy, state, helper.NewDispatcher()); err == nil {
+		t.Fatal("binder ignored limits factory error")
+	}
+	newHelperLimitsHandler = func(runner.CommandRunner) (*ops.LimitsHandler, error) {
+		return &ops.LimitsHandler{}, nil
+	}
+	if err := binder(policy, state, helper.NewDispatcher()); err == nil {
+		t.Fatal("binder ignored limits registration error")
+	}
+	newHelperLimitsHandler = oldLimits
 	occupied := helper.NewDispatcher()
 	if err := occupied.Register("zfs.exists", helper.HandlerFunc(func(context.Context, helper.PeerIdentity,
 		protocol.Request) (any, error) {
