@@ -123,6 +123,23 @@ func (c *ClientNetwork) Disconnect(
 	return result.Network, result.Membership, nil
 }
 
+// Prune removes eligible unused helper-owned networks and releases their leases.
+func (c *ClientNetwork) Prune(
+	ctx context.Context, params NetworkPruneParams,
+) (NetworkPruneResult, error) {
+	if err := c.configured(); err != nil {
+		return NetworkPruneResult{}, err
+	}
+	var result NetworkPruneResult
+	if err := c.call(ctx, "network.prune", params, &result); err != nil {
+		return NetworkPruneResult{}, err
+	}
+	return NetworkPruneResult{
+		Removed: append([]vnet.NetworkRecord(nil), result.Removed...),
+		Failed:  append([]string(nil), result.Failed...),
+	}, nil
+}
+
 func mapNetworkClientError(err error) error {
 	if err == nil {
 		return nil

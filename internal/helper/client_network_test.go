@@ -159,6 +159,15 @@ func TestClientNetworkMembershipOperations(t *testing.T) {
 				`{"network":{"id":"abcdef0123","name":"app"},"membership":{`+
 					`"id":"b1b2c3d4e5","network_id":"abcdef0123","jail_id":"aaaaaaaaaa",`+
 					`"ip_address":"10.50.0.2","state":"active"}}`))
+		case "network.prune":
+			var params NetworkPruneParams
+			_ = json.Unmarshal(request.Params, &params)
+			if len(params.Labels) == 1 && params.Labels[0].Value == "conflict" {
+				fail(protocol.CodeConflict)
+				return
+			}
+			writeProto(conn, response(request.ID,
+				`{"removed":[{"id":"abcdef0123","name":"app"}],"failed":["busy"]}`))
 		default:
 			fail(protocol.CodeUnknownOperation)
 		}
@@ -190,6 +199,20 @@ func TestClientNetworkMembershipOperations(t *testing.T) {
 	}); !errors.Is(err, ErrNetworkNotFound) {
 		t.Fatalf("Disconnect missing = %v", err)
 	}
+	pruneParams := NetworkPruneParams{Labels: []NetworkLabelFilter{{
+		Key: "role", Value: "backend", HasValue: true,
+	}}}
+	pruned, err := networkClient.Prune(ctx, pruneParams)
+	if err != nil || len(pruned.Removed) != 1 || pruned.Removed[0].ID != "abcdef0123" ||
+		len(pruned.Failed) != 1 || pruned.Failed[0] != "busy" {
+		t.Fatalf("Prune = %+v, %v", pruned, err)
+	}
+	conflictPrune := NetworkPruneParams{Labels: []NetworkLabelFilter{{
+		Key: "role", Value: "conflict", HasValue: true,
+	}}}
+	if _, err := networkClient.Prune(ctx, conflictPrune); !errors.Is(err, ErrNetworkConflict) {
+		t.Fatalf("Prune conflict = %v", err)
+	}
 	var connectParams NetworkConnectParams
 	_ = json.Unmarshal(requests[0].Params, &connectParams)
 	if connectParams.Network != "app" || connectParams.Jail != "web" ||
@@ -200,6 +223,12 @@ func TestClientNetworkMembershipOperations(t *testing.T) {
 	_ = json.Unmarshal(requests[2].Params, &disconnectParams)
 	if disconnectParams.Network != "app" || disconnectParams.Jail != "web" || !disconnectParams.Force {
 		t.Fatalf("disconnect params = %+v", disconnectParams)
+	}
+	var capturedPrune NetworkPruneParams
+	_ = json.Unmarshal(requests[4].Params, &capturedPrune)
+	if len(capturedPrune.Labels) != 1 || capturedPrune.Labels[0].Key != "role" ||
+		!capturedPrune.Labels[0].HasValue || capturedPrune.Labels[0].Value != "backend" {
+		t.Fatalf("prune params = %+v", capturedPrune)
 	}
 }
 
@@ -226,6 +255,9 @@ func TestClientNetworkNilReceiverAndHelperUnavailable(t *testing.T) {
 		if _, _, err := configured.Disconnect(ctx, NetworkDisconnectParams{}); err == nil {
 			t.Fatal("Disconnect accepted empty client")
 		}
+		if _, err := configured.Prune(ctx, NetworkPruneParams{}); err == nil {
+			t.Fatal("Prune accepted empty client")
+		}
 	}
 	missing, _ := NewClient(ClientOptions{SocketPath: "/tmp/hp-network-missing.sock"})
 	networkClient, _ := NewNetworkClient(missing)
@@ -250,6 +282,11 @@ func TestClientNetworkNilReceiverAndHelperUnavailable(t *testing.T) {
 		err, ErrHelperUnavailable,
 	) {
 		t.Fatalf("missing Disconnect = %v", err)
+	}
+	if _, err := networkClient.Prune(ctx, NetworkPruneParams{}); !errors.Is(
+		err, ErrHelperUnavailable,
+	) {
+		t.Fatalf("missing Prune = %v", err)
 	}
 }
 
