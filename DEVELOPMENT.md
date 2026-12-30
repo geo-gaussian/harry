@@ -65,7 +65,7 @@ current helpers are `scripts/build.sh`, `scripts/install.sh`,
 `formatting.sh`, `file-extensions.sh`, `documentation-links.sh`, `e2e-scope.sh`,
 `pull-request-description.sh`, `docker-compatibility.sh`, `file-lengths.sh`,
 `line-lengths.sh`, `inline-programs.sh`, `pull-request-size.sh`, `windows-build.sh`,
-`cancel-draft-run.sh`, `ticket-audit.sh`, `ticket-key.sh`,
+`sync-pull-request-state.sh`, `ticket-audit.sh`, `ticket-key.sh`,
 `phase-exit-audit.sh`, `sensitive-assets.sh`,
 `test-host.sh`, `coverage-gate.sh` and `coverage-report.sh`.
 `make check-inline-programs` enforces the inline-program policy in
@@ -100,10 +100,10 @@ excluding fixture files under `testdata/` directories. Pull-request CI passes
 `origin/main` (falling back to `main`) when no base is supplied, and the head
 defaults to `HEAD`. Pass `BASE=...`/`HEAD=...` to `make` or
 `--base`/`--head` to `scripts/quality-checks/pull-request-size.sh` to check
-other refs. GitHub and Forgejo lint jobs run it on non-draft pull requests;
-Dependabot updates are exempt in the GitHub workflow. Run it before opening a
-pull request and split the ticket or stack smaller pull requests when the diff
-exceeds either limit.
+other refs. GitHub and Forgejo lint jobs run it on pull requests while draft
+and ready; Dependabot updates are exempt in the GitHub workflow. Run it before
+opening a pull request and split the ticket or stack smaller pull requests when
+the diff exceeds either limit.
 
 Use the smallest relevant checks during development and run the applicable
 checks before submitting changes. Race-enabled checks require a supported Go
@@ -115,10 +115,12 @@ cross-builds on Ubuntu, and a FreeBSD 14.5 E2E job on pull requests; the
 Forgejo workflow runs analogous jobs on its configured runner. Both workflows
 keep one `ci-<pull-request-number>` concurrency group with cancellation enabled
 for pull requests, while pushes use their ref group without cancellation so
-`main` pushes queue sequentially. A leading `draft-check` job cancels draft
-pull-request workflow runs before code jobs start; every non-draft
-pull-request event runs the full pipeline so the latest run owns all check
-contexts. Pull requests
+`main` pushes queue sequentially. Pull-request workflow runs execute while the
+pull request is a draft; a final cancellation-safe `pull-request-state` job
+marks draft pull requests ready when every required job succeeds and converts
+ready pull requests back to draft when any required job fails, skipping
+cancelled runs, non-main targets, Dependabot updates and fork pull requests.
+Pull requests
 whose changed paths are all explicitly allowlisted non-runtime paths skip the
 E2E build, FreeBSD guest and suite while the required `E2E (freebsd/amd64)` job
 reports success; `scripts/quality-checks/e2e-scope.sh` classifies the pull-request range,
@@ -548,12 +550,15 @@ entry and follow the documentation style rules.
 
 ## 📬 Pull Request Lifecycle
 
-Every human- or agent-authored pull request is opened as a draft. It becomes
-ready for review only after a documentation audit and all Testing tick boxes
-are ticked, and a pull request that needs changes returns to draft before
-anything is edited. Dependabot opens its own updates ready for review; review
-them and merge only after CI. Keep each pull request to one ticket, or the
-Dependabot `HPDU` exception, and within the size guide in
+Every human- or agent-authored pull request is opened as a draft with all
+Testing tick boxes ticked. Pull requests targeting `main` run checks while
+draft; a final cancellation-safe state-sync job marks the pull request ready
+after all required jobs pass and converts a ready pull request back to draft
+after a failure. A pull request that needs changes returns to draft before
+anything is edited and is marked ready again by the next successful check run.
+Dependabot opens its own updates ready for review and is skipped by the state
+sync; review them and merge only after CI. Keep each pull request to one
+ticket, or the Dependabot `HPDU` exception, and within the size guide in
 [CONTRIBUTING.md](./CONTRIBUTING.md); captured fixtures are their own reviewed
 change.
 
@@ -563,15 +568,16 @@ explicit `Closes #N` or `Refs #N`/`Part of #N` ticket line, include the required
 `Task: TNNN` or `Task: none (reason)` and `Requirements: FR-NN` or
 `Requirements: none (reason)` lines, make every Testing item a tick box, keep
 Testing items high-level (for example `Lint checks passed`) instead of
-enumerating individual lint commands, tick all of them before marking ready,
-and do not manually wrap issue, discussion or pull request prose. Reference lists use itemised
-lists rather than comma-separated links. The Lint job in the single CI/CD
-workflows under `.github/workflows/` and `.forgejo/workflows/` runs
-`scripts/quality-checks/pull-request-description.sh` for every non-draft
-pull-request event and exempts Dependabot. The leading draft-check job cancels
-draft pull-request runs before code jobs start, and pull-request concurrency
-cancels superseded runs so the latest non-draft event owns every check context.
-Edit the description when the check fails.
+enumerating individual lint commands, tick all of them before opening the pull
+request, and do not manually wrap issue, discussion or pull request prose.
+Reference lists use itemised lists rather than comma-separated links. The Lint
+job in the single CI/CD workflows under `.github/workflows/` and
+`.forgejo/workflows/` runs
+`scripts/quality-checks/pull-request-description.sh` for every pull-request
+event and exempts Dependabot. Pull-request concurrency cancels superseded runs
+so the latest event owns every check context, while the final
+`scripts/quality-checks/sync-pull-request-state.sh` job updates the draft state
+without acting on cancelled runs. Edit the description when the check fails.
 
 ### 🔍 Documentation Audit
 

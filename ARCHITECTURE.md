@@ -136,11 +136,12 @@ a not-implemented error until their later phases.
   14.5 that runs the harness in `e2e/` through `scripts/e2e.sh`; the harness
   prepares the dedicated file-backed pool and `pf` anchor, and the job uploads
   the host version and per-attempt logs. The E2E job is a required check for
-  `main`. A leading `draft-check` job cancels draft pull-request runs before
-  code jobs start, pull-request concurrency cancels superseded runs so the
-  latest run owns all check contexts, main pushes queue without cancellation,
-  and pull-request size checks compare each stacked layer with its direct base
-  SHA. Pull requests whose changed paths are all explicitly allowlisted
+  `main`. Pull requests targeting `main` run checks while draft, a final
+  cancellation-safe `pull-request-state` job marks draft pull requests ready
+  after all jobs succeed and returns ready pull requests to draft after a
+  failure, pull-request concurrency cancels superseded runs so the latest run
+  owns all check contexts, main pushes queue without cancellation, and
+  pull-request size checks compare each stacked layer with its direct base SHA. Pull requests whose changed paths are all explicitly allowlisted
   non-runtime paths still report that required check as successful but skip the
   E2E build, FreeBSD guest, suite and log upload; runtime code, `Makefile`,
   `testdata`, E2E and host scripts, the quality-assurance workflows and
