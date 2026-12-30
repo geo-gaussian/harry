@@ -223,7 +223,7 @@ jobs:
     timeout-minutes: 5
     needs: [lint, test, e2e, build-amd64, build-arm64]
     permissions:
-      contents: read
+      contents: write
       pull-requests: write
     steps:
       - uses: actions/checkout@v6
