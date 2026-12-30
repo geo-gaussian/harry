@@ -4,16 +4,23 @@ import (
 	"os"
 
 	"github.com/geo-gaussian/harry/internal/config"
+	"github.com/geo-gaussian/harry/internal/helper"
 	"github.com/geo-gaussian/harry/internal/host"
-	"github.com/geo-gaussian/harry/internal/network"
-	"github.com/geo-gaussian/harry/internal/runner"
-	"github.com/geo-gaussian/harry/internal/zfs"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
 
 // DefaultPFAnchor is the anchor host-setup verifies in the active ruleset.
 const DefaultPFAnchor = "harry"
+
+var (
+	newHostHelperClient = helper.NewHostClient
+	newHostSetupService = func(
+		client *helper.HostClient, confirmer host.Confirmer,
+	) (host.SetupService, error) {
+		return helper.NewHostSetupAdapter(client, confirmer)
+	}
+)
 
 // hostSetupFactory is a seam so the command tests never touch the host.
 var hostSetupFactory = func(cmd *cobra.Command) (host.SetupService, host.SetupOptions, error) {
@@ -25,20 +32,18 @@ var hostSetupFactory = func(cmd *cobra.Command) (host.SetupService, host.SetupOp
 	force, _ := cmd.Flags().GetBool("force")
 	yes, _ := cmd.Flags().GetBool("yes")
 
-	hostRunner := runner.New()
-	files := host.OSFileWriter{}
-	pf := network.NewPF(hostRunner)
-	service := host.NewSetup(
-		host.NewProber(hostRunner),
-		zfs.New(hostRunner),
-		network.NewLoopback(hostRunner),
-		pf,
-		host.NewPFConf(files, pf),
-		host.NewDevfsRules(files, host.NewDevfsReloader(hostRunner)),
-		files,
-		newSetupConfirmer(cmd, dryRun),
-		runningAsRoot,
-	)
+	client, err := newHelperClient()
+	if err != nil {
+		return nil, host.SetupOptions{}, err
+	}
+	hostClient, err := newHostHelperClient(client)
+	if err != nil {
+		return nil, host.SetupOptions{}, err
+	}
+	service, err := newHostSetupService(hostClient, newSetupConfirmer(cmd, dryRun))
+	if err != nil {
+		return nil, host.SetupOptions{}, err
+	}
 	return service, host.SetupOptions{
 		DatasetRoot:    cfg.ZFS.Dataset,
 		Loopback:       cfg.Network.LoopbackInterface,
