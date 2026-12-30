@@ -413,6 +413,19 @@ func TestJailBackendRemoveAndConfigParsing(t *testing.T) {
 	}
 }
 
+func TestHasRuntimeName(t *testing.T) {
+	runtimes := []jail.Runtime{{Name: "alpha"}, {Name: "beta"}}
+	if !hasRuntimeName(runtimes, "beta") {
+		t.Fatal("existing runtime name not found")
+	}
+	if hasRuntimeName(runtimes, "missing") {
+		t.Fatal("missing runtime name found")
+	}
+	if hasRuntimeName(nil, "alpha") {
+		t.Fatal("nil runtime list matched")
+	}
+}
+
 func cancelledContext() context.Context {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
