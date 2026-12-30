@@ -1,0 +1,120 @@
+package helper
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/geo-gaussian/harry/internal/helper/protocol"
+	"github.com/geo-gaussian/harry/internal/vnet"
+)
+
+// Client network error classes.
+var (
+	ErrNetworkNotFound    = errors.New("network not found")
+	ErrNetworkConflict    = errors.New("network conflict")
+	ErrNetworkPermission  = errors.New("network permission denied")
+	ErrNetworkUnavailable = errors.New("network unavailable")
+)
+
+// ClientNetwork exposes typed managed network operations.
+type ClientNetwork struct {
+	client *Client
+}
+
+// NewNetworkClient validates the helper client and returns network operations.
+func NewNetworkClient(client *Client) (*ClientNetwork, error) {
+	if client == nil {
+		return nil, errors.New("network client requires a helper client")
+	}
+	return &ClientNetwork{client: client}, nil
+}
+
+func (c *ClientNetwork) configured() error {
+	if c == nil || c.client == nil {
+		return errors.New("network client is not configured")
+	}
+	return nil
+}
+
+func (c *ClientNetwork) call(
+	ctx context.Context, operation string, params any, result any,
+) error {
+	return mapNetworkClientError(
+		c.client.Call(ctx, CallOptions{Operation: operation, Params: params}, result),
+	)
+}
+
+// Create creates a helper-owned managed network.
+func (c *ClientNetwork) Create(
+	ctx context.Context, params NetworkCreateParams,
+) (vnet.NetworkRecord, error) {
+	if err := c.configured(); err != nil {
+		return vnet.NetworkRecord{}, err
+	}
+	var result NetworkResult
+	if err := c.call(ctx, "network.create", params, &result); err != nil {
+		return vnet.NetworkRecord{}, err
+	}
+	return result.Network, nil
+}
+
+// Inspect returns helper-owned networks matching refs in request order.
+func (c *ClientNetwork) Inspect(ctx context.Context, refs []string) ([]vnet.NetworkRecord, error) {
+	if err := c.configured(); err != nil {
+		return nil, err
+	}
+	var result NetworkInspectResult
+	if err := c.call(ctx, "network.inspect", NetworkInspectParams{Refs: refs}, &result); err != nil {
+		return nil, err
+	}
+	return append([]vnet.NetworkRecord(nil), result.Networks...), nil
+}
+
+// List returns all networks owned by the caller.
+func (c *ClientNetwork) List(ctx context.Context) ([]vnet.NetworkRecord, error) {
+	if err := c.configured(); err != nil {
+		return nil, err
+	}
+	var result NetworkListResult
+	if err := c.call(ctx, "network.list", NetworkListParams{}, &result); err != nil {
+		return nil, err
+	}
+	return append([]vnet.NetworkRecord(nil), result.Networks...), nil
+}
+
+// Remove removes one helper-owned network by ID or name.
+func (c *ClientNetwork) Remove(ctx context.Context, ref string) (vnet.NetworkRecord, error) {
+	if err := c.configured(); err != nil {
+		return vnet.NetworkRecord{}, err
+	}
+	var result NetworkResult
+	if err := c.call(ctx, "network.remove", NetworkRemoveParams{Ref: ref}, &result); err != nil {
+		return vnet.NetworkRecord{}, err
+	}
+	return result.Network, nil
+}
+
+func mapNetworkClientError(err error) error {
+	if err == nil {
+		return nil
+	}
+	detail, ok := protocol.AsErrorDetail(err)
+	if !ok {
+		return err
+	}
+	switch detail.Code {
+	case protocol.CodeInvalidArgument, protocol.CodeInvalidPath, protocol.CodePathEscape:
+		return fmt.Errorf("%w: %w", vnet.ErrInvalidNetwork, detail)
+	case protocol.CodeNotFound:
+		return fmt.Errorf("%w: %w", ErrNetworkNotFound, detail)
+	case protocol.CodeConflict:
+		return fmt.Errorf("%w: %w", ErrNetworkConflict, detail)
+	case protocol.CodeUnauthorized, protocol.CodeNotOwner:
+		return fmt.Errorf("%w: %w", ErrNetworkPermission, detail)
+	case protocol.CodeUnavailable, protocol.CodeBusy, protocol.CodeInternal:
+		return fmt.Errorf("%w: %w", ErrNetworkUnavailable, detail)
+	default:
+		return err
+	}
+}

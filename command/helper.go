@@ -57,6 +57,9 @@ var (
 	newHelperLimitsHandler = func(r runner.CommandRunner) (*ops.LimitsHandler, error) {
 		return ops.NewLimitsHandler(r)
 	}
+	newHelperNetworkHandler = func(r runner.CommandRunner) (*ops.NetworkHandler, error) {
+		return ops.NewNetworkHandler(r)
+	}
 	newHelperObserveHandler = func(r runner.CommandRunner) (*ops.ObserveHandler, error) {
 		return ops.NewObserveHandler(r)
 	}
@@ -126,6 +129,13 @@ func helperOperationBinder(commandRunner runner.CommandRunner) helper.OperationB
 			return err
 		}
 		if err := limitsHandler.Register(registry); err != nil {
+			return err
+		}
+		networkHandler, err := newHelperNetworkHandler(commandRunner)
+		if err != nil {
+			return err
+		}
+		if err := networkHandler.Register(registry); err != nil {
 			return err
 		}
 		observeHandler, err := newHelperObserveHandler(commandRunner)
