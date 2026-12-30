@@ -34,6 +34,10 @@ var (
 	ErrAmbiguous = errors.New("volume reference is ambiguous")
 	// ErrInUse reports a volume referenced by a jail.
 	ErrInUse = errors.New("volume is in use")
+	// ErrPermission reports an unauthorised or cross-owner volume operation.
+	ErrPermission = errors.New("volume operation is not permitted")
+	// ErrUnavailable reports an unavailable helper or unsupported volume operation.
+	ErrUnavailable = errors.New("volume operation is unavailable")
 )
 
 var (
