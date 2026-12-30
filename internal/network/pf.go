@@ -62,13 +62,13 @@ func (a *PFAdapter) WithExternalInterface(name string) *PFAdapter {
 }
 
 // VerifyAnchor checks that anchor, or one of its children, is listed by
-// pfctl -sA and that the rdr-anchor is part of the translation ruleset. The
-// error names the exact /etc/pf.conf lines to add.
+// pfctl -sA and that both the nat-anchor and rdr-anchor are part of the
+// translation ruleset. The error names the exact /etc/pf.conf lines to add.
 func (a *PFAdapter) VerifyAnchor(ctx context.Context, anchor string) error {
 	if err := a.verifyFilterAnchor(ctx, anchor); err != nil {
 		return err
 	}
-	return a.verifyRedirectAnchor(ctx, anchor)
+	return a.verifyTranslationAnchors(ctx, anchor)
 }
 
 func (a *PFAdapter) verifyFilterAnchor(ctx context.Context, anchor string) error {
@@ -93,7 +93,7 @@ func (a *PFAdapter) verifyFilterAnchor(ctx context.Context, anchor string) error
 	return fmt.Errorf("%w: %s", ErrAnchorMissing, anchorInstructions(anchor))
 }
 
-func (a *PFAdapter) verifyRedirectAnchor(ctx context.Context, anchor string) error {
+func (a *PFAdapter) verifyTranslationAnchors(ctx context.Context, anchor string) error {
 	result, err := a.runner.Run(ctx, a.binary, "-sn")
 	if err != nil {
 		return fmt.Errorf("running pfctl -sn: %w", err)
@@ -102,10 +102,17 @@ func (a *PFAdapter) verifyRedirectAnchor(ctx context.Context, anchor string) err
 		return pfFailure("pfctl -sn", result.Stderr)
 	}
 
+	natFound, rdrFound := false, false
 	for _, line := range strings.Split(string(result.Stdout), "\n") {
-		if strings.Contains(line, `rdr-anchor "`+anchor+`/*"`) {
-			return nil
+		if strings.Contains(line, `nat-anchor "`+anchor+`/*"`) {
+			natFound = true
 		}
+		if strings.Contains(line, `rdr-anchor "`+anchor+`/*"`) {
+			rdrFound = true
+		}
+	}
+	if natFound && rdrFound {
+		return nil
 	}
 	return fmt.Errorf("%w: %s", ErrAnchorMissing, anchorInstructions(anchor))
 }
@@ -113,8 +120,9 @@ func (a *PFAdapter) verifyRedirectAnchor(ctx context.Context, anchor string) err
 func anchorInstructions(anchor string) string {
 	return fmt.Sprintf(`add these lines to /etc/pf.conf before any filter rules, reload pf and retry:
 
+nat-anchor %q
 rdr-anchor %q
-anchor %q`, anchor+"/*", anchor+"/*")
+anchor %q`, anchor+"/*", anchor+"/*", anchor+"/*")
 }
 
 // ValidateConfig checks a candidate pf.conf with pfctl -nf without loading it.

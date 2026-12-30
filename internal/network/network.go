@@ -70,3 +70,15 @@ type VNetManager interface {
 	BridgeManager
 	EpairManager
 }
+
+// NetworkRulesManager manages per-network NAT and outbound pass anchors.
+type NetworkRulesManager interface {
+	ApplyNetworkRules(ctx context.Context, networkID, externalInterface, subnet string) error
+	RemoveNetworkRules(ctx context.Context, networkID string) error
+	PruneNetworkRules(ctx context.Context, keep map[string]bool) error
+}
+
+// ForwardingManager ensures IPv4 forwarding is enabled for external networks.
+type ForwardingManager interface {
+	EnsureForwarding(ctx context.Context) (bool, error)
+}

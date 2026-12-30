@@ -54,7 +54,7 @@ func TestVerifyAnchorNamesTheMissingLines(t *testing.T) {
 	if !errors.Is(err, ErrAnchorMissing) {
 		t.Fatalf("VerifyAnchor error = %v, want ErrAnchorMissing", err)
 	}
-	for _, want := range []string{`rdr-anchor "harry/*"`, `anchor "harry/*"`} {
+	for _, want := range []string{`nat-anchor "harry/*"`, `rdr-anchor "harry/*"`, `anchor "harry/*"`} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q does not name %q", err, want)
 		}
@@ -161,7 +161,9 @@ func TestVerifyAnchorReportsARedirectExecutionError(t *testing.T) {
 }
 
 func redirectAnchorResponse() runner.Response {
-	return runner.Response{Stdout: []byte("rdr-anchor \"harry/*\" all\n")}
+	return runner.Response{Stdout: []byte(
+		"nat-anchor \"harry/*\" all\n" + "rdr-anchor \"harry/*\" all\n",
+	)}
 }
 
 func TestPFUnavailable(t *testing.T) {

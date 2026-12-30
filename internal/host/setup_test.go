@@ -158,6 +158,7 @@ func supportedVersion() Version {
 
 const canonicalPFConf = "# operator config\npass all\n\n" +
 	ManagedBegin + "\n" +
+	"nat-anchor \"harry/*\"\n" +
 	"rdr-anchor \"harry/*\"\n" +
 	"anchor \"harry/*\"\n" +
 	ManagedEnd + "\n"
@@ -347,7 +348,8 @@ func TestSetupCreatesManagedBlocksAndBackups(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read pf.conf: %v", err)
 	}
-	if !strings.Contains(string(data), "rdr-anchor \"harry/*\"") {
+	if !strings.Contains(string(data), "nat-anchor \"harry/*\"") ||
+		!strings.Contains(string(data), "rdr-anchor \"harry/*\"") {
 		t.Errorf("pf.conf missing managed anchors:\n%s", data)
 	}
 	data, err = os.ReadFile(f.options.DevfsRulesPath)

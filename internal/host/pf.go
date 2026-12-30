@@ -69,7 +69,7 @@ func (p *PFConf) Reload(ctx context.Context, path string) error {
 
 // UpdatePFConf inserts or refreshes the delimited harry anchors in
 // pf.conf. Unrelated lines are preserved, existing exact anchor lines outside
-// the managed block are accepted when both are present, and partial or
+// the managed block are accepted when all are present, and partial or
 // duplicate anchors are refused.
 func UpdatePFConf(contents, anchor string) (string, bool, error) {
 	if anchor == "" || strings.ContainsAny(anchor, " \t\r\n\"'#") {
@@ -81,14 +81,17 @@ func UpdatePFConf(contents, anchor string) (string, bool, error) {
 		return "", false, err
 	}
 
+	natLine := fmt.Sprintf("nat-anchor %q", anchor+"/*")
 	rdrLine := fmt.Sprintf("rdr-anchor %q", anchor+"/*")
 	anchorLine := fmt.Sprintf("anchor %q", anchor+"/*")
-	rdrCount, anchorCount := 0, 0
+	natCount, rdrCount, anchorCount := 0, 0, 0
 	for index, line := range lines {
 		if begin != -1 && index >= begin && index <= end {
 			continue
 		}
 		switch activePFLine(line) {
+		case natLine:
+			natCount++
 		case rdrLine:
 			rdrCount++
 		case anchorLine:
@@ -96,16 +99,16 @@ func UpdatePFConf(contents, anchor string) (string, bool, error) {
 		}
 	}
 
-	if begin == -1 && rdrCount == 1 && anchorCount == 1 {
+	if begin == -1 && natCount == 1 && rdrCount == 1 && anchorCount == 1 {
 		return contents, false, nil
 	}
-	if rdrCount > 0 || anchorCount > 0 {
+	if natCount > 0 || rdrCount > 0 || anchorCount > 0 {
 		return "", false, fmt.Errorf(
-			"%w: pf.conf has partial or duplicate anchors (rdr-anchor=%d, anchor=%d)",
-			ErrManagedConflict, rdrCount, anchorCount)
+			"%w: pf.conf has partial or duplicate anchors (nat-anchor=%d, rdr-anchor=%d, anchor=%d)",
+			ErrManagedConflict, natCount, rdrCount, anchorCount)
 	}
 
-	block := []string{ManagedBegin, rdrLine, anchorLine, ManagedEnd}
+	block := []string{ManagedBegin, natLine, rdrLine, anchorLine, ManagedEnd}
 	var merged []string
 	if begin != -1 {
 		merged = mergeManagedBlock(lines, block, begin, end)
