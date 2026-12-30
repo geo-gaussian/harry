@@ -46,6 +46,14 @@ func (f *fakeNetworkBackend) Remove(
 	return f.removeErr
 }
 
+func (f *fakeNetworkBackend) Attach(context.Context, vnet.NetworkRecord, vnet.NetworkMembership) error {
+	return nil
+}
+
+func (f *fakeNetworkBackend) Detach(context.Context, vnet.NetworkRecord, vnet.NetworkMembership) error {
+	return nil
+}
+
 func networkOpsFixture(
 	t *testing.T, backend networkBackend,
 ) (*Registry, *Framework, string) {

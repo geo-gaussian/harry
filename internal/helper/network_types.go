@@ -40,3 +40,24 @@ type NetworkInspectResult struct {
 type NetworkListResult struct {
 	Networks []vnet.NetworkRecord `json:"networks"`
 }
+
+// NetworkConnectParams is the closed helper network connect request.
+type NetworkConnectParams struct {
+	Network   string   `json:"network"`
+	Jail      string   `json:"jail"`
+	IPAddress string   `json:"ip_address,omitempty"`
+	Aliases   []string `json:"aliases,omitempty"`
+}
+
+// NetworkDisconnectParams is the closed helper network disconnect request.
+type NetworkDisconnectParams struct {
+	Network string `json:"network"`
+	Jail    string `json:"jail"`
+	Force   bool   `json:"force,omitempty"`
+}
+
+// NetworkMembershipResult reports a network and one membership change.
+type NetworkMembershipResult struct {
+	Network    vnet.NetworkRecord     `json:"network"`
+	Membership vnet.NetworkMembership `json:"membership"`
+}
