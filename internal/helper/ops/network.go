@@ -41,6 +41,7 @@ func (h *NetworkHandler) Register(registry *Registry) error {
 		"network.disconnect": HandlerFunc(h.disconnect),
 		"network.inspect":    HandlerFunc(h.inspect),
 		"network.list":       HandlerFunc(h.list),
+		"network.prune":      HandlerFunc(h.prune),
 		"network.remove":     HandlerFunc(h.remove),
 	}
 	names := make([]string, 0, len(handlers))
