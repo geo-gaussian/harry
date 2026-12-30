@@ -197,15 +197,15 @@ func TestHelperOperationBinder(t *testing.T) {
 	if err := binder(policy, nil, helper.NewDispatcher()); err == nil {
 		t.Fatal("binder accepted nil state")
 	}
-	oldRegistry, oldHost, oldZFS, oldImage, oldBuild, oldBuildJail, oldJail :=
+	oldRegistry, oldHost, oldZFS, oldImage, oldBuild, oldBuildJail, oldJail, oldVolume :=
 		newHelperRegistry, newHelperHostHandler, newHelperZFSHandler,
 		newHelperImageHandler, newHelperBuildHandler, newHelperBuildJailHandler,
-		newHelperJailHandler
+		newHelperJailHandler, newHelperVolumeHandler
 	t.Cleanup(func() {
 		newHelperRegistry, newHelperHostHandler, newHelperZFSHandler,
 			newHelperImageHandler, newHelperBuildHandler, newHelperBuildJailHandler,
-			newHelperJailHandler =
-			oldRegistry, oldHost, oldZFS, oldImage, oldBuild, oldBuildJail, oldJail
+			newHelperJailHandler, newHelperVolumeHandler =
+			oldRegistry, oldHost, oldZFS, oldImage, oldBuild, oldBuildJail, oldJail, oldVolume
 	})
 	newHelperRegistry = func(*ops.Framework) (*ops.Registry, error) { return nil, errors.New("registry") }
 	if err := binder(policy, state, helper.NewDispatcher()); err == nil {
@@ -290,6 +290,19 @@ func TestHelperOperationBinder(t *testing.T) {
 		t.Fatal("binder ignored jail registration error")
 	}
 	newHelperJailHandler = oldJail
+	newHelperVolumeHandler = func(runner.CommandRunner) (*ops.VolumeHandler, error) {
+		return nil, errors.New("volume factory")
+	}
+	if err := binder(policy, state, helper.NewDispatcher()); err == nil {
+		t.Fatal("binder ignored volume factory error")
+	}
+	newHelperVolumeHandler = func(runner.CommandRunner) (*ops.VolumeHandler, error) {
+		return &ops.VolumeHandler{}, nil
+	}
+	if err := binder(policy, state, helper.NewDispatcher()); err == nil {
+		t.Fatal("binder ignored volume registration error")
+	}
+	newHelperVolumeHandler = oldVolume
 	occupied := helper.NewDispatcher()
 	if err := occupied.Register("zfs.exists", helper.HandlerFunc(func(context.Context, helper.PeerIdentity,
 		protocol.Request) (any, error) {

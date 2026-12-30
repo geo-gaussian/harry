@@ -51,6 +51,9 @@ var (
 	newHelperJailHandler = func(r runner.CommandRunner) (*ops.JailHandler, error) {
 		return ops.NewJailHandler(r)
 	}
+	newHelperVolumeHandler = func(r runner.CommandRunner) (*ops.VolumeHandler, error) {
+		return ops.NewVolumeHandler(r)
+	}
 )
 
 func helperOperationBinder(commandRunner runner.CommandRunner) helper.OperationBinder {
@@ -103,6 +106,13 @@ func helperOperationBinder(commandRunner runner.CommandRunner) helper.OperationB
 			return err
 		}
 		if err := jailHandler.Register(registry); err != nil {
+			return err
+		}
+		volumeHandler, err := newHelperVolumeHandler(commandRunner)
+		if err != nil {
+			return err
+		}
+		if err := volumeHandler.Register(registry); err != nil {
 			return err
 		}
 		return registry.Bind(dispatcher)

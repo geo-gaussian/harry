@@ -42,9 +42,11 @@ func (h *VolumeHandler) Register(registry *Registry) error {
 		return errors.New("volume handler is not configured")
 	}
 	handlers := map[string]Handler{
-		"volume.create": HandlerFunc(h.create),
-		"volume.remove": HandlerFunc(h.remove),
-		"volume.prune":  HandlerFunc(h.prune),
+		"volume.create":  HandlerFunc(h.create),
+		"volume.remove":  HandlerFunc(h.remove),
+		"volume.mount":   HandlerFunc(h.mount),
+		"volume.unmount": HandlerFunc(h.unmount),
+		"volume.prune":   HandlerFunc(h.prune),
 	}
 	names := make([]string, 0, len(handlers))
 	for name := range handlers {
