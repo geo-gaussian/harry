@@ -61,3 +61,21 @@ type NetworkMembershipResult struct {
 	Network    vnet.NetworkRecord     `json:"network"`
 	Membership vnet.NetworkMembership `json:"membership"`
 }
+
+// NetworkLabelFilter selects networks carrying a label key and optional value.
+type NetworkLabelFilter struct {
+	Key      string `json:"key"`
+	Value    string `json:"value,omitempty"`
+	HasValue bool   `json:"has_value,omitempty"`
+}
+
+// NetworkPruneParams is the closed helper network prune request.
+type NetworkPruneParams struct {
+	Labels []NetworkLabelFilter `json:"labels,omitempty"`
+}
+
+// NetworkPruneResult reports removed networks and failed network names.
+type NetworkPruneResult struct {
+	Removed []vnet.NetworkRecord `json:"removed"`
+	Failed  []string             `json:"failed,omitempty"`
+}
