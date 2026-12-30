@@ -6,11 +6,10 @@ import (
 	"strings"
 
 	"github.com/geo-gaussian/harry/internal/config"
+	"github.com/geo-gaussian/harry/internal/helper"
 	"github.com/geo-gaussian/harry/internal/image"
 	"github.com/geo-gaussian/harry/internal/jail"
-	"github.com/geo-gaussian/harry/internal/runner"
 	"github.com/geo-gaussian/harry/internal/state"
-	"github.com/geo-gaussian/harry/internal/zfs"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
@@ -20,20 +19,27 @@ type pullService interface {
 	Pull(ctx context.Context, ref string, options image.PullOptions) (jail.Image, error)
 }
 
+var newImageHelperMaterializer = func(
+	client *helper.Client,
+) (image.Materializer, error) {
+	return helper.NewImageClient(client)
+}
+
 // pullFactory is a seam so command tests never touch the host.
 var pullFactory = func() (pullService, image.PullOptions, error) {
 	cfg, err := config.Load(viper.GetViper())
 	if err != nil {
 		return nil, image.PullOptions{}, err
 	}
-
-	hostRunner := runner.New()
-	service := image.NewPuller(
-		zfs.New(hostRunner),
-		state.New(cfg.DataDir),
-		nil,
-		nil,
-	)
+	client, err := newHelperClient()
+	if err != nil {
+		return nil, image.PullOptions{}, err
+	}
+	materializer, err := newImageHelperMaterializer(client)
+	if err != nil {
+		return nil, image.PullOptions{}, err
+	}
+	service := image.NewPullerWithMaterializer(state.New(cfg.DataDir), materializer)
 	return service, image.PullOptions{
 		Mirror:      cfg.Templates.Mirror,
 		DatasetRoot: cfg.ZFS.Dataset,

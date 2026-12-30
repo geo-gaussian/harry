@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/geo-gaussian/harry/internal/config"
+	"github.com/geo-gaussian/harry/internal/helper"
 	"github.com/geo-gaussian/harry/internal/image"
 	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/spf13/cobra"
@@ -34,9 +35,11 @@ func resetPull(t *testing.T) {
 
 	oldFactory := pullFactory
 	oldReconcile := reconcileFactory
+	oldClient, oldMaterializer := newHelperClient, newImageHelperMaterializer
 	t.Cleanup(func() {
 		pullFactory = oldFactory
 		reconcileFactory = oldReconcile
+		newHelperClient, newImageHelperMaterializer = oldClient, oldMaterializer
 		for _, command := range []*cobra.Command{imagePullCommand, pullCommand} {
 			for _, name := range []string{"all-tags", "disable-content-trust", "platform", "quiet"} {
 				if flag := command.Flags().Lookup(name); flag != nil {
@@ -237,6 +240,23 @@ func TestPullFactoryReportsAnInvalidConfiguration(t *testing.T) {
 
 	if _, _, err := pullFactory(); err == nil {
 		t.Fatal("pullFactory returned no error")
+	}
+}
+
+func TestPullFactoryReportsHelperErrors(t *testing.T) {
+	resetPull(t)
+	newHelperClient = func() (*helper.Client, error) {
+		return nil, errors.New("client")
+	}
+	if _, _, err := pullFactory(); err == nil {
+		t.Fatal("pullFactory ignored helper client error")
+	}
+	newHelperClient = func() (*helper.Client, error) { return &helper.Client{}, nil }
+	newImageHelperMaterializer = func(*helper.Client) (image.Materializer, error) {
+		return nil, errors.New("materializer")
+	}
+	if _, _, err := pullFactory(); err == nil {
+		t.Fatal("pullFactory ignored materializer error")
 	}
 }
 

@@ -25,16 +25,20 @@ const (
 )
 
 type harness struct {
-	root      string
-	pool      string
-	dataset   string
-	image     string
-	stateFile string
-	anchor    string
-	jailName  string
-	env       []string
-	host      runner.CommandRunner
-	seed      *imageSeed
+	root          string
+	pool          string
+	dataset       string
+	image         string
+	stateFile     string
+	anchor        string
+	jailName      string
+	env           []string
+	host          runner.CommandRunner
+	seed          *imageSeed
+	helperCmd     *exec.Cmd
+	helperDone    chan struct{}
+	helperErr     error
+	helperDirMade bool
 }
 
 var testHarness *harness
@@ -100,6 +104,18 @@ func runSuite(m *testing.M) (code int) {
 		fmt.Fprintln(os.Stderr, "e2e: setup:", err)
 		return 1
 	}
+	if err := h.startHelper(); err != nil {
+		fmt.Fprintln(os.Stderr, "e2e: starting helper:", err)
+		return 1
+	}
+	defer func() {
+		if err := h.stopHelper(); err != nil {
+			fmt.Fprintln(os.Stderr, "e2e: stopping helper:", err)
+			if code == 0 {
+				code = 1
+			}
+		}
+	}()
 	if err := h.prepareImageSeed(ctx); err != nil {
 		fmt.Fprintln(os.Stderr, "e2e: preparing the image seed:", err)
 		return 1

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/geo-gaussian/harry/internal/helper"
 	"github.com/geo-gaussian/harry/internal/host"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
@@ -28,8 +29,12 @@ func resetHostSetup(t *testing.T) {
 	t.Helper()
 
 	oldFactory := hostSetupFactory
+	oldClient, oldHostClient, oldSetupService :=
+		newHelperClient, newHostHelperClient, newHostSetupService
 	t.Cleanup(func() {
 		hostSetupFactory = oldFactory
+		newHelperClient, newHostHelperClient, newHostSetupService =
+			oldClient, oldHostClient, oldSetupService
 		_ = hostSetupCommand.Flags().Set("dry-run", "false")
 		_ = hostSetupCommand.Flags().Set("force", "false")
 		_ = hostSetupCommand.Flags().Set("yes", "false")
@@ -201,5 +206,31 @@ func TestHostSetupFactoryReportsAnInvalidConfiguration(t *testing.T) {
 
 	if _, _, err := hostSetupFactory(hostSetupCommand); err == nil {
 		t.Fatal("hostSetupFactory returned no error")
+	}
+}
+
+func TestHostSetupFactoryReportsHelperErrors(t *testing.T) {
+	resetHostSetup(t)
+	newHelperClient = func() (*helper.Client, error) {
+		return nil, errors.New("client")
+	}
+	if _, _, err := hostSetupFactory(hostSetupCommand); err == nil {
+		t.Fatal("hostSetupFactory ignored helper client error")
+	}
+	newHelperClient = func() (*helper.Client, error) { return &helper.Client{}, nil }
+	newHostHelperClient = func(*helper.Client) (*helper.HostClient, error) {
+		return nil, errors.New("host client")
+	}
+	if _, _, err := hostSetupFactory(hostSetupCommand); err == nil {
+		t.Fatal("hostSetupFactory ignored host client error")
+	}
+	newHostHelperClient = func(*helper.Client) (*helper.HostClient, error) {
+		return &helper.HostClient{}, nil
+	}
+	newHostSetupService = func(*helper.HostClient, host.Confirmer) (host.SetupService, error) {
+		return nil, errors.New("adapter")
+	}
+	if _, _, err := hostSetupFactory(hostSetupCommand); err == nil {
+		t.Fatal("hostSetupFactory ignored setup service error")
 	}
 }
