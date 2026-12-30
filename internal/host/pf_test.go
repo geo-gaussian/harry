@@ -18,6 +18,7 @@ func TestUpdatePFConfCreatesAndMaintainsTheBlock(t *testing.T) {
 		t.Fatal("UpdatePFConf reported no change for an empty file")
 	}
 	want := ManagedBegin + "\n" +
+		"nat-anchor \"harry/*\"\n" +
 		"rdr-anchor \"harry/*\"\n" +
 		"anchor \"harry/*\"\n" +
 		ManagedEnd + "\n"
@@ -59,8 +60,8 @@ func TestUpdatePFConfCreatesAndMaintainsTheBlock(t *testing.T) {
 
 	// Exact anchor lines outside the managed block are accepted when both are
 	// present, including with trailing comments.
-	existing := "# keep\n" + "rdr-anchor \"harry/*\" # translation\n" +
-		"anchor \"harry/*\"\n"
+	existing := "# keep\n" + "nat-anchor \"harry/*\" # nat\n" +
+		"rdr-anchor \"harry/*\" # translation\n" + "anchor \"harry/*\"\n"
 	unchanged, changed, err := UpdatePFConf(existing, "harry")
 	if err != nil {
 		t.Fatalf("UpdatePFConf existing anchors error: %v", err)
@@ -80,6 +81,7 @@ func TestUpdatePFConfRejectsConflicts(t *testing.T) {
 		{name: "invalid anchor space", content: "", anchor: "bad anchor"},
 		{name: "invalid anchor quote", content: "", anchor: `bad"anchor`},
 		{name: "invalid anchor hash", content: "", anchor: "bad#anchor"},
+		{name: "partial nat anchor", content: "nat-anchor \"harry/*\"\npass all\n", anchor: "harry"},
 		{name: "partial rdr anchor", content: "rdr-anchor \"harry/*\"\npass all\n", anchor: "harry"},
 		{name: "partial filter anchor", content: "anchor \"harry/*\"\npass all\n", anchor: "harry"},
 		{
