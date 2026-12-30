@@ -121,6 +121,88 @@ func TestClientNetworkOperations(t *testing.T) {
 	}
 }
 
+func TestClientNetworkMembershipOperations(t *testing.T) {
+	var requests []protocol.Request
+	client := pipeClient(t, ClientOptions{}, func(conn net.Conn) {
+		request, ok := readClientRequest(conn)
+		if !ok {
+			return
+		}
+		requests = append(requests, request)
+		fail := func(code protocol.ErrorCode) {
+			writeProto(conn, protocol.Response{
+				Kind: protocol.KindResponse, Protocol: protocol.Version, ID: request.ID,
+				Error: &protocol.ErrorDetail{Code: code, Message: "failure"},
+			})
+		}
+		switch request.Operation {
+		case "network.connect":
+			var params NetworkConnectParams
+			_ = json.Unmarshal(request.Params, &params)
+			if params.Jail == "conflict" {
+				fail(protocol.CodeConflict)
+				return
+			}
+			writeProto(conn, response(request.ID,
+				`{"network":{"id":"abcdef0123","name":"app"},"membership":{`+
+					`"id":"b1b2c3d4e5","network_id":"abcdef0123","jail_id":"aaaaaaaaaa",`+
+					`"ip_address":"10.50.0.2","epair_host":"hvb1b2c3d4a","epair_jail":"hvb1b2c3d4b",`+
+					`"state":"active"}}`))
+		case "network.disconnect":
+			var params NetworkDisconnectParams
+			_ = json.Unmarshal(request.Params, &params)
+			if params.Jail == "missing" {
+				fail(protocol.CodeNotFound)
+				return
+			}
+			writeProto(conn, response(request.ID,
+				`{"network":{"id":"abcdef0123","name":"app"},"membership":{`+
+					`"id":"b1b2c3d4e5","network_id":"abcdef0123","jail_id":"aaaaaaaaaa",`+
+					`"ip_address":"10.50.0.2","state":"active"}}`))
+		default:
+			fail(protocol.CodeUnknownOperation)
+		}
+	})
+	networkClient, err := NewNetworkClient(client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	network, membership, err := networkClient.Connect(ctx, NetworkConnectParams{
+		Network: "app", Jail: "web", IPAddress: "10.50.0.2", Aliases: []string{"web"},
+	})
+	if err != nil || network.ID != "abcdef0123" || membership.ID != "b1b2c3d4e5" ||
+		membership.IPAddress != "10.50.0.2" {
+		t.Fatalf("Connect = %+v, %+v, %v", network, membership, err)
+	}
+	conflictParams := NetworkConnectParams{Network: "app", Jail: "conflict"}
+	if _, _, err := networkClient.Connect(ctx, conflictParams); !errors.Is(err, ErrNetworkConflict) {
+		t.Fatalf("Connect conflict = %v", err)
+	}
+	network, membership, err = networkClient.Disconnect(ctx, NetworkDisconnectParams{
+		Network: "app", Jail: "web", Force: true,
+	})
+	if err != nil || network.ID != "abcdef0123" || membership.ID != "b1b2c3d4e5" {
+		t.Fatalf("Disconnect = %+v, %+v, %v", network, membership, err)
+	}
+	if _, _, err := networkClient.Disconnect(ctx, NetworkDisconnectParams{
+		Network: "app", Jail: "missing",
+	}); !errors.Is(err, ErrNetworkNotFound) {
+		t.Fatalf("Disconnect missing = %v", err)
+	}
+	var connectParams NetworkConnectParams
+	_ = json.Unmarshal(requests[0].Params, &connectParams)
+	if connectParams.Network != "app" || connectParams.Jail != "web" ||
+		len(connectParams.Aliases) != 1 {
+		t.Fatalf("connect params = %+v", connectParams)
+	}
+	var disconnectParams NetworkDisconnectParams
+	_ = json.Unmarshal(requests[2].Params, &disconnectParams)
+	if disconnectParams.Network != "app" || disconnectParams.Jail != "web" || !disconnectParams.Force {
+		t.Fatalf("disconnect params = %+v", disconnectParams)
+	}
+}
+
 func TestClientNetworkNilReceiverAndHelperUnavailable(t *testing.T) {
 	ctx := context.Background()
 	empty := &ClientNetwork{}
@@ -138,6 +220,12 @@ func TestClientNetworkNilReceiverAndHelperUnavailable(t *testing.T) {
 		if _, err := configured.Remove(ctx, "app"); err == nil {
 			t.Fatal("Remove accepted empty client")
 		}
+		if _, _, err := configured.Connect(ctx, NetworkConnectParams{}); err == nil {
+			t.Fatal("Connect accepted empty client")
+		}
+		if _, _, err := configured.Disconnect(ctx, NetworkDisconnectParams{}); err == nil {
+			t.Fatal("Disconnect accepted empty client")
+		}
 	}
 	missing, _ := NewClient(ClientOptions{SocketPath: "/tmp/hp-network-missing.sock"})
 	networkClient, _ := NewNetworkClient(missing)
@@ -152,6 +240,16 @@ func TestClientNetworkNilReceiverAndHelperUnavailable(t *testing.T) {
 	}
 	if _, err := networkClient.Remove(ctx, "app"); !errors.Is(err, ErrHelperUnavailable) {
 		t.Fatalf("missing Remove = %v", err)
+	}
+	if _, _, err := networkClient.Connect(ctx, NetworkConnectParams{}); !errors.Is(
+		err, ErrHelperUnavailable,
+	) {
+		t.Fatalf("missing Connect = %v", err)
+	}
+	if _, _, err := networkClient.Disconnect(ctx, NetworkDisconnectParams{}); !errors.Is(
+		err, ErrHelperUnavailable,
+	) {
+		t.Fatalf("missing Disconnect = %v", err)
 	}
 }
 

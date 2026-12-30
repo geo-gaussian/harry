@@ -95,6 +95,34 @@ func (c *ClientNetwork) Remove(ctx context.Context, ref string) (vnet.NetworkRec
 	return result.Network, nil
 }
 
+// Connect adds one jail membership to a helper-owned network.
+func (c *ClientNetwork) Connect(
+	ctx context.Context, params NetworkConnectParams,
+) (vnet.NetworkRecord, vnet.NetworkMembership, error) {
+	if err := c.configured(); err != nil {
+		return vnet.NetworkRecord{}, vnet.NetworkMembership{}, err
+	}
+	var result NetworkMembershipResult
+	if err := c.call(ctx, "network.connect", params, &result); err != nil {
+		return vnet.NetworkRecord{}, vnet.NetworkMembership{}, err
+	}
+	return result.Network, result.Membership, nil
+}
+
+// Disconnect removes one jail membership from a helper-owned network.
+func (c *ClientNetwork) Disconnect(
+	ctx context.Context, params NetworkDisconnectParams,
+) (vnet.NetworkRecord, vnet.NetworkMembership, error) {
+	if err := c.configured(); err != nil {
+		return vnet.NetworkRecord{}, vnet.NetworkMembership{}, err
+	}
+	var result NetworkMembershipResult
+	if err := c.call(ctx, "network.disconnect", params, &result); err != nil {
+		return vnet.NetworkRecord{}, vnet.NetworkMembership{}, err
+	}
+	return result.Network, result.Membership, nil
+}
+
 func mapNetworkClientError(err error) error {
 	if err == nil {
 		return nil
