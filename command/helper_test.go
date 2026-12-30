@@ -197,16 +197,19 @@ func TestHelperOperationBinder(t *testing.T) {
 	if err := binder(policy, nil, helper.NewDispatcher()); err == nil {
 		t.Fatal("binder accepted nil state")
 	}
-	oldRegistry, oldHost, oldZFS, oldImage, oldBuild, oldBuildJail, oldJail, oldVolume, oldLimits, oldObserve :=
+	oldRegistry, oldHost, oldZFS, oldImage, oldBuild, oldBuildJail, oldJail, oldVolume, oldLimits,
+		oldNetwork, oldObserve :=
 		newHelperRegistry, newHelperHostHandler, newHelperZFSHandler,
 		newHelperImageHandler, newHelperBuildHandler, newHelperBuildJailHandler,
-		newHelperJailHandler, newHelperVolumeHandler, newHelperLimitsHandler, newHelperObserveHandler
+		newHelperJailHandler, newHelperVolumeHandler, newHelperLimitsHandler,
+		newHelperNetworkHandler, newHelperObserveHandler
 	t.Cleanup(func() {
 		newHelperRegistry, newHelperHostHandler, newHelperZFSHandler,
 			newHelperImageHandler, newHelperBuildHandler, newHelperBuildJailHandler,
-			newHelperJailHandler, newHelperVolumeHandler, newHelperLimitsHandler, newHelperObserveHandler =
+			newHelperJailHandler, newHelperVolumeHandler, newHelperLimitsHandler,
+			newHelperNetworkHandler, newHelperObserveHandler =
 			oldRegistry, oldHost, oldZFS, oldImage, oldBuild, oldBuildJail, oldJail, oldVolume, oldLimits,
-			oldObserve
+			oldNetwork, oldObserve
 	})
 	newHelperRegistry = func(*ops.Framework) (*ops.Registry, error) { return nil, errors.New("registry") }
 	if err := binder(policy, state, helper.NewDispatcher()); err == nil {
@@ -317,6 +320,19 @@ func TestHelperOperationBinder(t *testing.T) {
 		t.Fatal("binder ignored limits registration error")
 	}
 	newHelperLimitsHandler = oldLimits
+	newHelperNetworkHandler = func(runner.CommandRunner) (*ops.NetworkHandler, error) {
+		return nil, errors.New("network factory")
+	}
+	if err := binder(policy, state, helper.NewDispatcher()); err == nil {
+		t.Fatal("binder ignored network factory error")
+	}
+	newHelperNetworkHandler = func(runner.CommandRunner) (*ops.NetworkHandler, error) {
+		return &ops.NetworkHandler{}, nil
+	}
+	if err := binder(policy, state, helper.NewDispatcher()); err == nil {
+		t.Fatal("binder ignored network registration error")
+	}
+	newHelperNetworkHandler = oldNetwork
 	newHelperObserveHandler = func(runner.CommandRunner) (*ops.ObserveHandler, error) {
 		return nil, errors.New("observe factory")
 	}
