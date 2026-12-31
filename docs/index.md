@@ -63,6 +63,7 @@ attachments.
 - [Phase 2 CLI contract](https://github.com/geo-gaussian/harry/blob/main/specs/002-declarative-builds/contracts/cli.md)
 - [Phase 2 Jailfile syntax contract](https://github.com/geo-gaussian/harry/blob/main/specs/002-declarative-builds/contracts/jailfile.md)
 - [Phase 3 quickstart](https://github.com/geo-gaussian/harry/blob/main/specs/003-operational-parity/quickstart.md)
+- [Project status and validation details](https://github.com/geo-gaussian/harry/blob/main/docs/status.md)
 - [Changelog](https://github.com/geo-gaussian/harry/blob/main/CHANGELOG.md)
 - [v0.1.0 to v0.2.0 migration guide](https://github.com/geo-gaussian/harry/blob/main/docs/migration-v0.1-to-v0.2.md)
 - [CLI reference](https://github.com/geo-gaussian/harry/blob/main/docs/cli-reference.md)

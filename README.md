@@ -7,57 +7,15 @@
 
 **harry** (`harry`, alias `hp`) is a Go command-line tool for a FreeBSD jail manager. It aims to provide a unified interface for jail lifecycle, images, networks, volumes, and system monitoring.
 
-> **Status:** **v0.2.0** was released on 26 December 2026; see
-> [CHANGELOG.md](./CHANGELOG.md). It combines the clean-break rename from
-> `harry-potter` to `harry` with Phase 1 core lifecycle, Phase 2 declarative
-> builds and Phase 3 operational parity, verified by unit tests, the 100%
-> per-package coverage gate, the FreeBSD 14.5 E2E suite and clean-host
-> `amd64`/`arm64` phase-exit evidence. Follow the
+> **Status:** **v0.2.0** (26 December 2026) delivers Phases 1–3 — core jail
+> lifecycle, declarative builds and operational parity — verified by unit tests,
+> the 100% per-package coverage gate, FreeBSD 14.5 E2E and clean-host
+> `amd64`/`arm64` exits. Phase 4 rootless privilege separation and virtual
+> networking is in progress; Phases 5–6 remain planned. See
+> [project status and validation details](docs/status.md) for capabilities,
+> evidence and deferred work, and follow the
 > [v0.1.0 to v0.2.0 migration guide](docs/migration-v0.1-to-v0.2.md) before
-> upgrading an existing host. Phase 3 adds full jail lifecycle control
-> (`create`, `start`, `restart`, `rename`, `pause`, `unpause`, `kill`, `cp`,
-> `attach`, `top`, `wait`, `prune` and `STOPSIGNAL`-aware `stop`),
-> no-daemon observability
-> (`logs`, `stats`, `events`, `system df`, `system info`), shared table, JSON
-> and Go-template output, ZFS-backed named and anonymous volumes with bind
-> mounts and `--volumes-from`, resource limits and `update`, jail-to-image
-> `commit`/`diff`/`export`/`import`, `VOLUME`/`STOPSIGNAL`/`HEALTHCHECK`
-> metadata, safe image, system and volume pruning and live build progress with
-> `--quiet` and `--progress`. See the
-> [Phase 3 quickstart](specs/003-operational-parity/quickstart.md) for the
-> validation flow and clean-host exit report, and the
-> [compatibility reference](docs/docker-compatibility.md) for per-feature
-> evidence.
->
-> Phase 1 lifecycle and port flows and the Phase 2 build, profile, cache,
-> tag/history, built-image and clean-host ownership flows passed the FreeBSD
-> 14.5 E2E suite and the clean-host phase-exit checklist on `amd64` and `arm64`;
-> the side-by-side evidence is in the
-> [Phase 2 exit report](specs/002-declarative-builds/quickstart.md#-phase-2-exit-report).
-> `harry init` writes the commented starter `Jailfile` and refuses
-> case-insensitive overwrite without `--force`. `harry host-setup` owns its
-> delimited `/etc/pf.conf`, `/etc/devfs.rules` and `/etc/rc.conf.d/netif`
-> blocks with backups, validation, rollback and confirmation. `harry build`
-> selects a `Jailfile` or Dockerfile deterministically, supports strict Docker
-> and BSD modes, applies the supported directives and `COPY`/`ADD` modifiers,
-> caches immutable ZFS layers, streams live plan, cache, step, warning and
-> result progress, supports `--quiet` and `--progress auto|plain|tty|rawjson`,
-> and rejects Phase 6 syntax before mutation. `--runtime` selects the
-> entry-point or run-control jail configuration; entry-point jails record their
-> exit status and `ps -a` reports `exited (code)`, while run-control mode boots
-> `/etc/rc` and shuts services down with `/etc/rc.shutdown`. `--rm` remains a
-> follow-up. Attached `run -i` and `exec -i` inherit the host's standard
-> streams, and `-t` requires a terminal; raw mode and window resizing are
-> deferred by R-8. Crash recovery, build failure cleanup, lifecycle, volume and
-> mount rollback, observability, jail-to-image, limits, runtime-directive,
-> prune and build-output failures are E2E-verified. Port publishing is
-> E2E-verified on the host-local path and verified on the external LAN path
-> during the pinned hardware phase-exit run recorded in the
-> [Phase-Exit Report](specs/001-mvp-core/quickstart.md#-phase-exit-report).
-> Phase 4 virtual networks, Phase 5 registry and image save/load distribution
-> and Phase 6 advanced build syntax remain planned; examples for later phases
-> describe the intended interface and unimplemented commands or flags fail
-> explicitly before mutation. [BRD.md](./BRD.md) records the phased plan.
+> upgrading an existing host.
 
 📚 Documentation and spike evidence: <https://geo-gaussian.github.io/harry/>
 
@@ -108,7 +66,7 @@ with emulation recorded as functional evidence rather than a performance claim.
 | **1 — MVP core** | `host-setup`, base image `pull`, `run`/`ps`/`exec`/`stop`/`rm`, `images`/`rmi`, dual runtime modes, `pf` port mapping, durable state. | Complete — hardware phase-exit run recorded; `--rm` remains a follow-up |
 | **2 — Builds** | `init` scaffolding, Docker-compatible Jailfile directives (`LABEL` and `MAINTAINER` included) and modifiers, Docker/BSD build modes, layer caching, tags/history, clean-host `host-setup` ownership and compatibility docs. | Complete — unit tests, FreeBSD 14.5 `amd64`/`arm64` E2E and the clean-host Phase 2 exit evidence are recorded in the [Phase 2 report](specs/002-declarative-builds/quickstart.md#-phase-2-exit-report) |
 | **3 — Operational parity** | Remaining jail commands, logs, statistics, events, structured output, volumes and `VOLUME`, `STOPSIGNAL`/`HEALTHCHECK`, `rctl` limits, jail-to-image transfer, pruning, system inspection and live build progress. | Complete — unit tests, FreeBSD 14.5 `amd64`/`arm64` E2E and clean-host exit evidence are recorded in the [Phase 3 exit report](specs/003-operational-parity/quickstart.md#-phase-3-exit-report) |
-| **4 — Virtual networking** | `epair(4)`/`bridge(4)` networks and VNET jails. | Planned |
+| **4 — Virtual networking** | `epair(4)`/`bridge(4)` networks and VNET jails, rootless helper boundary, typed capabilities and live build output. | In progress — rootless helper and virtual networking migration |
 | **5 — Distribution** | Registry pull/push/login/logout/search, image save/load and metadata distribution. | Planned |
 | **6 — Advanced builds** | `ARG`, `ONBUILD`, heredocs, BuildKit modifiers, remote/Git `ADD`, `xz`/`zstd`, `--unpack`, wildcard/JSON forms, instruction substitution, multi-stage builds and remaining Dockerfile compatibility. | Planned — unscheduled |
 
