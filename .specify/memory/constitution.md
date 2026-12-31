@@ -30,6 +30,18 @@ The deliverable is a single Go binary (Go 1.27 or later) that runs on a base Fre
 
 The CLI runs as root and MUST NOT be installed setuid or setgid, and state files MUST NOT be world-readable. Downloaded archives MUST be verified against recorded checksums and MUST fail closed. Prefer simple, explicit designs and native capabilities; no daemon, unnecessary dependency or abstraction without a foreseeable second implementation should be introduced without evidence.
 
+### ♻️ VI. DRY (Don't Repeat Yourself)
+
+Every authoritative rule, check, template, fixture and implementation MUST have one canonical home. Shared checks and skills belong to capability modules or `sdd-template`, not copied into harry; reuse existing harnesses, fixtures and scripts instead of duplicating them. A local repetition MAY be retained only when sharing would create worse coupling or a less clear abstraction, and the reason MUST be recorded.
+
+### 🧭 VII. KISS (Keep It Simple and Straightforward)
+
+Prefer the simplest design that satisfies verified requirements. Avoid unnecessary layers, daemons, abstractions or custom machinery when a direct implementation or native capability is sufficient. The required FreeBSD isolation, safety, evidence and compatibility obligations still apply; complexity MUST have a present need, an explicit trade-off and a maintenance owner.
+
+### 🌱 VIII. YAGNI (You Aren't Gonna Need It)
+
+Build only what the reviewed phase requirements require. Do not add speculative abstractions, options, features or compatibility layers for hypothetical future phases. Future ideas stay in `BRD.md`, specifications or tickets until a real requirement and evidence exist.
+
 ## ⚖️ Governance and Amendment Rules
 
 This constitution governs how work is done in this repository; `BRD.md` and the reviewed specifications govern what behaviour is required. Where the two appear to conflict, the specification decides behaviour and this constitution decides process, and the conflict MUST be raised rather than silently resolved. `AGENTS.md`, `CONTRIBUTING.md` and `DEVELOPMENT.md` carry day-to-day guidance and MUST stay consistent with this document. Generic SDD ticket, phase, pull-request, style and quality-check procedures live in those guidance documents and the `sdd-template` conventions rather than being duplicated here.

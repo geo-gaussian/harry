@@ -1,8 +1,8 @@
 #!/bin/sh
 
-# Enforce Principle VI: programs, scripts, build files and runtime templates
-# belong in standalone files, not inline in workflows, Makefiles, CI, shell
-# scripts or Go source.
+# Enforce standalone-file rules: programs, scripts, build files and runtime
+# templates belong in standalone files, not inline in workflows, Makefiles, CI,
+# shell scripts or Go source.
 #
 # Usage: scripts/quality-checks/inline-programs.sh
 
