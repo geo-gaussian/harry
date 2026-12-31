@@ -68,7 +68,8 @@ Use `.github/pull_request_template.md` and keep the description concise:
 - **Testing:** every item MUST be a tick box (`- [ ]` or `- [x]`), with no loose
   prose or bare bullets, keep items high-level (for example `Lint checks passed`)
   instead of enumerating individual lint commands, and tick all items before
-  marking ready.
+  opening the pull request because every item is required even while it is a
+  draft.
 - **Wrapping:** do not manually wrap pull request descriptions, issue bodies,
   issue comments, discussion posts or review comments to a fixed width; GitHub
   wraps them when rendering and merging. Commit subjects and pull request
@@ -77,7 +78,7 @@ Use `.github/pull_request_template.md` and keep the description concise:
   discussions and project documents; never comma-separated runs of links.
 
 `scripts/quality-checks/pull-request-description.sh` enforces these rules in the Lint job of the
-CI/CD workflow, including draft-first and ready-state checks.
+CI/CD workflow, including draft-first and ticked-Testing checks.
 
 ### 🔁 Carrying Over Unfinished Scope
 
@@ -222,18 +223,20 @@ unapproved follow-up. Agents must not approve carry-overs or apply the label.
 
 ### 📬 Pull Request Lifecycle
 
-Every human- or agent-authored pull request starts as a draft and stays there
-until its documentation audit passes and all Testing tick boxes are ticked.
-Dependabot opens its own updates ready for review; review them and merge only
-after CI. The audit is defined in [DEVELOPMENT.md](./DEVELOPMENT.md): links
-resolve, commands and versions match the repository, claims are current and
-prose follows the style rules. The pull request description check validates the
-headings, ticket line, brief Summary, checkbox-only Testing items and draft
-state.
+Every human- or agent-authored pull request starts as a draft with all Testing
+tick boxes already ticked. Pull requests targeting `main` run checks while
+draft: a final cancellation-safe workflow job marks the pull request ready after
+all jobs succeed, and converts a ready pull request back to draft after any job
+fails. Dependabot opens its own updates ready for review and is skipped by the
+state sync; review them and merge only after CI. The audit is defined in
+[DEVELOPMENT.md](./DEVELOPMENT.md): links resolve, commands and versions match
+the repository, claims are current and prose follows the style rules. The pull
+request description check validates the headings, ticket line, brief Summary,
+checkbox-only ticked Testing items and opened draft state.
 
 If review requests changes, convert the pull request back to a draft before
-editing, then repeat the audit before marking it ready again. Only the
-maintainer merges.
+editing, then repeat the audit and push the updates; the next successful check
+run marks it ready again. Only the maintainer merges.
 
 ## 📝 Style and Review
 

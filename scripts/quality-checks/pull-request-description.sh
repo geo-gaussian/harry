@@ -25,8 +25,8 @@ Environment:
 
 Validates the required headings, the Task and Requirements tracking lines,
 the Closes/Refs/Part of ticket line, the concise Summary budget,
-checkbox-only Testing items and draft/ready state. Dependabot-authored pull
-requests are exempt.
+checkbox-only Testing items with every item ticked, and opened draft state.
+Dependabot-authored pull requests are exempt.
 EOF
 }
 
@@ -249,8 +249,8 @@ if [ "${PR_ACTION:-}" = "opened" ] && [ "${PR_IS_DRAFT:-}" != "true" ]; then
 	fail "pull requests must be opened as drafts and marked ready after checks and audit"
 fi
 
-if [ "${PR_IS_DRAFT:-}" != "true" ] && [ "$testing_unchecked" -gt 0 ]; then
-	fail "all Testing tick boxes must be ticked before marking the pull request ready"
+if [ "$testing_unchecked" -gt 0 ]; then
+	fail "all Testing tick boxes must be ticked"
 fi
 
 if [ "$findings" -eq 0 ]; then

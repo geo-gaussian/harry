@@ -9,7 +9,7 @@ Closes #<issue number>
 
 ## 🧪 Testing
 
-<!-- Every item in this section must be a tick box. Keep items high-level (for example "Lint checks passed") instead of enumerating individual lint commands, and tick all items before marking the pull request ready for review. -->
+<!-- Every item in this section must be a tick box. Keep items high-level (for example "Lint checks passed") instead of enumerating individual lint commands, and tick all items before opening the pull request because every item is required even while it is a draft. -->
 
 - [ ] Focused tests added or updated (or not needed; explain why)
 - [ ] Lint checks passed

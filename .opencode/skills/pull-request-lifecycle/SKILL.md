@@ -70,12 +70,15 @@ canonical.
    - Do not manually wrap issue, pull-request or review prose to a fixed
      width; use itemised reference lists when the repository requires them.
 3. Follow the repository's pull-request description validation and continuous
-   integration rules for draft pull requests. Verify the template and boxes
-   locally before marking ready.
+   integration rules for draft pull requests. Verify the template, tick all
+   Testing boxes and audit documentation locally before opening or updating the
+   pull request.
 4. Respect the documented workflow, required checks, concurrency and
    draft-stage behaviour; do not bypass, disable or route around checks.
-   Draft pull requests may produce cancelled or partial check runs; complete
-   required checks still must pass before merge.
+   Draft pull requests targeting `main` run the full pipeline; the final
+   cancellation-safe state-sync job marks a draft ready after every required
+   job passes and converts a ready pull request back to draft after a failure.
+   Complete required checks still must pass before merge.
 
 ## ✅ Promote to Ready
 
@@ -89,12 +92,16 @@ Before marking ready:
    the owning tasks list and the ticket definition-of-done check boxes when
    the repository requires them; leave the ticket open and `In Progress`
    until merge.
-6. Mark the pull request ready and read back the remote state.
+6. Push the final commit and read back the remote state; the workflow marks the
+   draft ready after all required jobs pass. If the workflow is unavailable or
+   skipped, mark it ready only after local verification and record why.
 
-Marking ready normally triggers the full validation workflow. Avoid editing
-the ready pull request body or branch unnecessarily because each event can
-start another run. Wait until the repository reports the pull request
-mergeable and `CLEAN` with all required checks passing. Never merge, squash,
+The workflow runs on draft pull requests targeting `main`, and its final
+state-sync job marks the pull request ready on success or returns it to draft
+on failure. Avoid editing the pull request body or branch unnecessarily
+because each event can start another run. Wait until the repository reports the
+pull request mergeable and `CLEAN` with all required checks passing. Never
+merge, squash,
 rebase or push to the default branch unless the repository explicitly
 authorises that action; stop at ready for maintainer review and merge.
 
@@ -104,16 +111,18 @@ authorises that action; stop at ready for maintainer review and merge.
    or new scope needing a follow-up ticket.
 2. If the pull request is ready and needs edits, convert it back to draft
    before editing when the repository requires that workflow, so stale check
-   results do not remain authoritative.
+   results do not remain authoritative. The next successful check run
+   automatically marks it ready again.
 3. Check out and sync the pull-request branch; reproduce the issue and add or
    update focused tests where needed.
 4. Implement the smallest change that addresses the feedback, preserve
    unrelated work and re-run local checks including pull-request size.
 5. Commit with the repository's ticket prefix and gerund subject, push, and
    reply concisely to each review comment.
-6. If the description changed, update it before readiness. Re-audit
-   documentation, tick testing boxes truthfully again, and mark ready; wait
-   for the new full run to pass and read back the state.
+6. If the description changed, update it before pushing. Re-audit
+   documentation, tick testing boxes truthfully again, push and wait for the
+   new full run to pass and the state-sync job to mark it ready; read back the
+   state.
 7. If feedback arrives after merge, do not reopen or rewrite merged history:
    create a follow-up ticket and branch from the updated default branch.
 
