@@ -44,7 +44,6 @@ var (
 		"reserved_ports":          true,
 		"socket_af":               true,
 		"suser":                   true,
-		"sysvipc":                 true,
 		"unprivileged_proc_debug": true,
 	}
 )
@@ -166,6 +165,9 @@ func RenderConfig(params Params) ([]byte, error) {
 	default:
 		return nil, fmt.Errorf("%w: unknown network mode %q", ErrInvalidParams, networkMode)
 	}
+	if err := ValidateCapabilities(params.Capabilities); err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrInvalidParams, err)
+	}
 	if !rulesetIDPattern.MatchString(params.DevfsRuleset) {
 		return nil, fmt.Errorf("%w: devfs_ruleset %q must be a numeric ruleset id", ErrInvalidParams, params.DevfsRuleset)
 	}
@@ -221,6 +223,9 @@ func RenderConfig(params Params) ([]byte, error) {
 	}
 	fmt.Fprintf(&config, "\tdevfs_ruleset = %s;\n", quote(params.DevfsRuleset))
 	config.WriteString("\tmount.devfs;\n")
+	for _, capability := range params.Capabilities {
+		fmt.Fprintf(&config, "\t%s = %q;\n", capability, "new")
+	}
 	if mode == RuntimeRunControl {
 		// /etc/rc exits after starting services; the jail must remain until
 		// explicitly stopped. Entry-point jails stay alive while their

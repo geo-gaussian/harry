@@ -20,6 +20,7 @@ type Params struct {
 	PublishedPorts   bool
 	PrimaryNetworkID string
 	DevfsRuleset     string
+	Capabilities     []Capability
 	RuntimeMode      RuntimeMode
 	Command          []string
 	Env              map[string]string

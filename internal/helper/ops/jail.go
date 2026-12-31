@@ -3,9 +3,12 @@ package ops
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"regexp"
+	"sort"
+	"strings"
 
 	"github.com/geo-gaussian/harry/internal/helper"
 	"github.com/geo-gaussian/harry/internal/helper/protocol"
@@ -69,6 +72,9 @@ func validateJailStart(call *Call, params helper.JailStartParams) error {
 	if !jail.ValidName(params.Name) {
 		return invalidBuildArgument("jail name is invalid")
 	}
+	if err := validateJailCapabilities(call, params.Capabilities); err != nil {
+		return err
+	}
 	if err := validateManagedDataset(call, params.Dataset); err != nil {
 		return err
 	}
@@ -102,12 +108,59 @@ func validateJailStart(call *Call, params helper.JailStartParams) error {
 		RuntimeMode: mode, Command: params.Command, Env: params.Env,
 		WorkDir: params.WorkDir, UserID: params.UserID, GroupID: params.GroupID,
 		Dataset: params.Dataset, ConfigPath: configPath, Allow: params.Allow,
-		Attach: params.Attach,
+		Capabilities: params.Capabilities, Attach: params.Attach,
 	})
 	if err != nil {
 		return invalidBuildArgument(err.Error())
 	}
 	return nil
+}
+
+func validateJailCapabilities(call *Call, capabilities []jail.Capability) error {
+	if err := jail.ValidateCapabilities(capabilities); err != nil {
+		return invalidBuildArgument(err.Error())
+	}
+	if len(capabilities) == 0 {
+		return nil
+	}
+	allowed := call.Framework.Policy().Policy.AllowedCapabilities
+	for _, capability := range capabilities {
+		permitted := false
+		for _, candidate := range allowed {
+			if candidate == capability {
+				permitted = true
+				break
+			}
+		}
+		if !permitted {
+			return protocol.ErrorDetail{
+				Code:    protocol.CodeUnauthorized,
+				Message: fmt.Sprintf("jail capability %q is not allowed by policy", capability),
+			}
+		}
+	}
+	return nil
+}
+
+func recordJailCapabilityAudit(ctx context.Context, capabilities []jail.Capability) {
+	if len(capabilities) == 0 {
+		return
+	}
+	seen := make(map[jail.Capability]bool, len(capabilities))
+	safe := make([]string, 0, len(capabilities))
+	for _, capability := range capabilities {
+		if seen[capability] || jail.ValidateCapabilities([]jail.Capability{capability}) != nil {
+			continue
+		}
+		seen[capability] = true
+		safe = append(safe, string(capability))
+	}
+	sort.Strings(safe)
+	detail := "capabilities=none"
+	if len(safe) > 0 {
+		detail = "capabilities=" + strings.Join(safe, ",")
+	}
+	helper.SetAuditDetail(ctx, detail)
 }
 
 func validateJailRuntimeDir(call *Call) error {

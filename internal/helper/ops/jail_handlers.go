@@ -60,8 +60,10 @@ func (h *JailHandler) list(ctx context.Context, call *Call) (any, error) {
 func (h *JailHandler) start(ctx context.Context, call *Call) (any, error) {
 	var params helper.JailStartParams
 	if err := decodeCallParams(call, &params); err != nil {
+		helper.SetAuditDetail(ctx, "capabilities=none")
 		return nil, err
 	}
+	recordJailCapabilityAudit(ctx, params.Capabilities)
 	if err := validateJailStart(call, params); err != nil {
 		return nil, err
 	}

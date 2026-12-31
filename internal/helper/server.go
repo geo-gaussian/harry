@@ -256,6 +256,7 @@ func (s *Server) dispatchRequest(ctx context.Context, conn net.Conn, peer PeerId
 		func() { deadline.extend(s.policy.Limits.StreamIdleTimeout) },
 	)
 	requestCtx = WithRequestStream(requestCtx, transport)
+	requestCtx = WithAuditDetail(requestCtx)
 	watcherDone := make(chan struct{})
 	go func() {
 		defer close(watcherDone)
@@ -283,9 +284,14 @@ func (s *Server) dispatchRequest(ctx context.Context, conn net.Conn, peer PeerId
 		response.OK, response.Result, response.Error = false, nil, &normalized
 		outcome, errorCode = failureOutcome(normalized), string(normalized.Code)
 	}
+	detailText := ReadAuditDetail(requestCtx)
+	if detailText != "" {
+		detailText += "; outcome=" + outcome
+	}
 	record := AuditRecord{
 		RequestID: request.ID, PeerUID: peer.UID, PeerGID: peer.GID,
 		Operation: request.Operation, Outcome: outcome, ErrorCode: errorCode,
+		Detail: detailText,
 	}
 	if err := s.state.AppendAudit(record); err != nil {
 		auditDetail := normalizeErrorDetail(protocol.ErrorDetail{

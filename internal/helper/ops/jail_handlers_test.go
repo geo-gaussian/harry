@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/geo-gaussian/harry/internal/helper"
@@ -557,5 +558,131 @@ func TestJailHandlerStopRemoveRename(t *testing.T) {
 	if _, err := registry.Dispatch(ctx, helper.PeerIdentity{UID: 1000},
 		registryRequest("jail.rename", `{"extra":true}`)); errorCodeOf(err) != protocol.CodeUnknownField {
 		t.Fatalf("rename decode = %v", err)
+	}
+}
+
+func TestJailCapabilityAuditDetail(t *testing.T) {
+	ctx := helper.WithAuditDetail(context.Background())
+	recordJailCapabilityAudit(ctx, nil)
+	if got := helper.ReadAuditDetail(ctx); got != "" {
+		t.Fatalf("empty capabilities detail = %q", got)
+	}
+	recordJailCapabilityAudit(ctx, []jail.Capability{
+		jail.CapabilitySysVShm, jail.CapabilitySysVShm, "sysvipc", jail.CapabilitySysVMsg,
+	})
+	if got := helper.ReadAuditDetail(ctx); got != "capabilities=sysvmsg,sysvshm" {
+		t.Fatalf("capabilities detail = %q", got)
+	}
+	recordJailCapabilityAudit(ctx, []jail.Capability{"inherit"})
+	if got := helper.ReadAuditDetail(ctx); got != "capabilities=none" {
+		t.Fatalf("invalid capabilities detail = %q", got)
+	}
+	registry, _, _ := jailHandlerFixture(t, &handlerFakeJail{}, []string{helper.DefaultRuntimeJailDir})
+	malformedCtx := helper.WithAuditDetail(context.Background())
+	if _, err := registry.Dispatch(malformedCtx, helper.PeerIdentity{UID: 1000},
+		registryRequest("jail.start", `{"bad":true}`)); errorCodeOf(err) != protocol.CodeUnknownField {
+		t.Fatalf("malformed start = %v", err)
+	}
+	if got := helper.ReadAuditDetail(malformedCtx); got != "capabilities=none" {
+		t.Fatalf("malformed capabilities detail = %q", got)
+	}
+}
+
+func TestJailCapabilityValidationAndStartAuthorisation(t *testing.T) {
+	ctx := context.Background()
+	backend := &handlerFakeJail{startResult: helper.JailStartResult{JID: 12}}
+	registry, framework, _ := jailHandlerFixture(t, backend, []string{helper.DefaultRuntimeJailDir})
+	framework.policy.Policy.AllowedCapabilities = []jail.Capability{
+		jail.CapabilitySysVShm, jail.CapabilitySysVMsg,
+	}
+	params := jailStartParams()
+	params.Capabilities = []jail.Capability{jail.CapabilitySysVMsg, jail.CapabilitySysVShm}
+	auditCtx := helper.WithAuditDetail(ctx)
+	result, err := jailDispatch(t, registry, auditCtx, 1000, "jail.start", params)
+	if err != nil || result.(helper.JailStartResult).JID != 12 ||
+		len(backend.startParams.Capabilities) != 2 ||
+		backend.startParams.Capabilities[0] != jail.CapabilitySysVMsg ||
+		helper.ReadAuditDetail(auditCtx) != "capabilities=sysvmsg,sysvshm" {
+		t.Fatalf("capability start result=%+v err=%v params=%+v detail=%q",
+			result, err, backend.startParams.Capabilities, helper.ReadAuditDetail(auditCtx))
+	}
+
+	deniedRegistry, deniedFramework, _ := jailHandlerFixture(
+		t, &handlerFakeJail{}, []string{helper.DefaultRuntimeJailDir},
+	)
+	deniedFramework.policy.Policy.AllowedCapabilities = []jail.Capability{jail.CapabilitySysVShm}
+	deniedCtx := helper.WithAuditDetail(ctx)
+	if _, err := jailDispatch(t, deniedRegistry, deniedCtx, 1000, "jail.start", params); errorCodeOf(err) !=
+		protocol.CodeUnauthorized {
+		t.Fatalf("policy-denied start = %v", err)
+	}
+	if helper.ReadAuditDetail(deniedCtx) != "capabilities=sysvmsg,sysvshm" {
+		t.Fatalf("denied audit detail = %q", helper.ReadAuditDetail(deniedCtx))
+	}
+	ownership, err := deniedFramework.State().LoadOwnership()
+	if err != nil || len(ownership.Records) != 0 {
+		t.Fatalf("denied start left ownership = %+v, %v", ownership.Records, err)
+	}
+
+	invalid := []struct {
+		name         string
+		capabilities []jail.Capability
+		detail       string
+		code         protocol.ErrorCode
+	}{
+		{"alias", []jail.Capability{"sysvipc"}, "capabilities=none", protocol.CodeInvalidArgument},
+		{"duplicate", []jail.Capability{jail.CapabilitySysVShm, jail.CapabilitySysVShm},
+			"capabilities=sysvshm", protocol.CodeInvalidArgument},
+		{"unsorted", []jail.Capability{jail.CapabilitySysVShm, jail.CapabilitySysVMsg},
+			"capabilities=sysvmsg,sysvshm", protocol.CodeInvalidArgument},
+		{"unknown", []jail.Capability{"inherit"}, "capabilities=none", protocol.CodeInvalidArgument},
+	}
+	for _, tc := range invalid {
+		t.Run(tc.name, func(t *testing.T) {
+			params := jailStartParams()
+			params.Capabilities = tc.capabilities
+			registry, framework, _ := jailHandlerFixture(
+				t, &handlerFakeJail{}, []string{helper.DefaultRuntimeJailDir},
+			)
+			framework.policy.Policy.AllowedCapabilities = []jail.Capability{
+				jail.CapabilitySysVMsg, jail.CapabilitySysVSem, jail.CapabilitySysVShm,
+			}
+			auditCtx := helper.WithAuditDetail(ctx)
+			if _, err := jailDispatch(t, registry, auditCtx, 1000, "jail.start", params); errorCodeOf(err) !=
+				tc.code {
+				t.Fatalf("invalid start = %v", err)
+			}
+			if helper.ReadAuditDetail(auditCtx) != tc.detail {
+				t.Fatalf("invalid audit detail = %q, want %q",
+					helper.ReadAuditDetail(auditCtx), tc.detail)
+			}
+			ownership, err := framework.State().LoadOwnership()
+			if err != nil || len(ownership.Records) != 0 {
+				t.Fatalf("invalid start left ownership = %+v, %v", ownership.Records, err)
+			}
+		})
+	}
+}
+
+func TestJailBackendStartRendersCapabilities(t *testing.T) {
+	operations, manager, _, _ := jailBackendFixture(t)
+	manager.startJID = 18
+	params := jailStartParams()
+	params.Capabilities = []jail.Capability{jail.CapabilitySysVMsg, jail.CapabilitySysVShm}
+	result, err := operations.Start(context.Background(), params, nil)
+	if err != nil || result.JID != 18 ||
+		len(manager.startParams.Capabilities) != 2 ||
+		manager.startParams.Capabilities[0] != jail.CapabilitySysVMsg {
+		t.Fatalf("Start = %+v, %v params=%+v", result, err, manager.startParams.Capabilities)
+	}
+	config, err := jail.RenderConfig(manager.startParams)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(config)
+	if !strings.Contains(text, "sysvshm = \"new\";") ||
+		!strings.Contains(text, "sysvmsg = \"new\";") ||
+		strings.Contains(text, "allow.sysvipc") || strings.Contains(text, "inherit") {
+		t.Fatalf("rendered config = %s", config)
 	}
 }

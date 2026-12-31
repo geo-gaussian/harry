@@ -8,6 +8,7 @@ state:
 policy:
   allowed_users: []
   allowed_groups: []
+  allowed_capabilities: [sysvshm, sysvsem, sysvmsg]
 managed:
   datasets: [zroot/harry]
   host_files: [/etc/pf.conf, /etc/devfs.rules, /etc/rc.conf.d/netif]

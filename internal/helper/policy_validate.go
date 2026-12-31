@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/geo-gaussian/harry/internal/helper/protocol"
+	"github.com/geo-gaussian/harry/internal/jail"
 )
 
 type policyFile struct {
@@ -35,8 +36,9 @@ type stateFile struct {
 }
 
 type accessFile struct {
-	AllowedUsers  []string `yaml:"allowed_users"`
-	AllowedGroups []string `yaml:"allowed_groups"`
+	AllowedUsers        []string `yaml:"allowed_users"`
+	AllowedGroups       []string `yaml:"allowed_groups"`
+	AllowedCapabilities []string `yaml:"allowed_capabilities"`
 }
 
 type managedFile struct {
@@ -59,7 +61,10 @@ func defaultPolicyFile() policyFile {
 	return policyFile{
 		Socket: socketFile{Path: DefaultSocketPath, Group: DefaultSocketGroup, Mode: DefaultSocketMode},
 		State:  stateFile{Dir: DefaultStateDir, MaxAuditBytes: DefaultMaxAuditBytes},
-		Policy: accessFile{AllowedUsers: []string{}, AllowedGroups: []string{DefaultSocketGroup}},
+		Policy: accessFile{
+			AllowedUsers: []string{}, AllowedGroups: []string{DefaultSocketGroup},
+			AllowedCapabilities: []string{"sysvshm", "sysvsem", "sysvmsg"},
+		},
 		Managed: managedFile{
 			Datasets:            []string{"zroot/harry"},
 			HostFiles:           []string{"/etc/pf.conf", "/etc/devfs.rules", "/etc/rc.conf.d/netif"},
@@ -158,6 +163,17 @@ func parseAccess(raw accessFile, lookupUser, lookupGroup func(string) (uint32, e
 	if err != nil {
 		return AccessPolicy{}, err
 	}
+	capabilities, err := uniqueValues("policy.allowed_capabilities", raw.AllowedCapabilities, true,
+		func(value string) (jail.Capability, error) {
+			capability := jail.Capability(value)
+			if err := jail.ValidateCapabilities([]jail.Capability{capability}); err != nil {
+				return "", fmt.Errorf("policy.allowed_capabilities entry %q is invalid: %w", value, err)
+			}
+			return capability, nil
+		})
+	if err != nil {
+		return AccessPolicy{}, err
+	}
 	uids := make(map[uint32]struct{}, len(users))
 	for _, name := range users {
 		id, err := lookupUser(name)
@@ -174,7 +190,10 @@ func parseAccess(raw accessFile, lookupUser, lookupGroup func(string) (uint32, e
 		}
 		gids[id] = struct{}{}
 	}
-	return AccessPolicy{AllowedUsers: users, AllowedGroups: groups, AllowedUIDs: uids, AllowedGIDs: gids}, nil
+	return AccessPolicy{
+		AllowedUsers: users, AllowedGroups: groups, AllowedCapabilities: capabilities,
+		AllowedUIDs: uids, AllowedGIDs: gids,
+	}, nil
 }
 
 func parseManaged(raw managedFile) (ManagedRoots, error) {
