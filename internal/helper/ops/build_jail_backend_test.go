@@ -1,6 +1,7 @@
 package ops
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"os"
@@ -91,14 +92,20 @@ func TestBuildJailOperationsConstructorAndRun(t *testing.T) {
 		Env:     map[string]string{"A": "1"}, WorkDir: "/work", UserID: intPtr(1000),
 		GroupID: intPtr(1001), ResolverConfig: []byte("nameserver 127.0.0.1\n"),
 	}
-	jails.runResult = jail.BuildJailResult{ExitCode: 3, Stdout: []byte("out"), Stderr: []byte("err")}
+	jails.runResult = jail.BuildJailResult{ExitCode: 3}
+	var stdout, stderr bytes.Buffer
+	params.Stdout, params.Stderr = &stdout, &stderr
 	jails.onRun = func(spec jail.BuildJailSpec) error {
+		if spec.Stdout == nil || spec.Stderr == nil {
+			return errors.New("stream writers missing")
+		}
+		_, _ = spec.Stdout.Write([]byte("out"))
+		_, _ = spec.Stderr.Write([]byte("err"))
 		return os.WriteFile(spec.ConfigPath, []byte("config"), 0o600)
 	}
 	result, err := operations.Run(ctx, params)
-	if err != nil || result.ExitCode != 3 || string(result.Stdout) != "out" ||
-		string(result.Stderr) != "err" {
-		t.Fatalf("Run = %+v, %v", result, err)
+	if err != nil || result.ExitCode != 3 || stdout.String() != "out" || stderr.String() != "err" {
+		t.Fatalf("Run = %+v, %v stdout=%q stderr=%q", result, err, stdout.String(), stderr.String())
 	}
 	if jails.spec.Name != "hp-build-a1b2c3d4e5" || jails.spec.Path != root ||
 		jails.spec.WorkingDataset != params.WorkingDataset ||

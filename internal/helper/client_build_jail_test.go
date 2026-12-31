@@ -1,6 +1,7 @@
 package helper
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -35,9 +36,17 @@ func buildJailTestServer(
 		switch request.Operation {
 		case "build.run":
 			_ = json.Unmarshal(request.Params, params)
-			imageTestResponse(conn, request.ID, BuildRunResult{
-				ExitCode: 7, Stdout: []byte("out"), Stderr: []byte("err"),
-			})
+			writeStream := func(channel protocol.Channel, data []byte, seq uint64, eof bool) {
+				writeProto(conn, protocol.StreamFrame{
+					Kind: protocol.KindStream, Protocol: protocol.Version, ID: request.ID,
+					Stream: 1, Channel: channel, Seq: seq, Data: data, EOF: eof,
+				})
+			}
+			writeStream(protocol.ChannelStdout, []byte("out"), 0, false)
+			writeStream(protocol.ChannelStdout, nil, 1, true)
+			writeStream(protocol.ChannelStderr, []byte("err"), 0, false)
+			writeStream(protocol.ChannelStderr, nil, 1, true)
+			imageTestResponse(conn, request.ID, BuildRunResult{ExitCode: 7})
 		case "build.publish":
 			imageTestResponse(conn, request.ID, BuildPublishResult{
 				LayerDataset: "tank/harry/layers/x", Published: true,
@@ -189,4 +198,123 @@ func TestClientBuildJailErrorMapping(t *testing.T) {
 			t.Fatalf("map %s = %v", tc.code, err)
 		}
 	}
+}
+
+func buildStreamFrame(
+	request protocol.Request, stream uint32, channel protocol.Channel, seq uint64, data string, eof bool,
+) protocol.StreamFrame {
+	return protocol.StreamFrame{
+		Kind: protocol.KindStream, Protocol: protocol.Version, ID: request.ID,
+		Stream: stream, Channel: channel, Seq: seq, Data: []byte(data), EOF: eof,
+	}
+}
+
+func TestClientBuildJailRunStreamsFramesAndCapture(t *testing.T) {
+	t.Run("writer streaming", func(t *testing.T) {
+		client := pipeClient(t, ClientOptions{}, func(conn net.Conn) {
+			request, ok := readClientRequest(conn)
+			if !ok {
+				return
+			}
+			writeProto(conn, buildStreamFrame(request, 1, protocol.ChannelStdout, 0, "out", false))
+			writeProto(conn, buildStreamFrame(request, 1, protocol.ChannelStdout, 1, "put", false))
+			writeProto(conn, buildStreamFrame(request, 1, protocol.ChannelStdout, 2, "", true))
+			writeProto(conn, buildStreamFrame(request, 1, protocol.ChannelStderr, 0, "err", false))
+			writeProto(conn, buildStreamFrame(request, 1, protocol.ChannelStderr, 1, "", true))
+			imageTestResponse(conn, request.ID, BuildRunResult{ExitCode: 4})
+		})
+		buildClient, _ := NewBuildJailClient(client)
+		var stdout, stderr bytes.Buffer
+		result, err := buildClient.Run(context.Background(), build.BuildJailSpec{
+			WorkingDataset: "ds", ID: "id", Stdout: &stdout, Stderr: &stderr,
+		})
+		if err != nil || result.ExitCode != 4 || stdout.String() != "output" ||
+			stderr.String() != "err" || result.Stdout != nil || result.Stderr != nil {
+			t.Fatalf("Run = %+v, %v out=%q err=%q", result, err, stdout.String(), stderr.String())
+		}
+	})
+	t.Run("bounded capture", func(t *testing.T) {
+		payload := strings.Repeat("x", maxBuildRunClientOutput+100)
+		client := pipeClient(t, ClientOptions{}, func(conn net.Conn) {
+			request, ok := readClientRequest(conn)
+			if !ok {
+				return
+			}
+			writeProto(conn, buildStreamFrame(request, 1, protocol.ChannelStdout, 0, payload, false))
+			writeProto(conn, buildStreamFrame(request, 1, protocol.ChannelStdout, 1, "tail", false))
+			writeProto(conn, buildStreamFrame(request, 1, protocol.ChannelStdout, 2, "", true))
+			writeProto(conn, buildStreamFrame(request, 1, protocol.ChannelStderr, 0, "", true))
+			imageTestResponse(conn, request.ID, BuildRunResult{ExitCode: 0})
+		})
+		buildClient, _ := NewBuildJailClient(client)
+		result, err := buildClient.Run(context.Background(), build.BuildJailSpec{
+			WorkingDataset: "ds", ID: "id",
+		})
+		if err != nil || len(result.Stdout) != maxBuildRunClientOutput || result.Stderr != nil {
+			t.Fatalf("captured Run = %+v, %v", result, err)
+		}
+	})
+}
+
+func TestClientBuildJailStreamValidationAndErrors(t *testing.T) {
+	ctx := context.Background()
+	cases := []struct {
+		name string
+		send func(net.Conn, protocol.Request)
+	}{
+		{"stream id", func(conn net.Conn, request protocol.Request) {
+			writeProto(conn, buildStreamFrame(request, 2, protocol.ChannelStdout, 0, "x", false))
+		}},
+		{"channel", func(conn net.Conn, request protocol.Request) {
+			writeProto(conn, buildStreamFrame(request, 1, protocol.ChannelStdin, 0, "x", false))
+		}},
+		{"missing stdout EOF", func(conn net.Conn, request protocol.Request) {
+			writeProto(conn, buildStreamFrame(request, 1, protocol.ChannelStderr, 0, "", true))
+			imageTestResponse(conn, request.ID, BuildRunResult{})
+		}},
+		{"missing stderr EOF", func(conn net.Conn, request protocol.Request) {
+			writeProto(conn, buildStreamFrame(request, 1, protocol.ChannelStdout, 0, "", true))
+			imageTestResponse(conn, request.ID, BuildRunResult{})
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client := pipeClient(t, ClientOptions{}, func(conn net.Conn) {
+				if request, ok := readClientRequest(conn); ok {
+					tc.send(conn, request)
+				}
+			})
+			buildClient, _ := NewBuildJailClient(client)
+			if _, err := buildClient.Run(ctx, build.BuildJailSpec{
+				WorkingDataset: "ds", ID: "id",
+			}); err == nil {
+				t.Fatal("invalid build stream accepted")
+			}
+		})
+	}
+	t.Run("writer failure cancels", func(t *testing.T) {
+		canceled := make(chan protocol.CancelFrame, 1)
+		client := pipeClient(t, ClientOptions{}, func(conn net.Conn) {
+			request, ok := readClientRequest(conn)
+			if !ok {
+				return
+			}
+			writeProto(conn, buildStreamFrame(request, 1, protocol.ChannelStdout, 0, "x", false))
+			if message, err := readProto(conn); err == nil {
+				if frame, ok := message.(protocol.CancelFrame); ok {
+					canceled <- frame
+				}
+			}
+		})
+		buildClient, _ := NewBuildJailClient(client)
+		_, err := buildClient.Run(ctx, build.BuildJailSpec{
+			WorkingDataset: "ds", ID: "id", Stdout: &jailFailWriter{err: errors.New("closed stdout")},
+		})
+		if err == nil || !strings.Contains(err.Error(), "closed stdout") {
+			t.Fatalf("writer failure = %v", err)
+		}
+		if frame := <-canceled; frame.ID == "" || frame.Stream != 1 {
+			t.Fatalf("cancel frame = %+v", frame)
+		}
+	})
 }

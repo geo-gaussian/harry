@@ -210,6 +210,9 @@ func jailDispatch(
 	t *testing.T, registry *Registry, ctx context.Context, uid uint32, operation string, params any,
 ) (any, error) {
 	t.Helper()
+	if operation == "build.run" && helper.RequestStreamFromContext(ctx) == nil {
+		ctx = helper.WithRequestStream(ctx, &fakeImageStream{})
+	}
 	raw, err := json.Marshal(params)
 	if err != nil {
 		t.Fatal(err)

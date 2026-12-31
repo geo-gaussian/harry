@@ -4,11 +4,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 
 	"github.com/geo-gaussian/harry/internal/build"
 	"github.com/geo-gaussian/harry/internal/helper/protocol"
 	"github.com/geo-gaussian/harry/internal/jail"
+)
+
+const (
+	buildRunStream          uint32 = 1
+	maxBuildRunClientOutput        = 4096
 )
 
 // BuildRunParams is the closed helper build-jail command request.
@@ -26,13 +32,13 @@ type BuildRunParams struct {
 	ResolverConfig   []byte                 `json:"resolver_config,omitempty"`
 	NetworkMode      jail.NetworkMode       `json:"-"`
 	NetworkEndpoints []jail.NetworkEndpoint `json:"-"`
+	Stdout           io.Writer              `json:"-"`
+	Stderr           io.Writer              `json:"-"`
 }
 
-// BuildRunResult reports the bounded build-jail command outcome.
+// BuildRunResult reports the build-jail command exit status after streams finish.
 type BuildRunResult struct {
-	ExitCode int    `json:"exit_code"`
-	Stdout   []byte `json:"stdout,omitempty"`
-	Stderr   []byte `json:"stderr,omitempty"`
+	ExitCode int `json:"exit_code"`
 }
 
 // BuildPublishParams is the closed helper layer publication request.
@@ -77,7 +83,24 @@ func NewBuildJailClient(client *Client) (*ClientBuildJail, error) {
 	return &ClientBuildJail{client: client}, nil
 }
 
-// Run executes one build-jail command through the helper.
+type buildRunCapture struct {
+	data []byte
+}
+
+func (capture *buildRunCapture) Write(data []byte) (int, error) {
+	written := len(data)
+	remaining := maxBuildRunClientOutput - len(capture.data)
+	if remaining > 0 {
+		if len(data) > remaining {
+			data = data[:remaining]
+		}
+		capture.data = append(capture.data, data...)
+	}
+	return written, nil
+}
+
+// Run executes one build-jail command through the helper and delivers its
+// stdout/stderr stream to spec writers or bounded local capture when unset.
 func (c *ClientBuildJail) Run(
 	ctx context.Context, spec build.BuildJailSpec,
 ) (build.BuildJailResult, error) {
@@ -87,6 +110,40 @@ func (c *ClientBuildJail) Run(
 	if spec.ID == "" {
 		return build.BuildJailResult{}, errors.New("build run requires a build id")
 	}
+	var capturedOut, capturedErr buildRunCapture
+	stdout, stderr := spec.Stdout, spec.Stderr
+	if stdout == nil {
+		stdout = &capturedOut
+	}
+	if stderr == nil {
+		stderr = &capturedErr
+	}
+	stdoutEOF, stderrEOF := false, false
+	handler := func(frame protocol.StreamFrame) error {
+		if frame.Stream != buildRunStream {
+			return protocol.ErrorDetail{Code: protocol.CodeBadFrame, Message: "unexpected build stream"}
+		}
+		var writer io.Writer
+		switch frame.Channel {
+		case protocol.ChannelStdout:
+			writer = stdout
+			if frame.EOF {
+				stdoutEOF = true
+			}
+		case protocol.ChannelStderr:
+			writer = stderr
+			if frame.EOF {
+				stderrEOF = true
+			}
+		default:
+			return protocol.ErrorDetail{Code: protocol.CodeBadFrame, Message: "unexpected build stream channel"}
+		}
+		if len(frame.Data) == 0 {
+			return nil
+		}
+		_, err := writer.Write(frame.Data)
+		return err
+	}
 	var result BuildRunResult
 	err := c.client.Call(ctx, CallOptions{
 		Operation: "build.run", Params: BuildRunParams{
@@ -95,14 +152,24 @@ func (c *ClientBuildJail) Run(
 			NetworkCIDR: spec.NetworkCIDR,
 			Command:     spec.Command, Env: spec.Env, WorkDir: spec.WorkDir,
 			UserID: spec.UserID, GroupID: spec.GroupID, ResolverConfig: spec.ResolverConfig,
-		},
+		}, OnStream: handler,
 	}, &result)
 	if err != nil {
 		return build.BuildJailResult{}, mapBuildJailClientError(err)
 	}
-	return build.BuildJailResult{
-		ExitCode: result.ExitCode, Stdout: result.Stdout, Stderr: result.Stderr,
-	}, nil
+	if !stdoutEOF || !stderrEOF {
+		return build.BuildJailResult{}, protocol.ErrorDetail{
+			Code: protocol.CodeBadFrame, Message: "build stream ended before stdout and stderr EOF",
+		}
+	}
+	output := build.BuildJailResult{ExitCode: result.ExitCode}
+	if spec.Stdout == nil {
+		output.Stdout = capturedOut.data
+	}
+	if spec.Stderr == nil {
+		output.Stderr = capturedErr.data
+	}
+	return output, nil
 }
 
 // Remove cleans an ephemeral build jail by its helper build name.

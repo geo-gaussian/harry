@@ -4,10 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/geo-gaussian/harry/internal/runner"
 )
 
 const maxBuildJailOutput = 4096
@@ -30,6 +33,8 @@ type BuildJailSpec struct {
 	UserID         *int
 	GroupID        *int
 	ResolverConfig []byte
+	Stdout         io.Writer
+	Stderr         io.Writer
 }
 
 // BuildJailResult is the bounded outcome of one build-jail command.
@@ -212,7 +217,12 @@ func (a *Adapter) Run(ctx context.Context, spec BuildJailSpec) (BuildJailResult,
 		}
 	}
 	args := append([]string{spec.Name}, command...)
-	result, err := a.runner.Run(ctx, a.jexecBinary, args...)
+	var result runner.Result
+	if spec.Stdout != nil || spec.Stderr != nil {
+		result, err = a.runner.RunStream(ctx, nil, spec.Stdout, spec.Stderr, a.jexecBinary, args...)
+	} else {
+		result, err = a.runner.Run(ctx, a.jexecBinary, args...)
+	}
 	if err != nil {
 		return BuildJailResult{}, finish(fmt.Errorf("executing in build jail %s: %w", spec.Name, err))
 	}

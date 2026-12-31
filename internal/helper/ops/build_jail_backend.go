@@ -59,15 +59,14 @@ func (o *buildJailOperations) Run(
 		Networks: params.NetworkEndpoints, NetworkCIDR: params.NetworkCIDR,
 		Command: params.Command, Env: params.Env, WorkDir: params.WorkDir,
 		UserID: params.UserID, GroupID: params.GroupID, ResolverConfig: params.ResolverConfig,
+		Stdout: params.Stdout, Stderr: params.Stderr,
 	}
 	result, runErr := o.jails.Run(ctx, spec)
 	cleanupErr := o.cleanupJail(ctx, name, mountpoint, configPath)
 	if runErr != nil || cleanupErr != nil {
 		return helper.BuildRunResult{}, errors.Join(runErr, cleanupErr)
 	}
-	return helper.BuildRunResult{
-		ExitCode: result.ExitCode, Stdout: result.Stdout, Stderr: result.Stderr,
-	}, nil
+	return helper.BuildRunResult{ExitCode: result.ExitCode}, nil
 }
 
 func (o *buildJailOperations) cleanupJail(
