@@ -67,6 +67,7 @@ func newBuildNetworkHarness(t *testing.T) *buildNetworkHarness {
 	framework.policy.Managed.RuntimeDirs = []string{helper.DefaultRuntimeJailDir}
 	framework.policy.Managed.NetworkCIDRs = []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")}
 	framework.policy.Managed.PublishedInterfaces = []string{"em0"}
+	framework.policy.Limits.MaxStreamBytes = 1024
 	registry, err := NewRegistry(framework)
 	if err != nil {
 		t.Fatal(err)
@@ -115,7 +116,7 @@ func (h *buildNetworkHarness) seedDefault(t *testing.T, network vnet.NetworkReco
 func TestBuildJailHandlerVNETLifecycleAndDefaultNetwork(t *testing.T) {
 	ctx := context.Background()
 	h := newBuildNetworkHarness(t)
-	h.backend.runResult = helper.BuildRunResult{ExitCode: 5, Stdout: []byte("out")}
+	h.backend.runResult = helper.BuildRunResult{ExitCode: 5}
 	setNetworkIDs(h.framework, "1111111111", "2222222222", "3333333333", "4444444444")
 	result, err := jailDispatch(t, h.registry, ctx, 1000, "build.run", buildJailNetworkParams())
 	requireBuildTrue(t, err == nil && result.(helper.BuildRunResult).ExitCode == 5,
@@ -435,4 +436,54 @@ func TestBuildJailHandlerVNTCleanupFailuresAndIdempotence(t *testing.T) {
 		_, err := jailDispatch(t, h.registry, ctx, 1000, "build.run", buildJailNetworkParams())
 		requireBuildTrue(t, err == nil, "cleanup without lease = %v", err)
 	})
+}
+
+func TestBuildJailHandlerVNTCancellationCleansResources(t *testing.T) {
+	h := newBuildNetworkHarness(t)
+	setNetworkIDs(h.framework, "1111111111", "2222222222", "3333333333", "4444444444")
+	started := make(chan struct{})
+	h.backend.runWithContext = func(
+		ctx context.Context, params helper.BuildRunParams,
+	) (helper.BuildRunResult, error) {
+		if params.Stdout != nil {
+			_, _ = params.Stdout.Write([]byte("partial"))
+		}
+		close(started)
+		<-ctx.Done()
+		return helper.BuildRunResult{}, ctx.Err()
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	stream := &fakeImageStream{}
+	streamCtx := helper.WithRequestStream(ctx, stream)
+	done := make(chan error, 1)
+	go func() {
+		_, err := jailDispatch(t, h.registry, streamCtx, 1000, "build.run",
+			buildJailNetworkParams())
+		done <- err
+	}()
+	<-started
+	cancel()
+	err := <-done
+	requireBuildTrue(t, errors.Is(err, context.Canceled), "cancelled run = %v", err)
+	requireBuildTrue(t, len(h.epairs.detaches) == 1,
+		"cancelled run detaches = %v", h.epairs.detaches)
+	networks, loadErr := h.framework.State().LoadNetworks()
+	requireBuildTrue(t, loadErr == nil && len(networks.Networks) == 1 &&
+		len(networks.Networks[0].Memberships) == 0, "networks = %+v, %v", networks, loadErr)
+	leases, loadErr := h.framework.State().LoadLeases()
+	requireBuildTrue(t, loadErr == nil && len(leases.Addresses) == 0,
+		"leases = %+v, %v", leases, loadErr)
+	requireBuildTrue(t, streamData(stream.frames, protocol.ChannelStdout) == "partial",
+		"partial output frames = %+v", stream.frames)
+}
+
+func TestBuildJailHandlerVNETStreamCloseFailure(t *testing.T) {
+	h := newBuildNetworkHarness(t)
+	setNetworkIDs(h.framework, "1111111111", "2222222222", "3333333333", "4444444444")
+	stream := &fakeImageStream{sendErr: errors.New("stream close failed"), failAfter: 0}
+	streamCtx := helper.WithRequestStream(context.Background(), stream)
+	_, err := jailDispatch(t, h.registry, streamCtx, 1000, "build.run", buildJailNetworkParams())
+	requireBuildTrue(t, err != nil, "stream close failure was ignored")
+	requireBuildTrue(t, len(h.epairs.detaches) == 1,
+		"close failure did not clean membership: %v", h.epairs.detaches)
 }

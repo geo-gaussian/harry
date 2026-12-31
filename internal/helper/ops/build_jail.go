@@ -108,9 +108,22 @@ func (h *BuildJailHandler) run(ctx context.Context, call *Call) (any, error) {
 	}); err != nil {
 		return nil, invalidBuildArgument(err.Error())
 	}
+	streamer, err := newJailStreamer(ctx, call)
+	if err != nil {
+		return nil, buildOperationError(err)
+	}
+	params.Stdout = &jailStreamWriter{
+		ctx: ctx, streamer: streamer, channel: protocol.ChannelStdout,
+	}
+	params.Stderr = &jailStreamWriter{
+		ctx: ctx, streamer: streamer, channel: protocol.ChannelStderr,
+	}
 	if h.memberships == nil {
 		result, err := h.backend.Run(ctx, params)
 		if err != nil {
+			return nil, buildOperationError(err)
+		}
+		if err := closeBuildStreams(ctx, streamer); err != nil {
 			return nil, buildOperationError(err)
 		}
 		return result, nil
@@ -132,7 +145,17 @@ func (h *BuildJailHandler) run(ctx context.Context, call *Call) (any, error) {
 	if runErr != nil || cleanupErr != nil {
 		return nil, buildOperationError(errors.Join(runErr, cleanupErr))
 	}
+	if err := closeBuildStreams(ctx, streamer); err != nil {
+		return nil, buildOperationError(err)
+	}
 	return result, nil
+}
+
+func closeBuildStreams(ctx context.Context, streamer *Streamer) error {
+	if err := streamer.Close(ctx, jailOperationStream, protocol.ChannelStdout); err != nil {
+		return err
+	}
+	return streamer.Close(ctx, jailOperationStream, protocol.ChannelStderr)
 }
 
 func (h *BuildJailHandler) publish(ctx context.Context, call *Call) (any, error) {

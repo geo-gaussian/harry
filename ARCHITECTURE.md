@@ -355,7 +355,9 @@ updates endpoints atomically on connect/disconnect with rollback. Build jails
 use an ephemeral helper-owned VNET membership on the external default `harry`
 network, auto-created from the configured CIDR when absent, and clean up the
 jail, epair, lease, membership and temporary resolver on success or failure.
-Readers
+`build.run` streams stdout and stderr over bounded typed frames with ordered
+per-channel sequence numbers and explicit EOF, and cancellation or client
+disconnect stops the command and runs cleanup. Readers
 accept legacy `jails.json` v1/v2 and `images.json` v1/v2, convert them in memory and
 rewrite them atomically with a `state.migrate` event on the first mutation or
 reconciliation; corrupt or newer versions are

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"testing"
 
 	buildpkg "github.com/geo-gaussian/harry/internal/build"
@@ -14,23 +15,40 @@ import (
 )
 
 type fakeBuildJailBackend struct {
-	runParams     helper.BuildRunParams
-	runResult     helper.BuildRunResult
-	runErr        error
-	onRun         func()
-	publishParams helper.BuildPublishParams
-	publishResult helper.BuildPublishResult
-	publishErr    error
-	cleanupParams helper.BuildCleanupParams
-	cleanupErr    error
+	runParams      helper.BuildRunParams
+	runResult      helper.BuildRunResult
+	runErr         error
+	stdout         string
+	stderr         string
+	runCtx         context.Context
+	runWithContext func(context.Context, helper.BuildRunParams) (helper.BuildRunResult, error)
+	onRun          func()
+	publishParams  helper.BuildPublishParams
+	publishResult  helper.BuildPublishResult
+	publishErr     error
+	cleanupParams  helper.BuildCleanupParams
+	cleanupErr     error
 }
 
 func (f *fakeBuildJailBackend) Run(
-	_ context.Context, params helper.BuildRunParams,
+	ctx context.Context, params helper.BuildRunParams,
 ) (helper.BuildRunResult, error) {
-	f.runParams = params
+	f.runParams, f.runCtx = params, ctx
+	if f.runWithContext != nil {
+		return f.runWithContext(ctx, params)
+	}
 	if f.onRun != nil {
 		f.onRun()
+	}
+	if f.stdout != "" && params.Stdout != nil {
+		if _, err := io.WriteString(params.Stdout, f.stdout); err != nil {
+			return helper.BuildRunResult{}, err
+		}
+	}
+	if f.stderr != "" && params.Stderr != nil {
+		if _, err := io.WriteString(params.Stderr, f.stderr); err != nil {
+			return helper.BuildRunResult{}, err
+		}
 	}
 	return f.runResult, f.runErr
 }
@@ -56,6 +74,7 @@ func buildJailTestRegistry(
 	framework, _, _ := testFramework(t)
 	framework.policy.Managed.Datasets = []string{"tank/harry"}
 	framework.policy.Managed.RuntimeDirs = runtimeDirs
+	framework.policy.Limits.MaxStreamBytes = 1024
 	framework.policy.State.Dir = t.TempDir()
 	registry, err := NewRegistry(framework)
 	if err != nil {
@@ -75,6 +94,9 @@ func buildJailDispatch(
 	t *testing.T, registry *Registry, ctx context.Context, operation string, params any,
 ) (any, error) {
 	t.Helper()
+	if helper.RequestStreamFromContext(ctx) == nil {
+		ctx = helper.WithRequestStream(ctx, &fakeImageStream{})
+	}
 	raw, err := json.Marshal(params)
 	if err != nil {
 		t.Fatal(err)
@@ -124,7 +146,7 @@ func TestBuildJailHandlerRegistrationAndRun(t *testing.T) {
 	}
 	ctx := context.Background()
 	backend := &fakeBuildJailBackend{
-		runResult: helper.BuildRunResult{ExitCode: 5, Stdout: []byte("out"), Stderr: []byte("err")},
+		runResult: helper.BuildRunResult{ExitCode: 5}, stdout: "out", stderr: "err",
 	}
 	registry, policy := buildJailTestRegistry(t, backend, []string{helper.DefaultRuntimeJailDir})
 	params := helper.BuildRunParams{
@@ -133,11 +155,32 @@ func TestBuildJailHandlerRegistrationAndRun(t *testing.T) {
 		Env: map[string]string{"A": "1"}, WorkDir: "/work", UserID: intPtr(1000),
 		GroupID: intPtr(1001), ResolverConfig: []byte("nameserver 127.0.0.1\n"),
 	}
-	result, err := buildJailDispatch(t, registry, ctx, "build.run", params)
+	stream := &fakeImageStream{}
+	streamCtx := helper.WithRequestStream(ctx, stream)
+	result, err := buildJailDispatch(t, registry, streamCtx, "build.run", params)
 	if err != nil || result.(helper.BuildRunResult).ExitCode != 5 ||
 		backend.runParams.WorkingDataset != params.WorkingDataset ||
-		backend.runParams.BuildID != params.BuildID {
-		t.Fatalf("run = %+v, %v backend=%+v", result, err, backend)
+		backend.runParams.BuildID != params.BuildID ||
+		streamData(stream.frames, protocol.ChannelStdout) != "out" ||
+		streamData(stream.frames, protocol.ChannelStderr) != "err" {
+		t.Fatalf("run = %+v, %v backend=%+v frames=%+v", result, err, backend, stream.frames)
+	}
+	for _, channel := range []protocol.Channel{protocol.ChannelStdout, protocol.ChannelStderr} {
+		var eof bool
+		var seq uint64
+		for _, frame := range stream.frames {
+			if frame.Channel != channel {
+				continue
+			}
+			if frame.Seq != seq || frame.Stream != 1 {
+				t.Fatalf("frame order = %+v", stream.frames)
+			}
+			seq++
+			eof = frame.EOF
+		}
+		if !eof {
+			t.Fatalf("channel %s missing EOF: %+v", channel, stream.frames)
+		}
 	}
 	invalid := []struct {
 		name   string
@@ -284,5 +327,48 @@ func TestBuildOperationJailErrorMapping(t *testing.T) {
 	}
 	if got := buildOperationError(errors.New("plain")); errorCodeOf(got) != protocol.CodeInvalidArgument {
 		t.Fatalf("plain map = %v", got)
+	}
+}
+
+func TestBuildJailHandlerBuildRunStreamErrors(t *testing.T) {
+	ctx := context.Background()
+	backend := &fakeBuildJailBackend{}
+	registry, _ := buildJailTestRegistry(t, backend, []string{helper.DefaultRuntimeJailDir})
+	params := helper.BuildRunParams{
+		WorkingDataset: "tank/harry/build/a1b2c3d4e5", BuildID: "a1b2c3d4e5",
+		DevfsRuleset: "4", Address: "10.0.0.2", Command: []string{"/bin/sh", "-c", "true"},
+	}
+	raw, err := json.Marshal(params)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := registry.Dispatch(ctx, helper.PeerIdentity{UID: 1000},
+		registryRequest("build.run", string(raw))); errorCodeOf(err) != protocol.CodeInternal ||
+		backend.runParams.BuildID != "" {
+		t.Fatalf("missing request stream = %v", err)
+	}
+	for _, failAfter := range []int{0, 1} {
+		stream := &fakeImageStream{sendErr: errors.New("stream send failed"), failAfter: failAfter}
+		streamCtx := helper.WithRequestStream(ctx, stream)
+		if _, err := buildJailDispatch(t, registry, streamCtx, "build.run", params); err == nil {
+			t.Fatalf("stream send error failAfter=%d ignored", failAfter)
+		}
+	}
+	backend.runResult = helper.BuildRunResult{ExitCode: 1}
+	stream := &fakeImageStream{}
+	if _, err := buildJailDispatch(t, registry,
+		helper.WithRequestStream(ctx, stream), "build.run", params); err != nil {
+		t.Fatalf("nonzero exit stream = %v", err)
+	}
+	if got := streamData(stream.frames, protocol.ChannelStdout); got != "" {
+		t.Fatalf("unexpected output %q", got)
+	}
+	backend.runErr = nil
+	backend.stdout = "out"
+	backend.runWithContext = nil
+	stream = &fakeImageStream{sendErr: errors.New("write failed"), failAfter: 0}
+	if _, err := buildJailDispatch(t, registry,
+		helper.WithRequestStream(ctx, stream), "build.run", params); err == nil {
+		t.Fatal("stream write failure ignored")
 	}
 }

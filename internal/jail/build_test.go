@@ -326,6 +326,37 @@ func TestAdapterRunBuildJailVNETErrorsRestoreResolver(t *testing.T) {
 	}
 }
 
+type buildFailWriter struct{}
+
+func (buildFailWriter) Write([]byte) (int, error) {
+	return 0, errors.New("stream write failed")
+}
+
+func TestAdapterRunBuildJailStreamsOutput(t *testing.T) {
+	spec := validBuildJailSpec(t)
+	var stdout, stderr bytes.Buffer
+	spec.Stdout, spec.Stderr = &stdout, &stderr
+	fake := runner.NewFake(
+		runner.Response{},
+		runner.Response{Stdout: []byte("out"), Stderr: []byte("err"), ExitCode: 3},
+	)
+	result, err := New(fake).Run(context.Background(), spec)
+	if err != nil || result.ExitCode != 3 || stdout.String() != "out" ||
+		stderr.String() != "err" || result.Stdout != nil || result.Stderr != nil {
+		t.Fatalf("streamed Run = %+v, %v out=%q err=%q",
+			result, err, stdout.String(), stderr.String())
+	}
+	failing := spec
+	failing.Stdout = buildFailWriter{}
+	if _, err := New(runner.NewFake(
+		runner.Response{},
+		runner.Response{Stdout: []byte("out")},
+	)).Run(context.Background(), failing); err == nil ||
+		!strings.Contains(err.Error(), "stream write failed") {
+		t.Fatalf("stream write failure = %v", err)
+	}
+}
+
 func TestAdapterRunWithoutResolverAndErrors(t *testing.T) {
 	ctx := context.Background()
 	t.Run("no resolver input", func(t *testing.T) {
