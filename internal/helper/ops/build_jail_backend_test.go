@@ -81,8 +81,14 @@ func TestBuildJailOperationsConstructorAndRun(t *testing.T) {
 	ctx := context.Background()
 	params := helper.BuildRunParams{
 		WorkingDataset: "tank/harry/build/a1b2c3d4e5", BuildID: "a1b2c3d4e5",
-		DevfsRuleset: "4", Address: "10.0.0.2", Command: []string{"/bin/sh", "-c", "true"},
-		Env: map[string]string{"A": "1"}, WorkDir: "/work", UserID: intPtr(1000),
+		DevfsRuleset: "4", Address: "10.0.0.2", NetworkCIDR: "10.50.0.0/24",
+		NetworkMode: jail.NetworkModeVNET,
+		NetworkEndpoints: []jail.NetworkEndpoint{{
+			NetworkID: "abcdef0123", NetworkName: "harry",
+			EpairHost: "hvb1b2c3d4a", EpairJail: "hvb1b2c3d4b", IPAddress: "10.50.0.2",
+		}},
+		Command: []string{"/bin/sh", "-c", "true"},
+		Env:     map[string]string{"A": "1"}, WorkDir: "/work", UserID: intPtr(1000),
 		GroupID: intPtr(1001), ResolverConfig: []byte("nameserver 127.0.0.1\n"),
 	}
 	jails.runResult = jail.BuildJailResult{ExitCode: 3, Stdout: []byte("out"), Stderr: []byte("err")}
@@ -98,6 +104,9 @@ func TestBuildJailOperationsConstructorAndRun(t *testing.T) {
 		jails.spec.WorkingDataset != params.WorkingDataset ||
 		jails.spec.ConfigPath != filepath.Join(runtimeDir, "hp-build-a1b2c3d4e5.conf") ||
 		jails.spec.Address != params.Address || jails.spec.DevfsRuleset != "4" ||
+		jails.spec.NetworkMode != jail.NetworkModeVNET ||
+		jails.spec.NetworkCIDR != "10.50.0.0/24" || len(jails.spec.Networks) != 1 ||
+		jails.spec.Networks[0].EpairJail != "hvb1b2c3d4b" ||
 		strings.Join(jails.spec.Command, " ") != "/bin/sh -c true" ||
 		jails.spec.Env["A"] != "1" || jails.spec.WorkDir != "/work" ||
 		jails.spec.UserID == nil || *jails.spec.UserID != 1000 ||

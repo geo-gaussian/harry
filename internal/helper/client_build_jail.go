@@ -13,16 +13,19 @@ import (
 
 // BuildRunParams is the closed helper build-jail command request.
 type BuildRunParams struct {
-	WorkingDataset string            `json:"working_dataset"`
-	BuildID        string            `json:"build_id"`
-	DevfsRuleset   string            `json:"devfs_ruleset"`
-	Address        string            `json:"address"`
-	Command        []string          `json:"command"`
-	Env            map[string]string `json:"env,omitempty"`
-	WorkDir        string            `json:"work_dir,omitempty"`
-	UserID         *int              `json:"user_id,omitempty"`
-	GroupID        *int              `json:"group_id,omitempty"`
-	ResolverConfig []byte            `json:"resolver_config,omitempty"`
+	WorkingDataset   string                 `json:"working_dataset"`
+	BuildID          string                 `json:"build_id"`
+	DevfsRuleset     string                 `json:"devfs_ruleset"`
+	Address          string                 `json:"address,omitempty"`
+	NetworkCIDR      string                 `json:"network_cidr,omitempty"`
+	Command          []string               `json:"command"`
+	Env              map[string]string      `json:"env,omitempty"`
+	WorkDir          string                 `json:"work_dir,omitempty"`
+	UserID           *int                   `json:"user_id,omitempty"`
+	GroupID          *int                   `json:"group_id,omitempty"`
+	ResolverConfig   []byte                 `json:"resolver_config,omitempty"`
+	NetworkMode      jail.NetworkMode       `json:"-"`
+	NetworkEndpoints []jail.NetworkEndpoint `json:"-"`
 }
 
 // BuildRunResult reports the bounded build-jail command outcome.
@@ -89,7 +92,8 @@ func (c *ClientBuildJail) Run(
 		Operation: "build.run", Params: BuildRunParams{
 			WorkingDataset: spec.WorkingDataset, BuildID: spec.ID,
 			DevfsRuleset: spec.DevfsRuleset, Address: spec.Address,
-			Command: spec.Command, Env: spec.Env, WorkDir: spec.WorkDir,
+			NetworkCIDR: spec.NetworkCIDR,
+			Command:     spec.Command, Env: spec.Env, WorkDir: spec.WorkDir,
 			UserID: spec.UserID, GroupID: spec.GroupID, ResolverConfig: spec.ResolverConfig,
 		},
 	}, &result)

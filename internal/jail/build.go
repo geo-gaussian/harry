@@ -21,6 +21,9 @@ type BuildJailSpec struct {
 	DevfsRuleset   string
 	ConfigPath     string
 	Address        string
+	NetworkMode    NetworkMode
+	Networks       []NetworkEndpoint
+	NetworkCIDR    string
 	Command        []string
 	Env            map[string]string
 	WorkDir        string
@@ -66,9 +69,32 @@ func RenderBuildConfig(spec BuildJailSpec) ([]byte, error) {
 		filepath.Ext(spec.ConfigPath) != ".conf" || hasControl(spec.ConfigPath) {
 		return nil, fmt.Errorf("%w: build config path %q must be an absolute .conf file", ErrInvalidParams, spec.ConfigPath)
 	}
-	address, err := netip.ParseAddr(spec.Address)
-	if err != nil || !address.Is4() {
-		return nil, fmt.Errorf("%w: build ip4.addr %q is not an IPv4 address", ErrInvalidParams, spec.Address)
+	networkMode := buildJailNetworkMode(spec)
+	var address netip.Addr
+	switch networkMode {
+	case NetworkModeVNET:
+		if len(spec.Networks) == 0 {
+			return nil, fmt.Errorf("%w: build VNET mode requires at least one network endpoint", ErrInvalidParams)
+		}
+		seen := make(map[string]bool, len(spec.Networks))
+		for _, endpoint := range spec.Networks {
+			if !validInterfaceName(endpoint.EpairHost) || !validInterfaceName(endpoint.EpairJail) {
+				return nil, fmt.Errorf("%w: build VNET endpoint epair names %q/%q are invalid",
+					ErrInvalidParams, endpoint.EpairHost, endpoint.EpairJail)
+			}
+			if seen[endpoint.EpairJail] {
+				return nil, fmt.Errorf("%w: duplicate build VNET interface %q", ErrInvalidParams, endpoint.EpairJail)
+			}
+			seen[endpoint.EpairJail] = true
+		}
+	case "", NetworkLoopbackAlias:
+		parsed, err := netip.ParseAddr(spec.Address)
+		if err != nil || !parsed.Is4() {
+			return nil, fmt.Errorf("%w: build ip4.addr %q is not an IPv4 address", ErrInvalidParams, spec.Address)
+		}
+		address = parsed
+	default:
+		return nil, fmt.Errorf("%w: unknown build network mode %q", ErrInvalidParams, networkMode)
 	}
 	if !rulesetIDPattern.MatchString(spec.DevfsRuleset) {
 		return nil, fmt.Errorf("%w: build devfs_ruleset %q must be numeric", ErrInvalidParams, spec.DevfsRuleset)
@@ -79,7 +105,14 @@ func RenderBuildConfig(spec BuildJailSpec) ([]byte, error) {
 	config.WriteString(spec.Name + " {\n")
 	fmt.Fprintf(&config, "\thost.hostname = %s;\n", quote(spec.Name))
 	fmt.Fprintf(&config, "\tpath = %s;\n", quote(spec.Path))
-	fmt.Fprintf(&config, "\tip4.addr = %s;\n", quote(address.String()))
+	if networkMode == NetworkModeVNET {
+		config.WriteString("\tvnet;\n")
+		for _, endpoint := range spec.Networks {
+			fmt.Fprintf(&config, "\tvnet.interface = %s;\n", quote(endpoint.EpairJail))
+		}
+	} else {
+		fmt.Fprintf(&config, "\tip4.addr = %s;\n", quote(address.String()))
+	}
 	fmt.Fprintf(&config, "\tdevfs_ruleset = %s;\n", quote(spec.DevfsRuleset))
 	config.WriteString("\tmount.devfs;\n")
 	config.WriteString("\tpersist;\n")
@@ -87,6 +120,23 @@ func RenderBuildConfig(spec BuildJailSpec) ([]byte, error) {
 	fmt.Fprintf(&config, "\texec.stop = %s;\n", quote("/bin/sh /etc/rc.shutdown"))
 	config.WriteString("}\n")
 	return []byte(config.String()), nil
+}
+
+func buildJailNetworkMode(spec BuildJailSpec) NetworkMode {
+	if spec.NetworkMode == "" && len(spec.Networks) > 0 {
+		return NetworkModeVNET
+	}
+	return spec.NetworkMode
+}
+
+func buildJailNetworkPrefixLen(spec BuildJailSpec) (int, error) {
+	prefix, err := netip.ParsePrefix(spec.NetworkCIDR)
+	if err != nil || !prefix.Addr().Is4() || prefix != prefix.Masked() ||
+		prefix.String() != spec.NetworkCIDR || prefix.Bits() < 8 || prefix.Bits() > 30 {
+		return 0, fmt.Errorf("%w: build network CIDR %q must be a canonical IPv4 prefix between /8 and /30",
+			ErrInvalidParams, spec.NetworkCIDR)
+	}
+	return prefix.Bits(), nil
 }
 
 // Run starts an ephemeral build jail, executes the requested command through
@@ -102,6 +152,24 @@ func (a *Adapter) Run(ctx context.Context, spec BuildJailSpec) (BuildJailResult,
 	})
 	if err != nil {
 		return BuildJailResult{}, fmt.Errorf("preparing build jail command: %w", err)
+	}
+	networkMode := buildJailNetworkMode(spec)
+	networkCIDRs := make([]string, 0)
+	if networkMode == NetworkModeVNET {
+		prefixLen, err := buildJailNetworkPrefixLen(spec)
+		if err != nil {
+			return BuildJailResult{}, err
+		}
+		networkCIDRs = make([]string, len(spec.Networks))
+		for index, endpoint := range spec.Networks {
+			address, err := netip.ParseAddr(endpoint.IPAddress)
+			if err != nil || !address.Is4() || address.String() != endpoint.IPAddress {
+				return BuildJailResult{}, fmt.Errorf(
+					"%w: build VNET address %q is not an IPv4 address",
+					ErrInvalidParams, endpoint.IPAddress)
+			}
+			networkCIDRs[index] = fmt.Sprintf("%s/%d", endpoint.IPAddress, prefixLen)
+		}
 	}
 	if err := a.mkdirAll(filepath.Dir(spec.ConfigPath), 0o700); err != nil {
 		return BuildJailResult{}, fmt.Errorf("creating build jail config directory: %w", err)
@@ -129,6 +197,19 @@ func (a *Adapter) Run(ctx context.Context, spec BuildJailSpec) (BuildJailResult,
 	}
 	if started.ExitCode != 0 {
 		return BuildJailResult{}, finish(jailFailure("starting build jail", spec.Name, started.Stderr))
+	}
+	if networkMode == NetworkModeVNET {
+		for index, endpoint := range spec.Networks {
+			configured, err := a.runner.Run(ctx, a.jexecBinary, spec.Name,
+				"/sbin/ifconfig", endpoint.EpairJail, "inet", networkCIDRs[index], "up")
+			if err != nil {
+				return BuildJailResult{}, finish(fmt.Errorf("configuring build jail network: %w", err))
+			}
+			if configured.ExitCode != 0 {
+				return BuildJailResult{}, finish(
+					jailFailure("configuring build jail network", spec.Name, configured.Stderr))
+			}
+		}
 	}
 	args := append([]string{spec.Name}, command...)
 	result, err := a.runner.Run(ctx, a.jexecBinary, args...)

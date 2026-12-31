@@ -59,6 +59,31 @@ func TestRenderBuildConfig(t *testing.T) {
 	}
 }
 
+func TestRenderBuildConfigVNET(t *testing.T) {
+	spec := validBuildJailSpec(t)
+	spec.Address = ""
+	spec.NetworkMode = NetworkModeVNET
+	spec.NetworkCIDR = "10.50.0.0/24"
+	spec.Networks = []NetworkEndpoint{{
+		NetworkID: "abcdef0123", NetworkName: "harry",
+		EpairHost: "hvb1b2c3d4a", EpairJail: "hvb1b2c3d4b", IPAddress: "10.50.0.2",
+	}}
+	got, err := RenderBuildConfig(spec)
+	if err != nil {
+		t.Fatalf("RenderBuildConfig VNET error: %v", err)
+	}
+	text := string(got)
+	if !strings.Contains(text, "\tvnet;\n") ||
+		!strings.Contains(text, "\tvnet.interface = \"hvb1b2c3d4b\";\n") ||
+		strings.Contains(text, "ip4.addr") {
+		t.Fatalf("VNET build config = %s", got)
+	}
+	spec.NetworkMode = ""
+	if inferred, err := RenderBuildConfig(spec); err != nil || string(inferred) != text {
+		t.Fatalf("inferred VNET config = %s, %v", inferred, err)
+	}
+}
+
 func TestRenderBuildConfigRejectsInvalidParameters(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -75,6 +100,21 @@ func TestRenderBuildConfigRejectsInvalidParameters(t *testing.T) {
 		{name: "address empty", mutate: func(s *BuildJailSpec) { s.Address = "" }},
 		{name: "address ipv6", mutate: func(s *BuildJailSpec) { s.Address = "::1" }},
 		{name: "ruleset", mutate: func(s *BuildJailSpec) { s.DevfsRuleset = "ten" }},
+		{name: "unknown network mode", mutate: func(s *BuildJailSpec) { s.NetworkMode = "other" }},
+		{name: "vnet without endpoints", mutate: func(s *BuildJailSpec) {
+			s.NetworkMode = NetworkModeVNET
+		}},
+		{name: "vnet invalid epair", mutate: func(s *BuildJailSpec) {
+			s.NetworkMode = NetworkModeVNET
+			s.Networks = []NetworkEndpoint{{EpairHost: "bad name", EpairJail: "hvb1b2c3d4b", IPAddress: "10.50.0.2"}}
+		}},
+		{name: "vnet duplicate interface", mutate: func(s *BuildJailSpec) {
+			s.NetworkMode = NetworkModeVNET
+			endpoint := NetworkEndpoint{
+				EpairHost: "hvb1b2c3d4a", EpairJail: "hvb1b2c3d4b", IPAddress: "10.50.0.2",
+			}
+			s.Networks = []NetworkEndpoint{endpoint, endpoint}
+		}},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -166,6 +206,123 @@ func TestAdapterRunWrapsMetadataAndBoundsOutput(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(spec.Path, "etc", "resolv.conf")); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("temporary resolver still exists: %v", err)
+	}
+}
+
+func TestAdapterRunBuildJailVNET(t *testing.T) {
+	ctx := context.Background()
+	spec := validBuildJailSpec(t)
+	spec.Address = ""
+	spec.NetworkMode = NetworkModeVNET
+	spec.NetworkCIDR = "10.50.0.0/24"
+	spec.Networks = []NetworkEndpoint{{
+		NetworkID: "abcdef0123", NetworkName: "harry",
+		EpairHost: "hvb1b2c3d4a", EpairJail: "hvb1b2c3d4b", IPAddress: "10.50.0.2",
+	}}
+	spec.ResolverConfig = []byte("nameserver 192.0.2.1\n")
+	resolverPath := filepath.Join(spec.Path, "etc", "resolv.conf")
+	original := []byte("nameserver 192.0.2.53\n")
+	if err := os.WriteFile(resolverPath, original, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	fake := runner.NewFake(
+		runner.Response{},
+		runner.Response{},
+		runner.Response{Stdout: []byte("out"), Stderr: []byte("err"), ExitCode: 3},
+	)
+	result, err := New(fake).Run(ctx, spec)
+	if err != nil {
+		t.Fatalf("Run VNET error: %v", err)
+	}
+	if result.ExitCode != 3 || string(result.Stdout) != "out" || string(result.Stderr) != "err" {
+		t.Fatalf("result = %+v", result)
+	}
+	calls := fake.Calls()
+	if len(calls) != 3 {
+		t.Fatalf("calls = %+v, want 3", calls)
+	}
+	if calls[0].Name != DefaultJailBinary || strings.Join(calls[0].Args, " ") != "-f "+spec.ConfigPath+" -c" {
+		t.Errorf("start call = %+v", calls[0])
+	}
+	if calls[1].Name != DefaultJExecBinary ||
+		strings.Join(calls[1].Args, " ") != spec.Name+" /sbin/ifconfig hvb1b2c3d4b inet 10.50.0.2/24 up" {
+		t.Errorf("configure call = %+v", calls[1])
+	}
+	if calls[2].Name != DefaultJExecBinary ||
+		strings.Join(calls[2].Args, " ") != spec.Name+" /bin/echo hi" {
+		t.Errorf("exec call = %+v", calls[2])
+	}
+	config, err := os.ReadFile(spec.ConfigPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantConfig, err := RenderBuildConfig(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(config, wantConfig) {
+		t.Errorf("config = %q, want %q", config, wantConfig)
+	}
+	if restored, err := os.ReadFile(resolverPath); err != nil || !bytes.Equal(restored, original) {
+		t.Errorf("resolver = %q, %v; want original restored", restored, err)
+	}
+}
+
+func TestAdapterRunBuildJailVNETErrorsRestoreResolver(t *testing.T) {
+	spec := validBuildJailSpec(t)
+	spec.Address = ""
+	spec.NetworkMode = NetworkModeVNET
+	spec.NetworkCIDR = "10.50.0.0/24"
+	spec.Networks = []NetworkEndpoint{{
+		NetworkID: "abcdef0123", NetworkName: "harry",
+		EpairHost: "hvb1b2c3d4a", EpairJail: "hvb1b2c3d4b", IPAddress: "10.50.0.2",
+	}}
+	resolverPath := filepath.Join(spec.Path, "etc", "resolv.conf")
+	original := []byte("nameserver 192.0.2.53\n")
+	if err := os.WriteFile(resolverPath, original, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name      string
+		responses []runner.Response
+		errPart   string
+	}{
+		{"configure error", []runner.Response{{}, {Err: errors.New("config")}},
+			"configuring build jail network"},
+		{"configure nonzero", []runner.Response{{}, {ExitCode: 1, Stderr: []byte("bad ifconfig")}},
+			"bad ifconfig"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			spec := spec
+			spec.ResolverConfig = []byte("nameserver 192.0.2.1\n")
+			if err := os.WriteFile(resolverPath, original, 0o640); err != nil {
+				t.Fatal(err)
+			}
+			_, err := New(runner.NewFake(tc.responses...)).Run(context.Background(), spec)
+			if err == nil || !strings.Contains(err.Error(), tc.errPart) {
+				t.Fatalf("Run error = %v, want %q", err, tc.errPart)
+			}
+			if restored, readErr := os.ReadFile(resolverPath); readErr != nil ||
+				!bytes.Equal(restored, original) {
+				t.Fatalf("resolver = %q, %v; want original restored", restored, readErr)
+			}
+		})
+	}
+	spec.NetworkCIDR = "10.50.0.0/33"
+	if _, err := New(runner.NewFake()).Run(context.Background(), spec); !errors.Is(err, ErrInvalidParams) {
+		t.Fatalf("invalid CIDR error = %v, want ErrInvalidParams", err)
+	}
+	spec.NetworkCIDR = "10.50.0.1/24"
+	if _, err := New(runner.NewFake()).Run(context.Background(), spec); !errors.Is(err, ErrInvalidParams) {
+		t.Fatalf("non-canonical CIDR error = %v, want ErrInvalidParams", err)
+	}
+	spec.NetworkCIDR = "10.50.0.0/24"
+	for _, address := range []string{"bad", "::1", "10.50.0.02"} {
+		spec.Networks[0].IPAddress = address
+		if _, err := New(runner.NewFake()).Run(context.Background(), spec); !errors.Is(err, ErrInvalidParams) {
+			t.Fatalf("invalid VNET address %q error = %v, want ErrInvalidParams", address, err)
+		}
 	}
 }
 

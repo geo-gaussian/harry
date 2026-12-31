@@ -55,9 +55,10 @@ func (o *buildJailOperations) Run(
 	spec := jail.BuildJailSpec{
 		ID: params.BuildID, Name: name, Path: mountpoint,
 		WorkingDataset: params.WorkingDataset, DevfsRuleset: params.DevfsRuleset,
-		ConfigPath: configPath, Address: params.Address, Command: params.Command,
-		Env: params.Env, WorkDir: params.WorkDir, UserID: params.UserID,
-		GroupID: params.GroupID, ResolverConfig: params.ResolverConfig,
+		ConfigPath: configPath, Address: params.Address, NetworkMode: params.NetworkMode,
+		Networks: params.NetworkEndpoints, NetworkCIDR: params.NetworkCIDR,
+		Command: params.Command, Env: params.Env, WorkDir: params.WorkDir,
+		UserID: params.UserID, GroupID: params.GroupID, ResolverConfig: params.ResolverConfig,
 	}
 	result, runErr := o.jails.Run(ctx, spec)
 	cleanupErr := o.cleanupJail(ctx, name, mountpoint, configPath)
