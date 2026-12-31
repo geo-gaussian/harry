@@ -19,7 +19,7 @@ relevant changes.
 - Work only from a ticket. Create or cite the issue before branching, including
   for documentation and process changes; capture mid-flight scope first.
   Ticket identifiers use `<ticket-key>-<NNN>`, where `ticket-key` is read from
-  `.specify/project.yaml` (`HP` in this repository) and `NNN` is the decimal
+  `project.yaml` (`HP` in this repository) and `NNN` is the decimal
   GitHub issue number padded to at least three digits with leading zeroes
   (`HP-001`–`HP-099`, `HP-100`, `HP-1000`; no extra padding and no `HP-000`).
   The identifier names the repository issue namespace, not a GitHub Project

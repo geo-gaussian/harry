@@ -231,7 +231,7 @@ carry the `dependencies` label and are assigned to the maintainer.
 
 ### 🏷️ Ticket Numbers
 
-Each repository binds one ticket key as `ticket-key` in `.specify/project.yaml`
+Each repository binds one ticket key as `ticket-key` in `project.yaml`
 (`HP` in this repository). The key is uppercase ASCII, starts with a letter and
 is two to six characters long; it names the repository issue namespace, not a
 GitHub Project board.

@@ -12,7 +12,7 @@ Spec Kit. Read [AGENTS.md](../../../AGENTS.md),
 [CONTRIBUTING.md](../../../CONTRIBUTING.md),
 [DEVELOPMENT.md](../../../DEVELOPMENT.md), the
 [constitution](../../../.specify/memory/constitution.md) and
-[.specify/project.yaml](../../../.specify/project.yaml) first; they remain
+[project.yaml](../../../project.yaml) first; they remain
 canonical.
 
 ## 🗺️ Command Selection and Review Gates
@@ -46,7 +46,7 @@ canonical.
   filename, formatting and style rules; managed files may require filenames
   or extensions that differ from project-authored files.
 - Follow the repository's ticket and task traceability rules in
-  `CONTRIBUTING.md`, `AGENTS.md` and `.specify/project.yaml`, including
+  `CONTRIBUTING.md`, `AGENTS.md` and `project.yaml`, including
   `Spec task: TNNN` or `Spec task: none (reason)`, `Requirements:` and
   `Depends on:` when the repository uses those fields. Follow the
   `ticket-audit` and `pull-request-lifecycle` skills for issue hierarchy,

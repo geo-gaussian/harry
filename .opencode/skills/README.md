@@ -9,7 +9,7 @@ are not edited here.
 
 Portable skills are repository-agnostic process workflows. They take commands,
 paths, checks, ticket fields and delivery conventions from canonical repository
-documents (`.specify/project.yaml`, `AGENTS.md`, `CONTRIBUTING.md`,
+documents (`project.yaml`, `AGENTS.md`, `CONTRIBUTING.md`,
 `DEVELOPMENT.md`, the constitution and reviewed specifications or runbooks)
 instead of hardcoding one product or platform. They are candidates for export
 to the SDD template project in the sibling `../sdd-template` checkout in a
@@ -43,7 +43,7 @@ project-specific adaptation.
 - Keep the workflow genuinely useful: preserve ordering, explicit checks,
   failure handling, stop conditions, review gates, safety boundaries and
   evidence expectations.
-- Derive repository-specific values from `.specify/project.yaml` or the
+- Derive repository-specific values from `project.yaml` or the
   canonical documents. If a convention is not documented, say to follow the
   repository's documented rule or ask the maintainer rather than inventing one.
 - Keep frontmatter complete and preserve managed `.github/skills/` Spec Kit
@@ -51,4 +51,4 @@ project-specific adaptation.
 - Record a skill's classification and rationale in this index when adding or
   changing project skills. Before exporting portable skills to the template,
   review the template's `AGENTS.md`, `CONTRIBUTING.md`, `DEVELOPMENT.md` and
-  `.specify/project.yaml` for any convention a skill expects.
+  `project.yaml` for any convention a skill expects.
