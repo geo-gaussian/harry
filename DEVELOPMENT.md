@@ -115,11 +115,17 @@ cross-builds on Ubuntu, and a FreeBSD 14.5 E2E job on pull requests; the
 Forgejo workflow runs analogous jobs on its configured runner. Both workflows
 keep one `ci-<pull-request-number>` concurrency group with cancellation enabled
 for pull requests, while pushes use their ref group without cancellation so
-`main` pushes queue sequentially. Pull-request workflow runs execute while the
-pull request is a draft; a final cancellation-safe `pull-request-state` job
-marks draft pull requests ready when every required job succeeds and converts
-ready pull requests back to draft when any required job fails, skipping
-cancelled runs, non-main targets, Dependabot updates and fork pull requests.
+`main` pushes queue sequentially. On GitHub, a `stack-gate` job reads native
+stack metadata before the remaining pull-request jobs. Only the current lowest
+open layer proceeds; upper layers write `proceed=false` and cancel their own
+run, so they do not run lint, test, E2E or state sync until they become the
+bottom open layer. Standalone pull requests, pushes, manual runs and draft
+state are unaffected; Forgejo keeps its direct `main` branch filter because it
+has no native stack metadata. Pull-request workflow runs execute while the pull
+request is a draft; a final cancellation-safe `pull-request-state` job marks
+draft pull requests ready when every required job succeeds and converts ready
+pull requests back to draft when any required job fails, skipping cancelled
+runs, non-main targets, Dependabot updates and fork pull requests.
 Pull requests
 whose changed paths are all explicitly allowlisted non-runtime paths skip the
 E2E build, FreeBSD guest and suite while the required `E2E (freebsd/amd64)` job

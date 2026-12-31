@@ -76,9 +76,10 @@ relevant changes.
   box, keep Testing items high-level (for example `Lint checks passed`) instead
   of enumerating individual lint commands, and include the required `Task:` and
   `Requirements:` tracking lines. Pull requests targeting `main` run checks
-  while draft; the final workflow state-sync job marks a draft ready after every
-  required job passes and returns a ready pull request to draft after a
-  failure. Do not manually wrap issue
+  while draft, except that GitHub native-stack upper layers cancel their own
+  runs so only the current bottom open layer proceeds; the final workflow
+  state-sync job marks a draft ready after every required job passes and
+  returns a ready pull request to draft after a failure. Do not manually wrap issue
   bodies, issue comments, pull request descriptions, discussion posts or review
   comments to a fixed width; GitHub wraps them. Use an itemised list for
   references instead of comma-separated runs of links. Run

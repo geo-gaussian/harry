@@ -75,10 +75,11 @@ canonical.
    pull request.
 4. Respect the documented workflow, required checks, concurrency and
    draft-stage behaviour; do not bypass, disable or route around checks.
-   Draft pull requests targeting `main` run the full pipeline; the final
-   cancellation-safe state-sync job marks a draft ready after every required
-   job passes and converts a ready pull request back to draft after a failure.
-   Complete required checks still must pass before merge.
+   Draft pull requests targeting `main` run the full pipeline when they are the
+   current bottom open stack layer; GitHub upper-layer runs cancel themselves.
+   The final cancellation-safe state-sync job marks a draft ready after every
+   required job passes and converts a ready pull request back to draft after a
+   failure. Complete required checks still must pass before merge.
 
 ## ✅ Promote to Ready
 
@@ -151,6 +152,8 @@ authorises that action; stop at ready for maintainer review and merge.
    layer.
 5. Promote only the bottom ready layer at a time after its complete required
    checks pass; keep upper layers draft until they become the bottom layer.
+   Pull-request CI runs only for the current bottom open layer; upper-layer runs
+   cancel themselves until a lower layer merges and retargets them.
 6. Update the owning tasks list and ticket definition of done only in the
    final pull request; record new leftover scope as a follow-up ticket.
 

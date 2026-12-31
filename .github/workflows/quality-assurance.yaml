@@ -14,9 +14,36 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  stack-gate:
+    name: Stack gate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: write
+    outputs:
+      proceed: ${{ steps.gate.outputs.proceed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/quality-checks
+      - name: Check native stack layer
+        id: gate
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PULL_REQUEST_STATE_PROVIDER: github
+          API_URL: ${{ github.api_url }}
+          REPOSITORY: ${{ github.repository }}
+          PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: scripts/quality-checks/stack-gate.sh
+
   lint:
     name: Lint
     runs-on: ubuntu-latest
+    needs: [stack-gate]
+    if: needs.stack-gate.outputs.proceed == 'true'
     # if: false
     steps:
       - uses: actions/checkout@v7
@@ -76,6 +103,8 @@ jobs:
   test:
     name: Test
     runs-on: ubuntu-latest
+    needs: [stack-gate]
+    if: needs.stack-gate.outputs.proceed == 'true'
     permissions:
       contents: read
       id-token: write
@@ -103,7 +132,8 @@ jobs:
   e2e:
     name: E2E (freebsd/amd64)
     runs-on: ubuntu-latest
-    needs: [test]
+    needs: [stack-gate, test]
+    if: needs.stack-gate.outputs.proceed == 'true'
     timeout-minutes: 30
     steps:
       - name: Check out the repository
@@ -206,7 +236,8 @@ jobs:
   build-amd64:
     name: Build (freebsd/amd64)
     runs-on: ubuntu-latest
-    needs: [lint, test]
+    needs: [stack-gate, lint, test]
+    if: needs.stack-gate.outputs.proceed == 'true'
     steps:
       - uses: actions/checkout@v7
         with:
@@ -230,7 +261,8 @@ jobs:
   build-arm64:
     name: Build (freebsd/arm64)
     runs-on: ubuntu-latest
-    needs: [lint, test]
+    needs: [stack-gate, lint, test]
+    if: needs.stack-gate.outputs.proceed == 'true'
     steps:
       - uses: actions/checkout@v7
         with:
@@ -253,10 +285,11 @@ jobs:
 
   pull-request-state:
     name: Pull request state
-    if: always() && !cancelled() && github.event_name == 'pull_request'
+    if: always() && !cancelled() && github.event_name == 'pull_request' &&
+      needs.stack-gate.outputs.proceed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [lint, test, e2e, build-amd64, build-arm64]
+    needs: [stack-gate, lint, test, e2e, build-amd64, build-arm64]
     permissions:
       contents: write
       pull-requests: write
