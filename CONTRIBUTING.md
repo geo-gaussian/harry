@@ -104,8 +104,8 @@ thread.
 Start every change from a ticket. If none exists, create one with the task
 template and its definition of done before branching, and cite it in the branch,
 commit subject and pull request. Scope discovered during delivery gets its own
-ticket before it merges. This is binding in the constitution, including for
-documentation and process changes. Dependabot-authored dependency updates are
+ticket before it merges. This rule applies to documentation and process
+changes as well as product work. Dependabot-authored dependency updates are
 the only exception: they use the `HPDU` context prefix instead of a ticket and
 are still reviewed like any other change, as
 [DEVELOPMENT.md](./DEVELOPMENT.md) describes.
