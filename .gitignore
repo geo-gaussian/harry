@@ -26,8 +26,6 @@ profile.cov
 
 # Dependency directories (remove the comment below to include it)
 # vendor/
-node_modules/
-pnpm-debug.log*
 /bin/
 /dist/
 /provider_code_spec.json

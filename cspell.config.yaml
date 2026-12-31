@@ -1,26 +1,4 @@
 version: '0.2'
-language: en-GB
-
-files:
-  - '**/*.go'
-  - '**/*.json'
-  - '**/*.md'
-  - '**/*.txt'
-  - '**/*.yaml'
-  - '**/*.yml'
-
-ignorePaths:
-  - .git
-  - node_modules
-  - bin
-  - go.mod
-  - pnpm-lock.yaml
-  - .specify/integrations/**
-  - .specify/scripts/**
-  - .specify/templates/**
-  - .specify/workflows/speckit/**
-  - .github/skills/**
-  - .opencode/**
 
 dictionaryDefinitions:
   - name: project-terms
@@ -29,49 +7,16 @@ dictionaryDefinitions:
 
 dictionaries:
   - project-terms
-  - en_GB
-  - softwareTerms
-  - golang
 
-ignoreRegExpList:
-  - '/speckit-analyze/g'
-
+# Preserve established code identifiers and historical specification vocabulary.
 # cspell:disable
+ignoreRegExpList:
+  - '/\bnormalize\b/g'
+  - '/\bnormalized\b/g'
+  - '/\bNormalized\b/g'
+
 overrides:
-  - filename:
-      - .github/workflows/*.yaml
-      - .forgejo/workflows/*.yaml
-    ignoreRegExpList:
-      - '/synchronize\b/g'
-      - '/actions\/upload-artifact\b/g'
   - filename: command/root.go
     ignoreRegExpList:
       - '/\bOnInitialize\b/g'
-
-flagWords:
-  - behavior->behaviour
-  - behaviors->behaviours
-  - organization->organisation
-  - organizations->organisations
-  - organizational->organisational
-  - synchronize->synchronise
-  - synchronized->synchronised
-  - synchronizing->synchronising
-  - initialize->initialise
-  - initialized->initialised
-  - initialization->initialisation
-  - artifact->artefact
-  - artifacts->artefacts
-  - color->colour
-  - colors->colours
-  - center->centre
-  - centers->centres
-  - analyze->analyse
-  - analyzed->analysed
-  - defense->defence
-  - offense->offence
 # cspell:enable
-
-useGitignore: true
-enableGlobDot: true
-allowCompoundWords: true

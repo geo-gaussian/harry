@@ -470,7 +470,7 @@ make check-yaml-ext  # reject project-authored YAML files with a .yml extension
 make check-docs  # check relative Markdown links
 make check-line-length  # enforce .editorconfig line lengths
 make check-windows  # cross-build the Go code for Windows
-make check-spelling  # British English spelling (requires Node.js and pnpm)
+make check-spelling  # British English spelling (requires Panini)
 ```
 
 The Makefile's `build`, `install`, `uninstall`, `check-fmt`, `check-yaml-ext`,

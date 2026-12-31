@@ -2,9 +2,11 @@
 
 set -eu
 
-echo "Checking spelling, Go formatting, YAML extensions, Markdown links, file lengths," \
-	"inline programs, Windows builds, vet, and tests..."
-make check-spelling
+echo "Checking spelling when Panini is available, Go formatting, YAML extensions," \
+	"Markdown links, file lengths, inline programs, Windows builds, vet, and tests..."
+if command -v panini >/dev/null 2>&1; then
+	panini check --root .
+fi
 make check-fmt
 make check-yaml-ext
 make check-docs

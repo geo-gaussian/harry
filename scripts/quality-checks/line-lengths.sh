@@ -61,7 +61,7 @@ while IFS= read -r file; do
 	[ -n "$file" ] || continue
 	case "$file" in
 	.specify/* | testdata/* | */testdata/* | .github/skills/* | .opencode/* | \
-		vendor/* | node_modules/* | go.sum | pnpm-lock.yaml)
+		vendor/* | node_modules/* | go.sum)
 		continue
 		;;
 	esac

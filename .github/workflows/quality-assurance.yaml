@@ -62,14 +62,6 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - uses: pnpm/action-setup@v6
-      - name: Install spelling dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Check spelling
-        run: make check-spelling
       - name: Check formatting
         run: make check-fmt
       - name: Check YAML extensions
@@ -99,6 +91,12 @@ jobs:
         run: make check-windows
       - name: Vet
         run: make vet
+
+  spelling:
+    name: Spelling
+    needs: [stack-gate]
+    if: needs.stack-gate.outputs.proceed == 'true'
+    uses: geo-gaussian/panini/.github/workflows/check-spelling.yaml@v0.3.0
 
   test:
     name: Test
@@ -289,7 +287,7 @@ jobs:
       needs.stack-gate.outputs.proceed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [stack-gate, lint, test, e2e, build-amd64, build-arm64]
+    needs: [stack-gate, lint, spelling, test, e2e, build-amd64, build-arm64]
     permissions:
       contents: write
       pull-requests: write
@@ -309,6 +307,7 @@ jobs:
           PULL_REQUEST_BASE_BRANCH: ${{ github.base_ref }}
           GITHUB_TOKEN: ${{ github.token }}
           RESULT_LINT: ${{ needs.lint.result }}
+          RESULT_SPELLING: ${{ needs.spelling.result }}
           RESULT_TEST: ${{ needs.test.result }}
           RESULT_E2E: ${{ needs.e2e.result }}
           RESULT_BUILD_AMD64: ${{ needs['build-amd64'].result }}

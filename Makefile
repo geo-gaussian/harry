@@ -65,7 +65,7 @@ check-windows:
 	@scripts/quality-checks/windows-build.sh
 
 check-spelling:
-	pnpm run lint:spelling
+	panini check --root .
 
 check-spike-assets:
 	@scripts/quality-checks/sensitive-assets.sh "$(SPIKE_ASSETS)"

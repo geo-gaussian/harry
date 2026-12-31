@@ -68,8 +68,8 @@ Do not commit credentials, private data, or sensitive configuration. Redact
 secrets and host-specific information, including the developer operating system
 and architecture, from examples, logs, and reports. Review dependency changes
 and use `go mod verify` to check downloaded modules against the recorded
-checksums. The spelling tools use a pnpm lockfile and disabled install scripts;
-review dependency changes and keep that protection enabled. Treat inputs and
+checksums. Spelling checks use the pinned Panini module; review module pin
+updates as dependency changes. Treat inputs and
 image contents as untrusted, avoid shell interpolation, and test host-changing
 operations in an isolated FreeBSD environment.
 

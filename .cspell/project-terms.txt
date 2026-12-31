@@ -5,7 +5,6 @@ azkaban
 bectl
 beadm
 bhyve
-Codeberg
 devd
 devfs
 devfsrules
@@ -13,8 +12,6 @@ docexamples
 DIOCGETRULES
 DIOCGETRULESETS
 epair
-Forgejo
-FreeBSD
 gofmt
 gomod
 gsub
@@ -37,7 +34,6 @@ nullfs
 ONBUILD
 pfctl
 pflag
-pnpm
 pypi
 rctl
 cpuset

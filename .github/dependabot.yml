@@ -17,23 +17,6 @@ updates:
         patterns: ["*"]
         update-types: ["minor", "patch"]
 
-  - package-ecosystem: npm
-    directory: "/"
-    schedule:
-      interval: weekly
-      day: monday
-    cooldown:
-      default-days: 5
-    open-pull-requests-limit: 5
-    commit-message:
-      prefix: "HPDU: "
-    labels: ["dependencies"]
-    assignees: ["zatarain"]
-    groups:
-      npm-minor-patch:
-        patterns: ["*"]
-        update-types: ["minor", "patch"]
-
   - package-ecosystem: github-actions
     directory: "/"
     schedule:

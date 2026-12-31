@@ -37,17 +37,7 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-
-      - uses: https://github.com/pnpm/action-setup@v6
-
-      - name: Install spelling dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Check spelling
-        run: make check-spelling
+      # Spelling runs on GitHub through the pinned Panini reusable workflow.
 
       - name: Check formatting
         run: make check-fmt
@@ -241,6 +231,8 @@ jobs:
           PULL_REQUEST_BASE_BRANCH: ${{ github.base_ref }}
           GITHUB_TOKEN: ${{ github.token }}
           RESULT_LINT: ${{ needs.lint.result }}
+          # Panini currently exposes only a GitHub Actions reusable workflow.
+          RESULT_SPELLING: skipped
           RESULT_TEST: ${{ needs.test.result }}
           RESULT_E2E: ${{ needs.e2e.result }}
           RESULT_BUILD_AMD64: ${{ needs['build-amd64'].result }}
