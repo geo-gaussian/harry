@@ -54,39 +54,6 @@ type updateService interface {
 	Update(ctx context.Context, refs []string, options lifecycle.UpdateOptions) ([]jail.Jail, error)
 }
 
-// createFactory is a seam so command tests never touch the host.
-var createFactory = func() (createService, lifecycle.RunOptions, error) {
-	service, options, err := lifecycleRunner(false)
-	if err != nil {
-		return nil, lifecycle.RunOptions{}, err
-	}
-	return service, options, nil
-}
-
-// startFactory is a seam so command tests never touch the host.
-var startFactory = func() (startService, lifecycle.StartOptions, error) {
-	service, _, err := lifecycleRunner(true)
-	if err != nil {
-		return nil, lifecycle.StartOptions{}, err
-	}
-	return service, lifecycle.StartOptions{}, nil
-}
-
-// restartFactory is a seam so command tests never touch the host.
-var restartFactory = func() (restartService, lifecycle.RestartOptions, error) {
-	cfg, err := config.Load(viper.GetViper())
-	if err != nil {
-		return nil, lifecycle.RestartOptions{}, err
-	}
-	service, _, err := lifecycleRunner(true)
-	if err != nil {
-		return nil, lifecycle.RestartOptions{}, err
-	}
-	return service, lifecycle.RestartOptions{
-		Timeout: time.Duration(cfg.Stop.TimeoutSeconds) * time.Second,
-	}, nil
-}
-
 func newLifecycleService() (*lifecycle.LifecycleService, error) {
 	cfg, err := config.Load(viper.GetViper())
 	if err != nil {
@@ -102,7 +69,7 @@ func newLifecycleService() (*lifecycle.LifecycleService, error) {
 	return service, nil
 }
 
-var renameFactory = func() (renameService, error) { return newLifecycleService() }
+var renameFactory = func() (renameService, error) { return newHelperLifecycleService() }
 var pauseFactory = func() (pauseService, error) { return newLifecycleService() }
 var unpauseFactory = func() (unpauseService, error) { return newLifecycleService() }
 var killFactory = func() (killService, error) { return newLifecycleService() }
