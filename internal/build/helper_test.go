@@ -114,7 +114,7 @@ func (h *engineHarness) publishLayer(
 func (h *engineHarness) options(tag string) Options {
 	return Options{
 		ContextDir: h.contextDir, Tag: tag,
-		DatasetRoot: "zroot/harry", DataDir: h.dataDir,
+		DatasetRoot: "zroot/harry", DataDir: h.dataDir, Subnet: "10.0.0.0/24",
 	}
 }
 

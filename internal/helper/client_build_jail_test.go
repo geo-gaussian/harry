@@ -64,8 +64,9 @@ func TestClientBuildJailOperations(t *testing.T) {
 	spec := build.BuildJailSpec{
 		ID: "a1b2c3d4e5", Name: "hp-build-a1b2c3d4e5", Path: "/ignored",
 		WorkingDataset: "tank/harry/build/a1b2c3d4e5", DevfsRuleset: "4",
-		Address: "10.0.0.2", Command: []string{"/bin/sh", "-c", "true"},
-		Env: map[string]string{"A": "1"}, WorkDir: "/work", UserID: &uid, GroupID: &gid,
+		Address: "10.0.0.2", NetworkCIDR: "10.50.0.0/24",
+		Command: []string{"/bin/sh", "-c", "true"},
+		Env:     map[string]string{"A": "1"}, WorkDir: "/work", UserID: &uid, GroupID: &gid,
 		ResolverConfig: []byte("nameserver 127.0.0.1\n"),
 	}
 	result, err := buildClient.Run(ctx, spec)
@@ -75,6 +76,7 @@ func TestClientBuildJailOperations(t *testing.T) {
 	}
 	if params.WorkingDataset != spec.WorkingDataset || params.BuildID != spec.ID ||
 		params.DevfsRuleset != spec.DevfsRuleset || params.Address != spec.Address ||
+		params.NetworkCIDR != spec.NetworkCIDR ||
 		len(params.Command) != 3 || params.Env["A"] != "1" || params.WorkDir != "/work" ||
 		params.UserID == nil || *params.UserID != uid || params.GroupID == nil ||
 		*params.GroupID != gid || string(params.ResolverConfig) != "nameserver 127.0.0.1\n" {
