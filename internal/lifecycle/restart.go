@@ -145,7 +145,7 @@ func (r *Runner) removeRestartNetwork(ctx context.Context, target jail.Jail) err
 			return fmt.Errorf("removing pf rules: %w", err)
 		}
 	}
-	if target.Address == "" || r.addresses == nil {
+	if target.NetworkMode == jail.NetworkModeVNET || target.Address == "" || r.addresses == nil {
 		return nil
 	}
 	prefix, err := parseSubnet(r.defaults.Subnet)

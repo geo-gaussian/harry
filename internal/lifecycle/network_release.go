@@ -78,7 +78,8 @@ func (r *NetworkRelease) Release(ctx context.Context, target jail.Jail) error {
 	}
 	ownsAddress := false
 	for _, allocation := range ports.Addresses {
-		if allocation.Address == target.Address && allocation.JailID == target.ID {
+		if allocation.Address == target.Address && allocation.JailID == target.ID &&
+			target.NetworkMode != jail.NetworkModeVNET {
 			ownsAddress = true
 			break
 		}

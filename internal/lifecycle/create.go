@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/netip"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -37,18 +38,27 @@ func (r *Runner) Create(ctx context.Context, ref string, options RunOptions) (ja
 }
 
 func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (runPlan, error) {
-	prefix, err := parseSubnet(options.Subnet)
+	vnetSpecs, err := resolveNetworkSpecs(options)
 	if err != nil {
 		return runPlan{}, err
+	}
+	var prefix netip.Prefix
+	if len(vnetSpecs) == 0 {
+		prefix, err = parseSubnet(options.Subnet)
+		if err != nil {
+			return runPlan{}, err
+		}
+		if strings.TrimSpace(options.Interface) == "" {
+			return runPlan{}, fmt.Errorf("%w: loopback interface is required", ErrInvalidOptions)
+		}
+	} else if r.networks == nil {
+		return runPlan{}, fmt.Errorf("%w: network membership manager is not configured", ErrInvalidOptions)
 	}
 	if strings.TrimSpace(options.DatasetRoot) == "" || strings.TrimSpace(options.DataDir) == "" {
 		return runPlan{}, fmt.Errorf("%w: dataset root and data directory are required", ErrInvalidOptions)
 	}
 	if !numeric(options.DevfsRuleset) {
 		return runPlan{}, fmt.Errorf("%w: devfs_ruleset %q must be numeric", ErrInvalidOptions, options.DevfsRuleset)
-	}
-	if strings.TrimSpace(options.Interface) == "" {
-		return runPlan{}, fmt.Errorf("%w: loopback interface is required", ErrInvalidOptions)
 	}
 	resourceLimits, restartPolicy, err := prepareRunLimits(r.limits, options)
 	if err != nil {
@@ -166,11 +176,22 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 	if err != nil {
 		return runPlan{}, err
 	}
-	address, err := allocateAddress(prefix, options.IP, ports.Addresses)
-	if err != nil {
-		return runPlan{}, err
+	address := ""
+	addressCIDR := ""
+	var createdNetworks []createdMembership
+	if len(vnetSpecs) > 0 {
+		createdNetworks, err = r.connectNetworks(ctx, id, name, vnetSpecs)
+		if err != nil {
+			return runPlan{}, fmt.Errorf("connecting jail networks: %w", err)
+		}
+		address = createdNetworks[0].membership.IPAddress
+	} else {
+		address, err = allocateAddress(prefix, options.IP, ports.Addresses)
+		if err != nil {
+			return runPlan{}, err
+		}
+		addressCIDR = address + "/" + strconv.Itoa(prefix.Bits())
 	}
-	addressCIDR := address + "/" + strconv.Itoa(prefix.Bits())
 
 	record := jail.Jail{
 		ID:   id,
@@ -194,6 +215,13 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 		ConfigPath:    configPath,
 		LogPath:       logPath,
 		CreatedAt:     r.now().UTC(),
+	}
+	if len(createdNetworks) > 0 {
+		record.NetworkMode = jail.NetworkModeVNET
+		record.Networks = make([]jail.NetworkEndpoint, 0, len(createdNetworks))
+		for _, created := range createdNetworks {
+			record.Networks = append(record.Networks, created.endpoint())
+		}
 	}
 	applyImageMetadata(&record, recordImage)
 	record.Mounts = mounts
@@ -220,16 +248,23 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 				failures = append(failures, fmt.Errorf("restoring volume state: %w", err))
 			}
 		}
+		if len(createdNetworks) > 0 {
+			if err := r.rollbackCreatedNetworks(ctx, id, name, createdNetworks); err != nil {
+				failures = append(failures, fmt.Errorf("releasing network memberships: %w", err))
+			}
+		}
 		if err := r.cleanupCreatedVolumes(ctx, createdVolumes); err != nil {
 			failures = append(failures, err)
 		}
 		return errors.Join(failures...)
 	}
-	ports.Addresses = append(ports.Addresses, state.AddressAllocation{
-		Address:     address,
-		JailID:      id,
-		AllocatedAt: record.CreatedAt,
-	})
+	if len(createdNetworks) == 0 {
+		ports.Addresses = append(ports.Addresses, state.AddressAllocation{
+			Address:     address,
+			JailID:      id,
+			AllocatedAt: record.CreatedAt,
+		})
+	}
 	ports.Ports = append(ports.Ports, allocations...)
 	jails.Jails = append(jails.Jails, record)
 	if len(createdVolumes) > 0 {
@@ -267,43 +302,11 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 		attach:         options.Attach,
 		redirects:      redirectsFor(allocations, address),
 		resourceLimits: resourceLimits,
+		vnet:           len(createdNetworks) > 0,
+		created:        createdNetworks,
 
 		createdVolumes: createdVolumes,
 	}, nil
-}
-
-// provision clones the image snapshot and writes the persistent start script
-// and jail configuration. It reports whether the clone exists for rollback.
-func (r *Runner) provision(ctx context.Context, plan *runPlan) (bool, error) {
-	record := plan.record
-	snapshot := plan.image.Dataset + "@" + plan.image.Snapshot
-	if err := r.datasets.Clone(ctx, snapshot, record.Dataset); err != nil {
-		return false, fmt.Errorf("cloning %s: %w", snapshot, err)
-	}
-	if err := r.checkMounted(ctx, record.Dataset); err != nil {
-		return true, err
-	}
-	mountpoint, err := r.datasets.GetProperty(ctx, record.Dataset, "mountpoint")
-	if err != nil {
-		return true, fmt.Errorf("reading the mountpoint of %s: %w", record.Dataset, err)
-	}
-	if mountpoint == "" || mountpoint == "none" || mountpoint == "legacy" || !filepath.IsAbs(mountpoint) {
-		return true, fmt.Errorf("dataset %s has an unusable mountpoint %q", record.Dataset, mountpoint)
-	}
-	plan.mountpoint = mountpoint
-	if len(record.Mounts) > 0 {
-		if r.mounts == nil {
-			return true, fmt.Errorf("%w: mount manager is not configured", ErrInvalidOptions)
-		}
-		if err := r.mounts.MountAll(ctx, mountpoint, record.Mounts); err != nil {
-			return true, fmt.Errorf("mounting volumes for %s: %w", record.Name, err)
-		}
-		plan.mounted = true
-	}
-	if err := r.writeJailFiles(ctx, *plan); err != nil {
-		return true, err
-	}
-	return true, nil
 }
 
 func (r *Runner) resolveRunMounts(ctx context.Context, options RunOptions, imageVolumes []string,

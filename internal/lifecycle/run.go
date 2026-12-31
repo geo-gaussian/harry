@@ -52,10 +52,12 @@ type RunOptions struct {
 	ExternalInterface string
 	DevfsRuleset      string
 
-	Volumes       []string
-	VolumesFrom   []string
-	Resources     jail.ResourceConfig
-	RestartPolicy jail.RestartPolicy
+	Networks       []NetworkSpec
+	NetworkAliases []string
+	Volumes        []string
+	VolumesFrom    []string
+	Resources      jail.ResourceConfig
+	RestartPolicy  jail.RestartPolicy
 }
 
 // StartOptions controls one start invocation.
@@ -94,6 +96,7 @@ type Runner struct {
 	datasets     zfs.Manager
 	jails        jail.Manager
 	addresses    addressManager
+	networks     NetworkMembershipManager
 	redirects    redirectManager
 	mounts       mountManager
 	limits       limits.Controller
@@ -127,6 +130,12 @@ func New(datasets zfs.Manager, jails jail.Manager, addresses addressManager, sto
 		sleep:        time.Sleep,
 		pollInterval: 100 * time.Millisecond,
 	}
+}
+
+// WithNetworks returns the runner configured for helper-backed VNET memberships.
+func (r *Runner) WithNetworks(networks NetworkMembershipManager) *Runner {
+	r.networks = networks
+	return r
 }
 
 // WithRedirects returns the runner configured to publish and remove pf rules.
@@ -178,6 +187,8 @@ type runPlan struct {
 	attach        bool
 	redirects     []network.Redirect
 	startOnly     bool
+	vnet          bool
+	created       []createdMembership
 
 	mounted        bool
 	createdVolumes []jail.Volume
