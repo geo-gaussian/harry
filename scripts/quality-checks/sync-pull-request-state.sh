@@ -17,9 +17,8 @@ usage: scripts/quality-checks/sync-pull-request-state.sh
 
 Required environment:
   EVENT_NAME, PULL_REQUEST_STATE_PROVIDER (github or forgejo), API_URL, REPOSITORY,
-  PULL_REQUEST_NUMBER, PULL_REQUEST_AUTHOR, PULL_REQUEST_HEAD_REPO, PULL_REQUEST_BASE_BRANCH, GITHUB_TOKEN and the
-  RESULT_LINT, RESULT_TEST, RESULT_E2E, RESULT_BUILD_AMD64 and
-  RESULT_BUILD_ARM64 job results.
+  PULL_REQUEST_NUMBER, PULL_REQUEST_AUTHOR, PULL_REQUEST_HEAD_REPO, PULL_REQUEST_BASE_BRANCH, GITHUB_TOKEN,
+  RESULT_LINT, RESULT_SPELLING, RESULT_TEST, RESULT_E2E, RESULT_BUILD_AMD64 and RESULT_BUILD_ARM64 job results.
 
 Promotes draft pull requests to ready when all results are success or skipped,
 and converts ready pull requests to draft on failure. Cancelled results,
@@ -66,8 +65,8 @@ pull_request) ;;
 esac
 
 for name in PULL_REQUEST_STATE_PROVIDER API_URL REPOSITORY PULL_REQUEST_NUMBER PULL_REQUEST_AUTHOR \
-	PULL_REQUEST_HEAD_REPO PULL_REQUEST_BASE_BRANCH GITHUB_TOKEN RESULT_LINT RESULT_TEST \
-	RESULT_E2E RESULT_BUILD_AMD64 RESULT_BUILD_ARM64; do
+	PULL_REQUEST_HEAD_REPO PULL_REQUEST_BASE_BRANCH GITHUB_TOKEN RESULT_LINT RESULT_SPELLING \
+	RESULT_TEST RESULT_E2E RESULT_BUILD_AMD64 RESULT_BUILD_ARM64; do
 	eval "value=\${$name:-}"
 	require_value "$name" "$value"
 done
@@ -99,7 +98,7 @@ dependabot | 'dependabot[bot]' | app/dependabot)
 esac
 
 outcome=success
-for result in "$RESULT_LINT" "$RESULT_TEST" "$RESULT_E2E" \
+for result in "$RESULT_LINT" "$RESULT_SPELLING" "$RESULT_TEST" "$RESULT_E2E" \
 	"$RESULT_BUILD_AMD64" "$RESULT_BUILD_ARM64"; do
 	case "$result" in
 	success | skipped) ;;

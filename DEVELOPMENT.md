@@ -6,13 +6,14 @@ Install Git, Make, and Go 1.27.4, as specified by `go.mod`. Build from
 the repository root with `make build`. This writes `bin/harry`, which is
 ignored by Git.
 
-For spelling checks, install Node.js 24 or later and pnpm 12.21.0, then run
-`pnpm install --frozen-lockfile`. Dependency install scripts are disabled in
-the repository configuration; do not override that protection.
+Spelling is checked in GitHub CI through the pinned Panini reusable workflow.
+To run `make check-spelling` locally, install Bun 1.5.0 and link the Panini CLI
+from a Panini checkout. The Forgejo workflow omits spelling because Panini
+currently exposes a GitHub Actions reusable workflow.
 
 Spec Kit's bundled scripts use Bash; Python 3 is needed for some template
 composition and feature-name operations. The repository includes the Copilot
-skills and Spec Kit assets. Node.js and pnpm are not required for the Go
+skills and Spec Kit assets. Bun and Panini are not required for the Go
 build itself. The Specify CLI is useful for managing the integration and
 running its workflow, but is not required for the checks.
 
@@ -84,7 +85,7 @@ Do not extend the baseline for new code; split by responsibility instead.
 
 `make check-line-length` enforces the effective `.editorconfig`
 `max_line_length` values for project-owned text files, expanding tabs using
-the configured tab width. Generated files (`go.sum`, `pnpm-lock.yaml`), managed
+the configured tab width. Generated files (`go.sum`), managed
 Spec Kit assets under `.specify/`, and fixtures under `testdata/` are excluded.
 Existing over-limit lines are recorded in
 `scripts/quality-checks/line-lengths-baseline.txt`; files may not exceed their
@@ -107,12 +108,13 @@ the diff exceeds either limit.
 
 Use the smallest relevant checks during development and run the applicable
 checks before submitting changes. Race-enabled checks require a supported Go
-platform and C toolchain. GitHub CI runs spelling, formatting, YAML extension,
-documentation link, Docker compatibility, file-length, line-length,
-inline-program, pull-request-size, Windows cross-build, vet and coverage checks,
-FreeBSD
-cross-builds on Ubuntu, and a FreeBSD 14.5 E2E job on pull requests; the
-Forgejo workflow runs analogous jobs on its configured runner. Both workflows
+platform and C toolchain. GitHub CI runs spelling through the pinned Panini
+workflow, formatting, YAML extension, documentation link, Docker compatibility,
+file-length, line-length, inline-program, pull-request-size, Windows
+cross-build, vet and coverage checks, FreeBSD cross-builds on Ubuntu, and a
+FreeBSD 14.5 E2E job on pull requests; the Forgejo workflow runs analogous jobs
+on its configured runner except spelling, because Panini currently exposes a
+GitHub Actions reusable workflow. Both workflows
 keep one `ci-<pull-request-number>` concurrency group with cancellation enabled
 for pull requests, while pushes use their ref group without cancellation so
 `main` pushes queue sequentially. On GitHub, a `stack-gate` job reads native
@@ -150,7 +152,7 @@ The runtime target is FreeBSD `14.5-RELEASE` on `amd64` or `arm64` only.
 Development can happen on any OS with Go 1.27.4, Git and a POSIX shell:
 
 - Linux, FreeBSD and other Unix-like hosts: run the checks directly.
-- Windows: use WSL2 for `make`, `scripts/*.sh` and spelling; native Windows is
+- Windows: use WSL2 for `make`, `scripts/*.sh` and Panini when installed; native Windows is
   for `go build` and `go test`. WSL2 is the prerequisite for the POSIX tooling.
 - Run `go test ./...` locally on the host you use before opening a pull request.
   CI runs Linux and FreeBSD only; it is not a desktop test runner.
@@ -229,7 +231,7 @@ and commit the reviewed files. To refresh them by hand:
 ## 📦 Dependency Updates
 
 Dependabot version updates are configured in `.github/dependabot.yml` for Go
-modules, pnpm dependencies and GitHub Actions. It is scheduled weekly on Monday
+modules and GitHub Actions. It is scheduled weekly on Monday
 with a five-day cooldown and also runs when the configuration changes. It groups
 minor and patch updates per ecosystem, opens at most five pull requests per
 ecosystem and leaves major updates as individual pull requests. Pull requests
@@ -279,12 +281,8 @@ Review every dependency pull request like any other change:
 - if an update changes verified behaviour or documentation, update the
   documentation and open a follow-up ticket for any remaining scope.
 
-Dependabot does not update the `go` directive in `go.mod`, the Node `engines`
-range, the pinned `packageManager` version or the `.forgejo/workflows` action
-references; treat those as manual maintenance. pnpm 12 writes a two-document
-`pnpm-lock.yaml`, and GitHub's dependency graph can miss npm dependencies for
-security alerts in that layout; version updates still work, but a clean alert
-list is not proof that no npm vulnerability exists.
+Dependabot does not update the `go` directive in `go.mod` or the
+`.forgejo/workflows` action references; treat those as manual maintenance.
 
 ## 🧪 FreeBSD Test Environment
 
@@ -433,11 +431,11 @@ cross-builds, vet, and race-enabled tests against the working tree, not just
 staged files. It can be bypassed with Git's `--no-verify`; CI remains a
 separate check.
 
-The spelling configuration checks Go, Markdown, JSON, text, YAML, and other
-recognised text files. Managed Spec Kit scripts, templates, workflows, and
-skills are excluded; add project-specific terminology to
-`.cspell/project-terms.txt` and keep exceptions for external identifiers
-narrowly scoped.
+Spelling uses the pinned Panini baseline, which checks Go, Markdown, JSON,
+text, YAML, and other recognised text files. Managed Spec Kit scripts,
+templates, workflows, and skills are excluded; add project-specific
+terminology to `.cspell/project-terms.txt` and keep exceptions for external
+identifiers narrowly scoped.
 
 ## 🗄️ Preserving Spike Evidence
 
@@ -646,7 +644,7 @@ commands inside fenced blocks, generated files, or headings and filenames that
 a managed tool requires verbatim; keep those unchanged and note the exemption
 in review.
 
-`make check-spelling` checks British English spelling. No automated check
+`make check-spelling` runs the Panini British English spelling check. No automated check
 enforces the emoji rule yet, so reviewers check it. Issue bodies, issue
 comments, pull request descriptions, discussion posts and review comments are
 not manually wrapped to a fixed width; the tracker wraps them on render and
