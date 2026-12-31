@@ -13,6 +13,7 @@ import (
 	"github.com/geo-gaussian/harry/internal/helper"
 	"github.com/geo-gaussian/harry/internal/helper/protocol"
 	"github.com/geo-gaussian/harry/internal/jail"
+	"github.com/geo-gaussian/harry/internal/network"
 	"github.com/geo-gaussian/harry/internal/runner"
 	"github.com/geo-gaussian/harry/internal/zfs"
 )
@@ -30,7 +31,9 @@ type buildJailBackend interface {
 // BuildJailHandler exposes closed typed build jail, publish and cleanup
 // operations.
 type BuildJailHandler struct {
-	backend buildJailBackend
+	backend     buildJailBackend
+	memberships *membershipRuntime
+	networks    networkBackend
 }
 
 // NewBuildJailHandler returns production build session operations rooted in the
@@ -39,10 +42,19 @@ func NewBuildJailHandler(commandRunner runner.CommandRunner) (*BuildJailHandler,
 	if commandRunner == nil {
 		return nil, errors.New("build jail handler requires a command runner")
 	}
-	return &BuildJailHandler{backend: &buildJailOperations{
-		datasets: zfs.New(commandRunner), jails: jail.New(commandRunner),
-		runtimeDir: helper.DefaultRuntimeJailDir,
-	}}, nil
+	vnetManager := network.NewVNet(commandRunner)
+	jails := jail.New(commandRunner)
+	memberships, _ := newMembershipRuntime(vnetManager, jails)
+	networks, _ := newNetworkOperations(
+		vnetManager, network.NewPF(commandRunner), network.NewForwarding(commandRunner),
+	)
+	return &BuildJailHandler{
+		backend: &buildJailOperations{
+			datasets: zfs.New(commandRunner), jails: jails,
+			runtimeDir: helper.DefaultRuntimeJailDir,
+		},
+		memberships: memberships, networks: networks,
+	}, nil
 }
 
 // Register adds build.run, build.publish and build.cleanup to registry.
@@ -82,9 +94,11 @@ func (h *BuildJailHandler) run(ctx context.Context, call *Call) (any, error) {
 	if err := validateBuildRuntimeDir(call); err != nil {
 		return nil, err
 	}
-	address, err := netip.ParseAddr(params.Address)
-	if err != nil || !address.Is4() {
-		return nil, invalidBuildArgument("build jail address must be an IPv4 address")
+	if params.Address != "" || h.memberships == nil {
+		address, err := netip.ParseAddr(params.Address)
+		if err != nil || !address.Is4() {
+			return nil, invalidBuildArgument("build jail address must be an IPv4 address")
+		}
 	}
 	if !buildDevfsRulesetPattern.MatchString(params.DevfsRuleset) {
 		return nil, invalidBuildArgument("build devfs ruleset must be numeric")
@@ -94,9 +108,29 @@ func (h *BuildJailHandler) run(ctx context.Context, call *Call) (any, error) {
 	}); err != nil {
 		return nil, invalidBuildArgument(err.Error())
 	}
-	result, err := h.backend.Run(ctx, params)
+	if h.memberships == nil {
+		result, err := h.backend.Run(ctx, params)
+		if err != nil {
+			return nil, buildOperationError(err)
+		}
+		return result, nil
+	}
+	if err := validateBuildNetworkCIDR(call, params.NetworkCIDR); err != nil {
+		return nil, err
+	}
+	prepared, err := h.prepareBuildNetwork(ctx, call, params)
 	if err != nil {
 		return nil, buildOperationError(err)
+	}
+	params.NetworkMode = jail.NetworkModeVNET
+	params.NetworkEndpoints = []jail.NetworkEndpoint{
+		endpointFromMembership(prepared.network, prepared.membership),
+	}
+	params.NetworkCIDR = prepared.network.Subnet
+	result, runErr := h.backend.Run(ctx, params)
+	cleanupErr := h.cleanupBuildNetwork(ctx, call, prepared)
+	if runErr != nil || cleanupErr != nil {
+		return nil, buildOperationError(errors.Join(runErr, cleanupErr))
 	}
 	return result, nil
 }
