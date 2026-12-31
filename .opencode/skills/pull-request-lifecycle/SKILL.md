@@ -18,7 +18,7 @@ canonical.
 
 1. Work only from a concrete issue; create one first if it does not exist.
    Follow the repository's ticket identifier grammar from
-   `.specify/project.yaml`, issue title wording, labels, milestone, parent or
+   `project.yaml`, issue title wording, labels, milestone, parent or
    partition hierarchy, board item, assignee and required task, requirement
    or dependency fields documented in `CONTRIBUTING.md` and `AGENTS.md`.
 2. Assign the issue to `@me` and set its board status to `In Progress` before

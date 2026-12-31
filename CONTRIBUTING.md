@@ -110,7 +110,7 @@ are still reviewed like any other change, as
 
 ### 🏷️ Ticket Identifiers
 
-Each repository binds one ticket key in `.specify/project.yaml` as
+Each repository binds one ticket key in `project.yaml` as
 `ticket-key`. The key is uppercase ASCII, starts with a letter and is two to
 six characters long (for example `HP`). It names the repository's issue
 namespace, not a GitHub Project board; a board may show issues from several

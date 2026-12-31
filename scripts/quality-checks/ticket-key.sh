@@ -3,7 +3,7 @@
 # Shared ticket-key loading and identifier helpers for quality checks.
 #
 # Source this file from a quality-check script, then call ticket_key_load to
-# read <repository>/.specify/project.yaml. The key must match
+# read <repository>/project.yaml. The key must match
 # [A-Z][A-Z0-9]{1,5}. Ticket identifiers are <key>-<NNN>, where NNN is the
 # repository issue number padded to at least three digits with leading zeroes.
 
@@ -15,7 +15,7 @@ ticket_key_error() {
 }
 
 ticket_key_load() {
-	ticket_key_file=${1:-"$ticket_key_root/.specify/project.yaml"}
+	ticket_key_file=${1:-"$ticket_key_root/project.yaml"}
 	[ -f "$ticket_key_file" ] || {
 		printf 'ticket-key: missing %s\n' "$ticket_key_file" >&2
 		exit 2

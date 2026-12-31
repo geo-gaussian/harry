@@ -11,13 +11,13 @@ Use this skill when creating or auditing tickets, project-board items and
 pull-request hygiene. Read [AGENTS.md](../../../AGENTS.md),
 [CONTRIBUTING.md](../../../CONTRIBUTING.md),
 [DEVELOPMENT.md](../../../DEVELOPMENT.md),
-[.specify/project.yaml](../../../.specify/project.yaml), the
+[project.yaml](../../../project.yaml), the
 [constitution](../../../.specify/memory/constitution.md) and any repository
 tracking or audit documentation first; they remain canonical.
 
 ## 🏷️ Identity and Titles
 
-- Read the repository ticket key from `.specify/project.yaml`. Ticket
+- Read the repository ticket key from `project.yaml`. Ticket
   identifiers are `<ticket-key>-<NNN>` where `NNN` is the decimal issue number
   padded according to the repository's documented width and leading-zero
   rules. Never invent or infer a key from a project board; the key names the
