@@ -20,6 +20,9 @@ type repairPlan struct {
 	ownershipChanged   bool
 	leases             LeasesFile
 	leasesChanged      bool
+	networks           NetworksFile
+	networksChanged    bool
+	audit              []AuditRecord
 	removeJournals     []string
 	destroySnapshots   []repairSnapshot
 	destroyDatasets    []string
@@ -82,7 +85,7 @@ func buildRepairPlan(
 	if err != nil {
 		return plan, fmt.Errorf("loading networks: %w", err)
 	}
-	plan.ownership, plan.leases = ownership, leases
+	plan.ownership, plan.leases, plan.networks = ownership, leases, networks
 	hosts, err := datasets.List(ctx)
 	if err != nil {
 		return plan, fmt.Errorf("listing datasets: %w", err)
@@ -263,6 +266,16 @@ func applyRepairPlan(
 	if plan.leasesChanged {
 		if err := state.SaveLeases(plan.leases); err != nil {
 			return fmt.Errorf("saving leases: %w", err)
+		}
+	}
+	if plan.networksChanged {
+		if err := state.SaveNetworks(plan.networks); err != nil {
+			return fmt.Errorf("saving networks: %w", err)
+		}
+	}
+	for _, record := range plan.audit {
+		if err := state.AppendAudit(record); err != nil {
+			return fmt.Errorf("writing repair audit: %w", err)
 		}
 	}
 	return nil
