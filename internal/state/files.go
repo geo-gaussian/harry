@@ -29,6 +29,7 @@ var (
 		jail.RuntimeRunControl: true,
 	}
 	networkModes = map[jail.NetworkMode]bool{
+		jail.NetworkModeVNET:      true,
 		jail.NetworkLoopbackAlias: true,
 	}
 	restartPolicies = map[jail.RestartPolicy]bool{
@@ -105,23 +106,25 @@ func corrupt(path string, format string, args ...any) error {
 
 func checkJailsSchema(version int, path string) error {
 	switch {
-	case version == JailsSchemaVersion:
-		return nil
-	case version == SchemaVersion:
+	case version >= SchemaVersion && version <= JailsSchemaVersion:
 		return nil
 	case version > JailsSchemaVersion:
 		return fmt.Errorf("%w: %s: schema version %d", ErrSchemaTooNew, path, version)
 	default:
-		return corrupt(path, "schema version %d is not 1 or %d", version, JailsSchemaVersion)
+		return corrupt(path, "schema version %d is not between %d and %d",
+			version, SchemaVersion, JailsSchemaVersion)
 	}
 }
 
 func (f JailsFile) migrateLegacy() JailsFile {
-	if f.SchemaVersion != SchemaVersion {
+	if f.SchemaVersion == JailsSchemaVersion {
 		return f
 	}
 	out := f
 	out.SchemaVersion = JailsSchemaVersion
+	if f.SchemaVersion != SchemaVersion {
+		return out
+	}
 	out.Jails = append([]jail.Jail(nil), f.Jails...)
 	for index := range out.Jails {
 		record := &out.Jails[index]
@@ -159,12 +162,13 @@ func (f JailsFile) validate(path string) error {
 	if err := checkJailsSchema(f.SchemaVersion, path); err != nil {
 		return err
 	}
-	return f.migrateLegacy().validateV2(path)
+	return f.migrateLegacy().validateV3(path)
 }
 
-func (f JailsFile) validateV2(path string) error {
+func (f JailsFile) validateV3(path string) error {
 	ids := make(map[string]bool, len(f.Jails))
 	names := make(map[string]bool, len(f.Jails))
+	endpoints := newEndpointIndex()
 	for _, record := range f.Jails {
 		if !jailIDPattern.MatchString(record.ID) {
 			return corrupt(path, "jail id %q is not ten lowercase hexadecimal characters", record.ID)
@@ -186,6 +190,9 @@ func (f JailsFile) validateV2(path string) error {
 		}
 		if !networkModes[record.NetworkMode] {
 			return corrupt(path, "jail %q has an unknown network mode %q", record.ID, record.NetworkMode)
+		}
+		if err := validateJailNetworks(path, record, endpoints); err != nil {
+			return err
 		}
 		if !restartPolicies[record.RestartPolicy] {
 			return corrupt(path, "jail %q has an unknown restart policy %q", record.ID, record.RestartPolicy)

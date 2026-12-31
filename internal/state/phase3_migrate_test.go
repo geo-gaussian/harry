@@ -169,7 +169,7 @@ func TestJailsSchemaMigrationFromV1(t *testing.T) {
 	}
 	events := readMigrationEvents(t, dir)
 	if len(events) != 1 || events[0].Action != ActionStateMigrate || events[0].Subject != JailsName ||
-		events[0].Detail["from_version"] != float64(1) || events[0].Detail["to_version"] != float64(2) ||
+		events[0].Detail["from_version"] != float64(1) || events[0].Detail["to_version"] != float64(3) ||
 		events[0].Detail["jails"] != float64(1) {
 		t.Fatalf("jail migration events = %+v", events)
 	}
@@ -228,7 +228,7 @@ func TestJailsSchemaMigrationFailures(t *testing.T) {
 		contains string
 	}{
 		{name: "corrupt JSON", content: "{", want: ErrStateCorrupt},
-		{name: "newer schema", content: `{"schema_version":3}`, want: ErrSchemaTooNew},
+		{name: "newer schema", content: `{"schema_version":4}`, want: ErrSchemaTooNew},
 		{name: "missing schema", content: `{}`, want: ErrStateCorrupt},
 		{name: "invalid v1 record", content: `{"schema_version":1,"jails":[{"id":"bad"}]}`, want: ErrStateCorrupt},
 		{name: "read error", dirPath: true, contains: "reading"},
@@ -322,7 +322,7 @@ func TestJailsSaveAndLoadMigrationEdges(t *testing.T) {
 		contains string
 	}{
 		{name: "corrupt", content: "{", want: ErrStateCorrupt},
-		{name: "newer", content: `{"schema_version":3}`, want: ErrSchemaTooNew},
+		{name: "newer", content: `{"schema_version":4}`, want: ErrSchemaTooNew},
 		{name: "missing schema", content: `{"jails":[]}`, want: ErrStateCorrupt},
 		{name: "read error", dirPath: true, contains: "reading"},
 	}

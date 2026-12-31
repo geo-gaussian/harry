@@ -29,8 +29,8 @@ type jailSchemaMigrator interface {
 	MigrateJailsSchema(ctx context.Context) error
 }
 
-// MigrateJailsSchema migrates a legacy v1 jails.json to v2 when the store
-// supports it. Stores without on-disk schema metadata are left alone.
+// MigrateJailsSchema migrates a legacy v1 or v2 jails.json to v3 when the
+// store supports it. Stores without on-disk schema metadata are left alone.
 func MigrateJailsSchema(ctx context.Context, store Store) error {
 	if migrator, ok := store.(jailSchemaMigrator); ok {
 		return migrator.MigrateJailsSchema(ctx)
@@ -149,7 +149,7 @@ func (s *FileStore) jailsOnDiskVersion(ctx context.Context) (int, int, error) {
 	return header.SchemaVersion, len(header.Jails), nil
 }
 
-// MigrateJailsSchema rewrites a legacy v1 jails.json as v2 and appends
+// MigrateJailsSchema rewrites a legacy v1 or v2 jails.json as v3 and appends
 // state.migrate. Read-only callers use LoadJails without writing.
 func (s *FileStore) MigrateJailsSchema(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
