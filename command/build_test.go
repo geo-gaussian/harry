@@ -32,7 +32,7 @@ func TestBuildModeFlagsRegistered(t *testing.T) {
 	for _, command := range []*cobra.Command{buildCommand, imageBuildCommand} {
 		for _, flag := range []string{
 			"strict-docker-mode", "strict-bsd-mode", "file", "tag", "no-cache",
-			"quiet", "progress",
+			"quiet", "keep-run-output", "progress",
 		} {
 			if !hasFlag(command, flag) {
 				t.Errorf("%s: flag --%s not registered", command.Name(), flag)
@@ -96,6 +96,9 @@ func TestParseBuildRequestFlagsAndArguments(t *testing.T) {
 	if err := command.Flags().Set("quiet", "true"); err != nil {
 		t.Fatal(err)
 	}
+	if err := command.Flags().Set("keep-run-output", "true"); err != nil {
+		t.Fatal(err)
+	}
 	if err := command.Flags().Set("progress", "rawjson"); err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +107,7 @@ func TestParseBuildRequestFlagsAndArguments(t *testing.T) {
 		t.Fatalf("parseBuildRequest error: %v", err)
 	}
 	if request.contextDir != "ctx" || request.filePath != "custom.docker" || !request.fileSet ||
-		request.tag != "demo" || !request.noCache || !request.quiet ||
+		request.tag != "demo" || !request.noCache || !request.quiet || !request.keepRunOutput ||
 		request.progress != build.ProgressModeRawJSON || !request.discovery.StrictDocker {
 		t.Errorf("request = %+v", request)
 	}
@@ -114,15 +117,18 @@ func TestParseBuildRequestFlagsAndArguments(t *testing.T) {
 	}
 	request, err = parseBuildRequest(command, nil)
 	if err != nil || request.contextDir != "." || request.tag != "demo:latest" ||
-		request.quiet || request.progress != build.ProgressModeAuto {
+		request.quiet || request.keepRunOutput || request.progress != build.ProgressModeAuto {
 		t.Errorf("default request = %+v, %v", request, err)
 	}
 	shorthand := newBuildFlagCommand()
-	if err := shorthand.Flags().Parse([]string{"-q", "--progress", "rawjson", "-t", "demo:latest"}); err != nil {
+	if err := shorthand.Flags().Parse([]string{
+		"-q", "--keep-run-output", "--progress", "rawjson", "-t", "demo:latest",
+	}); err != nil {
 		t.Fatalf("parse shorthand flags: %v", err)
 	}
 	request, err = parseBuildRequest(shorthand, []string{"ctx"})
-	if err != nil || !request.quiet || request.progress != build.ProgressModeRawJSON {
+	if err != nil || !request.quiet || !request.keepRunOutput ||
+		request.progress != build.ProgressModeRawJSON {
 		t.Errorf("shorthand request = %+v, %v", request, err)
 	}
 }
@@ -248,7 +254,8 @@ func TestRejectBuildFlagsOnlyRejectsChangedUnsupportedFlags(t *testing.T) {
 	command = newBuildFlagCommand()
 	for name, value := range map[string]string{
 		"file": "Jailfile", "tag": "demo:latest", "no-cache": "true",
-		"strict-docker-mode": "true", "quiet": "true", "progress": "plain",
+		"strict-docker-mode": "true", "quiet": "true", "keep-run-output": "true",
+		"progress": "plain",
 	} {
 		if err := command.Flags().Set(name, value); err != nil {
 			t.Fatalf("set --%s: %v", name, err)
@@ -299,7 +306,7 @@ func TestBuildFactoryUsesConfigurationAndFlags(t *testing.T) {
 	command.SetOut(stdout)
 	request := buildRequest{
 		contextDir: "ctx", filePath: "Jailfile", fileSet: true,
-		tag: "demo:v1", noCache: true, quiet: true,
+		tag: "demo:v1", noCache: true, quiet: true, keepRunOutput: true,
 		progress:  build.ProgressModeRawJSON,
 		discovery: jailfile.DiscoveryOptions{StrictDocker: true},
 	}
@@ -315,12 +322,13 @@ func TestBuildFactoryUsesConfigurationAndFlags(t *testing.T) {
 		options.DatasetRoot != "zroot/harry" || options.DataDir != config.Default().DataDir ||
 		options.Subnet != "10.0.0.0/24" || options.Loopback != "lo1" ||
 		options.DevfsRuleset != "10" || options.Progress != command.OutOrStdout() ||
-		options.ProgressMode != build.ProgressModeRawJSON || !options.ProgressTerminal || !options.Quiet {
+		options.ProgressMode != build.ProgressModeRawJSON || !options.ProgressTerminal ||
+		!options.Quiet || !options.KeepRunOutput {
 		t.Errorf("options = %+v", options)
 	}
 	_, defaultOptions, err := buildFactory(command, buildRequest{})
 	if err != nil || defaultOptions.ProgressMode != build.ProgressModeAuto ||
-		!defaultOptions.ProgressTerminal || defaultOptions.Quiet {
+		!defaultOptions.ProgressTerminal || defaultOptions.Quiet || defaultOptions.KeepRunOutput {
 		t.Errorf("default options = %+v, %v", defaultOptions, err)
 	}
 }
