@@ -27,6 +27,7 @@ const (
 
 var (
 	jailNamePattern   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]*$`)
+	interfacePattern  = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_.-]*$`)
 	rulesetIDPattern  = regexp.MustCompile(`^[0-9]+$`)
 	allowedParameters = map[string]bool{
 		"chflags":                 true,
@@ -132,9 +133,38 @@ func RenderConfig(params Params) ([]byte, error) {
 		return nil, fmt.Errorf("%w: hostname %q is not valid", ErrInvalidParams, hostname)
 	}
 
-	address, err := netip.ParseAddr(params.IP4Addr)
-	if err != nil || !address.Is4() {
-		return nil, fmt.Errorf("%w: ip4.addr %q is not an IPv4 address", ErrInvalidParams, params.IP4Addr)
+	networkMode := params.NetworkMode
+	if networkMode == "" {
+		networkMode = NetworkLoopbackAlias
+	}
+	var address netip.Addr
+	switch networkMode {
+	case NetworkLoopbackAlias:
+		if len(params.Networks) != 0 {
+			return nil, fmt.Errorf("%w: loopback-alias mode does not accept VNET endpoints", ErrInvalidParams)
+		}
+		parsed, err := netip.ParseAddr(params.IP4Addr)
+		if err != nil || !parsed.Is4() {
+			return nil, fmt.Errorf("%w: ip4.addr %q is not an IPv4 address", ErrInvalidParams, params.IP4Addr)
+		}
+		address = parsed
+	case NetworkModeVNET:
+		if len(params.Networks) == 0 {
+			return nil, fmt.Errorf("%w: VNET mode requires at least one endpoint", ErrInvalidParams)
+		}
+		seen := make(map[string]bool, len(params.Networks))
+		for _, endpoint := range params.Networks {
+			if !validInterfaceName(endpoint.EpairJail) || !validInterfaceName(endpoint.EpairHost) {
+				return nil, fmt.Errorf("%w: VNET endpoint epair names %q/%q are invalid",
+					ErrInvalidParams, endpoint.EpairHost, endpoint.EpairJail)
+			}
+			if seen[endpoint.EpairJail] {
+				return nil, fmt.Errorf("%w: duplicate VNET interface %q", ErrInvalidParams, endpoint.EpairJail)
+			}
+			seen[endpoint.EpairJail] = true
+		}
+	default:
+		return nil, fmt.Errorf("%w: unknown network mode %q", ErrInvalidParams, networkMode)
 	}
 	if !rulesetIDPattern.MatchString(params.DevfsRuleset) {
 		return nil, fmt.Errorf("%w: devfs_ruleset %q must be a numeric ruleset id", ErrInvalidParams, params.DevfsRuleset)
@@ -181,7 +211,14 @@ func RenderConfig(params Params) ([]byte, error) {
 	config.WriteString(params.Name + " {\n")
 	fmt.Fprintf(&config, "\thost.hostname = %s;\n", quote(hostname))
 	fmt.Fprintf(&config, "\tpath = %s;\n", quote(params.Path))
-	fmt.Fprintf(&config, "\tip4.addr = %s;\n", quote(address.String()))
+	if networkMode == NetworkModeVNET {
+		config.WriteString("\tvnet;\n")
+		for _, endpoint := range params.Networks {
+			fmt.Fprintf(&config, "\tvnet.interface = %s;\n", quote(endpoint.EpairJail))
+		}
+	} else {
+		fmt.Fprintf(&config, "\tip4.addr = %s;\n", quote(address.String()))
+	}
 	fmt.Fprintf(&config, "\tdevfs_ruleset = %s;\n", quote(params.DevfsRuleset))
 	config.WriteString("\tmount.devfs;\n")
 	if mode == RuntimeRunControl {
@@ -197,6 +234,10 @@ func RenderConfig(params Params) ([]byte, error) {
 	fmt.Fprintf(&config, "\texec.stop = %s;\n", quote("/bin/sh /etc/rc.shutdown"))
 	config.WriteString("}\n")
 	return []byte(config.String()), nil
+}
+
+func validInterfaceName(name string) bool {
+	return len(name) > 0 && len(name) <= 15 && interfacePattern.MatchString(name)
 }
 
 func quote(value string) string {

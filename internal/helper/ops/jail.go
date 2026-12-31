@@ -11,6 +11,7 @@ import (
 	"github.com/geo-gaussian/harry/internal/helper/protocol"
 	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/lifecycle"
+	"github.com/geo-gaussian/harry/internal/network"
 	"github.com/geo-gaussian/harry/internal/runner"
 	"github.com/geo-gaussian/harry/internal/zfs"
 )
@@ -44,7 +45,8 @@ type jailBackend interface {
 
 // JailHandler exposes closed typed jail lifecycle operations.
 type JailHandler struct {
-	backend jailBackend
+	backend     jailBackend
+	memberships *membershipRuntime
 }
 
 // NewJailHandler returns production jail operations rooted in the helper.
@@ -52,10 +54,12 @@ func NewJailHandler(commandRunner runner.CommandRunner) (*JailHandler, error) {
 	if commandRunner == nil {
 		return nil, errors.New("jail handler requires a command runner")
 	}
+	jails := jail.New(commandRunner)
 	operations, _ := newJailOperations(
-		zfs.New(commandRunner), jail.New(commandRunner), helper.DefaultRuntimeJailDir,
+		zfs.New(commandRunner), jails, helper.DefaultRuntimeJailDir,
 	)
-	return &JailHandler{backend: operations}, nil
+	memberships, _ := newMembershipRuntime(network.NewVNet(commandRunner), jails)
+	return &JailHandler{backend: operations, memberships: memberships}, nil
 }
 
 func validateJailStart(call *Call, params helper.JailStartParams) error {
@@ -70,6 +74,17 @@ func validateJailStart(call *Call, params helper.JailStartParams) error {
 	}
 	if err := validateJailRuntimeDir(call); err != nil {
 		return err
+	}
+	if params.NetworkMode == jail.NetworkLoopbackAlias {
+		return invalidBuildArgument(jail.RequireVNETNetwork(jail.Jail{
+			Name: params.Name, NetworkMode: params.NetworkMode,
+		}).Error())
+	}
+	if params.NetworkMode != "" && params.NetworkMode != jail.NetworkModeVNET {
+		return invalidBuildArgument("jail network mode is invalid")
+	}
+	if params.NetworkMode == jail.NetworkModeVNET {
+		return nil
 	}
 	configPath, _ := jail.ConfigPath(helper.DefaultRuntimeJailDir, params.Name)
 	mode := params.RuntimeMode

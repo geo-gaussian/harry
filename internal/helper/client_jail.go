@@ -22,6 +22,7 @@ type JailStartParams struct {
 	Dataset      string            `json:"dataset"`
 	Hostname     string            `json:"hostname,omitempty"`
 	Address      string            `json:"address"`
+	NetworkMode  jail.NetworkMode  `json:"network_mode,omitempty"`
 	DevfsRuleset string            `json:"devfs_ruleset"`
 	RuntimeMode  jail.RuntimeMode  `json:"runtime_mode,omitempty"`
 	Command      []string          `json:"command,omitempty"`
@@ -31,6 +32,9 @@ type JailStartParams struct {
 	GroupID      *int              `json:"group_id,omitempty"`
 	Allow        []string          `json:"allow,omitempty"`
 	Attach       bool              `json:"attach,omitempty"`
+	// NetworkEndpoints are resolved inside the helper from authoritative
+	// membership state and are never accepted from a client.
+	NetworkEndpoints []jail.NetworkEndpoint `json:"-"`
 }
 
 // JailStartResult reports the started host JID.
@@ -173,6 +177,7 @@ func (c *ClientJail) Start(ctx context.Context, params jail.Params) (int, error)
 		Operation: "jail.start", Params: JailStartParams{
 			ID: params.ID, Name: params.Name, Dataset: params.Dataset,
 			Hostname: params.Hostname, Address: params.IP4Addr,
+			NetworkMode:  params.NetworkMode,
 			DevfsRuleset: params.DevfsRuleset, RuntimeMode: params.RuntimeMode,
 			Command: params.Command, Env: params.Env, WorkDir: params.WorkDir,
 			UserID: params.UserID, GroupID: params.GroupID, Allow: params.Allow,

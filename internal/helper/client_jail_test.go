@@ -63,6 +63,7 @@ func TestClientJailUnaryOperations(t *testing.T) {
 	jid, err := client.Start(ctx, jail.Params{
 		ID: "a1b2c3d4e5", Name: "demo", Dataset: "tank/harry/jails/a1b2c3d4e5",
 		Path: "/ignored", Hostname: "demo-host", IP4Addr: "10.0.0.2",
+		NetworkMode:  jail.NetworkModeVNET,
 		DevfsRuleset: "10", RuntimeMode: jail.RuntimeEntryPoint,
 		Command: []string{"/bin/sh"}, Env: map[string]string{"A": "1"},
 		WorkDir: "/work", UserID: pid, GroupID: gidPtr,
@@ -73,7 +74,8 @@ func TestClientJailUnaryOperations(t *testing.T) {
 		t.Fatalf("Start = %d, %v", jid, err)
 	}
 	if startParams.Dataset != "tank/harry/jails/a1b2c3d4e5" || startParams.Hostname != "demo-host" ||
-		startParams.Address != "10.0.0.2" || startParams.DevfsRuleset != "10" ||
+		startParams.Address != "10.0.0.2" || startParams.NetworkMode != jail.NetworkModeVNET ||
+		startParams.DevfsRuleset != "10" ||
 		startParams.UserID == nil || *startParams.UserID != uid || startParams.GroupID == nil ||
 		*startParams.GroupID != gid || startParams.Allow[0] != "raw_sockets" || !startParams.Attach {
 		t.Fatalf("start params = %+v", startParams)
