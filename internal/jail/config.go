@@ -14,6 +14,17 @@ import (
 // ErrInvalidParams reports jail parameters that cannot be rendered safely.
 var ErrInvalidParams = errors.New("invalid jail parameters")
 
+// ErrLegacyLoopback reports a legacy loopback-alias jail that requires manual
+// migration instead of silent conversion or start.
+var ErrLegacyLoopback = errors.New("legacy loopback-alias jail requires migration")
+
+const (
+	// MigrationGuide is the documented v0.2.0 to v0.3.0 migration guide.
+	MigrationGuide = "docs/migration-v0.2-to-v0.3.md"
+	// LegacyJailsPath is the v0.2.0 loopback jail state location.
+	LegacyJailsPath = "/var/db/harry/jails.json"
+)
+
 var (
 	jailNamePattern   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]*$`)
 	rulesetIDPattern  = regexp.MustCompile(`^[0-9]+$`)
@@ -40,6 +51,28 @@ var (
 // ValidName reports whether name is safe to use as a jail name and block name.
 func ValidName(name string) bool {
 	return jailNamePattern.MatchString(name)
+}
+
+// RequireVNETNetwork rejects legacy loopback-alias records before start,
+// restart, run, network connect and disconnect. VNET records must carry at
+// least one endpoint.
+func RequireVNETNetwork(record Jail) error {
+	switch record.NetworkMode {
+	case NetworkModeVNET:
+		if len(record.Networks) == 0 {
+			return fmt.Errorf("%w: jail %q has no network endpoints", ErrInvalidParams, record.Name)
+		}
+		return nil
+	case NetworkLoopbackAlias:
+		return fmt.Errorf(
+			"%w: jail %q uses loopback-alias networking; stop, export and recreate it as a VNET jail, "+
+				"then remove the old record as described in %s (v0.2.0 state: %s)",
+			ErrLegacyLoopback, record.Name, MigrationGuide, LegacyJailsPath,
+		)
+	default:
+		return fmt.Errorf("%w: jail %q has unknown network mode %q",
+			ErrInvalidParams, record.Name, record.NetworkMode)
+	}
 }
 
 // ConfigPath returns the helper-owned jail configuration path for name.

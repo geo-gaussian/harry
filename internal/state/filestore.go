@@ -87,8 +87,8 @@ func (s *FileStore) Lock(ctx context.Context) (Unlock, error) {
 	}, nil
 }
 
-// LoadJails reads jails.json, accepting v1 and v2, and returns a validated v2
-// view. A v1 file is converted in memory and is not written.
+// LoadJails reads jails.json, accepting v1, v2 and v3, and returns a validated
+// v3 view. A legacy file is converted in memory and is not written.
 func (s *FileStore) LoadJails(ctx context.Context) (JailsFile, error) {
 	file := JailsFile{}
 	found, err := s.load(ctx, JailsName, &file)
@@ -104,15 +104,14 @@ func (s *FileStore) LoadJails(ctx context.Context) (JailsFile, error) {
 	return file.migrateLegacy(), nil
 }
 
-// SaveJails replaces jails.json atomically as schema v2. When the previous
-// on-disk document was v1, it appends one state.migrate event after the write.
+// SaveJails replaces jails.json atomically as schema v3. When the previous
+// on-disk document was v1 or v2, it appends one state.migrate event after the
+// write.
 func (s *FileStore) SaveJails(ctx context.Context, file JailsFile) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if file.SchemaVersion == SchemaVersion {
-		file = file.migrateLegacy()
-	}
+	file = file.migrateLegacy()
 	file.SchemaVersion = JailsSchemaVersion
 	file.Jails = append([]jail.Jail(nil), file.Jails...)
 	for index := range file.Jails {

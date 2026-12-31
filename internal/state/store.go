@@ -16,8 +16,8 @@ const (
 	// SchemaVersion is the legacy Phase 1/2 version accepted for reads and the
 	// unchanged version of ports.json and events.jsonl.
 	SchemaVersion = 1
-	// JailsSchemaVersion is the Phase 3 jails.json schema.
-	JailsSchemaVersion = 2
+	// JailsSchemaVersion is the Phase 4 jails.json schema.
+	JailsSchemaVersion = 3
 	// ImagesSchemaVersion is the Phase 3 images and layers schema.
 	ImagesSchemaVersion = 3
 	// VolumesSchemaVersion is the volumes.json schema.

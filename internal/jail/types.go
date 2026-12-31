@@ -31,8 +31,11 @@ const (
 type NetworkMode string
 
 const (
-	// NetworkLoopbackAlias gives the jail an address on the host's dedicated
-	// loopback interface. Phase 1 uses this mode only.
+	// NetworkModeVNET gives the jail its own network stack attached to managed
+	// virtual networks.
+	NetworkModeVNET NetworkMode = "vnet"
+	// NetworkLoopbackAlias is the legacy Phase 1/2 mode. Records using it are
+	// readable for inspect and removal only.
 	NetworkLoopbackAlias NetworkMode = "loopback-alias"
 )
 
@@ -113,6 +116,8 @@ type Mount struct {
 type NetworkEndpoint struct {
 	NetworkID   string   `json:"network_id"`
 	NetworkName string   `json:"network_name"`
+	EpairHost   string   `json:"epair_host"`
+	EpairJail   string   `json:"epair_jail"`
 	IPAddress   string   `json:"ip_address"`
 	IPv6Address string   `json:"ipv6_address,omitempty"`
 	MacAddress  string   `json:"mac_address,omitempty"`
