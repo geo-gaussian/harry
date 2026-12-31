@@ -29,7 +29,7 @@ func (h *NetworkHandler) disconnectLocked(
 	if err != nil {
 		return nil, networkOperationError(err)
 	}
-	jail, err := ownedJailRecord(call, &ownership, params.Jail)
+	jailRecord, err := ownedJailRecord(call, &ownership, params.Jail)
 	if err != nil {
 		return nil, networkOperationError(err)
 	}
@@ -37,7 +37,7 @@ func (h *NetworkHandler) disconnectLocked(
 	if err != nil {
 		return nil, networkOperationError(err)
 	}
-	index := findMembershipIndex(network, jail.ID)
+	index := findMembershipIndex(network, jailRecord.ID)
 	if index < 0 {
 		if !params.Force {
 			return nil, networkOperationError(protocol.ErrorDetail{
@@ -59,13 +59,41 @@ func (h *NetworkHandler) disconnectLocked(
 	updated.Memberships = append(append([]vnet.NetworkMembership(nil), network.Memberships[:index]...),
 		network.Memberships[index+1:]...)
 	lease := membershipLease(network, membership)
+	running := false
+	if h.memberships != nil {
+		running, err = h.memberships.IsRunning(ctx, jailRecord.Name)
+		if err != nil {
+			return nil, networkOperationError(err)
+		}
+	}
+	attach := func(attachCtx context.Context) error {
+		if h.memberships == nil {
+			return h.backend.Attach(attachCtx, network, membership)
+		}
+		if !running {
+			return nil
+		}
+		if err := h.memberships.AttachMembership(attachCtx, network, membership); err != nil {
+			return err
+		}
+		return h.memberships.ConfigureMembership(attachCtx, call, jailRecord.Name, network, membership)
+	}
+	detach := func(detachCtx context.Context) error {
+		if h.memberships == nil {
+			return h.backend.Detach(detachCtx, network, membership)
+		}
+		if !running {
+			return nil
+		}
+		return h.memberships.DetachMembership(detachCtx, network, membership)
+	}
 	journal, err := startNetworkJournal(
 		call, "network.disconnect", membership.ID, membershipSentinels(network, membership),
 	)
 	if err != nil {
 		return nil, networkOperationError(err)
 	}
-	if err := h.backend.Detach(ctx, network, membership); err != nil {
+	if err := detach(ctx); err != nil {
 		closeNetworkJournal(call, journal, helper.JournalRolledBack)
 		return nil, networkOperationError(err)
 	}
@@ -75,7 +103,7 @@ func (h *NetworkHandler) disconnectLocked(
 			"membership", membership.ID)
 	}); err != nil {
 		closeNetworkJournal(call, journal, helper.JournalRolledBack)
-		cleanupErr := h.backend.Attach(cleanupCtx, network, membership)
+		cleanupErr := attach(cleanupCtx)
 		return nil, networkOperationError(errors.Join(err, cleanupErr))
 	}
 	if err := call.Framework.UpdateNetworks(ctx, func(file *helper.NetworksFile) error {
@@ -85,7 +113,7 @@ func (h *NetworkHandler) disconnectLocked(
 		leaseErr := call.Framework.UpdateLeases(cleanupCtx, func(file *helper.LeasesFile) error {
 			return AddAddressLease(file, lease)
 		})
-		cleanupErr := h.backend.Attach(cleanupCtx, network, membership)
+		cleanupErr := attach(cleanupCtx)
 		return nil, networkOperationError(errors.Join(err, leaseErr, cleanupErr))
 	}
 	if err := call.Framework.UpdateOwnership(ctx, func(file *helper.OwnershipFile) error {
@@ -98,7 +126,7 @@ func (h *NetworkHandler) disconnectLocked(
 		leaseErr := call.Framework.UpdateLeases(cleanupCtx, func(file *helper.LeasesFile) error {
 			return AddAddressLease(file, lease)
 		})
-		cleanupErr := h.backend.Attach(cleanupCtx, network, membership)
+		cleanupErr := attach(cleanupCtx)
 		return nil, networkOperationError(errors.Join(err, networkErr, leaseErr, cleanupErr))
 	}
 	closeNetworkJournal(call, journal, helper.JournalCommitted)

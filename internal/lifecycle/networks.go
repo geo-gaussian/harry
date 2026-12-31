@@ -33,7 +33,7 @@ type NetworkMembershipManager interface {
 		ctx context.Context, request NetworkConnectRequest,
 	) (vnet.NetworkRecord, vnet.NetworkMembership, error)
 	DisconnectJail(
-		ctx context.Context, network, jail string,
+		ctx context.Context, network, jail string, force bool,
 	) (vnet.NetworkRecord, vnet.NetworkMembership, error)
 }
 
@@ -119,7 +119,7 @@ func (r *Runner) rollbackCreatedNetworks(
 	cleanupCtx := context.WithoutCancel(ctx)
 	failures := make([]error, 0)
 	for _, item := range created {
-		if _, _, err := r.networks.DisconnectJail(cleanupCtx, item.network.ID, id); err != nil {
+		if _, _, err := r.networks.DisconnectJail(cleanupCtx, item.network.ID, id, false); err != nil {
 			failures = append(failures, fmt.Errorf("disconnecting network %s: %w", item.network.Name, err))
 		}
 	}

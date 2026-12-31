@@ -94,6 +94,27 @@ func (m *membershipRuntime) detachAttached(ctx context.Context, attached []attac
 	return errors.Join(failures...)
 }
 
+func (m *membershipRuntime) AttachMembership(
+	ctx context.Context, network vnet.NetworkRecord, membership vnet.NetworkMembership,
+) error {
+	return m.vnet.AttachEpair(ctx, network.Bridge, membership.EpairHost, membership.EpairJail)
+}
+
+func (m *membershipRuntime) DetachMembership(
+	ctx context.Context, network vnet.NetworkRecord, membership vnet.NetworkMembership,
+) error {
+	return m.vnet.DetachEpair(ctx, network.Bridge, membership.EpairHost)
+}
+
+func (m *membershipRuntime) ConfigureMembership(
+	ctx context.Context, call *Call, jailName string,
+	network vnet.NetworkRecord, membership vnet.NetworkMembership,
+) error {
+	return m.Configure(ctx, call, jailName, []jail.NetworkEndpoint{
+		endpointFromMembership(network, membership),
+	})
+}
+
 func (m *membershipRuntime) Configure(
 	ctx context.Context, call *Call, jailName string, endpoints []jail.NetworkEndpoint,
 ) error {
