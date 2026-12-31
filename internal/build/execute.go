@@ -5,15 +5,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
-	"strings"
 
 	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/jailfile"
 	"github.com/geo-gaussian/harry/internal/state"
 )
-
-const maxBoundedOutput = 4096
 
 func (s *buildSession) executeStep(index int) error {
 	step := s.planned.steps[index]
@@ -251,26 +247,6 @@ func runCommand(instruction jailfile.Instruction, config jail.ImageConfig) ([]st
 	default:
 		return nil, fmt.Errorf("RUN requires shell or exec form")
 	}
-}
-
-func boundedOutput(data []byte, env map[string]string) string {
-	text := strings.TrimSpace(string(data))
-	keys := make([]string, 0, len(env))
-	for key := range env {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		value := env[key]
-		if value == "" {
-			continue
-		}
-		text = strings.ReplaceAll(text, value, "***")
-	}
-	if len(text) > maxBoundedOutput {
-		return text[:maxBoundedOutput] + "...[truncated]"
-	}
-	return text
 }
 
 func (s *buildSession) reuseStep(index int, step PlannedLayer, layer jail.Layer, cacheHit bool) error {

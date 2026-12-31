@@ -12,6 +12,10 @@ const (
 	ProgressTypeCache   = "cache"
 	ProgressTypeWarning = "warning"
 	ProgressTypeResult  = "result"
+	ProgressTypeLog     = "log"
+
+	ProgressStreamStdout = "stdout"
+	ProgressStreamStderr = "stderr"
 
 	ProgressCacheHit     = "hit"
 	ProgressCacheMiss    = "miss"
@@ -42,6 +46,9 @@ type ProgressEvent struct {
 	Message     string `json:"message,omitempty"`
 	Identity    string `json:"identity,omitempty"`
 	Digest      string `json:"digest,omitempty"`
+	Stream      string `json:"stream,omitempty"`
+	Data        string `json:"data,omitempty"`
+	Truncated   bool   `json:"truncated,omitempty"`
 }
 
 func (s *buildSession) emitProgress(event ProgressEvent) error {
@@ -61,6 +68,15 @@ func normalizeProgressEvent(event ProgressEvent) ProgressEvent {
 	event.Message = progressText(event.Message)
 	event.Identity = progressText(event.Identity)
 	event.Digest = progressText(event.Digest)
+	event.Stream = progressText(event.Stream)
+	if event.Type == ProgressTypeLog {
+		event.Stream = normalizeLogStream(event.Stream)
+		event.Data, event.Truncated = normalizeLogLine(event.Data, event.Truncated)
+	} else {
+		event.Stream = ""
+		event.Data = ""
+		event.Truncated = false
+	}
 	return event
 }
 
