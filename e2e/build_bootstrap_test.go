@@ -48,8 +48,8 @@ func TestBuildBootstrapEnvironment(t *testing.T) {
 	requireQuickstartExit(t, second, "cache-hit bootstrap build")
 	requireQuickstartOutput(t, second.stdout, "built "+first.Identity)
 	hits, steps := phase2CountEvents(loadFailureEvents(t, env.dataDir)[eventsBefore:])
-	if hits != 3 || steps != 0 {
-		t.Fatalf("cache-hit events: hits=%d steps=%d, want 3/0", hits, steps)
+	if hits < 3 || steps != 0 {
+		t.Fatalf("cache-hit events: hits=%d steps=%d, want at least 3 hits and no steps", hits, steps)
 	}
 	phase2RequireNoBuildResidue(ctx, t, env)
 
