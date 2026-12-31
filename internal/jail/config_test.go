@@ -77,6 +77,33 @@ func TestRenderConfigEntryPoint(t *testing.T) {
 	}
 }
 
+func TestRenderConfigVNET(t *testing.T) {
+	params := validJailParams(t)
+	params.NetworkMode = NetworkModeVNET
+	params.IP4Addr = ""
+	params.Networks = []NetworkEndpoint{
+		{
+			NetworkID: "a1b2c3d4e5", NetworkName: "app",
+			EpairHost: "hv11111111a", EpairJail: "hv11111111b", IPAddress: "10.60.0.2",
+		},
+		{
+			NetworkID: "b1b2c3d4e5", NetworkName: "db",
+			EpairHost: "hv22222222a", EpairJail: "hv22222222b", IPAddress: "10.61.0.2",
+		},
+	}
+	got, err := RenderConfig(params)
+	if err != nil {
+		t.Fatalf("RenderConfig VNET error: %v", err)
+	}
+	text := string(got)
+	if !strings.Contains(text, "\tvnet;\n") ||
+		!strings.Contains(text, "\tvnet.interface = \"hv11111111b\";\n") ||
+		!strings.Contains(text, "\tvnet.interface = \"hv22222222b\";\n") ||
+		strings.Contains(text, "ip4.addr") {
+		t.Fatalf("VNET config = %q", text)
+	}
+}
+
 func TestRenderStartScriptQuotesCommandArguments(t *testing.T) {
 	command := []string{"/bin/echo", "a b", "it's", "$HOME", `"quoted"`, "semi;colon", ""}
 
@@ -154,6 +181,23 @@ func TestRenderConfigRejectsUnsafeParameters(t *testing.T) {
 		},
 		{name: "allow with a prefix", mutate: func(p *Params) { p.Allow = []string{"allow.raw_sockets"} }},
 		{name: "unknown allow", mutate: func(p *Params) { p.Allow = []string{"made_up"} }},
+		{name: "unknown network mode", mutate: func(p *Params) { p.NetworkMode = "other" }},
+		{name: "loopback endpoints", mutate: func(p *Params) {
+			p.NetworkMode = NetworkLoopbackAlias
+			p.Networks = []NetworkEndpoint{{
+				EpairHost: "hv11111111a", EpairJail: "hv11111111b",
+			}}
+		}},
+		{name: "vnet without endpoints", mutate: func(p *Params) { p.NetworkMode = NetworkModeVNET }},
+		{name: "vnet invalid epair", mutate: func(p *Params) {
+			p.NetworkMode = NetworkModeVNET
+			p.Networks = []NetworkEndpoint{{EpairHost: "bad name", EpairJail: "hv11111111b"}}
+		}},
+		{name: "vnet duplicate interface", mutate: func(p *Params) {
+			p.NetworkMode = NetworkModeVNET
+			endpoint := NetworkEndpoint{EpairHost: "hv11111111a", EpairJail: "hv11111111b"}
+			p.Networks = []NetworkEndpoint{endpoint, endpoint}
+		}},
 	}
 
 	for _, testCase := range cases {

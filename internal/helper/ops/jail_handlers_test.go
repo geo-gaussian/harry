@@ -27,6 +27,7 @@ type handlerFakeJail struct {
 
 	stopParams helper.JailStopParams
 	stopErr    error
+	stopHook   func()
 
 	removeRef  string
 	removeErr  error
@@ -88,6 +89,9 @@ func (f *handlerFakeJail) Start(
 
 func (f *handlerFakeJail) Stop(_ context.Context, params helper.JailStopParams) error {
 	f.stopParams = params
+	if f.stopHook != nil {
+		f.stopHook()
+	}
 	return f.stopErr
 }
 

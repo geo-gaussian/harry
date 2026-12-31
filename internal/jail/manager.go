@@ -15,6 +15,8 @@ type Params struct {
 	Path         string
 	Hostname     string
 	IP4Addr      string
+	NetworkMode  NetworkMode
+	Networks     []NetworkEndpoint
 	DevfsRuleset string
 	RuntimeMode  RuntimeMode
 	Command      []string

@@ -66,19 +66,14 @@ func (h *JailHandler) start(ctx context.Context, call *Call) (any, error) {
 		return nil, err
 	}
 	descriptor := helper.RequestDescriptorFromContext(ctx)
-	return withJailLock(ctx, call, []string{params.Name}, func() (any, error) {
-		created, err := claimJail(ctx, call, params.ID, params.Name)
-		if err != nil {
-			return nil, jailOperationError(err)
-		}
-		result, startErr := h.backend.Start(ctx, params, descriptor)
-		if startErr != nil {
-			if created {
-				_ = removeJailOwnership(ctx, call, params.ID, params.Name)
+	return withNetworkLock(ctx, call, []string{"all"}, func() (any, error) {
+		return withJailLock(ctx, call, []string{params.Name}, func() (any, error) {
+			created, err := claimJail(ctx, call, params.ID, params.Name)
+			if err != nil {
+				return nil, jailOperationError(err)
 			}
-			return nil, jailOperationError(startErr)
-		}
-		return result, nil
+			return h.startClaimed(ctx, call, params, descriptor, created)
+		})
 	})
 }
 
@@ -90,14 +85,19 @@ func (h *JailHandler) stop(ctx context.Context, call *Call) (any, error) {
 	if err := validateJailRef(params.Ref); err != nil {
 		return nil, err
 	}
-	return withJailLock(ctx, call, []string{params.Ref}, func() (any, error) {
-		if err := authorizeJail(call, "", params.Ref); err != nil {
-			return nil, jailOperationError(err)
-		}
-		if err := h.backend.Stop(ctx, params); err != nil {
-			return nil, jailOperationError(err)
-		}
-		return struct{}{}, nil
+	return withNetworkLock(ctx, call, []string{"all"}, func() (any, error) {
+		return withJailLock(ctx, call, []string{params.Ref}, func() (any, error) {
+			if err := authorizeJail(call, "", params.Ref); err != nil {
+				return nil, jailOperationError(err)
+			}
+			if err := h.backend.Stop(ctx, params); err != nil {
+				return nil, jailOperationError(err)
+			}
+			if err := h.detachStoppedJail(ctx, call, params.Ref); err != nil {
+				return nil, jailOperationError(err)
+			}
+			return struct{}{}, nil
+		})
 	})
 }
 
