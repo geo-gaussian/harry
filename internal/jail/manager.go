@@ -10,23 +10,25 @@ import (
 
 // Params is everything the jail adapter needs to start one jail.
 type Params struct {
-	ID           string
-	Name         string
-	Path         string
-	Hostname     string
-	IP4Addr      string
-	NetworkMode  NetworkMode
-	Networks     []NetworkEndpoint
-	DevfsRuleset string
-	RuntimeMode  RuntimeMode
-	Command      []string
-	Env          map[string]string
-	WorkDir      string
-	UserID       *int
-	GroupID      *int
-	Dataset      string
-	ConfigPath   string
-	LogPath      string
+	ID               string
+	Name             string
+	Path             string
+	Hostname         string
+	IP4Addr          string
+	NetworkMode      NetworkMode
+	Networks         []NetworkEndpoint
+	PublishedPorts   bool
+	PrimaryNetworkID string
+	DevfsRuleset     string
+	RuntimeMode      RuntimeMode
+	Command          []string
+	Env              map[string]string
+	WorkDir          string
+	UserID           *int
+	GroupID          *int
+	Dataset          string
+	ConfigPath       string
+	LogPath          string
 	// LogWriter receives captured jail output instead of LogPath when set.
 	LogWriter io.Writer
 	// Attach selects the placeholder launcher for an attached entry-point run.

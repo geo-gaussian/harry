@@ -119,6 +119,11 @@ func (r *Runner) prepareStartPlan(ctx context.Context, record jail.Jail, attach 
 			return runPlan{}, fmt.Errorf("%w: %w", ErrInvalidOptions, err)
 		}
 	}
+	if vnetMode && len(record.Ports) > 0 {
+		if err := r.requirePublishablePrimary(ctx, record.Networks[0].NetworkID); err != nil {
+			return runPlan{}, err
+		}
+	}
 	resourceLimits, err := validateResourceLimits(r.limits, record.Resources)
 	if err != nil {
 		return runPlan{}, fmt.Errorf("jail %s: %w", record.Name, err)

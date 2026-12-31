@@ -246,6 +246,32 @@ func (h *NetworkHandler) remove(ctx context.Context, call *Call) (any, error) {
 	})
 }
 
+func validatePublishedPrimary(call *Call, jailID, networkID string) error {
+	if !jailIDPattern.MatchString(networkID) {
+		return invalidBuildArgument("primary network id is invalid")
+	}
+	file, err := call.Framework.State().LoadNetworks()
+	if err != nil {
+		return networkOperationError(err)
+	}
+	for _, record := range file.Networks {
+		if record.ID != networkID {
+			continue
+		}
+		for _, membership := range record.Memberships {
+			if membership.JailID != jailID || membership.State != vnet.MembershipActive {
+				continue
+			}
+			if record.Internal {
+				return invalidBuildArgument("cannot publish ports on internal network " + record.Name)
+			}
+			return nil
+		}
+		return invalidBuildArgument("primary network membership not found")
+	}
+	return invalidBuildArgument("primary network not found")
+}
+
 func networkOperationError(err error) error {
 	if err == nil {
 		return nil

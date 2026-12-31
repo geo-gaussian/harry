@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/geo-gaussian/harry/internal/jail"
+	"github.com/geo-gaussian/harry/internal/state"
 )
 
 // NetworkConnectOptions controls one network connect operation.
@@ -159,10 +160,14 @@ func (r *Runner) DisconnectNetwork(
 		return jail.Jail{}, fmt.Errorf("%w: cannot disconnect the last network from %s",
 			ErrInvalidOptions, target.Name)
 	}
-	if index == 0 && len(target.Ports) > 0 && !force {
+	primaryWithPorts := index == 0 && len(target.Ports) > 0
+	if primaryWithPorts && !force {
 		return jail.Jail{}, fmt.Errorf(
 			"%w: disconnecting the primary network with published ports requires --force",
 			ErrInvalidOptions)
+	}
+	if primaryWithPorts && r.redirects == nil {
+		return jail.Jail{}, fmt.Errorf("%w: publishing ports needs a pf adapter", ErrInvalidOptions)
 	}
 	endpoint := target.Networks[index]
 	if _, _, err := r.networks.DisconnectJail(ctx, endpoint.NetworkID, target.ID, force); err != nil {
@@ -186,21 +191,65 @@ func (r *Runner) DisconnectNetwork(
 		if record.ID != target.ID {
 			continue
 		}
+		updated := *record
 		remaining := make([]jail.NetworkEndpoint, 0, len(record.Networks)-1)
 		for _, existing := range record.Networks {
 			if existing.NetworkID != endpoint.NetworkID {
 				remaining = append(remaining, existing)
 			}
 		}
-		record.Networks = remaining
+		updated.Networks = remaining
 		if endpoint.NetworkID == target.Networks[0].NetworkID && len(remaining) > 0 {
-			record.Address = remaining[0].IPAddress
+			updated.Address = remaining[0].IPAddress
 		}
+		if primaryWithPorts {
+			updated.Ports = nil
+		}
+		var originalPorts state.PortsFile
+		var oldAllocations []state.PortAllocation
+		if primaryWithPorts {
+			originalPorts, err = r.store.LoadPorts(ctx)
+			if err != nil {
+				return jail.Jail{}, r.restoreNetworkMembership(ctx, target, endpoint,
+					fmt.Errorf("loading port allocations: %w", err))
+			}
+			for _, allocation := range originalPorts.Ports {
+				if allocation.JailID == target.ID {
+					oldAllocations = append(oldAllocations, allocation)
+				}
+			}
+			if err := r.redirects.RemoveRedirects(ctx, target.ID); err != nil {
+				return jail.Jail{}, r.restoreNetworkMembership(ctx, target, endpoint,
+					fmt.Errorf("removing pf rules: %w", err))
+			}
+			updatedPorts := originalPorts
+			updatedPorts.Ports = make([]state.PortAllocation, 0, len(originalPorts.Ports))
+			for _, allocation := range originalPorts.Ports {
+				if allocation.JailID != target.ID {
+					updatedPorts.Ports = append(updatedPorts.Ports, allocation)
+				}
+			}
+			if err := r.store.SavePorts(ctx, updatedPorts); err != nil {
+				restoreErr := r.restoreRedirects(ctx, target.ID, oldAllocations, target.Address)
+				return jail.Jail{}, r.restoreNetworkMembership(ctx, target, endpoint,
+					errors.Join(fmt.Errorf("saving released port allocations: %w", err), restoreErr))
+			}
+		}
+		file.Jails[recordIndex] = updated
 		if err := r.store.SaveJails(ctx, file); err != nil {
+			failures := []error{fmt.Errorf("saving disconnected jail: %w", err)}
+			if primaryWithPorts {
+				if err := r.store.SavePorts(ctx, originalPorts); err != nil {
+					failures = append(failures, fmt.Errorf("restoring port allocations: %w", err))
+				}
+				if err := r.restoreRedirects(ctx, target.ID, oldAllocations, target.Address); err != nil {
+					failures = append(failures, err)
+				}
+			}
 			return jail.Jail{}, r.restoreNetworkMembership(ctx, target, endpoint,
-				fmt.Errorf("saving disconnected jail: %w", err))
+				errors.Join(failures...))
 		}
-		return *record, nil
+		return updated, nil
 	}
 	return jail.Jail{}, r.restoreNetworkMembership(ctx, target, endpoint,
 		fmt.Errorf("%w: %s", ErrJailNotFound, target.ID))

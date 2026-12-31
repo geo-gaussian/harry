@@ -19,6 +19,8 @@ type fakeNetworkManager struct {
 	disconnects      []string
 	disconnectForces []bool
 	connectHook      func(NetworkConnectRequest) (vnet.NetworkRecord, vnet.NetworkMembership, error)
+	inspectHook      func([]string) ([]vnet.NetworkRecord, error)
+	inspectErr       error
 	disconnectErr    error
 }
 
@@ -61,6 +63,32 @@ func (f *fakeNetworkManager) DisconnectJail(
 	f.disconnects = append(f.disconnects, network+"/"+id)
 	f.disconnectForces = append(f.disconnectForces, force)
 	return vnet.NetworkRecord{}, vnet.NetworkMembership{}, f.disconnectErr
+}
+
+func (f *fakeNetworkManager) Inspect(
+	_ context.Context, refs []string,
+) ([]vnet.NetworkRecord, error) {
+	if f.inspectHook != nil {
+		return f.inspectHook(refs)
+	}
+	if f.inspectErr != nil {
+		return nil, f.inspectErr
+	}
+	records := make([]vnet.NetworkRecord, 0, len(refs))
+	for _, ref := range refs {
+		record := vnet.NetworkRecord{
+			ID: "abcdef0123", Name: "app", Driver: vnet.DriverBridge,
+			Subnet: "10.50.0.0/24", Gateway: "10.50.0.1", Bridge: "harryabcdef01",
+		}
+		if ref == "db" || ref == "1234567890" {
+			record.ID, record.Name = "1234567890", "db"
+			record.Subnet, record.Gateway, record.Bridge = "10.60.0.0/24", "10.60.0.1", "harry12345678"
+		} else if ref != "app" && ref != "abcdef0123" {
+			record.ID, record.Name = ref, ref
+		}
+		records = append(records, record)
+	}
+	return records, nil
 }
 
 func newVnetFixture(t *testing.T) (*runFixture, *fakeNetworkManager) {
