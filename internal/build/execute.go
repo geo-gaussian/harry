@@ -14,6 +14,8 @@ import (
 func (s *buildSession) executeStep(index int) error {
 	step := s.planned.steps[index]
 	total := len(s.planned.steps)
+	s.step = index + 1
+	s.total = total
 	cache := NewCache(s.e.store, s.e.datasets, s.options.DatasetRoot)
 	decision, err := cache.Decide(s.ctx, step, s.options.NoCache)
 	if err != nil {
@@ -152,9 +154,31 @@ func (s *buildSession) applyInstruction(instruction jailfile.Instruction,
 			Command: command, Env: bootstrap.RuntimeEnv, WorkDir: config.WorkDir,
 			UserID: config.UserID, GroupID: config.GroupID, ResolverConfig: resolverConfig,
 		}
+		var output *runOutput
+		if s.options.Progress != nil && !s.options.Quiet {
+			stepNumber, total := s.step, s.total
+			if stepNumber == 0 {
+				stepNumber = 1
+			}
+			if total == 0 {
+				total = 1
+			}
+			output = newRunOutput(stepNumber, total, config.Env, s.emitProgress)
+			spec.Stdout = output.stdoutWriter()
+			spec.Stderr = output.stderrWriter()
+		}
 		s.jailActive = true
 		s.jailMountpoint = mountpoint
 		result, runErr := s.e.buildJail.Run(s.ctx, spec)
+		if output != nil {
+			if finishErr := output.finish(); finishErr != nil && !errors.Is(runErr, finishErr) {
+				if runErr == nil {
+					runErr = finishErr
+				} else {
+					runErr = errors.Join(runErr, finishErr)
+				}
+			}
+		}
 		bootstrap.finish(runErr, result.ExitCode)
 		removeErr := s.removeBuildJail(s.ctx)
 		if runErr != nil {
@@ -167,7 +191,13 @@ func (s *buildSession) applyInstruction(instruction jailfile.Instruction,
 			return removeErr
 		}
 		if result.ExitCode != 0 {
-			stderr := boundedOutput(result.Stderr, config.Env)
+			stderr := ""
+			if output != nil {
+				stderr = output.stderrDetail()
+			}
+			if stderr == "" {
+				stderr = boundedOutput(result.Stderr, config.Env)
+			}
 			if stderr != "" {
 				return fmt.Errorf("%s exited with status %d: %s",
 					instruction.SafeSummary(), result.ExitCode, stderr)

@@ -52,8 +52,10 @@ type ProgressEvent struct {
 }
 
 func (s *buildSession) emitProgress(event ProgressEvent) error {
-	return RenderProgress(s.options.Progress, event, s.options.ProgressMode,
-		s.options.ProgressTerminal, s.options.Quiet)
+	if s.progress == nil {
+		s.progress = newProgressRenderer(s.options)
+	}
+	return s.progress.render(event)
 }
 
 func normalizeProgressEvent(event ProgressEvent) ProgressEvent {
