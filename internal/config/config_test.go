@@ -167,7 +167,8 @@ func TestStrictConfigYAML(t *testing.T) {
 		{"malformed", "bad: [", "decoding configuration"},
 		{"not mapping", "- item", "top-level mapping"},
 		{"non-string key", "1: value", "keys must be strings"},
-		{"unknown key", "data_dir: /tmp", `unknown key "data_dir"`},
+		{"legacy key", "data_dir: /tmp", `legacy key "data_dir"`},
+		{"unknown key", "mystery: value", `unknown key "mystery"`},
 		{"nested unknown", "paths:\n  other: x", `unknown key "paths.other"`},
 		{"duplicate", "paths:\n  state: /a\n  state: /b", "duplicate key"},
 		{"non-string value", "stop:\n  timeout: 10", "must be a string"},
@@ -187,7 +188,7 @@ func TestStrictConfigYAML(t *testing.T) {
 func TestLoadRejectsUnknownFileKeyAndReadErrors(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	v := viper.New()
-	readConfigFile(t, v, "data_dir: /tmp/hp\n")
+	readConfigFile(t, v, "mystery: /tmp/hp\n")
 	if _, err := Load(v); err == nil || !strings.Contains(err.Error(), "unknown key") {
 		t.Fatalf("Load(unknown key) = %v", err)
 	}
@@ -216,7 +217,7 @@ func TestLoadRejectsLegacyKeys(t *testing.T) {
 		t.Fatalf("Load(legacy key) = %v", err)
 	}
 	t.Setenv("HARRY_DATA_DIR", "/tmp/harry")
-	if _, err := Load(viper.New()); err == nil || !strings.Contains(err.Error(), "legacy key") {
+	if _, err := Load(viper.New()); err == nil || !strings.Contains(err.Error(), "legacy environment variable") {
 		t.Fatalf("Load(legacy env) = %v", err)
 	}
 }

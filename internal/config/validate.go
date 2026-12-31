@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -53,17 +54,17 @@ var userConfigSchema = map[string]configField{
 	}},
 }
 
-var legacyConfigKeys = []string{
-	"data_dir", "log_dir", "zfs.enabled", "zfs.pool", "stop.signal",
-	"stop.timeout_seconds", "templates.dir", "templates.mirror",
-	"network.loopback_interface", "network.loopback_subnet",
-	"network.external_interface",
-}
+var pathOwnedByUser = ownedByCurrentUser
 
 func validateLegacyKeys(v *viper.Viper) error {
-	for _, key := range legacyConfigKeys {
+	keys := make([]string, 0, len(legacyConfigSettings))
+	for key := range legacyConfigSettings {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
 		if v.IsSet(key) {
-			return fmt.Errorf("decoding configuration: legacy key %q is not supported", key)
+			return legacyKeyError(key, legacyConfigSettings[key])
 		}
 	}
 	return nil
@@ -114,9 +115,13 @@ func validateMapping(node *yaml.Node, schema map[string]configField, prefix stri
 			return fmt.Errorf("decoding configuration: duplicate key %q", path)
 		}
 		seen[key] = true
+		if replacement, legacy := legacyConfigSettings[path]; legacy {
+			return legacyKeyError(path, replacement)
+		}
 		field, ok := schema[key]
 		if !ok {
-			return fmt.Errorf("decoding configuration: unknown key %q", path)
+			return fmt.Errorf("decoding configuration: unknown key %q; see %s",
+				path, MigrationGuide)
 		}
 		if field.children == nil {
 			if valueNode.Kind != yaml.ScalarNode || valueNode.Tag != "!!str" {
@@ -148,6 +153,9 @@ func validateUserPath(key, value string) (string, error) {
 	if !filepath.IsAbs(expanded) {
 		return "", fmt.Errorf("invalid configuration %s: must be an absolute path", key)
 	}
+	if isLegacyStatePath(expanded) {
+		return "", legacyPathError(key, expanded)
+	}
 	info, err := os.Lstat(expanded)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -161,8 +169,13 @@ func validateUserPath(key, value string) (string, error) {
 	if !info.IsDir() {
 		return "", fmt.Errorf("invalid configuration %s: must be a directory", key)
 	}
-	if info.Mode().Perm()&0o077 != 0 {
-		return "", fmt.Errorf("invalid configuration %s: permissions %04o are not private", key, info.Mode().Perm())
+	if !pathOwnedByUser(info) {
+		return "", fmt.Errorf("invalid configuration %s: path %s must be owned by the current user; see %s",
+			key, expanded, MigrationGuide)
+	}
+	if info.Mode().Perm() != 0o700 {
+		return "", fmt.Errorf("invalid configuration %s: permissions %04o are not private (expected 0700)",
+			key, info.Mode().Perm())
 	}
 	return expanded, nil
 }

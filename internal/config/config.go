@@ -115,6 +115,9 @@ func Load(v *viper.Viper) (*Config, error) {
 	if err := validateConfigFile(v.ConfigFileUsed()); err != nil {
 		return nil, err
 	}
+	if err := validateLegacyEnvironment(os.Environ()); err != nil {
+		return nil, err
+	}
 	defaults := Default()
 	setDefaults(v, defaults)
 	v.SetEnvPrefix(EnvPrefix)

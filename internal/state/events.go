@@ -56,6 +56,9 @@ func (s *FileStore) AppendEvent(ctx context.Context, event Event) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	if err := s.validatePrivatePath(s.path(EventsName)); err != nil {
+		return err
+	}
 
 	event.SchemaVersion = SchemaVersion
 	if event.Timestamp.IsZero() {
