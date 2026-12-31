@@ -7,8 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/geo-gaussian/harry/internal/helper"
 	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/jailimage"
+	"github.com/geo-gaussian/harry/internal/state"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
@@ -274,4 +276,41 @@ func TestJailImageFactories(t *testing.T) {
 	if _, err := diffFactory(); err == nil {
 		t.Fatal("diffFactory accepted invalid config")
 	}
+}
+
+func TestJailImageFactoriesReportHelperErrors(t *testing.T) {
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	oldClient, oldRemote, oldService := newHelperClient, newJailImageRemote, newJailImageService
+	t.Cleanup(func() {
+		newHelperClient, newJailImageRemote, newJailImageService = oldClient, oldRemote, oldService
+	})
+	boom := errors.New("helper")
+	checkAll := func(t *testing.T) {
+		t.Helper()
+		if _, _, err := commitFactory(); !errors.Is(err, boom) {
+			t.Errorf("commitFactory error = %v", err)
+		}
+		if _, err := diffFactory(); !errors.Is(err, boom) {
+			t.Errorf("diffFactory error = %v", err)
+		}
+		if _, err := exportFactory(); !errors.Is(err, boom) {
+			t.Errorf("exportFactory error = %v", err)
+		}
+		if _, _, err := importFactory(); !errors.Is(err, boom) {
+			t.Errorf("importFactory error = %v", err)
+		}
+	}
+	newHelperClient = func() (*helper.Client, error) { return nil, boom }
+	checkAll(t)
+	newHelperClient = func() (*helper.Client, error) { return &helper.Client{}, nil }
+	newJailImageRemote = func(*helper.Client) (jailimage.HelperRemote, error) {
+		return nil, boom
+	}
+	checkAll(t)
+	newJailImageRemote = oldRemote
+	newJailImageService = func(state.Store, jailimage.HelperRemote) (jailimage.Service, error) {
+		return nil, boom
+	}
+	checkAll(t)
 }

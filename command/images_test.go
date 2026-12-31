@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/geo-gaussian/harry/internal/helper"
 	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/lifecycle"
 	"github.com/spf13/cobra"
@@ -387,5 +388,28 @@ func TestImagesFactoryReportsConfigFailure(t *testing.T) {
 
 	if _, err := imagesFactory(); err == nil {
 		t.Fatal("imagesFactory returned no error")
+	}
+}
+
+func TestImagesFactoryReportsHelperErrors(t *testing.T) {
+	resetImages(t)
+	oldClient, oldZFS, oldJail := newHelperClient, newImagesZFSClient, newImagesJailClient
+	t.Cleanup(func() {
+		newHelperClient, newImagesZFSClient, newImagesJailClient = oldClient, oldZFS, oldJail
+	})
+	boom := errors.New("helper")
+	newHelperClient = func() (*helper.Client, error) { return nil, boom }
+	if _, err := imagesFactory(); !errors.Is(err, boom) {
+		t.Fatalf("helper client error = %v", err)
+	}
+	newHelperClient = func() (*helper.Client, error) { return &helper.Client{}, nil }
+	newImagesZFSClient = func(*helper.Client) (*helper.ClientZFS, error) { return nil, boom }
+	if _, err := imagesFactory(); !errors.Is(err, boom) {
+		t.Fatalf("zfs client error = %v", err)
+	}
+	newImagesZFSClient = oldZFS
+	newImagesJailClient = func(*helper.Client) (*helper.ClientJail, error) { return nil, boom }
+	if _, err := imagesFactory(); !errors.Is(err, boom) {
+		t.Fatalf("jail client error = %v", err)
 	}
 }
