@@ -2,6 +2,7 @@ package command
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/geo-gaussian/harry/internal/config"
@@ -11,6 +12,7 @@ import (
 	"github.com/geo-gaussian/harry/internal/network"
 	"github.com/geo-gaussian/harry/internal/runner"
 	"github.com/geo-gaussian/harry/internal/state"
+	"github.com/geo-gaussian/harry/internal/volume"
 	"github.com/spf13/viper"
 )
 
@@ -108,7 +110,10 @@ func helperLifecycleRunner(withReconciler bool) (*lifecycle.Runner, lifecycle.Ru
 		network.NewLoopback(hostRunner),
 		store,
 	).WithRedirects(network.NewPF(hostRunner).WithExternalInterface(cfg.Network.ExternalInterface)).
-		WithMounts(clients.mounts).
+		WithMounts(&lifecycleFallbackMounts{
+			helper: clients.mounts,
+			legacy: volume.NewHostMounter(hostRunner),
+		}).
 		WithLimits(clients.limits).
 		WithNetworkRelease(lifecycle.NewNetworkRelease(
 			network.NewLoopback(hostRunner),
@@ -135,6 +140,43 @@ func helperLifecycleRunner(withReconciler bool) (*lifecycle.Runner, lifecycle.Ru
 	}
 	service.WithDefaults(options)
 	return service, options, nil
+}
+
+type hostMountManager interface {
+	Validate(ctx context.Context, mounts []jail.Mount) error
+	MountAll(ctx context.Context, root string, mounts []jail.Mount) error
+	UnmountAll(ctx context.Context, root string, mounts []jail.Mount) error
+}
+
+// lifecycleFallbackMounts uses helper-owned mounts when available and keeps
+// volumes created before the volume-command cutover mountable.
+type lifecycleFallbackMounts struct {
+	helper hostMountManager
+	legacy hostMountManager
+}
+
+func (m *lifecycleFallbackMounts) Validate(ctx context.Context, mounts []jail.Mount) error {
+	err := m.helper.Validate(ctx, mounts)
+	if errors.Is(err, volume.ErrNotFound) {
+		return m.legacy.Validate(ctx, mounts)
+	}
+	return err
+}
+
+func (m *lifecycleFallbackMounts) MountAll(ctx context.Context, root string, mounts []jail.Mount) error {
+	err := m.helper.MountAll(ctx, root, mounts)
+	if errors.Is(err, volume.ErrNotFound) {
+		return m.legacy.MountAll(ctx, root, mounts)
+	}
+	return err
+}
+
+func (m *lifecycleFallbackMounts) UnmountAll(ctx context.Context, root string, mounts []jail.Mount) error {
+	err := m.helper.UnmountAll(ctx, root, mounts)
+	if errors.Is(err, volume.ErrNotFound) {
+		return m.legacy.UnmountAll(ctx, root, mounts)
+	}
+	return err
 }
 
 // createFactory is a seam so command tests never touch the host.

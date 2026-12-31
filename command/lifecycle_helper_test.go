@@ -10,6 +10,7 @@ import (
 	"github.com/geo-gaussian/harry/internal/helper"
 	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/runner"
+	"github.com/geo-gaussian/harry/internal/volume"
 	"github.com/spf13/viper"
 )
 
@@ -178,5 +179,60 @@ func TestLifecycleRunnerWithReconciler(t *testing.T) {
 	reconcileFactory = func() (reconcileService, error) { return nil, boom }
 	if _, _, err := lifecycleRunner(true); !errors.Is(err, boom) {
 		t.Fatalf("lifecycleRunner reconcile error = %v", err)
+	}
+}
+
+type fakeMountManager struct {
+	err      error
+	calls    int
+	lastRoot string
+	lastList []jail.Mount
+}
+
+func (f *fakeMountManager) Validate(_ context.Context, mounts []jail.Mount) error {
+	f.calls++
+	f.lastList = append([]jail.Mount(nil), mounts...)
+	return f.err
+}
+
+func (f *fakeMountManager) MountAll(_ context.Context, root string, mounts []jail.Mount) error {
+	f.calls++
+	f.lastRoot = root
+	f.lastList = append([]jail.Mount(nil), mounts...)
+	return f.err
+}
+
+func (f *fakeMountManager) UnmountAll(_ context.Context, root string, mounts []jail.Mount) error {
+	f.calls++
+	f.lastRoot = root
+	f.lastList = append([]jail.Mount(nil), mounts...)
+	return f.err
+}
+
+func TestLifecycleFallbackMounts(t *testing.T) {
+	ctx := context.Background()
+	mounts := []jail.Mount{{Source: "data", Destination: "/data"}}
+	boom := errors.New("boom")
+	for name, call := range map[string]func(*lifecycleFallbackMounts) error{
+		"validate":    func(m *lifecycleFallbackMounts) error { return m.Validate(ctx, mounts) },
+		"mount-all":   func(m *lifecycleFallbackMounts) error { return m.MountAll(ctx, "/root", mounts) },
+		"unmount-all": func(m *lifecycleFallbackMounts) error { return m.UnmountAll(ctx, "/root", mounts) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			helper := &fakeMountManager{}
+			legacy := &fakeMountManager{}
+			fallback := &lifecycleFallbackMounts{helper: helper, legacy: legacy}
+			if err := call(fallback); err != nil || helper.calls != 1 || legacy.calls != 0 {
+				t.Fatalf("helper mount = %v helper=%d legacy=%d", err, helper.calls, legacy.calls)
+			}
+			helper.err = volume.ErrNotFound
+			if err := call(fallback); err != nil || helper.calls != 2 || legacy.calls != 1 {
+				t.Fatalf("fallback mount = %v helper=%d legacy=%d", err, helper.calls, legacy.calls)
+			}
+			helper.err = boom
+			if err := call(fallback); !errors.Is(err, boom) || helper.calls != 3 || legacy.calls != 1 {
+				t.Fatalf("hard mount error = %v helper=%d legacy=%d", err, helper.calls, legacy.calls)
+			}
+		})
 	}
 }
