@@ -194,43 +194,6 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
 
-  capture-fixtures:
-    name: Capture golden fixtures (freebsd/amd64)
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - name: Check out the repository
-        uses: actions/checkout@v7
-
-      - name: Start FreeBSD 14.5
-        uses: vmactions/freebsd-vm@v1
-        with:
-          release: "14.5"
-          sync: rsync
-
-      - name: Create the test environment
-        shell: freebsd {0}
-        run: HP_TEST_MANAGE_PF=1 sh ./scripts/test-env.sh setup
-
-      - name: Capture the fixtures
-        shell: freebsd {0}
-        run: sh ./scripts/capture-fixtures.sh
-
-      - name: Tear down the test environment
-        if: always()
-        shell: freebsd {0}
-        run: HP_TEST_MANAGE_PF=1 sh ./scripts/test-env.sh teardown
-
-      - name: Upload the fixture set
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: golden-fixtures
-          path: testdata-capture/
-          retention-days: 7
-          if-no-files-found: warn
-
   build-amd64:
     name: Build (freebsd/amd64)
     runs-on: ubuntu-latest

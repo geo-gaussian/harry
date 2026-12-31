@@ -215,9 +215,11 @@ no-loophole rules are in
 
 Adapter tests replay golden fixtures under `testdata/`, captured from a real
 FreeBSD host. `scripts/capture-fixtures.sh` records a set into
-`testdata-capture/`; the `capture-fixtures` workflow job runs it on the
-`vmactions` guest and uploads the output as an artefact. Download the artefact
-and commit the reviewed files. To refresh them by hand:
+`testdata-capture/`; dispatch the separate `Capture golden fixtures` workflow
+(`.github/workflows/capture-fixtures.yaml`) manually from the Actions tab to
+run it on the `vmactions` guest and upload the output as the `golden-fixtures`
+artefact. Download the artefact and commit the reviewed files. To refresh them
+by hand:
 
 1. Confirm the host runs the pinned release, `14.5-RELEASE` with its current
    patch level (`14.5-RELEASE-p5` on the reference host).
