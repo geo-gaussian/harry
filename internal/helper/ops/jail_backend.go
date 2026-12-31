@@ -86,8 +86,8 @@ func (o *jailOperations) Start(
 	jailParams := jail.Params{
 		ID: params.ID, Name: params.Name, Path: mountpoint, Hostname: params.Hostname,
 		IP4Addr: params.Address, NetworkMode: params.NetworkMode, Networks: params.NetworkEndpoints,
-		DevfsRuleset: params.DevfsRuleset,
-		RuntimeMode:  mode, Command: params.Command, Env: params.Env, WorkDir: params.WorkDir,
+		DevfsRuleset: params.DevfsRuleset, Capabilities: params.Capabilities,
+		RuntimeMode: mode, Command: params.Command, Env: params.Env, WorkDir: params.WorkDir,
 		UserID: params.UserID, GroupID: params.GroupID, Dataset: params.Dataset,
 		ConfigPath: configPath, Allow: params.Allow, Attach: params.Attach,
 	}

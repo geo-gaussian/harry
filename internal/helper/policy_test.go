@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/geo-gaussian/harry/internal/jail"
 )
 
 func testLookupUser(name string) (uint32, error) {
@@ -49,8 +51,13 @@ func TestPolicyTemplateAndDefaults(t *testing.T) {
 			AuditLog:      DefaultStateDir + "/audit.jsonl",
 			MaxAuditBytes: DefaultMaxAuditBytes,
 		},
-		Policy: AccessPolicy{AllowedUsers: []string{}, AllowedGroups: []string{"harry"},
-			AllowedUIDs: map[uint32]struct{}{}, AllowedGIDs: map[uint32]struct{}{4500: {}}},
+		Policy: AccessPolicy{
+			AllowedUsers: []string{}, AllowedGroups: []string{"harry"},
+			AllowedCapabilities: []jail.Capability{
+				jail.CapabilitySysVShm, jail.CapabilitySysVSem, jail.CapabilitySysVMsg,
+			},
+			AllowedUIDs: map[uint32]struct{}{}, AllowedGIDs: map[uint32]struct{}{4500: {}},
+		},
 		Managed: ManagedRoots{
 			Datasets:    []string{"zroot/harry"},
 			HostFiles:   []string{"/etc/pf.conf", "/etc/devfs.rules", "/etc/rc.conf.d/netif"},
@@ -90,29 +97,69 @@ func TestPolicyTemplateAndDefaults(t *testing.T) {
 	if err != nil || mode.Socket.Mode != 0o640 {
 		t.Fatalf("socket mode = %+v, %v", mode, err)
 	}
+	omitted, err := parsePolicyText(replaced("  allowed_capabilities: [sysvshm, sysvsem, sysvmsg]\n", ""))
+	if err != nil || len(omitted.Policy.AllowedCapabilities) != 3 {
+		t.Fatalf("omitted allowed capabilities = %+v, %v", omitted.Policy.AllowedCapabilities, err)
+	}
+	empty, err := parsePolicyText(replaced(
+		"allowed_capabilities: [sysvshm, sysvsem, sysvmsg]", "allowed_capabilities: []"))
+	if err != nil || len(empty.Policy.AllowedCapabilities) != 0 {
+		t.Fatalf("empty allowed capabilities = %+v, %v", empty.Policy.AllowedCapabilities, err)
+	}
+	subset, err := parsePolicyText(replaced(
+		"allowed_capabilities: [sysvshm, sysvsem, sysvmsg]", "allowed_capabilities: [sysvsem, sysvshm]"))
+	if err != nil || len(subset.Policy.AllowedCapabilities) != 2 ||
+		subset.Policy.AllowedCapabilities[0] != jail.CapabilitySysVSem ||
+		subset.Policy.AllowedCapabilities[1] != jail.CapabilitySysVShm {
+		t.Fatalf("subset allowed capabilities = %+v, %v", subset.Policy.AllowedCapabilities, err)
+	}
 }
 func TestPolicyValidation(t *testing.T) {
 	template := string(DefaultPolicyTemplate())
 	cases := map[string]string{
-		"malformed":        "version: [",
-		"unknown field":    template + "extra: true\n",
-		"wrong type":       replaced("max_connections: 32", "max_connections: many"),
-		"multiple docs":    template + "\n---\nversion: 1\n",
-		"version":          replaced("version: 1", "version: 2"),
-		"socket path":      replaced("path: /var/run/harry/potter.sock", "path: relative"),
-		"socket group":     replaced("group: harry", `group: ""`),
-		"socket unknown":   replaced("group: harry", "group: missing"),
-		"socket mode":      replaced(`mode: "0660"`, `mode: ""`),
-		"socket parse":     replaced(`mode: "0660"`, `mode: "0999"`),
-		"socket unsafe":    replaced(`mode: "0660"`, `mode: "0666"`),
-		"state dir":        replaced("dir: /var/db/potter", "dir: relative"),
-		"audit path":       replaced("audit_log: /var/db/potter/audit.jsonl", "audit_log: relative"),
-		"audit outside":    replaced("audit_log: /var/db/potter/audit.jsonl", "audit_log: /var/log/audit.jsonl"),
-		"audit size":       replaced("max_audit_bytes: 4194304", "max_audit_bytes: 0"),
-		"users invalid":    replaced("allowed_users: []", `allowed_users: [" alice"]`),
-		"users unknown":    replaced("allowed_users: []", "allowed_users: [ghost]"),
-		"groups invalid":   replaced("allowed_groups: [harry]", `allowed_groups: [" harry"]`),
-		"groups unknown":   replaced("allowed_groups: [harry]", "allowed_groups: [ghost]"),
+		"malformed":      "version: [",
+		"unknown field":  template + "extra: true\n",
+		"wrong type":     replaced("max_connections: 32", "max_connections: many"),
+		"multiple docs":  template + "\n---\nversion: 1\n",
+		"version":        replaced("version: 1", "version: 2"),
+		"socket path":    replaced("path: /var/run/harry/potter.sock", "path: relative"),
+		"socket group":   replaced("group: harry", `group: ""`),
+		"socket unknown": replaced("group: harry", "group: missing"),
+		"socket mode":    replaced(`mode: "0660"`, `mode: ""`),
+		"socket parse":   replaced(`mode: "0660"`, `mode: "0999"`),
+		"socket unsafe":  replaced(`mode: "0660"`, `mode: "0666"`),
+		"state dir":      replaced("dir: /var/db/potter", "dir: relative"),
+		"audit path":     replaced("audit_log: /var/db/potter/audit.jsonl", "audit_log: relative"),
+		"audit outside":  replaced("audit_log: /var/db/potter/audit.jsonl", "audit_log: /var/log/audit.jsonl"),
+		"audit size":     replaced("max_audit_bytes: 4194304", "max_audit_bytes: 0"),
+		"users invalid":  replaced("allowed_users: []", `allowed_users: [" alice"]`),
+		"users unknown":  replaced("allowed_users: []", "allowed_users: [ghost]"),
+		"groups invalid": replaced("allowed_groups: [harry]", `allowed_groups: [" harry"]`),
+		"groups unknown": replaced("allowed_groups: [harry]", "allowed_groups: [ghost]"),
+		"capabilities alias": replaced(
+			"allowed_capabilities: [sysvshm, sysvsem, sysvmsg]",
+			"allowed_capabilities: [sysvipc]",
+		),
+		"capabilities duplicate": replaced(
+			"allowed_capabilities: [sysvshm, sysvsem, sysvmsg]",
+			"allowed_capabilities: [sysvshm, sysvshm]",
+		),
+		"capabilities unknown": replaced(
+			"allowed_capabilities: [sysvshm, sysvsem, sysvmsg]",
+			"allowed_capabilities: [ALL]",
+		),
+		"capabilities mixed case": replaced(
+			"allowed_capabilities: [sysvshm, sysvsem, sysvmsg]",
+			"allowed_capabilities: [SYSVSHM]",
+		),
+		"capabilities legacy": replaced(
+			"allowed_capabilities: [sysvshm, sysvsem, sysvmsg]",
+			"allowed_capabilities: [inherit]",
+		),
+		"capabilities raw": replaced(
+			"allowed_capabilities: [sysvshm, sysvsem, sysvmsg]",
+			"allowed_capabilities: [allow.sysvipc]",
+		),
 		"datasets empty":   replaced("datasets: [zroot/harry]", "datasets: []"),
 		"datasets pattern": replaced("datasets: [zroot/harry]", "datasets: [bad name]"),
 		"datasets part":    replaced("datasets: [zroot/harry]", "datasets: [zroot/../harry]"),

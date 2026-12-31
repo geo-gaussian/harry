@@ -104,6 +104,28 @@ func TestRenderConfigVNET(t *testing.T) {
 	}
 }
 
+func TestRenderConfigCapabilities(t *testing.T) {
+	params := validJailParams(t)
+	params.Capabilities = []Capability{CapabilitySysVMsg, CapabilitySysVSem, CapabilitySysVShm}
+	got, err := RenderConfig(params)
+	if err != nil {
+		t.Fatalf("RenderConfig capabilities error: %v", err)
+	}
+	text := string(got)
+	for _, line := range []string{
+		"\tsysvmsg = \"new\";\n",
+		"\tsysvsem = \"new\";\n",
+		"\tsysvshm = \"new\";\n",
+	} {
+		if !strings.Contains(text, line) {
+			t.Errorf("RenderConfig missing %q:\n%s", line, text)
+		}
+	}
+	if strings.Contains(text, "allow.sysvipc") || strings.Contains(text, "inherit") {
+		t.Errorf("RenderConfig rendered unsafe capability:\n%s", text)
+	}
+}
+
 func TestRenderStartScriptQuotesCommandArguments(t *testing.T) {
 	command := []string{"/bin/echo", "a b", "it's", "$HOME", `"quoted"`, "semi;colon", ""}
 
@@ -180,7 +202,23 @@ func TestRenderConfigRejectsUnsafeParameters(t *testing.T) {
 			},
 		},
 		{name: "allow with a prefix", mutate: func(p *Params) { p.Allow = []string{"allow.raw_sockets"} }},
+		{name: "legacy capability allow", mutate: func(p *Params) { p.Allow = []string{"sysvipc"} }},
 		{name: "unknown allow", mutate: func(p *Params) { p.Allow = []string{"made_up"} }},
+		{name: "capability alias", mutate: func(p *Params) {
+			p.Capabilities = []Capability{"sysvipc"}
+		}},
+		{name: "capability duplicate", mutate: func(p *Params) {
+			p.Capabilities = []Capability{CapabilitySysVMsg, CapabilitySysVMsg}
+		}},
+		{name: "capability unsorted", mutate: func(p *Params) {
+			p.Capabilities = []Capability{CapabilitySysVShm, CapabilitySysVSem}
+		}},
+		{name: "capability unknown", mutate: func(p *Params) {
+			p.Capabilities = []Capability{"inherit"}
+		}},
+		{name: "capability raw", mutate: func(p *Params) {
+			p.Capabilities = []Capability{"sysvshm=inherit"}
+		}},
 		{name: "unknown network mode", mutate: func(p *Params) { p.NetworkMode = "other" }},
 		{name: "loopback endpoints", mutate: func(p *Params) {
 			p.NetworkMode = NetworkLoopbackAlias

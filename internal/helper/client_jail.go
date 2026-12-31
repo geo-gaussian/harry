@@ -31,6 +31,7 @@ type JailStartParams struct {
 	UserID           *int              `json:"user_id,omitempty"`
 	GroupID          *int              `json:"group_id,omitempty"`
 	Allow            []string          `json:"allow,omitempty"`
+	Capabilities     []jail.Capability `json:"capabilities,omitempty"`
 	Attach           bool              `json:"attach,omitempty"`
 	PublishedPorts   bool              `json:"published_ports,omitempty"`
 	PrimaryNetworkID string            `json:"primary_network_id,omitempty"`
@@ -183,7 +184,8 @@ func (c *ClientJail) Start(ctx context.Context, params jail.Params) (int, error)
 			DevfsRuleset: params.DevfsRuleset, RuntimeMode: params.RuntimeMode,
 			Command: params.Command, Env: params.Env, WorkDir: params.WorkDir,
 			UserID: params.UserID, GroupID: params.GroupID, Allow: params.Allow,
-			Attach: params.Attach, PublishedPorts: params.PublishedPorts,
+			Capabilities: params.Capabilities,
+			Attach:       params.Attach, PublishedPorts: params.PublishedPorts,
 			PrimaryNetworkID: params.PrimaryNetworkID,
 		}, Descriptor: descriptor,
 	}, &result)

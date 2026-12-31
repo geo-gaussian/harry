@@ -160,6 +160,7 @@ func (plan runPlan) jailParams(mountpoint string) jail.Params {
 		PublishedPorts:   len(plan.record.Ports) > 0,
 		PrimaryNetworkID: primaryNetworkID(plan.record),
 		DevfsRuleset:     plan.devfsRuleset,
+		Capabilities:     plan.record.Capabilities,
 		RuntimeMode:      plan.record.RuntimeMode,
 		Command:          plan.record.Command,
 		Env:              plan.launch.Env,

@@ -67,7 +67,9 @@ func TestClientJailUnaryOperations(t *testing.T) {
 		DevfsRuleset: "10", RuntimeMode: jail.RuntimeEntryPoint,
 		Command: []string{"/bin/sh"}, Env: map[string]string{"A": "1"},
 		WorkDir: "/work", UserID: pid, GroupID: gidPtr,
-		Allow: []string{"raw_sockets"}, Attach: true, ConfigPath: "/ignored.conf",
+		Allow:        []string{"raw_sockets"},
+		Capabilities: []jail.Capability{jail.CapabilitySysVMsg, jail.CapabilitySysVShm},
+		Attach:       true, ConfigPath: "/ignored.conf",
 		PublishedPorts: true, PrimaryNetworkID: "abcdef0123", LogPath: "",
 	})
 	if err != nil || jid != 7 {
@@ -77,7 +79,10 @@ func TestClientJailUnaryOperations(t *testing.T) {
 		startParams.Address != "10.0.0.2" || startParams.NetworkMode != jail.NetworkModeVNET ||
 		startParams.DevfsRuleset != "10" ||
 		startParams.UserID == nil || *startParams.UserID != uid || startParams.GroupID == nil ||
-		*startParams.GroupID != gid || startParams.Allow[0] != "raw_sockets" || !startParams.Attach ||
+		*startParams.GroupID != gid || startParams.Allow[0] != "raw_sockets" ||
+		len(startParams.Capabilities) != 2 ||
+		startParams.Capabilities[0] != jail.CapabilitySysVMsg ||
+		startParams.Capabilities[1] != jail.CapabilitySysVShm || !startParams.Attach ||
 		!startParams.PublishedPorts || startParams.PrimaryNetworkID != "abcdef0123" {
 		t.Fatalf("start params = %+v", startParams)
 	}

@@ -300,3 +300,39 @@ func TestConnectionHelpers(t *testing.T) {
 		t.Fatalf("detail cause = %+v", got)
 	}
 }
+
+func TestAuditDetailCollector(t *testing.T) {
+	SetAuditDetail(context.Background(), "ignored")
+	if got := ReadAuditDetail(context.Background()); got != "" {
+		t.Fatalf("background audit detail = %q", got)
+	}
+	ctx := WithAuditDetail(context.Background())
+	SetAuditDetail(ctx, "first")
+	SetAuditDetail(ctx, "second")
+	if got := ReadAuditDetail(ctx); got != "second" {
+		t.Fatalf("audit detail = %q, want second", got)
+	}
+}
+
+func TestAuditDetailRecordedForRequest(t *testing.T) {
+	installTestServerHooks(t)
+	server, state := serverWithHandler(t, testLimits(), func(
+		ctx context.Context, _ PeerIdentity, _ protocol.Request,
+	) (any, error) {
+		SetAuditDetail(ctx, "capabilities=sysvshm,sysvsem")
+		return map[string]any{"ok": true}, nil
+	})
+	serverConn, clientConn := net.Pipe()
+	done := startHandleConn(t, server, serverConn)
+	writeFrame(t, clientConn, validRequest("helper.info"))
+	if _, ok := readMessage(t, clientConn).(protocol.Response); !ok {
+		t.Fatal("expected a response")
+	}
+	_ = clientConn.Close()
+	waitChannel(t, done)
+	records := auditRecords(t, state)
+	if len(records) != 1 ||
+		records[0].Detail != "capabilities=sysvshm,sysvsem; outcome=success" {
+		t.Fatalf("audit = %+v", records)
+	}
+}

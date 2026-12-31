@@ -344,7 +344,11 @@ records and optional sorted unique canonical capabilities (`sysvshm`,
 `schema_version: 1`, while `builds.json`, `ports.json` and `events.jsonl`
 remain `schema_version: 1`. Capability validation rejects aliases, duplicates,
 unsorted entries and unknown or raw values; legacy jails migrate with empty
-capabilities. VNET jail lifecycle resolves helper-owned
+capabilities. Root helper policy `policy.allowed_capabilities` gates typed
+`jail.start` requests and malformed sets fail before mutation; the helper
+renders only private `new` namespace parameters into its jail configuration
+and records canonical capability names with the outcome in audit detail.
+VNET jail lifecycle resolves helper-owned
 memberships into `vnet.interface` entries, attaches epairs and configures
 addresses inside the jail on start, detaches runtime epairs on stop, and
 updates endpoints atomically on connect/disconnect with rollback. Readers

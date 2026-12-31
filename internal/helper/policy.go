@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/geo-gaussian/harry/internal/helper/protocol"
+	"github.com/geo-gaussian/harry/internal/jail"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -65,10 +66,11 @@ type StatePolicy struct {
 }
 
 type AccessPolicy struct {
-	AllowedUsers  []string
-	AllowedGroups []string
-	AllowedUIDs   map[uint32]struct{}
-	AllowedGIDs   map[uint32]struct{}
+	AllowedUsers        []string
+	AllowedGroups       []string
+	AllowedCapabilities []jail.Capability
+	AllowedUIDs         map[uint32]struct{}
+	AllowedGIDs         map[uint32]struct{}
 }
 
 type ManagedRoots struct {

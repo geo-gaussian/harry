@@ -47,6 +47,15 @@ func TestRunPublishesPorts(t *testing.T) {
 	}
 }
 
+func TestRunPlanJailParamsCarriesCapabilities(t *testing.T) {
+	capabilities := []jail.Capability{jail.CapabilitySysVMsg, jail.CapabilitySysVShm}
+	params := (runPlan{record: jail.Jail{Capabilities: capabilities}}).jailParams("/root")
+	if len(params.Capabilities) != 2 || params.Capabilities[0] != jail.CapabilitySysVMsg ||
+		params.Capabilities[1] != jail.CapabilitySysVShm {
+		t.Fatalf("jailParams capabilities = %+v", params.Capabilities)
+	}
+}
+
 func TestRunDoesNotGrantReservedPortsForAHighJailPort(t *testing.T) {
 	fixture := newRunFixture(t)
 	fixture.options.Publish = []string{"8080:8080"}
