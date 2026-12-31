@@ -165,6 +165,7 @@ func addImageBuildFlags(target *cobra.Command) {
 	target.Flags().StringP("file", "f", "", "Name of the Jailfile (default: PATH/Jailfile)")
 	target.Flags().StringSlice("label", nil, "Set metadata for an image")
 	target.Flags().Bool("no-cache", false, "Do not use cache when building the image")
+	target.Flags().Bool("keep-run-output", false, "Retain successful RUN output in terminal scrollback")
 	target.Flags().String("platform", "", "Set platform if image is multi-platform capable")
 	target.Flags().String("progress", "auto", "Set type of progress output (auto, plain, tty, rawjson)")
 	target.Flags().Bool("pull", false, "Always attempt to pull all referenced images")

@@ -25,14 +25,15 @@ type buildService interface {
 }
 
 type buildRequest struct {
-	contextDir string
-	filePath   string
-	fileSet    bool
-	tag        string
-	noCache    bool
-	quiet      bool
-	progress   build.ProgressMode
-	discovery  jailfile.DiscoveryOptions
+	contextDir    string
+	filePath      string
+	fileSet       bool
+	tag           string
+	noCache       bool
+	quiet         bool
+	keepRunOutput bool
+	progress      build.ProgressMode
+	discovery     jailfile.DiscoveryOptions
 }
 
 // buildModeOptions extracts and validates the Phase 2 build-file mode flags.
@@ -53,7 +54,8 @@ func buildModeOptions(invoked *cobra.Command) (jailfile.DiscoveryOptions, error)
 func rejectBuildFlags(invoked *cobra.Command) error {
 	supported := map[string]bool{
 		"file": true, "tag": true, "no-cache": true, "quiet": true,
-		"progress": true, "strict-docker-mode": true, "strict-bsd-mode": true,
+		"keep-run-output": true, "progress": true,
+		"strict-docker-mode": true, "strict-bsd-mode": true,
 	}
 	unsupported := ""
 	invoked.Flags().Visit(func(flag *pflag.Flag) {
@@ -100,6 +102,7 @@ func parseBuildRequest(invoked *cobra.Command, args []string) (buildRequest, err
 	}
 	noCache, _ := invoked.Flags().GetBool("no-cache")
 	quiet, _ := invoked.Flags().GetBool("quiet")
+	keepRunOutput, _ := invoked.Flags().GetBool("keep-run-output")
 	progressValue, _ := invoked.Flags().GetString("progress")
 	progress, err := build.ParseProgressMode(progressValue)
 	if err != nil {
@@ -107,8 +110,8 @@ func parseBuildRequest(invoked *cobra.Command, args []string) (buildRequest, err
 	}
 	return buildRequest{
 		contextDir: contextDir, filePath: filePath, fileSet: fileSet,
-		tag: tags[0], noCache: noCache, quiet: quiet, progress: progress,
-		discovery: discovery,
+		tag: tags[0], noCache: noCache, quiet: quiet, keepRunOutput: keepRunOutput,
+		progress: progress, discovery: discovery,
 	}, nil
 }
 
@@ -149,6 +152,7 @@ var buildFactory = func(cmd *cobra.Command, request buildRequest) (buildService,
 		ProgressMode:     progressMode,
 		ProgressTerminal: stdoutIsTerminal(),
 		Quiet:            request.quiet,
+		KeepRunOutput:    request.keepRunOutput,
 	}, nil
 }
 
