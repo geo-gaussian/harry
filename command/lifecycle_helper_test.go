@@ -64,7 +64,7 @@ func TestLifecycleHelperJailRoutingAndConfigOwnership(t *testing.T) {
 		t.Fatalf("legacy start = %v calls=%d params=%+v", err, legacy.startCalls, legacy.startParams)
 	}
 	if _, err := wrapped.Start(context.Background(), jail.Params{Name: "vnet"}); err == nil {
-		t.Fatal("helper start accepted an unconfigured helper client")
+		t.Fatal("helper start accepted a missing helper client")
 	}
 	if err := wrapped.Unmount(context.Background(), "/jail/dev"); err != nil ||
 		legacy.unmountPath != "/jail/dev" {
