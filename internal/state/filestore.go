@@ -58,6 +58,9 @@ func (s *FileStore) Lock(ctx context.Context) (Unlock, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	if err := s.validatePrivatePath(s.path(LockName)); err != nil {
+		return nil, err
+	}
 
 	path := s.path(LockName)
 	file, err := s.fs.openFile(path, os.O_RDWR|os.O_CREATE, 0o600)
@@ -265,9 +268,11 @@ func (s *FileStore) load(ctx context.Context, name string, target any) (bool, er
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
-
 	path := s.path(name)
-	data, err := os.ReadFile(path)
+	if err := s.validatePrivatePath(path); err != nil {
+		return false, err
+	}
+	data, err := stateReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return false, nil
 	}
@@ -288,6 +293,9 @@ func (s *FileStore) write(ctx context.Context, name string, value any) error {
 	}
 
 	path := s.path(name)
+	if err := s.validatePrivatePath(path); err != nil {
+		return err
+	}
 	data, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
 		return fmt.Errorf("encoding %s: %w", path, err)

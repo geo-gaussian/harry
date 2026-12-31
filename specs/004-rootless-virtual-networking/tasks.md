@@ -57,7 +57,7 @@
 
 **Goal**: US2 delivers migration diagnostics and user-private paths for the clean-break configuration refresh.
 
-- [ ] T021 [US2] Add legacy v0.2.0 config/env/state rejection with named replacements, user-private paths.state/paths.log permissions and migration status diagnostics, citing data-model.md MigrationStatus legacy keys/env, loopback jails, root-owned v0.2.0 paths, legacy anchors/interfaces and manual steps — files: internal/config/, internal/state/filestore.go, tests; requirements: FR-187, FR-188, FR-189, US2, SC-040, SC-043; ticket: #573; depends on: T002
+- [x] T021 [US2] Add legacy v0.2.0 config/env/state rejection with named replacements, user-private paths.state/paths.log permissions and migration status diagnostics, citing data-model.md MigrationStatus legacy keys/env, loopback jails, root-owned v0.2.0 paths, legacy anchors/interfaces and manual steps — files: internal/config/, internal/state/filestore.go, tests; requirements: FR-187, FR-188, FR-189, US2, SC-040, SC-043; ticket: #573; depends on: T002
 
 ## Phase 5: User Story 3 — Create and manage virtual networks (Priority: P1)
 
