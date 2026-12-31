@@ -122,10 +122,16 @@ func (f JailsFile) migrateLegacy() JailsFile {
 	}
 	out := f
 	out.SchemaVersion = JailsSchemaVersion
-	if f.SchemaVersion != SchemaVersion {
+	if f.SchemaVersion != SchemaVersion && f.SchemaVersion != 2 {
 		return out
 	}
 	out.Jails = append([]jail.Jail(nil), f.Jails...)
+	for index := range out.Jails {
+		out.Jails[index].Capabilities = nil
+	}
+	if f.SchemaVersion != SchemaVersion {
+		return out
+	}
 	for index := range out.Jails {
 		record := &out.Jails[index]
 		if record.RestartPolicy == "" {
@@ -193,6 +199,9 @@ func (f JailsFile) validateV3(path string) error {
 		}
 		if err := validateJailNetworks(path, record, endpoints); err != nil {
 			return err
+		}
+		if err := jail.ValidateCapabilities(record.Capabilities); err != nil {
+			return corrupt(path, "jail %q capabilities are invalid: %v", record.ID, err)
 		}
 		if !restartPolicies[record.RestartPolicy] {
 			return corrupt(path, "jail %q has an unknown restart policy %q", record.ID, record.RestartPolicy)

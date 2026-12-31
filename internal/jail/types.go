@@ -58,26 +58,27 @@ const (
 
 // Jail is the runtime representation of a FreeBSD jail.
 type Jail struct {
-	ID          string            `json:"id"`
-	JID         int               `json:"jid,omitempty"`
-	Name        string            `json:"name"`
-	Image       ImageRef          `json:"image"`
-	Hostname    string            `json:"hostname"`
-	State       State             `json:"state"`
-	RuntimeMode RuntimeMode       `json:"runtime_mode"`
-	NetworkMode NetworkMode       `json:"network_mode"`
-	Address     string            `json:"address"`
-	ExitCode    *int              `json:"exit_code,omitempty"`
-	Command     []string          `json:"command"`
-	Entrypoint  []string          `json:"entrypoint,omitempty"`
-	User        string            `json:"user,omitempty"`
-	WorkDir     string            `json:"work_dir,omitempty"`
-	Env         map[string]string `json:"env,omitempty"`
-	Labels      map[string]string `json:"labels,omitempty"`
-	Mounts      []Mount           `json:"mounts,omitempty"`
-	Networks    []NetworkEndpoint `json:"networks,omitempty"`
-	Ports       []PortBinding     `json:"ports,omitempty"`
-	Resources   ResourceConfig    `json:"resources"`
+	ID           string            `json:"id"`
+	JID          int               `json:"jid,omitempty"`
+	Name         string            `json:"name"`
+	Image        ImageRef          `json:"image"`
+	Hostname     string            `json:"hostname"`
+	State        State             `json:"state"`
+	RuntimeMode  RuntimeMode       `json:"runtime_mode"`
+	NetworkMode  NetworkMode       `json:"network_mode"`
+	Address      string            `json:"address"`
+	ExitCode     *int              `json:"exit_code,omitempty"`
+	Command      []string          `json:"command"`
+	Entrypoint   []string          `json:"entrypoint,omitempty"`
+	User         string            `json:"user,omitempty"`
+	WorkDir      string            `json:"work_dir,omitempty"`
+	Env          map[string]string `json:"env,omitempty"`
+	Labels       map[string]string `json:"labels,omitempty"`
+	Mounts       []Mount           `json:"mounts,omitempty"`
+	Networks     []NetworkEndpoint `json:"networks,omitempty"`
+	Capabilities []Capability      `json:"capabilities,omitempty"`
+	Ports        []PortBinding     `json:"ports,omitempty"`
+	Resources    ResourceConfig    `json:"resources"`
 	// AppliedResources records the values confirmed on the host.
 	AppliedResources ResourceConfig `json:"applied_resources,omitempty"`
 	StopSignal       string         `json:"stop_signal,omitempty"`
