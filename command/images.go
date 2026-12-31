@@ -6,14 +6,17 @@ import (
 	"time"
 
 	"github.com/geo-gaussian/harry/internal/config"
+	"github.com/geo-gaussian/harry/internal/helper"
 	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/lifecycle"
-	"github.com/geo-gaussian/harry/internal/network"
-	"github.com/geo-gaussian/harry/internal/runner"
 	"github.com/geo-gaussian/harry/internal/state"
-	"github.com/geo-gaussian/harry/internal/zfs"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
+)
+
+var (
+	newImagesZFSClient  = helper.NewZFSClient
+	newImagesJailClient = helper.NewJailClient
 )
 
 // imagesService is the part of lifecycle.ImagesService the commands need.
@@ -30,16 +33,21 @@ var imagesFactory = func() (imagesService, error) {
 	if err != nil {
 		return nil, err
 	}
-
-	hostRunner := runner.New()
+	client, err := newHelperClient()
+	if err != nil {
+		return nil, err
+	}
+	datasets, err := newImagesZFSClient(client)
+	if err != nil {
+		return nil, err
+	}
+	jails, err := newImagesJailClient(client)
+	if err != nil {
+		return nil, err
+	}
 	store := state.New(cfg.DataDir)
-	reconciler := lifecycle.NewReconciler(
-		jail.New(hostRunner),
-		zfs.New(hostRunner),
-		store,
-	).WithRedirects(network.NewPF(hostRunner))
-	reconciler = withBuildReconcile(reconciler, hostRunner, cfg)
-	return lifecycle.NewImages(store, zfs.New(hostRunner), reconciler), nil
+	reconciler := lifecycle.NewReconciler(jails, datasets, store)
+	return lifecycle.NewImages(store, datasets, reconciler), nil
 }
 
 func runImages(invoked *cobra.Command, args []string) error {

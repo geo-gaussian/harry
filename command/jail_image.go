@@ -10,11 +10,10 @@ import (
 
 	"github.com/geo-gaussian/harry/internal/config"
 	"github.com/geo-gaussian/harry/internal/format"
+	"github.com/geo-gaussian/harry/internal/helper"
 	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/jailimage"
-	"github.com/geo-gaussian/harry/internal/runner"
 	"github.com/geo-gaussian/harry/internal/state"
-	"github.com/geo-gaussian/harry/internal/zfs"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
@@ -49,13 +48,38 @@ var (
 	renameExportFile = os.Rename
 )
 
+var (
+	newJailImageRemote = func(client *helper.Client) (jailimage.HelperRemote, error) {
+		return helper.NewImageClient(client)
+	}
+	newJailImageService = func(
+		store state.Store, remote jailimage.HelperRemote,
+	) (jailimage.Service, error) {
+		return jailimage.NewHelperService(store, remote)
+	}
+)
+
+func jailImageHelperService(cfg *config.Config) (jailimage.Service, error) {
+	client, err := newHelperClient()
+	if err != nil {
+		return nil, err
+	}
+	remote, err := newJailImageRemote(client)
+	if err != nil {
+		return nil, err
+	}
+	return newJailImageService(state.New(cfg.DataDir), remote)
+}
+
 var commitFactory = func() (commitService, jailimage.CommitOptions, error) {
 	cfg, err := config.Load(viper.GetViper())
 	if err != nil {
 		return nil, jailimage.CommitOptions{}, err
 	}
-	hostRunner := runner.New()
-	service := jailimage.New(state.New(cfg.DataDir), zfs.New(hostRunner), jail.New(hostRunner))
+	service, err := jailImageHelperService(cfg)
+	if err != nil {
+		return nil, jailimage.CommitOptions{}, err
+	}
 	return service, jailimage.CommitOptions{DatasetRoot: cfg.ZFS.Dataset}, nil
 }
 
@@ -64,8 +88,7 @@ var diffFactory = func() (diffService, error) {
 	if err != nil {
 		return nil, err
 	}
-	hostRunner := runner.New()
-	return jailimage.New(state.New(cfg.DataDir), zfs.New(hostRunner), jail.New(hostRunner)), nil
+	return jailImageHelperService(cfg)
 }
 
 var exportFactory = func() (exportService, error) {
@@ -73,8 +96,7 @@ var exportFactory = func() (exportService, error) {
 	if err != nil {
 		return nil, err
 	}
-	hostRunner := runner.New()
-	return jailimage.New(state.New(cfg.DataDir), zfs.New(hostRunner), jail.New(hostRunner)), nil
+	return jailImageHelperService(cfg)
 }
 
 var importFactory = func() (importService, jailimage.ImportOptions, error) {
@@ -82,8 +104,10 @@ var importFactory = func() (importService, jailimage.ImportOptions, error) {
 	if err != nil {
 		return nil, jailimage.ImportOptions{}, err
 	}
-	hostRunner := runner.New()
-	service := jailimage.New(state.New(cfg.DataDir), zfs.New(hostRunner), jail.New(hostRunner))
+	service, err := jailImageHelperService(cfg)
+	if err != nil {
+		return nil, jailimage.ImportOptions{}, err
+	}
 	return service, jailimage.ImportOptions{DatasetRoot: cfg.ZFS.Dataset}, nil
 }
 
