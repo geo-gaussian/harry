@@ -21,6 +21,10 @@ type helperServeService interface {
 	Run(ctx context.Context, configPath string) error
 }
 
+type helperRepairService interface {
+	Run(ctx context.Context, options helper.RepairOptions) (helper.RepairReport, error)
+}
+
 var helperSetupFactory = func(cmd *cobra.Command) (helperSetupService, helper.BootstrapOptions, error) {
 	dryRun, _ := cmd.Flags().GetBool("dry-run")
 	yes, _ := cmd.Flags().GetBool("yes")
@@ -29,6 +33,22 @@ var helperSetupFactory = func(cmd *cobra.Command) (helperSetupService, helper.Bo
 		hostRunner, zfs.New(hostRunner), newSetupConfirmer(cmd, dryRun), runningAsRoot,
 	)
 	return service, helper.BootstrapOptions{DryRun: dryRun, Yes: yes}, nil
+}
+
+var helperRepairFactory = func(cmd *cobra.Command) (helperRepairService, helper.RepairOptions, error) {
+	dryRun, _ := cmd.Flags().GetBool("dry-run")
+	yes, _ := cmd.Flags().GetBool("yes")
+	values, _ := cmd.Flags().GetStringArray("transfer")
+	transfers := make([]helper.OwnershipTransfer, 0, len(values))
+	for _, value := range values {
+		transfer, err := helper.ParseOwnershipTransfer(value)
+		if err != nil {
+			return nil, helper.RepairOptions{}, fmt.Errorf("helper repair: %w", err)
+		}
+		transfers = append(transfers, transfer)
+	}
+	service := helper.NewRepair(runner.New(), newSetupConfirmer(cmd, dryRun), runningAsRoot)
+	return service, helper.RepairOptions{DryRun: dryRun, Yes: yes, Transfers: transfers}, nil
 }
 
 var (
@@ -167,7 +187,7 @@ func helperPreRun(cmd *cobra.Command, _ []string) error {
 
 var helperCommand = &cobra.Command{
 	Use:               "helper",
-	Short:             "Bootstrap and serve the narrow root potter helper",
+	Short:             "Bootstrap, repair and serve the narrow root potter helper",
 	PersistentPreRunE: helperPreRun,
 }
 
@@ -185,6 +205,16 @@ interactive confirmation.`,
 	RunE: runHelperSetup,
 }
 
+var helperRepairCommand = &cobra.Command{
+	Use:   "repair",
+	Short: "Reconcile root helper state ownership leases and host resources",
+	Long: `Reconcile the root helper state, ownership, leases, journals and managed
+host resources with observed host facts. Ownership can be transferred explicitly
+with repeatable --transfer KIND:ID=UID options; every applied transfer is audited.`,
+	Args: cobra.NoArgs,
+	RunE: runHelperRepair,
+}
+
 var helperServeCommand = &cobra.Command{
 	Use:    "serve",
 	Short:  "Run the foreground root potter helper service",
@@ -199,6 +229,21 @@ func runHelperSetup(invoked *cobra.Command, _ []string) error {
 		return err
 	}
 	report, err := service.Setup(invoked.Context(), options)
+	if err != nil {
+		return err
+	}
+	if options.DryRun || options.Yes {
+		renderSetupPlan(invoked.OutOrStdout(), report.Checks, report.Changes, report.Warnings, options.DryRun)
+	}
+	return nil
+}
+
+func runHelperRepair(invoked *cobra.Command, _ []string) error {
+	service, options, err := helperRepairFactory(invoked)
+	if err != nil {
+		return err
+	}
+	report, err := service.Run(invoked.Context(), options)
 	if err != nil {
 		return err
 	}
@@ -225,6 +270,10 @@ func runHelperServe(invoked *cobra.Command, _ []string) error {
 func init() {
 	helperSetupCommand.Flags().Bool("dry-run", false, "Report every intended change without applying it")
 	helperSetupCommand.Flags().BoolP("yes", "y", false, "Apply the planned changes without prompting")
-	helperCommand.AddCommand(helperSetupCommand, helperServeCommand)
+	helperRepairCommand.Flags().Bool("dry-run", false, "Report every intended change without applying it")
+	helperRepairCommand.Flags().BoolP("yes", "y", false, "Apply the planned changes without prompting")
+	helperRepairCommand.Flags().StringArray("transfer", nil,
+		"Transfer ownership as KIND:ID=UID (repeatable)")
+	helperCommand.AddCommand(helperSetupCommand, helperRepairCommand, helperServeCommand)
 	rootCommand.AddCommand(helperCommand)
 }

@@ -16,12 +16,15 @@ var (
 	ErrRepairConfirmationRequired = errors.New("helper repair requires confirmation")
 	// ErrRepairDeclined reports a declined repair confirmation.
 	ErrRepairDeclined = errors.New("helper repair changes declined")
+	// ErrRepairInvalidTransfer reports a malformed or impossible ownership transfer.
+	ErrRepairInvalidTransfer = errors.New("helper repair transfer is invalid")
 )
 
 // RepairOptions controls helper repair mode.
 type RepairOptions struct {
-	DryRun bool
-	Yes    bool
+	DryRun    bool
+	Yes       bool
+	Transfers []OwnershipTransfer
 }
 
 // RepairReport lists checks, planned or applied changes and unresolved warnings.
@@ -107,6 +110,9 @@ func (r *Repair) runLocked(
 ) (RepairReport, error) {
 	plan, err := buildRepairPlan(ctx, state, policy, r.datasets)
 	if err != nil {
+		return RepairReport{}, err
+	}
+	if err := planTransfers(&plan, options.Transfers); err != nil {
 		return RepairReport{}, err
 	}
 	report := plan.report()

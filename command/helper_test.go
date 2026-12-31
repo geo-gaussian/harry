@@ -42,14 +42,24 @@ func (s *stubHelperServe) Run(ctx context.Context, path string) error {
 
 func resetHelperCommand(t *testing.T) {
 	t.Helper()
-	oldSetup, oldServe, oldConfig, oldInit, oldRoot, oldOsArgs, oldExit :=
-		helperSetupFactory, helperServeFactory, configFile, initErr, isRoot, os.Args, exitProcess
+	oldSetup, oldRepair, oldServe, oldConfig, oldInit, oldRoot, oldOsArgs, oldExit :=
+		helperSetupFactory, helperRepairFactory, helperServeFactory,
+		configFile, initErr, isRoot, os.Args, exitProcess
 	t.Cleanup(func() {
-		helperSetupFactory, helperServeFactory = oldSetup, oldServe
+		helperSetupFactory, helperRepairFactory, helperServeFactory = oldSetup, oldRepair, oldServe
 		configFile, initErr, isRoot, os.Args, exitProcess = oldConfig, oldInit, oldRoot, oldOsArgs, oldExit
 		helperSetupCommand.SetOut(nil)
 		_ = helperSetupCommand.Flags().Set("dry-run", "false")
 		_ = helperSetupCommand.Flags().Set("yes", "false")
+		helperRepairCommand.SetOut(nil)
+		_ = helperRepairCommand.Flags().Set("dry-run", "false")
+		_ = helperRepairCommand.Flags().Set("yes", "false")
+		if flag := helperRepairCommand.Flags().Lookup("transfer"); flag != nil {
+			if slice, ok := flag.Value.(interface{ Replace([]string) error }); ok {
+				_ = slice.Replace(nil)
+			}
+			flag.Changed = false
+		}
 	})
 	initErr = nil
 	isRoot = func() bool { return true }
@@ -57,15 +67,20 @@ func resetHelperCommand(t *testing.T) {
 
 func TestHelperCommandsRegistered(t *testing.T) {
 	if !hasSubcommand(rootCommand, "helper") || !hasSubcommand(helperCommand, "setup") ||
-		!hasSubcommand(helperCommand, "serve") {
+		!hasSubcommand(helperCommand, "repair") || !hasSubcommand(helperCommand, "serve") {
 		t.Fatal("helper commands are not registered")
 	}
 	if !helperServeCommand.Hidden {
 		t.Fatal("helper serve must be hidden")
 	}
-	if !hasFlag(helperSetupCommand, "dry-run") || !hasFlag(helperSetupCommand, "yes") ||
-		helperSetupCommand.Flags().ShorthandLookup("y") == nil {
-		t.Fatal("helper setup flags are missing")
+	for _, command := range []*cobra.Command{helperSetupCommand, helperRepairCommand} {
+		if !hasFlag(command, "dry-run") || !hasFlag(command, "yes") ||
+			command.Flags().ShorthandLookup("y") == nil {
+			t.Fatalf("%s flags are missing", command.Name())
+		}
+	}
+	if !hasFlag(helperRepairCommand, "transfer") {
+		t.Fatal("helper repair transfer flag is missing")
 	}
 }
 
@@ -133,6 +148,77 @@ func TestHelperSetupFactoryUsesFlags(t *testing.T) {
 	service, options, err := helperSetupFactory(helperSetupCommand)
 	if err != nil || service == nil || !options.DryRun || !options.Yes {
 		t.Fatalf("helperSetupFactory() = %v, %+v, %v", service, options, err)
+	}
+}
+
+type stubHelperRepair struct {
+	options helper.RepairOptions
+	report  helper.RepairReport
+	calls   int
+	err     error
+}
+
+func (s *stubHelperRepair) Run(_ context.Context, options helper.RepairOptions) (helper.RepairReport, error) {
+	s.calls++
+	s.options = options
+	return s.report, s.err
+}
+
+func TestHelperRepairCommandAndFactory(t *testing.T) {
+	resetHelperCommand(t)
+	defaultRepairFactory := helperRepairFactory
+	service := &stubHelperRepair{report: helper.RepairReport{
+		Checks: []string{"managed dataset: zroot/harry"}, Changes: []string{"transfer jail ownership aaaaaaaaaa"},
+	}}
+	helperRepairFactory = func(*cobra.Command) (helperRepairService, helper.RepairOptions, error) {
+		return service, helper.RepairOptions{DryRun: true}, nil
+	}
+	buffer := &bytes.Buffer{}
+	helperRepairCommand.SetOut(buffer)
+	if err := runHelperRepair(helperRepairCommand, nil); err != nil {
+		t.Fatal(err)
+	}
+	if service.calls != 1 || !service.options.DryRun ||
+		!strings.Contains(buffer.String(), "check: managed dataset: zroot/harry\n") ||
+		!strings.Contains(buffer.String(), "would change: transfer jail ownership aaaaaaaaaa\n") {
+		t.Fatalf("repair output=%q options=%+v calls=%d", buffer.String(), service.options, service.calls)
+	}
+	buffer.Reset()
+	helperRepairFactory = func(*cobra.Command) (helperRepairService, helper.RepairOptions, error) {
+		return service, helper.RepairOptions{Yes: true}, nil
+	}
+	if err := runHelperRepair(helperRepairCommand, nil); err != nil ||
+		!strings.Contains(buffer.String(), "change: transfer jail ownership aaaaaaaaaa\n") {
+		t.Fatalf("yes output=%q err=%v", buffer.String(), err)
+	}
+	service.err = errors.New("repair failed")
+	if err := runHelperRepair(helperRepairCommand, nil); err == nil {
+		t.Fatal("repair error ignored")
+	}
+	helperRepairFactory = func(*cobra.Command) (helperRepairService, helper.RepairOptions, error) {
+		return nil, helper.RepairOptions{}, errors.New("factory failed")
+	}
+	if err := runHelperRepair(helperRepairCommand, nil); err == nil {
+		t.Fatal("repair factory error ignored")
+	}
+	helperRepairFactory = defaultRepairFactory
+	if err := helperRepairCommand.Flags().Set("dry-run", "true"); err != nil {
+		t.Fatal(err)
+	}
+	if err := helperRepairCommand.Flags().Set("yes", "true"); err != nil {
+		t.Fatal(err)
+	}
+	if err := helperRepairCommand.Flags().Set("transfer", "jail:aaaaaaaaaa=2000"); err != nil {
+		t.Fatal(err)
+	}
+	repairService, options, err := helperRepairFactory(helperRepairCommand)
+	if err != nil || repairService == nil || !options.DryRun || !options.Yes ||
+		len(options.Transfers) != 1 || options.Transfers[0].OwnerUID != 2000 {
+		t.Fatalf("helperRepairFactory() = %v, %+v, %v", repairService, options, err)
+	}
+	_ = helperRepairCommand.Flags().Set("transfer", "bad")
+	if _, _, err := helperRepairFactory(helperRepairCommand); err == nil {
+		t.Fatal("invalid transfer accepted")
 	}
 }
 
