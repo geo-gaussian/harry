@@ -35,6 +35,7 @@ type NetworkMembershipManager interface {
 	DisconnectJail(
 		ctx context.Context, network, jail string, force bool,
 	) (vnet.NetworkRecord, vnet.NetworkMembership, error)
+	Inspect(ctx context.Context, refs []string) ([]vnet.NetworkRecord, error)
 }
 
 type createdMembership struct {

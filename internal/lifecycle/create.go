@@ -54,6 +54,21 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 	} else if r.networks == nil {
 		return runPlan{}, fmt.Errorf("%w: network membership manager is not configured", ErrInvalidOptions)
 	}
+	bindings, err := ParsePublish(options.Publish)
+	if err != nil {
+		return runPlan{}, err
+	}
+	if len(bindings) > 0 {
+		if r.redirects == nil || strings.TrimSpace(options.ExternalInterface) == "" {
+			return runPlan{}, fmt.Errorf("%w: publishing ports needs a pf adapter and an external interface",
+				ErrInvalidOptions)
+		}
+		if len(vnetSpecs) > 0 {
+			if err := r.requirePublishablePrimary(ctx, vnetSpecs[0].Name); err != nil {
+				return runPlan{}, err
+			}
+		}
+	}
 	if strings.TrimSpace(options.DatasetRoot) == "" || strings.TrimSpace(options.DataDir) == "" {
 		return runPlan{}, fmt.Errorf("%w: dataset root and data directory are required", ErrInvalidOptions)
 	}
@@ -164,13 +179,6 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 	ports, err := r.store.LoadPorts(ctx)
 	if err != nil {
 		return runPlan{}, fmt.Errorf("loading port allocations: %w", err)
-	}
-	bindings, err := ParsePublish(options.Publish)
-	if err != nil {
-		return runPlan{}, err
-	}
-	if len(bindings) > 0 && (r.redirects == nil || strings.TrimSpace(options.ExternalInterface) == "") {
-		return runPlan{}, fmt.Errorf("%w: publishing ports needs a pf adapter and an external interface", ErrInvalidOptions)
 	}
 	allocations, err := state.AllocatePorts(ports.Ports, bindings, id, r.now().UTC())
 	if err != nil {

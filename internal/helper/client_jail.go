@@ -17,21 +17,23 @@ const jailStream uint32 = 1
 
 // JailStartParams is the closed helper jail start request.
 type JailStartParams struct {
-	ID           string            `json:"id"`
-	Name         string            `json:"name"`
-	Dataset      string            `json:"dataset"`
-	Hostname     string            `json:"hostname,omitempty"`
-	Address      string            `json:"address"`
-	NetworkMode  jail.NetworkMode  `json:"network_mode,omitempty"`
-	DevfsRuleset string            `json:"devfs_ruleset"`
-	RuntimeMode  jail.RuntimeMode  `json:"runtime_mode,omitempty"`
-	Command      []string          `json:"command,omitempty"`
-	Env          map[string]string `json:"env,omitempty"`
-	WorkDir      string            `json:"work_dir,omitempty"`
-	UserID       *int              `json:"user_id,omitempty"`
-	GroupID      *int              `json:"group_id,omitempty"`
-	Allow        []string          `json:"allow,omitempty"`
-	Attach       bool              `json:"attach,omitempty"`
+	ID               string            `json:"id"`
+	Name             string            `json:"name"`
+	Dataset          string            `json:"dataset"`
+	Hostname         string            `json:"hostname,omitempty"`
+	Address          string            `json:"address"`
+	NetworkMode      jail.NetworkMode  `json:"network_mode,omitempty"`
+	DevfsRuleset     string            `json:"devfs_ruleset"`
+	RuntimeMode      jail.RuntimeMode  `json:"runtime_mode,omitempty"`
+	Command          []string          `json:"command,omitempty"`
+	Env              map[string]string `json:"env,omitempty"`
+	WorkDir          string            `json:"work_dir,omitempty"`
+	UserID           *int              `json:"user_id,omitempty"`
+	GroupID          *int              `json:"group_id,omitempty"`
+	Allow            []string          `json:"allow,omitempty"`
+	Attach           bool              `json:"attach,omitempty"`
+	PublishedPorts   bool              `json:"published_ports,omitempty"`
+	PrimaryNetworkID string            `json:"primary_network_id,omitempty"`
 	// NetworkEndpoints are resolved inside the helper from authoritative
 	// membership state and are never accepted from a client.
 	NetworkEndpoints []jail.NetworkEndpoint `json:"-"`
@@ -181,7 +183,8 @@ func (c *ClientJail) Start(ctx context.Context, params jail.Params) (int, error)
 			DevfsRuleset: params.DevfsRuleset, RuntimeMode: params.RuntimeMode,
 			Command: params.Command, Env: params.Env, WorkDir: params.WorkDir,
 			UserID: params.UserID, GroupID: params.GroupID, Allow: params.Allow,
-			Attach: params.Attach,
+			Attach: params.Attach, PublishedPorts: params.PublishedPorts,
+			PrimaryNetworkID: params.PrimaryNetworkID,
 		}, Descriptor: descriptor,
 	}, &result)
 	if err != nil {

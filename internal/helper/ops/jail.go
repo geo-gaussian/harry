@@ -84,6 +84,11 @@ func validateJailStart(call *Call, params helper.JailStartParams) error {
 		return invalidBuildArgument("jail network mode is invalid")
 	}
 	if params.NetworkMode == jail.NetworkModeVNET {
+		if params.PublishedPorts {
+			if err := validatePublishedPrimary(call, params.ID, params.PrimaryNetworkID); err != nil {
+				return err
+			}
+		}
 		return nil
 	}
 	configPath, _ := jail.ConfigPath(helper.DefaultRuntimeJailDir, params.Name)

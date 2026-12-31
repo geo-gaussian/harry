@@ -249,11 +249,15 @@ backup (or removed when it did not exist) if validation or reload fails.
   accepted only when both are present; partial or duplicate anchor entries are
   refused.
 - **Per-jail redirects:** each jail's `rdr` rules live only in the
-  `harry/<jail-id>` sub-anchor. Applying redirects replaces that
-  sub-anchor's contents idempotently; `stop` and `rm` flush the jail's filter and
+  `harry/<jail-id>` sub-anchor. VNET redirects target the primary (first)
+  membership address; publishing on an internal primary network is rejected
+  before mutation and the helper revalidates the primary membership before
+  start. Applying redirects replaces that sub-anchor's contents idempotently;
+  forced removal of a published primary network removes its redirects and port
+  allocations with rollback. `stop` and `rm` flush the jail's filter and
   translation rules, and reconciliation prunes sub-anchors whose jail is no
-  longer recorded. No rule is written outside the `harry` anchor tree, and
-  a disabled `pf` or missing parent anchor is classified explicitly.
+  longer recorded. No rule is written outside the `harry` anchor tree, and a
+  disabled `pf` or missing parent anchor is classified explicitly.
 - **`/etc/devfs.rules`:** the managed block defines `[harry=<number>]`
   with `$devfsrules_hide_all`, `$devfsrules_unhide_basic` and
   `$devfsrules_unhide_login`. `host-setup` reuses an existing managed or
