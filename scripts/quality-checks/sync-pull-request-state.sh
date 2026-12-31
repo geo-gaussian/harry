@@ -16,8 +16,8 @@ usage() {
 usage: scripts/quality-checks/sync-pull-request-state.sh
 
 Required environment:
-  EVENT_NAME, PR_STATE_PROVIDER (github or forgejo), API_URL, REPOSITORY,
-  PR_NUMBER, PR_AUTHOR, PR_HEAD_REPO, TARGET_BRANCH, GITHUB_TOKEN and the
+  EVENT_NAME, PULL_REQUEST_STATE_PROVIDER (github or forgejo), API_URL, REPOSITORY,
+  PULL_REQUEST_NUMBER, PULL_REQUEST_AUTHOR, PULL_REQUEST_HEAD_REPO, PULL_REQUEST_BASE_BRANCH, GITHUB_TOKEN and the
   RESULT_LINT, RESULT_TEST, RESULT_E2E, RESULT_BUILD_AMD64 and
   RESULT_BUILD_ARM64 job results.
 
@@ -65,33 +65,33 @@ pull_request) ;;
 	;;
 esac
 
-for name in PR_STATE_PROVIDER API_URL REPOSITORY PR_NUMBER PR_AUTHOR \
-	PR_HEAD_REPO TARGET_BRANCH GITHUB_TOKEN RESULT_LINT RESULT_TEST \
+for name in PULL_REQUEST_STATE_PROVIDER API_URL REPOSITORY PULL_REQUEST_NUMBER PULL_REQUEST_AUTHOR \
+	PULL_REQUEST_HEAD_REPO PULL_REQUEST_BASE_BRANCH GITHUB_TOKEN RESULT_LINT RESULT_TEST \
 	RESULT_E2E RESULT_BUILD_AMD64 RESULT_BUILD_ARM64; do
 	eval "value=\${$name:-}"
 	require_value "$name" "$value"
 done
 
-case "$PR_NUMBER" in
+case "$PULL_REQUEST_NUMBER" in
 *[!0-9]*)
-	fail "PR_NUMBER must be numeric" 2
+	fail "PULL_REQUEST_NUMBER must be numeric" 2
 	;;
 esac
-case "$PR_STATE_PROVIDER" in
+case "$PULL_REQUEST_STATE_PROVIDER" in
 github | forgejo) ;;
 *)
-	fail "unsupported PR_STATE_PROVIDER" 2
+	fail "unsupported PULL_REQUEST_STATE_PROVIDER" 2
 	;;
 esac
-if [ "$TARGET_BRANCH" != "main" ]; then
+if [ "$PULL_REQUEST_BASE_BRANCH" != "main" ]; then
 	printf 'pull-request-state: target branch is not main; skipping.\n'
 	exit 0
 fi
-if [ "$PR_HEAD_REPO" != "$REPOSITORY" ]; then
+if [ "$PULL_REQUEST_HEAD_REPO" != "$REPOSITORY" ]; then
 	printf 'pull-request-state: fork pull request; skipping.\n'
 	exit 0
 fi
-case "$PR_AUTHOR" in
+case "$PULL_REQUEST_AUTHOR" in
 dependabot | 'dependabot[bot]' | app/dependabot)
 	printf 'pull-request-state: Dependabot pull request; skipping.\n'
 	exit 0
@@ -120,12 +120,12 @@ tmp=$(mktemp -d "${TMPDIR:-/tmp}/hp-pr-state.XXXXXX") || {
 trap 'rm -rf "$tmp"' EXIT INT TERM
 response="$tmp/response"
 
-pr_url="${API_URL%/}/repos/${REPOSITORY}/pulls/${PR_NUMBER}"
+pull_request_url="${API_URL%/}/repos/${REPOSITORY}/pulls/${PULL_REQUEST_NUMBER}"
 status=$(curl -sS -o "$response" -w '%{http_code}' -X GET \
 	-H 'Accept: application/json' \
 	-H "Authorization: Bearer ${GITHUB_TOKEN}" \
-	"$pr_url") || {
-	fail "reading pull request ${PR_NUMBER} failed"
+	"$pull_request_url") || {
+	fail "reading pull request ${PULL_REQUEST_NUMBER} failed"
 }
 if [ "$status" != "200" ]; then
 	cat "$response" >&2
@@ -159,7 +159,7 @@ else
 	action="converted pull request to draft"
 fi
 
-if [ "$PR_STATE_PROVIDER" = "github" ]; then
+if [ "$PULL_REQUEST_STATE_PROVIDER" = "github" ]; then
 	node_id=$(sed -E -n 's/^[[:space:]]*"node_id"[[:space:]]*:[[:space:]]*"([^"]*)".*/\1/p' \
 		"$response" | head -n 1)
 	if [ -z "$node_id" ]; then
@@ -176,7 +176,7 @@ if [ "$PR_STATE_PROVIDER" = "github" ]; then
 		-H 'Content-Type: application/json' \
 		-H "Authorization: Bearer ${GITHUB_TOKEN}" \
 		-d "$payload" "${API_URL%/}/graphql") || {
-		fail "updating pull request ${PR_NUMBER} failed"
+		fail "updating pull request ${PULL_REQUEST_NUMBER} failed"
 	}
 	if [ "$status" != "200" ]; then
 		cat "$response" >&2
@@ -194,8 +194,8 @@ else
 		-H 'Accept: application/json' \
 		-H 'Content-Type: application/json' \
 		-H "Authorization: Bearer ${GITHUB_TOKEN}" \
-		-d "$payload" "$pr_url") || {
-		fail "updating pull request ${PR_NUMBER} failed"
+		-d "$payload" "$pull_request_url") || {
+		fail "updating pull request ${PULL_REQUEST_NUMBER} failed"
 	}
 	if [ "$status" != "200" ]; then
 		cat "$response" >&2

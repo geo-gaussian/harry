@@ -267,13 +267,13 @@ jobs:
       - name: Synchronise pull request state
         env:
           EVENT_NAME: ${{ github.event_name }}
-          PR_STATE_PROVIDER: github
+          PULL_REQUEST_STATE_PROVIDER: github
           API_URL: ${{ github.api_url }}
           REPOSITORY: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
-          PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-          TARGET_BRANCH: ${{ github.base_ref }}
+          PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
+          PULL_REQUEST_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PULL_REQUEST_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          PULL_REQUEST_BASE_BRANCH: ${{ github.base_ref }}
           GITHUB_TOKEN: ${{ github.token }}
           RESULT_LINT: ${{ needs.lint.result }}
           RESULT_TEST: ${{ needs.test.result }}

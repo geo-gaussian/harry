@@ -1,8 +1,0 @@
-{
-  "url": "https://api.github.test/repos/owner/repo/pulls/751",
-  "id": 123,
-  "node_id": "PR_kwDOtest",
-  "number": 751,
-  "draft": false,
-  "title": "HP-751: Testing"
-}
