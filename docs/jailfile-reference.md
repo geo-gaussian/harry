@@ -90,6 +90,18 @@ an ephemeral build jail with temporary resolver and network handling; cache-hit
 steps do not start a build jail. Heredocs and `RUN --mount`/`--network` are
 Phase 6 syntax.
 
+Each `RUN` step receives a transient build-jail environment beginning with a
+copy of the image environment. When `ASSUME_ALWAYS_YES` is not explicitly set,
+the build adds `ASSUME_ALWAYS_YES=yes` only to that step's runtime copy so
+non-interactive package bootstrap and `RUN pkg install -y ...` work on a
+pristine base image in both shell and exec forms. An image
+`ENV ASSUME_ALWAYS_YES=...` or a command-level override such as
+`RUN env ASSUME_ALWAYS_YES=no pkg ...` is preserved and wins. The transient
+`BuildBootstrapContext` records `image_env`, `runtime_env`, `default_applied`,
+the explicit override source and step outcome only in memory; the injected
+default is never written to image metadata, history, layer cache identity,
+state or logs, and cache hits start no build jail.
+
 ### 📋 COPY
 
 `COPY` copies one or more sources from the build context to a destination:

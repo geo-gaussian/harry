@@ -87,7 +87,7 @@
 **Goal**: US5 delivers build-jail VNET execution and non-interactive package bootstrap.
 
 - [x] T031 [US5] Integrate ephemeral build-jail VNET membership, resolver handling and failure cleanup through helper/VNET operations and typed build streams — files: internal/build/, internal/helper/ops/build_jail.go, internal/jail/build.go, tests; requirements: FR-191, US5, SC-041; ticket: #583; depends on: T014, T023, T028, T055
-- [ ] T032 [US5] Inject transient build-jail-only ASSUME_ALWAYS_YES=yes unless explicitly set, preserve overrides and cache identity, and add unit/E2E/Jailfile documentation coverage citing data-model.md BuildBootstrapContext.image_env, BuildBootstrapContext.runtime_env, BuildBootstrapContext.default_applied, explicit override source and step outcome — files: internal/build/, internal/jail/build.go, e2e/build_bootstrap_test.go, docs/jailfile-reference.md, tests; requirements: FR-11, FR-190, FR-191, US5, SC-041; ticket: #532; depends on: T031
+- [x] T032 [US5] Inject transient build-jail-only ASSUME_ALWAYS_YES=yes unless explicitly set, preserve overrides and cache identity, and add unit/E2E/Jailfile documentation coverage citing data-model.md BuildBootstrapContext.image_env, BuildBootstrapContext.runtime_env, BuildBootstrapContext.default_applied, explicit override source and step outcome — files: internal/build/, internal/jail/build.go, e2e/build_bootstrap_test.go, docs/jailfile-reference.md, tests; requirements: FR-11, FR-190, FR-191, US5, SC-041; ticket: #532; depends on: T031
 
 ## Phase 8: User Story 6 — Keep ownership, state and credentials separated (Priority: P2)
 

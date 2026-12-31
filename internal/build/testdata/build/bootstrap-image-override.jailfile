@@ -1,0 +1,4 @@
+FROM freebsd:14.5-RELEASE
+ENV ASSUME_ALWAYS_YES=no
+RUN /bin/echo image-shell
+RUN ["/usr/bin/env", "ASSUME_ALWAYS_YES=no", "/bin/echo", "image-exec"]

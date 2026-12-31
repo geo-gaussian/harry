@@ -140,6 +140,7 @@ func (s *buildSession) applyInstruction(instruction jailfile.Instruction,
 		if err != nil {
 			return err
 		}
+		bootstrap := newBuildBootstrapContext(config)
 		resolverConfig, err := s.e.readFile(s.e.resolverPath)
 		if errors.Is(err, os.ErrNotExist) {
 			resolverConfig = nil
@@ -152,12 +153,13 @@ func (s *buildSession) applyInstruction(instruction jailfile.Instruction,
 			ID: s.id, Name: s.jailName, Path: mountpoint, WorkingDataset: s.workingDataset,
 			DevfsRuleset: s.options.DevfsRuleset,
 			ConfigPath:   s.configPath, Address: s.address, NetworkCIDR: s.options.Subnet,
-			Command: command, Env: config.Env, WorkDir: config.WorkDir,
+			Command: command, Env: bootstrap.RuntimeEnv, WorkDir: config.WorkDir,
 			UserID: config.UserID, GroupID: config.GroupID, ResolverConfig: resolverConfig,
 		}
 		s.jailActive = true
 		s.jailMountpoint = mountpoint
 		result, runErr := s.e.buildJail.Run(s.ctx, spec)
+		bootstrap.finish(runErr, result.ExitCode)
 		removeErr := s.removeBuildJail(s.ctx)
 		if runErr != nil {
 			if removeErr != nil {

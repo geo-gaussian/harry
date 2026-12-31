@@ -1,0 +1,3 @@
+FROM freebsd:14.5-RELEASE
+RUN env ASSUME_ALWAYS_YES=no /bin/echo command-shell
+RUN ["/usr/bin/env", "ASSUME_ALWAYS_YES=no", "/bin/echo", "command-exec"]

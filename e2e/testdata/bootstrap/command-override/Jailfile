@@ -1,0 +1,5 @@
+FROM freebsd:14.5-RELEASE
+COPY --chmod=755 pkg /opt/test/pkg
+ENV PATH=/opt/test:/sbin:/bin:/usr/sbin:/usr/bin
+RUN env ASSUME_ALWAYS_YES=no pkg install -y command-shell
+RUN ["/usr/bin/env", "ASSUME_ALWAYS_YES=no", "pkg", "install", "-y", "command-exec"]
