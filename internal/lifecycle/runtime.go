@@ -155,6 +155,8 @@ func (plan runPlan) jailParams(mountpoint string) jail.Params {
 		Path:         mountpoint,
 		Hostname:     plan.record.Hostname,
 		IP4Addr:      plan.record.Address,
+		NetworkMode:  plan.record.NetworkMode,
+		Networks:     plan.record.Networks,
 		DevfsRuleset: plan.devfsRuleset,
 		RuntimeMode:  plan.record.RuntimeMode,
 		Command:      plan.record.Command,

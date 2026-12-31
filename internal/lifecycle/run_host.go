@@ -17,9 +17,11 @@ import (
 func (r *Runner) start(ctx context.Context, plan runPlan) (jail.Jail, error) {
 	record := plan.record
 
-	if err := r.addresses.AddAddress(ctx, plan.interfaceName, plan.addressCIDR); err != nil {
-		return jail.Jail{}, r.rollback(ctx, plan, false, false, false,
-			fmt.Errorf("adding %s to %s: %w", plan.addressCIDR, plan.interfaceName, err))
+	if !plan.vnet {
+		if err := r.addresses.AddAddress(ctx, plan.interfaceName, plan.addressCIDR); err != nil {
+			return jail.Jail{}, r.rollback(ctx, plan, false, false, false,
+				fmt.Errorf("adding %s to %s: %w", plan.addressCIDR, plan.interfaceName, err))
+		}
 	}
 	cloned, err := r.provision(ctx, &plan)
 	if err != nil {
@@ -302,6 +304,11 @@ func (r *Runner) rollback(ctx context.Context, plan runPlan, aliasAdded, cloned,
 			failures = append(failures, fmt.Errorf("removing log %s: %w", record.LogPath, err))
 		}
 	}
+	if len(plan.created) > 0 {
+		if err := r.rollbackCreatedNetworks(ctx, record.ID, record.Name, plan.created); err != nil {
+			failures = append(failures, fmt.Errorf("releasing network memberships: %w", err))
+		}
+	}
 	if err := r.removeState(ctx, record.ID); err != nil {
 		failures = append(failures, err)
 	}
@@ -345,56 +352,6 @@ func (r *Runner) removeCreatedVolumes(ctx context.Context, created []jail.Volume
 	volumes.Volumes = kept
 	if err := r.store.SaveVolumes(ctx, volumes); err != nil {
 		failures = append(failures, fmt.Errorf("removing rolled-back volume records: %w", err))
-	}
-	return errors.Join(failures...)
-}
-
-func (r *Runner) removeState(ctx context.Context, id string) error {
-	unlock, err := r.store.Lock(ctx)
-	if err != nil {
-		return fmt.Errorf("locking state for rollback: %w", err)
-	}
-	defer func() {
-		_ = unlock()
-	}()
-
-	jails, err := r.store.LoadJails(ctx)
-	if err != nil {
-		return fmt.Errorf("loading jails for rollback: %w", err)
-	}
-	keptJails := jails.Jails[:0]
-	for _, record := range jails.Jails {
-		if record.ID != id {
-			keptJails = append(keptJails, record)
-		}
-	}
-	jails.Jails = keptJails
-
-	ports, err := r.store.LoadPorts(ctx)
-	if err != nil {
-		return fmt.Errorf("loading allocations for rollback: %w", err)
-	}
-	keptAddresses := ports.Addresses[:0]
-	for _, allocation := range ports.Addresses {
-		if allocation.JailID != id {
-			keptAddresses = append(keptAddresses, allocation)
-		}
-	}
-	ports.Addresses = keptAddresses
-	keptPorts := ports.Ports[:0]
-	for _, allocation := range ports.Ports {
-		if allocation.JailID != id {
-			keptPorts = append(keptPorts, allocation)
-		}
-	}
-	ports.Ports = keptPorts
-
-	var failures []error
-	if err := r.store.SaveJails(ctx, jails); err != nil {
-		failures = append(failures, fmt.Errorf("removing the jail record: %w", err))
-	}
-	if err := r.store.SavePorts(ctx, ports); err != nil {
-		failures = append(failures, fmt.Errorf("releasing allocations: %w", err))
 	}
 	return errors.Join(failures...)
 }

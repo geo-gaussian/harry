@@ -7,11 +7,9 @@ import (
 	"net/netip"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/geo-gaussian/harry/internal/image"
 	"github.com/geo-gaussian/harry/internal/jail"
-	"github.com/geo-gaussian/harry/internal/state"
 )
 
 // Error classes reported by start and restart.
@@ -93,30 +91,54 @@ func (r *Runner) startRecord(ctx context.Context, target jail.Jail, attach bool,
 }
 
 func (r *Runner) prepareStartPlan(ctx context.Context, record jail.Jail, attach bool) (runPlan, error) {
-	prefix, err := parseSubnet(r.defaults.Subnet)
-	if err != nil {
-		return runPlan{}, err
+	vnetMode := record.NetworkMode == jail.NetworkModeVNET
+	var prefix netip.Prefix
+	if !vnetMode {
+		parsed, err := parseSubnet(r.defaults.Subnet)
+		if err != nil {
+			return runPlan{}, err
+		}
+		prefix = parsed
+		if strings.TrimSpace(r.defaults.Interface) == "" {
+			return runPlan{}, fmt.Errorf("%w: loopback interface is required", ErrInvalidOptions)
+		}
 	}
 	if !numeric(r.defaults.DevfsRuleset) {
 		return runPlan{}, fmt.Errorf("%w: devfs_ruleset %q must be numeric", ErrInvalidOptions, r.defaults.DevfsRuleset)
 	}
-	if strings.TrimSpace(r.defaults.Interface) == "" {
-		return runPlan{}, fmt.Errorf("%w: loopback interface is required", ErrInvalidOptions)
-	}
-	if !jail.ValidName(record.Name) || record.NetworkMode != jail.NetworkLoopbackAlias || record.Dataset == "" {
+	if !jail.ValidName(record.Name) || record.Dataset == "" ||
+		(!vnetMode && record.NetworkMode != jail.NetworkLoopbackAlias) {
 		return runPlan{}, fmt.Errorf("%w: jail %q has invalid persisted configuration", ErrInvalidOptions, record.Name)
+	}
+	if vnetMode {
+		if err := jail.RequireVNETNetwork(record); err != nil {
+			return runPlan{}, fmt.Errorf("%w: %w", ErrInvalidOptions, err)
+		}
+	} else if r.networks != nil {
+		if err := jail.RequireVNETNetwork(record); err != nil {
+			return runPlan{}, fmt.Errorf("%w: %w", ErrInvalidOptions, err)
+		}
 	}
 	resourceLimits, err := validateResourceLimits(r.limits, record.Resources)
 	if err != nil {
 		return runPlan{}, fmt.Errorf("jail %s: %w", record.Name, err)
 	}
-	address, err := netip.ParseAddr(record.Address)
-	if err != nil || !address.Is4() || !prefix.Contains(address) {
+	primary := record.Address
+	if vnetMode {
+		if primary != "" && primary != record.Networks[0].IPAddress {
+			return runPlan{}, fmt.Errorf(
+				"%w: jail %s address %q does not match its primary endpoint",
+				ErrInvalidOptions, record.Name, primary)
+		}
+		primary = record.Networks[0].IPAddress
+	}
+	address, err := netip.ParseAddr(primary)
+	if err != nil || !address.Is4() || (!vnetMode && !prefix.Contains(address)) {
 		return runPlan{}, fmt.Errorf(
 			"%w: jail %s address %q is unavailable",
 			ErrInvalidOptions,
 			record.Name,
-			record.Address,
+			primary,
 		)
 	}
 	recordImage, err := r.lookupRecordImage(ctx, record)
@@ -147,19 +169,24 @@ func (r *Runner) prepareStartPlan(ctx context.Context, record jail.Jail, attach 
 	}
 	planRecord := record
 	planRecord.Command = runtime.command
+	addressCIDR := ""
+	if !vnetMode {
+		addressCIDR = primary + "/" + strconv.Itoa(prefix.Bits())
+	}
 	return runPlan{
 		record:         planRecord,
 		image:          recordImage,
 		interfaceName:  r.defaults.Interface,
-		addressCIDR:    record.Address + "/" + strconv.Itoa(prefix.Bits()),
+		addressCIDR:    addressCIDR,
 		devfsRuleset:   r.defaults.DevfsRuleset,
 		allow:          jailAllowances(allocations),
 		startScript:    runtime.startScript,
 		launch:         runtime.launch,
 		mountpoint:     mountpoint,
 		attach:         attach,
-		redirects:      redirectsFor(allocations, record.Address),
+		redirects:      redirectsFor(allocations, primary),
 		startOnly:      true,
+		vnet:           vnetMode,
 		resourceLimits: resourceLimits,
 	}, nil
 }
@@ -186,105 +213,12 @@ func (r *Runner) lookupRecordImage(ctx context.Context, record jail.Jail) (jail.
 	return recordImage, nil
 }
 
-func (r *Runner) ensureAllocations(ctx context.Context, record jail.Jail) ([]state.PortAllocation, error) {
-	unlock, err := r.store.Lock(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("locking state: %w", err)
-	}
-	defer func() {
-		_ = unlock()
-	}()
-	ports, err := r.store.LoadPorts(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("loading port allocations: %w", err)
-	}
-	changed := false
-	hasAddress := false
-	for _, allocation := range ports.Addresses {
-		if allocation.JailID == record.ID && allocation.Address == record.Address {
-			hasAddress = true
-			continue
-		}
-		if allocation.Address == record.Address && allocation.JailID != record.ID {
-			return nil, fmt.Errorf("%w: %s", ErrAddressUnavailable, record.Address)
-		}
-	}
-	if !hasAddress {
-		ports.Addresses = append(ports.Addresses, state.AddressAllocation{
-			Address: record.Address, JailID: record.ID, AllocatedAt: r.now().UTC(),
-		})
-		changed = true
-	}
-	allocations := make([]state.PortAllocation, 0)
-	usedPorts := make(map[string]bool, len(ports.Ports))
-	for _, allocation := range ports.Ports {
-		if allocation.JailID == record.ID {
-			allocations = append(allocations, allocation)
-			continue
-		}
-		usedPorts[portKey(allocation.HostIP, allocation.HostPort, allocation.Protocol)] = true
-	}
-	if len(allocations) == 0 {
-		for _, binding := range record.Ports {
-			allocation, err := allocationFromBinding(binding, record.ID, r.now().UTC())
-			if err != nil {
-				return nil, err
-			}
-			key := portKey(allocation.HostIP, allocation.HostPort, allocation.Protocol)
-			if usedPorts[key] {
-				return nil, fmt.Errorf("%w: host port %d/%s", state.ErrPortInUse, allocation.HostPort, allocation.Protocol)
-			}
-			usedPorts[key] = true
-			allocations = append(allocations, allocation)
-			ports.Ports = append(ports.Ports, allocation)
-			changed = true
-		}
-	}
-	if changed {
-		if err := r.store.SavePorts(ctx, ports); err != nil {
-			return nil, fmt.Errorf("reserving allocations for %s: %w", record.Address, err)
-		}
-	}
-	return allocations, nil
-}
-
-func portKey(hostIP string, hostPort int, protocol string) string {
-	if hostIP == "" {
-		hostIP = "0.0.0.0"
-	}
-	return hostIP + "/" + strconv.Itoa(hostPort) + "/" + protocol
-}
-
-func allocationFromBinding(binding jail.PortBinding, jailed string, now time.Time) (state.PortAllocation, error) {
-	hostPort, err := strconv.Atoi(binding.HostPort)
-	if err != nil || hostPort < 1 || hostPort > 65535 {
-		return state.PortAllocation{}, fmt.Errorf("%w: host port %q", ErrInvalidOptions, binding.HostPort)
-	}
-	jailPort, err := strconv.Atoi(binding.JailPort)
-	if err != nil || jailPort < 1 || jailPort > 65535 {
-		return state.PortAllocation{}, fmt.Errorf("%w: jail port %q", ErrInvalidOptions, binding.JailPort)
-	}
-	protocol := binding.Protocol
-	if protocol == "" {
-		protocol = "tcp"
-	}
-	if protocol != "tcp" && protocol != "udp" {
-		return state.PortAllocation{}, fmt.Errorf("%w: protocol %q", ErrInvalidOptions, protocol)
-	}
-	hostIP := binding.HostIP
-	if hostIP == "" {
-		hostIP = "0.0.0.0"
-	}
-	return state.PortAllocation{
-		HostIP: hostIP, HostPort: hostPort, JailPort: jailPort, Protocol: protocol,
-		JailID: jailed, AllocatedAt: now,
-	}, nil
-}
-
 func (r *Runner) launchStart(ctx context.Context, plan runPlan, actions []string) (jail.Jail, error) {
-	if err := r.addresses.AddAddress(ctx, plan.interfaceName, plan.addressCIDR); err != nil {
-		return jail.Jail{}, r.rollbackStart(ctx, plan, false, false,
-			fmt.Errorf("adding %s to %s: %w", plan.addressCIDR, plan.interfaceName, err))
+	if !plan.vnet {
+		if err := r.addresses.AddAddress(ctx, plan.interfaceName, plan.addressCIDR); err != nil {
+			return jail.Jail{}, r.rollbackStart(ctx, plan, false, false,
+				fmt.Errorf("adding %s to %s: %w", plan.addressCIDR, plan.interfaceName, err))
+		}
 	}
 	jid, err := r.jails.Start(ctx, plan.jailParams(plan.mountpoint))
 	if err != nil {
