@@ -339,9 +339,12 @@ State lives as `jails.json`, `images.json`, `volumes.json`, `builds.json`,
 `ports.json` and an append-only `events.jsonl` under the configured data
 directory (`/var/db/harry` by default), avoiding a database or cgo
 dependency. Phase 4 uses `jails.json` `schema_version: 3` with VNET endpoint
-records, `images.json` `schema_version: 3` and `volumes.json`
+records and optional sorted unique canonical capabilities (`sysvshm`,
+`sysvsem`, `sysvmsg`), `images.json` `schema_version: 3` and `volumes.json`
 `schema_version: 1`, while `builds.json`, `ports.json` and `events.jsonl`
-remain `schema_version: 1`. VNET jail lifecycle resolves helper-owned
+remain `schema_version: 1`. Capability validation rejects aliases, duplicates,
+unsorted entries and unknown or raw values; legacy jails migrate with empty
+capabilities. VNET jail lifecycle resolves helper-owned
 memberships into `vnet.interface` entries, attaches epairs and configures
 addresses inside the jail on start, detaches runtime epairs on stop, and
 updates endpoints atomically on connect/disconnect with rollback. Readers
