@@ -337,8 +337,11 @@ directory (`/var/db/harry` by default), avoiding a database or cgo
 dependency. Phase 4 uses `jails.json` `schema_version: 3` with VNET endpoint
 records, `images.json` `schema_version: 3` and `volumes.json`
 `schema_version: 1`, while `builds.json`, `ports.json` and `events.jsonl`
-remain `schema_version: 1`. Readers accept legacy `jails.json` v1/v2 and
-`images.json` v1/v2, convert them in memory and
+remain `schema_version: 1`. VNET jail lifecycle resolves helper-owned
+memberships into `vnet.interface` entries, attaches epairs and configures
+addresses inside the jail on start, detaches runtime epairs on stop, and
+updates endpoints atomically on connect/disconnect with rollback. Readers
+accept legacy `jails.json` v1/v2 and `images.json` v1/v2, convert them in memory and
 rewrite them atomically with a `state.migrate` event on the first mutation or
 reconciliation; corrupt or newer versions are
 refused without being overwritten. State documents are written with mode
