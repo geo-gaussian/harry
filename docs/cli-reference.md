@@ -21,7 +21,7 @@ the [Docker compatibility](./docker-compatibility.md) reference records verified
 - `harry events [OPTIONS]` — Get real time events from the server; flags: `-f, --filter string` Filter events based on conditions provided; `--format string` Format output using a custom template; `--since string` Show all events created since timestamp; `--until string` Stream events until this timestamp
 - `harry exec [OPTIONS] JAIL COMMAND [ARG...]` — Execute a command in a running jail; flags: `-d, --detach` Detached mode: run command in the background; `--detach-keys string` Override the key sequence for detaching; `-e, --env stringSlice` Set environment variables; `--env-file string` Read from a file of environment variables; `-i, --interactive` Keep STDIN open even if not attached; `--privileged` Give extended privileges to the command; `-t, --tty` Allocate a pseudo-TTY; `-u, --user string` Username or UID; `-w, --workdir string` Working directory inside the jail
 - `harry export [OPTIONS] JAIL` — Export a jail's filesystem as a tar archive; flags: `-o, --output string` Write to a file, instead of STDOUT
-- `harry helper` — Bootstrap and serve the narrow root potter helper
+- `harry helper` — Bootstrap, repair and serve the narrow root potter helper
 - `harry history [OPTIONS] IMAGE` — Show the history of an image; flags: `--format string` Format output using a custom template; `--human` Print sizes and dates in human readable format; `--no-trunc` Don't truncate output; `-q, --quiet` Only show image IDs
 - `harry host-setup` — Prepare the host: datasets, loopback, pf and devfs managed blocks; flags: `--dry-run` Report every intended change without applying it; `--force` Use a dataset root shared with a pool root or unrelated datasets; `-y, --yes` Apply the planned changes without prompting
 - `harry image` (aliases: img) — Manage images
@@ -62,8 +62,9 @@ the [Docker compatibility](./docker-compatibility.md) reference records verified
 - `harry volumes [OPTIONS]` — List volumes; flags: `--cluster string` Display only cluster volumes and use cluster volume list formatting; `-f, --filter string` Provide filter values (e.g. 'dangling=true'); `--format string` Format output using a custom template; `-q, --quiet` Only display volume names
 - `harry wait JAIL [JAIL...]` — Block until one or more jails stop, then print their exit codes
 
-### 🧩 `harry helper` — Bootstrap and serve the narrow root potter helper
+### 🧩 `harry helper` — Bootstrap, repair and serve the narrow root potter helper
 
+- `harry helper repair` — Reconcile root helper state ownership leases and host resources; flags: `--dry-run` Report every intended change without applying it; `--transfer stringArray` Transfer ownership as KIND:ID=UID (repeatable); `-y, --yes` Apply the planned changes without prompting
 - `harry helper setup` — Install or repair the root potter helper service; flags: `--dry-run` Report every intended change without applying it; `-y, --yes` Apply the planned changes without prompting
 
 ### 🧩 `harry image` — Manage images
