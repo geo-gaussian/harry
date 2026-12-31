@@ -122,7 +122,7 @@ func TestRepairJournalErrors(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(f.stateDir, JournalsDirName)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := buildRepairPlan(ctx, f.state, f.policy, f.datasets); err == nil ||
+	if _, err := buildRepairPlan(ctx, f.state, f.policy, f.datasets, f.host); err == nil ||
 		!strings.Contains(err.Error(), "listing journals") {
 		t.Fatalf("missing journal directory = %v", err)
 	}

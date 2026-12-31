@@ -83,6 +83,7 @@ func (f *repairFakeDatasets) DestroySnapshot(_ context.Context, dataset, snapsho
 type repairFixture struct {
 	repair    *Repair
 	datasets  *repairFakeDatasets
+	host      *repairFakeHost
 	confirmer *bootstrapConfirmer
 	policy    *Policy
 	state     *HelperState
@@ -109,17 +110,19 @@ func newRepairFixture(t *testing.T) *repairFixture {
 		t.Fatal(err)
 	}
 	datasets := &repairFakeDatasets{snapshots: map[string][]string{}}
+	host := &repairFakeHost{}
 	confirmer := &bootstrapConfirmer{terminal: true, answer: true}
 	repair := &Repair{
 		isRoot:     func() bool { return true },
 		loadPolicy: func(string) (*Policy, error) { return policy, nil },
 		openState:  OpenHelperState,
 		datasets:   datasets,
+		host:       host,
 		confirmer:  confirmer,
 		policyPath: DefaultPolicyPath,
 	}
 	return &repairFixture{
-		repair: repair, datasets: datasets, confirmer: confirmer, policy: policy,
+		repair: repair, datasets: datasets, host: host, confirmer: confirmer, policy: policy,
 		state: state, root: root, stateDir: stateDir,
 	}
 }
@@ -215,8 +218,9 @@ func TestRepairServiceValidationAndPlanErrors(t *testing.T) {
 	if _, err := NewRepair(nil, nil, func() bool { return true }).Run(ctx, RepairOptions{}); err == nil {
 		t.Fatal("missing runner accepted")
 	}
-	if repair := NewRepair(runner.NewFake(), nil, func() bool { return true }); repair.datasets == nil {
-		t.Fatal("production repair datasets missing")
+	production := NewRepair(runner.NewFake(), nil, func() bool { return true })
+	if production.datasets == nil || production.host == nil {
+		t.Fatal("production repair dependencies missing")
 	}
 	var nilRepair *Repair
 	if _, err := nilRepair.Run(ctx, RepairOptions{}); !errors.Is(err, ErrRepairRoot) {

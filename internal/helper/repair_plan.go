@@ -23,6 +23,11 @@ type repairPlan struct {
 	networks           NetworksFile
 	networksChanged    bool
 	audit              []AuditRecord
+	host               RepairHost
+	createBridges      []repairBridgePlan
+	destroyInterfaces  []string
+	ensureNetworkRules []repairNetworkRulesPlan
+	destroyAnchors     []string
 	removeJournals     []string
 	destroySnapshots   []repairSnapshot
 	destroyDatasets    []string
@@ -66,12 +71,13 @@ func (p *repairPlan) scheduleSnapshot(dataset, snapshot string) bool {
 }
 
 func buildRepairPlan(
-	ctx context.Context, state *HelperState, policy *Policy, datasets RepairZFS,
+	ctx context.Context, state *HelperState, policy *Policy, datasets RepairZFS, host RepairHost,
 ) (repairPlan, error) {
 	plan := repairPlan{
 		ownedDatasets:      map[string]bool{},
 		scheduledDatasets:  map[string]bool{},
 		scheduledSnapshots: map[string]bool{},
+		host:               host,
 	}
 	ownership, err := state.LoadOwnership()
 	if err != nil {
@@ -100,6 +106,9 @@ func buildRepairPlan(
 	planVolumeDatasets(policy, hosts, &plan)
 	reconcileLeases(networks.Networks, &plan)
 	if err := planJournals(ctx, state, policy, datasets, hostSet, &plan); err != nil {
+		return plan, err
+	}
+	if err := planHostResources(ctx, policy, &plan, host); err != nil {
 		return plan, err
 	}
 	sort.Strings(plan.checks)
@@ -267,6 +276,9 @@ func applyRepairPlan(
 		if err := state.SaveLeases(plan.leases); err != nil {
 			return fmt.Errorf("saving leases: %w", err)
 		}
+	}
+	if err := applyRepairHost(ctx, plan); err != nil {
+		return err
 	}
 	if plan.networksChanged {
 		if err := state.SaveNetworks(plan.networks); err != nil {

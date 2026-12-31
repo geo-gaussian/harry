@@ -54,6 +54,7 @@ type Repair struct {
 	loadPolicy func(string) (*Policy, error)
 	openState  func(string, string, int64) (*HelperState, error)
 	datasets   RepairZFS
+	host       RepairHost
 	confirmer  Confirmer
 	policyPath string
 }
@@ -70,6 +71,7 @@ func NewRepair(
 	}
 	if commandRunner != nil {
 		repair.datasets = zfs.New(commandRunner)
+		repair.host = newRepairHostAdapter(commandRunner)
 	}
 	return repair
 }
@@ -80,7 +82,7 @@ func (r *Repair) Run(ctx context.Context, options RepairOptions) (RepairReport, 
 	if r == nil || r.isRoot == nil || !r.isRoot() {
 		return report, ErrRepairRoot
 	}
-	if r.loadPolicy == nil || r.openState == nil || r.datasets == nil {
+	if r.loadPolicy == nil || r.openState == nil || r.datasets == nil || r.host == nil {
 		return report, errors.New("helper repair dependencies are not configured")
 	}
 	if err := ctx.Err(); err != nil {
@@ -108,7 +110,7 @@ func (r *Repair) Run(ctx context.Context, options RepairOptions) (RepairReport, 
 func (r *Repair) runLocked(
 	ctx context.Context, state *HelperState, policy *Policy, options RepairOptions,
 ) (RepairReport, error) {
-	plan, err := buildRepairPlan(ctx, state, policy, r.datasets)
+	plan, err := buildRepairPlan(ctx, state, policy, r.datasets, r.host)
 	if err != nil {
 		return RepairReport{}, err
 	}

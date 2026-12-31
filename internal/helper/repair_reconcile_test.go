@@ -347,7 +347,8 @@ func TestRepairMultipleMembershipOrdering(t *testing.T) {
 	}}); err != nil {
 		t.Fatal(err)
 	}
-	plan, err := buildRepairPlan(context.Background(), f.state, f.policy, f.datasets)
+	f.host.interfaces = []string{network.Bridge}
+	plan, err := buildRepairPlan(context.Background(), f.state, f.policy, f.datasets, f.host)
 	if err != nil || len(plan.changes) != 0 {
 		t.Fatalf("ordered plan = %+v, %v", plan, err)
 	}
