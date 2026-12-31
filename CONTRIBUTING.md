@@ -50,7 +50,9 @@ When stacked pull requests are needed, use a native stack targeting at most
 three pull requests and never exceeding four; split the task into a new task
 and ticket before opening a fifth layer. Keep each layer a vertical,
 independently testable slice; do not create horizontal client, backend or
-handler chains to stay under the line limit. Do not open an oversized
+handler chains to stay under the line limit. Only the current bottom open layer
+runs pull-request checks; upper layers cancel their own workflow run until they
+become the bottom layer. Do not open an oversized
 pull request and explain why it cannot be split: split the work first. Keep the
 pull request description brief, summarise checks in Testing (for example
 `Lint checks passed`) instead of itemising every lint command, and keep commits within
@@ -225,9 +227,10 @@ unapproved follow-up. Agents must not approve carry-overs or apply the label.
 
 Every human- or agent-authored pull request starts as a draft with all Testing
 tick boxes already ticked. Pull requests targeting `main` run checks while
-draft: a final cancellation-safe workflow job marks the pull request ready after
-all jobs succeed, and converts a ready pull request back to draft after any job
-fails. Dependabot opens its own updates ready for review and is skipped by the
+draft, except that GitHub native-stack upper layers cancel their own runs and
+only the current bottom open layer proceeds: a final cancellation-safe workflow
+job marks the pull request ready after all jobs succeed, and converts a ready
+pull request back to draft after any job fails. Dependabot opens its own updates ready for review and is skipped by the
 state sync; review them and merge only after CI. The audit is defined in
 [DEVELOPMENT.md](./DEVELOPMENT.md): links resolve, commands and versions match
 the repository, claims are current and prose follows the style rules. The pull

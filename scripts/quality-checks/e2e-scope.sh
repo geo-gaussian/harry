@@ -175,6 +175,7 @@ while IFS= read -r path || [ -n "${path:-}" ]; do
 		scripts/quality-checks/docker-compatibility.sh | scripts/quality-checks/file-lengths.sh | \
 		scripts/quality-checks/inline-programs.sh | scripts/quality-checks/pull-request-description.sh | \
 		scripts/quality-checks/pull-request-size.sh | scripts/quality-checks/sensitive-assets.sh | \
+		scripts/quality-checks/stack-gate.sh | \
 		scripts/quality-checks/sync-pull-request-state.sh | \
 		scripts/quality-checks/windows-build.sh | \
 		scripts/quality-checks/line-lengths.sh | \
