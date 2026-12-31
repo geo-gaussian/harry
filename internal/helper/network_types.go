@@ -45,6 +45,8 @@ type NetworkListResult struct {
 type NetworkConnectParams struct {
 	Network   string   `json:"network"`
 	Jail      string   `json:"jail"`
+	JailID    string   `json:"jail_id,omitempty"`
+	JailName  string   `json:"jail_name,omitempty"`
 	IPAddress string   `json:"ip_address,omitempty"`
 	Aliases   []string `json:"aliases,omitempty"`
 }

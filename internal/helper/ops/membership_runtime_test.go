@@ -19,11 +19,16 @@ type fakeEpairManager struct {
 	attachErr  error
 	detachErr  error
 	attachFail int
+	attachHook func()
+	detachHook func()
 }
 
 func (f *fakeEpairManager) AttachEpair(_ context.Context, bridge, host, jailName string) error {
 	f.attaches = append(f.attaches, bridge+"|"+host+"|"+jailName)
-	if f.attachFail > 0 && len(f.attaches) == f.attachFail {
+	if f.attachHook != nil {
+		f.attachHook()
+	}
+	if f.attachErr != nil && (f.attachFail == 0 || len(f.attaches) == f.attachFail) {
 		return f.attachErr
 	}
 	return nil
@@ -31,18 +36,25 @@ func (f *fakeEpairManager) AttachEpair(_ context.Context, bridge, host, jailName
 
 func (f *fakeEpairManager) DetachEpair(_ context.Context, bridge, host string) error {
 	f.detaches = append(f.detaches, bridge+"|"+host)
+	if f.detachHook != nil {
+		f.detachHook()
+	}
 	return f.detachErr
 }
 
 type fakeMembershipJail struct {
 	runtimes   []jail.Runtime
 	listErr    error
+	listHook   func()
 	execResult runner.Result
 	execErr    error
 	execCalls  [][]string
 }
 
 func (f *fakeMembershipJail) List(context.Context) ([]jail.Runtime, error) {
+	if f.listHook != nil {
+		f.listHook()
+	}
 	return f.runtimes, f.listErr
 }
 

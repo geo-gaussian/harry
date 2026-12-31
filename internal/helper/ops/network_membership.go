@@ -8,6 +8,7 @@ import (
 
 	"github.com/geo-gaussian/harry/internal/helper"
 	"github.com/geo-gaussian/harry/internal/helper/protocol"
+	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/vnet"
 )
 
@@ -27,20 +28,46 @@ func (h *NetworkHandler) connect(ctx context.Context, call *Call) (any, error) {
 func (h *NetworkHandler) connectLocked(
 	ctx context.Context, call *Call, params helper.NetworkConnectParams,
 ) (any, error) {
+	createdClaim := false
+	completed := false
+	if params.JailID != "" || params.JailName != "" {
+		if !jailIDPattern.MatchString(params.JailID) || !jail.ValidName(params.JailName) {
+			return nil, networkOperationError(protocol.ErrorDetail{
+				Code: protocol.CodeInvalidArgument, Message: "jail identity is invalid",
+			})
+		}
+		var claimErr error
+		createdClaim, claimErr = claimJail(ctx, call, params.JailID, params.JailName)
+		if claimErr != nil {
+			return nil, networkOperationError(claimErr)
+		}
+		defer func() {
+			if createdClaim && !completed {
+				cleanupCtx := context.WithoutCancel(ctx)
+				_ = removeJailOwnership(cleanupCtx, call, params.JailID, params.JailName)
+			}
+		}()
+	}
 	ownership, err := call.Framework.State().LoadOwnership()
 	if err != nil {
 		return nil, networkOperationError(err)
 	}
-	jail, err := ownedJailRecord(call, &ownership, params.Jail)
+	jailRecord, err := ownedJailRecord(call, &ownership, params.Jail)
 	if err != nil {
 		return nil, networkOperationError(err)
+	}
+	if params.JailID != "" &&
+		(jailRecord.ID != params.JailID || jailRecord.Name != params.JailName) {
+		return nil, networkOperationError(protocol.ErrorDetail{
+			Code: protocol.CodeConflict, Message: "jail identity does not match ownership",
+		})
 	}
 	network, err := ownedNetworkRecord(call, &ownership, params.Network)
 	if err != nil {
 		return nil, networkOperationError(err)
 	}
 	for _, existing := range network.Memberships {
-		if existing.JailID == jail.ID {
+		if existing.JailID == jailRecord.ID {
 			return nil, networkOperationError(protocol.ErrorDetail{
 				Code: protocol.CodeConflict, Message: "jail is already connected to the network",
 			})
@@ -64,7 +91,7 @@ func (h *NetworkHandler) connectLocked(
 		return nil, networkOperationError(err)
 	}
 	membership := vnet.NetworkMembership{
-		ID: membershipID, NetworkID: network.ID, JailID: jail.ID,
+		ID: membershipID, NetworkID: network.ID, JailID: jailRecord.ID,
 		OwnerUID: call.Peer.UID, IPAddress: address, Aliases: params.Aliases,
 		State: vnet.MembershipActive, CreatedAt: call.Framework.Now(),
 	}
@@ -79,11 +106,43 @@ func (h *NetworkHandler) connectLocked(
 	}
 	lease := membershipLease(network, membership)
 	ownershipRecord, err := call.Framework.NewOwnership(
-		call.Peer, "membership", membership.ID, membershipOwnershipName(network, jail),
+		call.Peer, "membership", membership.ID, membershipOwnershipName(network, jailRecord),
 		network.ID, membership.State,
 	)
 	if err != nil {
 		return nil, networkOperationError(err)
+	}
+	running := false
+	if h.memberships != nil {
+		running, err = h.memberships.IsRunning(ctx, jailRecord.Name)
+		if err != nil {
+			return nil, networkOperationError(err)
+		}
+	}
+	attach := func(attachCtx context.Context) error {
+		if h.memberships == nil {
+			return h.backend.Attach(attachCtx, network, membership)
+		}
+		if !running {
+			return nil
+		}
+		if err := h.memberships.AttachMembership(attachCtx, network, membership); err != nil {
+			return err
+		}
+		if err := h.memberships.ConfigureMembership(attachCtx, call, jailRecord.Name, network, membership); err != nil {
+			detachErr := h.memberships.DetachMembership(context.WithoutCancel(attachCtx), network, membership)
+			return errors.Join(err, detachErr)
+		}
+		return nil
+	}
+	detach := func(detachCtx context.Context) error {
+		if h.memberships == nil {
+			return h.backend.Detach(detachCtx, network, membership)
+		}
+		if !running {
+			return nil
+		}
+		return h.memberships.DetachMembership(detachCtx, network, membership)
 	}
 	journal, err := startNetworkJournal(
 		call, "network.connect", membership.ID, membershipSentinels(network, membership),
@@ -91,7 +150,7 @@ func (h *NetworkHandler) connectLocked(
 	if err != nil {
 		return nil, networkOperationError(err)
 	}
-	if err := h.backend.Attach(ctx, network, membership); err != nil {
+	if err := attach(ctx); err != nil {
 		closeNetworkJournal(call, journal, helper.JournalRolledBack)
 		return nil, networkOperationError(err)
 	}
@@ -100,7 +159,7 @@ func (h *NetworkHandler) connectLocked(
 		return AddAddressLease(file, lease)
 	}); err != nil {
 		closeNetworkJournal(call, journal, helper.JournalRolledBack)
-		cleanupErr := h.backend.Detach(cleanupCtx, network, membership)
+		cleanupErr := detach(cleanupCtx)
 		return nil, networkOperationError(errors.Join(err, cleanupErr))
 	}
 	if err := call.Framework.UpdateNetworks(ctx, func(file *helper.NetworksFile) error {
@@ -111,7 +170,7 @@ func (h *NetworkHandler) connectLocked(
 			return ReleaseAddressLease(file, call.Peer, network.ID, membership.IPAddress,
 				"membership", membership.ID)
 		})
-		cleanupErr := h.backend.Detach(cleanupCtx, network, membership)
+		cleanupErr := detach(cleanupCtx)
 		return nil, networkOperationError(errors.Join(err, leaseErr, cleanupErr))
 	}
 	if err := call.Framework.UpdateOwnership(ctx, func(file *helper.OwnershipFile) error {
@@ -125,10 +184,11 @@ func (h *NetworkHandler) connectLocked(
 			return ReleaseAddressLease(file, call.Peer, network.ID, membership.IPAddress,
 				"membership", membership.ID)
 		})
-		cleanupErr := h.backend.Detach(cleanupCtx, network, membership)
+		cleanupErr := detach(cleanupCtx)
 		return nil, networkOperationError(errors.Join(err, networkErr, leaseErr, cleanupErr))
 	}
 	closeNetworkJournal(call, journal, helper.JournalCommitted)
+	completed = true
 	return helper.NetworkMembershipResult{Network: updated, Membership: membership}, nil
 }
 

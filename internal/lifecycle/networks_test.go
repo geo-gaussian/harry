@@ -15,10 +15,11 @@ import (
 )
 
 type fakeNetworkManager struct {
-	connects      []NetworkConnectRequest
-	disconnects   []string
-	connectHook   func(NetworkConnectRequest) (vnet.NetworkRecord, vnet.NetworkMembership, error)
-	disconnectErr error
+	connects         []NetworkConnectRequest
+	disconnects      []string
+	disconnectForces []bool
+	connectHook      func(NetworkConnectRequest) (vnet.NetworkRecord, vnet.NetworkMembership, error)
+	disconnectErr    error
 }
 
 func (f *fakeNetworkManager) ConnectJail(
@@ -55,9 +56,10 @@ func (f *fakeNetworkManager) ConnectJail(
 }
 
 func (f *fakeNetworkManager) DisconnectJail(
-	_ context.Context, network, id string,
+	_ context.Context, network, id string, force bool,
 ) (vnet.NetworkRecord, vnet.NetworkMembership, error) {
 	f.disconnects = append(f.disconnects, network+"/"+id)
+	f.disconnectForces = append(f.disconnectForces, force)
 	return vnet.NetworkRecord{}, vnet.NetworkMembership{}, f.disconnectErr
 }
 

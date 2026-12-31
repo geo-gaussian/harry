@@ -8,6 +8,7 @@ import (
 
 	"github.com/geo-gaussian/harry/internal/helper"
 	"github.com/geo-gaussian/harry/internal/helper/protocol"
+	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/network"
 	"github.com/geo-gaussian/harry/internal/runner"
 	"github.com/geo-gaussian/harry/internal/vnet"
@@ -15,7 +16,8 @@ import (
 
 // NetworkHandler exposes closed typed managed network operations.
 type NetworkHandler struct {
-	backend networkBackend
+	backend     networkBackend
+	memberships *membershipRuntime
 }
 
 // NewNetworkHandler returns production network operations rooted in the helper.
@@ -23,11 +25,16 @@ func NewNetworkHandler(commandRunner runner.CommandRunner) (*NetworkHandler, err
 	if commandRunner == nil {
 		return nil, errors.New("network handler requires a command runner")
 	}
-	return &NetworkHandler{backend: &networkOperations{
-		vnet:       network.NewVNet(commandRunner),
-		rules:      network.NewPF(commandRunner),
-		forwarding: network.NewForwarding(commandRunner),
-	}}, nil
+	vnetManager := network.NewVNet(commandRunner)
+	memberships, _ := newMembershipRuntime(vnetManager, jail.New(commandRunner))
+	return &NetworkHandler{
+		backend: &networkOperations{
+			vnet:       vnetManager,
+			rules:      network.NewPF(commandRunner),
+			forwarding: network.NewForwarding(commandRunner),
+		},
+		memberships: memberships,
+	}, nil
 }
 
 // Register adds every closed network operation to registry.
