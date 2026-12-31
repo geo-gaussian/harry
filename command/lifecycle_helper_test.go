@@ -11,6 +11,7 @@ import (
 	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/runner"
 	"github.com/geo-gaussian/harry/internal/volume"
+	"github.com/geo-gaussian/harry/internal/zfs"
 	"github.com/spf13/viper"
 )
 
@@ -234,5 +235,45 @@ func TestLifecycleFallbackMounts(t *testing.T) {
 				t.Fatalf("hard mount error = %v helper=%d legacy=%d", err, helper.calls, legacy.calls)
 			}
 		})
+	}
+}
+
+type fakeLegacyVolumeZFS struct {
+	zfs.Manager
+	ensureName string
+	setKey     string
+}
+
+func (f *fakeLegacyVolumeZFS) EnsureDataset(_ context.Context, name string) (bool, error) {
+	f.ensureName = name
+	return true, nil
+}
+
+func (f *fakeLegacyVolumeZFS) SetProperty(_ context.Context, _ string, key, _ string) error {
+	f.setKey = key
+	return nil
+}
+
+func TestLifecycleVolumeDatasetsKeepVolumeWritesLocal(t *testing.T) {
+	ctx := context.Background()
+	client, err := helper.NewZFSClient(&helper.Client{})
+	if err != nil {
+		t.Fatalf("NewZFSClient = %v", err)
+	}
+	legacy := &fakeLegacyVolumeZFS{}
+	wrapped := &lifecycleVolumeDatasets{ClientZFS: client, legacy: legacy}
+	if created, err := wrapped.EnsureDataset(ctx, "zroot/harry/volumes/volume-a1"); err != nil ||
+		!created || legacy.ensureName != "zroot/harry/volumes/volume-a1" {
+		t.Fatalf("volume EnsureDataset = %v %v legacy=%q", created, err, legacy.ensureName)
+	}
+	if err := wrapped.SetProperty(ctx, "zroot/harry/volumes/volume-a1", "mountpoint", "/x"); err != nil ||
+		legacy.setKey != "mountpoint" {
+		t.Fatalf("volume SetProperty = %v key=%q", err, legacy.setKey)
+	}
+	if _, err := wrapped.EnsureDataset(ctx, "zroot/harry/jails/a1"); err == nil {
+		t.Fatal("jail EnsureDataset bypassed the helper client")
+	}
+	if err := wrapped.SetProperty(ctx, "zroot/harry/jails/a1", "harry:identity", "x"); err == nil {
+		t.Fatal("jail SetProperty bypassed the helper client")
 	}
 }

@@ -3,6 +3,7 @@ package command
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/geo-gaussian/harry/internal/config"
@@ -13,6 +14,7 @@ import (
 	"github.com/geo-gaussian/harry/internal/runner"
 	"github.com/geo-gaussian/harry/internal/state"
 	"github.com/geo-gaussian/harry/internal/volume"
+	"github.com/geo-gaussian/harry/internal/zfs"
 	"github.com/spf13/viper"
 )
 
@@ -25,11 +27,32 @@ var (
 )
 
 type lifecycleHelperClients struct {
-	datasets *helper.ClientZFS
+	datasets zfs.Manager
 	jails    *lifecycleHelperJail
 	networks *helper.ClientNetwork
 	mounts   *helper.ClientVolume
 	limits   *helper.ClientLimits
+}
+
+// lifecycleVolumeDatasets keeps legacy volume datasets writable until the
+// volume-command cutover gives the helper ownership of new volumes.
+type lifecycleVolumeDatasets struct {
+	*helper.ClientZFS
+	legacy zfs.Manager
+}
+
+func (d *lifecycleVolumeDatasets) EnsureDataset(ctx context.Context, name string) (bool, error) {
+	if strings.Contains(name, "/volumes/") {
+		return d.legacy.EnsureDataset(ctx, name)
+	}
+	return d.ClientZFS.EnsureDataset(ctx, name)
+}
+
+func (d *lifecycleVolumeDatasets) SetProperty(ctx context.Context, dataset, key, value string) error {
+	if strings.Contains(dataset, "/volumes/") {
+		return d.legacy.SetProperty(ctx, dataset, key, value)
+	}
+	return d.ClientZFS.SetProperty(ctx, dataset, key, value)
 }
 
 type lifecycleHelperJail struct {
@@ -77,11 +100,15 @@ func newLifecycleClients(cfg *config.Config) (*lifecycleHelperClients, error) {
 	if err != nil {
 		return nil, err
 	}
+	hostRunner := runner.New()
 	return &lifecycleHelperClients{
-		datasets: datasets,
+		datasets: &lifecycleVolumeDatasets{
+			ClientZFS: datasets,
+			legacy:    zfs.New(hostRunner),
+		},
 		jails: &lifecycleHelperJail{
 			ClientJail: jailClient,
-			legacy:     jail.New(runner.New()),
+			legacy:     jail.New(hostRunner),
 		},
 		networks: networks,
 		mounts:   mounts,
