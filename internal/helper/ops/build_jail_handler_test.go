@@ -17,6 +17,7 @@ type fakeBuildJailBackend struct {
 	runParams     helper.BuildRunParams
 	runResult     helper.BuildRunResult
 	runErr        error
+	onRun         func()
 	publishParams helper.BuildPublishParams
 	publishResult helper.BuildPublishResult
 	publishErr    error
@@ -28,6 +29,9 @@ func (f *fakeBuildJailBackend) Run(
 	_ context.Context, params helper.BuildRunParams,
 ) (helper.BuildRunResult, error) {
 	f.runParams = params
+	if f.onRun != nil {
+		f.onRun()
+	}
 	return f.runResult, f.runErr
 }
 
@@ -99,8 +103,9 @@ func TestBuildJailHandlerRegistrationAndRun(t *testing.T) {
 	}
 	operations, ok := handler.backend.(*buildJailOperations)
 	if !ok || operations.runtimeDir != helper.DefaultRuntimeJailDir ||
-		operations.datasets == nil || operations.jails == nil {
-		t.Fatalf("backend = %#v", handler.backend)
+		operations.datasets == nil || operations.jails == nil ||
+		handler.memberships == nil || handler.networks == nil {
+		t.Fatalf("handler = %#v backend = %#v", handler, handler.backend)
 	}
 	var nilHandler *BuildJailHandler
 	if err := nilHandler.Register(&Registry{}); err == nil {

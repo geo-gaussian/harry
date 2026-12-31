@@ -351,7 +351,11 @@ and records canonical capability names with the outcome in audit detail.
 VNET jail lifecycle resolves helper-owned
 memberships into `vnet.interface` entries, attaches epairs and configures
 addresses inside the jail on start, detaches runtime epairs on stop, and
-updates endpoints atomically on connect/disconnect with rollback. Readers
+updates endpoints atomically on connect/disconnect with rollback. Build jails
+use an ephemeral helper-owned VNET membership on the external default `harry`
+network, auto-created from the configured CIDR when absent, and clean up the
+jail, epair, lease, membership and temporary resolver on success or failure.
+Readers
 accept legacy `jails.json` v1/v2 and `images.json` v1/v2, convert them in memory and
 rewrite them atomically with a `state.migrate` event on the first mutation or
 reconciliation; corrupt or newer versions are
