@@ -77,7 +77,7 @@ a not-implemented error until their later phases.
 | Jail-to-image transfer | `commit`, `diff`, `export` and `import` share the Phase 2 layer/identity model, metadata subset validation, normalized safe archives, duplicate-tag and failure cleanup rules; unit-tested and E2E-verified |
 | Runtime directives | `VOLUME`, `STOPSIGNAL` and `HEALTHCHECK` inherit and clear through metadata composition, history, cache identity, structured inspection and runtime behaviour with no health probe daemon; unit-tested and E2E-verified |
 | Pruning | `jail prune`, `image prune`, `volume prune` and combined `system prune` support filters, confirmation/force, protected references and dependents, reclaimed reporting and per-item failure cleanup; unit-tested and E2E-verified |
-| Build progress | Live stdout plan/cache/step/warning/result events and `--quiet` plus `--progress auto`, `plain`, `tty` and `rawjson` rendering with terminal detection, redaction and explicit stream failure handling; unit-tested and E2E-verified |
+| Build progress | Live stdout plan/cache/step/warning/result events and `--quiet` plus `--progress auto`, `plain`, `tty` and `rawjson` rendering with terminal detection, redaction and explicit stream failure handling; live helper-streamed `RUN` lines are assembled, redacted across chunks, sanitised, bounded and rendered in TTY, plain and raw JSON modes; unit-tested and E2E-verified |
 | Phase 3 exit | Complete: clean-host `amd64`/`arm64` checklist and parity evidence are recorded in the [Phase 3 exit report](specs/003-operational-parity/quickstart.md#-phase-3-exit-report) |
 
 ## 🧩 Current Structure

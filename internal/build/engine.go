@@ -149,6 +149,9 @@ type buildSession struct {
 	chain            []jail.Layer
 	parentSnapshot   string
 	warnings         []jailfile.Warning
+	progress         *progressRenderer
+	step             int
+	total            int
 }
 
 func (e *Engine) buildLocked(

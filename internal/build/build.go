@@ -37,6 +37,8 @@ type Options struct {
 	// ProgressTerminal reports whether stdout is a terminal for auto/tty modes.
 	ProgressTerminal bool
 	Quiet            bool
+	// KeepRunOutput retains successful RUN lines in terminal scrollback.
+	KeepRunOutput bool
 }
 
 // Result is the stable outcome of a successful build.

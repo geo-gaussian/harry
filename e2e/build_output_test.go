@@ -30,6 +30,9 @@ type buildProgressRecord struct {
 	Message     string `json:"message"`
 	Identity    string `json:"identity"`
 	Digest      string `json:"digest"`
+	Stream      string `json:"stream"`
+	Data        string `json:"data"`
+	Truncated   bool   `json:"truncated"`
 }
 
 func buildOutputFixture(h *harness, parts ...string) string {
@@ -362,14 +365,19 @@ func TestBuildProgressAndOutputContract(t *testing.T) {
 		}
 		requireQuickstartOutput(t, rawFailure.stderr, "RUN /usr/bin/fetch", "status 1")
 		records := decodeBuildProgressOutput(t, rawFailure.stdout)
-		wantFailure := "plan,cache,step,cache,step"
+		wantFailure := "plan,cache,step,cache,log,step"
 		if got := buildProgressTypes(records); got != wantFailure {
 			t.Fatalf("rawjson failure types = %q, want %q\n%s", got, wantFailure, rawFailure.stdout)
 		}
-		if len(records) < 5 || records[len(records)-1].Type != "step" ||
+		if len(records) < 6 || records[len(records)-1].Type != "step" ||
 			records[len(records)-1].Outcome != "failure" ||
 			!strings.HasPrefix(records[len(records)-1].Instruction, "RUN /usr/bin/fetch") {
 			t.Fatalf("rawjson failure records = %+v", records)
+		}
+		outputRecord := records[len(records)-2]
+		if outputRecord.Type != "log" || outputRecord.Step != 2 || outputRecord.Total != 2 ||
+			outputRecord.Stream != "stderr" || outputRecord.Data == "" || outputRecord.Truncated {
+			t.Fatalf("rawjson failed RUN output record = %+v", outputRecord)
 		}
 		for _, record := range records {
 			if record.Type == "result" || record.Type == "warning" {
