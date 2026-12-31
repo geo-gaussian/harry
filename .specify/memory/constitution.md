@@ -1,5 +1,7 @@
 # 🧭 harry Constitution
 
+<!-- cspell:ignore doas -->
+
 ## 🧱 Core Principles
 
 ### 🛡️ I. Safety First
@@ -28,7 +30,7 @@ Identical inputs MUST produce identical outputs and identical build-layer hashes
 
 The deliverable is a single Go binary (Go 1.27 or later) that runs on a base FreeBSD `14.5-RELEASE` installation on `amd64` or `arm64` without Python, Perl or third-party packages. CI MUST cross-compile both architectures and run a FreeBSD E2E job. The runtime target is FreeBSD; a developer's operating system MUST NOT be presented as a supported runtime or test platform, and documentation MUST describe the development host generically.
 
-The CLI runs as root and MUST NOT be installed setuid or setgid, and state files MUST NOT be world-readable. Downloaded archives MUST be verified against recorded checksums and MUST fail closed. Prefer simple, explicit designs and native capabilities; no daemon, unnecessary dependency or abstraction without a foreseeable second implementation should be introduced without evidence.
+Normal CLI operation runs as an unprivileged operator and delegates privileged host operations to the single narrow root-owned local helper service (`potter`) over a Unix-domain socket with kernel-verified peer credentials and a closed typed operation allowlist. The helper is the only persistent harry service permitted: it may run as a foreground `harry helper serve` process started by rc.d using base FreeBSD tooling, and MUST NOT be a general-purpose daemon, scheduler, background observability collector, log daemon, remote HTTP/gRPC API or task queue; observability remains synchronous. Normal commands MUST fail closed when the helper is unavailable or denies a request and MUST NOT fall back to direct privileged execution, `sudo`, `doas`, setuid/setgid binaries or automatic privilege escalation. Root-only bootstrap and repair commands MUST remain explicit and separate from normal operation. Neither the CLI nor the helper MUST be installed setuid or setgid, and state files MUST NOT be world-readable. Downloaded archives MUST be verified against recorded checksums and MUST fail closed. Prefer simple, explicit designs and native capabilities; no unnecessary dependency or abstraction without a foreseeable second implementation should be introduced without evidence.
 
 ### ♻️ VI. DRY (Don't Repeat Yourself)
 
@@ -50,4 +52,4 @@ Merge authority rests with the maintainer. Agents and automation MUST open a pul
 
 Amendments MUST be proposed by pull request against `.specify/memory/constitution.md`, reviewed by a maintainer, and carry an updated version line. The version follows semantic versioning: MAJOR for a removed or redefined principle, MINOR for a new principle or materially expanded guidance, and PATCH for clarifications that change no obligation. Every pull request MUST state its compliance with these principles and justify any deviation; unresolved violations block merge.
 
-**Version**: 3.0.0 | **Ratified**: 2026-12-09 | **Last Amended**: 2026-12-31
+**Version**: 4.0.0 | **Ratified**: 2026-12-09 | **Last Amended**: 2026-12-31
