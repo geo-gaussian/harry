@@ -70,11 +70,11 @@ func newLifecycleService() (*lifecycle.LifecycleService, error) {
 }
 
 var renameFactory = func() (renameService, error) { return newHelperLifecycleService() }
-var pauseFactory = func() (pauseService, error) { return newLifecycleService() }
-var unpauseFactory = func() (unpauseService, error) { return newLifecycleService() }
-var killFactory = func() (killService, error) { return newLifecycleService() }
+var pauseFactory = func() (pauseService, error) { return newHelperLifecycleService() }
+var unpauseFactory = func() (unpauseService, error) { return newHelperLifecycleService() }
+var killFactory = func() (killService, error) { return newHelperLifecycleService() }
 var waitFactory = func() (waitService, error) { return newLifecycleService() }
-var updateFactory = func() (updateService, error) { return newLifecycleService() }
+var updateFactory = func() (updateService, error) { return newHelperLifecycleService() }
 
 func runCreate(invoked *cobra.Command, args []string) error {
 	if err := rejectCreateFlags(invoked); err != nil {

@@ -1,0 +1,85 @@
+package command
+
+import (
+	"github.com/geo-gaussian/harry/internal/config"
+	"github.com/geo-gaussian/harry/internal/lifecycle"
+	"github.com/geo-gaussian/harry/internal/network"
+	"github.com/geo-gaussian/harry/internal/runner"
+	"github.com/geo-gaussian/harry/internal/state"
+	"github.com/geo-gaussian/harry/internal/volume"
+	"github.com/spf13/viper"
+)
+
+func newHelperReconciler(
+	cfg *config.Config,
+	clients *lifecycleHelperClients,
+	store state.Store,
+	hostRunner runner.CommandRunner,
+) *lifecycle.Reconciler {
+	reconciler := lifecycle.NewReconciler(
+		clients.jails,
+		clients.datasets,
+		store,
+	).WithRedirects(network.NewPF(hostRunner))
+	return withBuildReconcile(reconciler, hostRunner, cfg)
+}
+
+func newHelperRemoveService() (*lifecycle.RemoveService, error) {
+	cfg, err := config.Load(viper.GetViper())
+	if err != nil {
+		return nil, err
+	}
+	clients, err := newLifecycleClients(cfg)
+	if err != nil {
+		return nil, err
+	}
+	hostRunner := runner.New()
+	store := state.New(cfg.DataDir)
+	reconciler := newHelperReconciler(cfg, clients, store, hostRunner)
+	release := lifecycle.NewNetworkRelease(
+		network.NewLoopback(hostRunner),
+		network.NewPF(hostRunner),
+		store,
+		cfg.Network.LoopbackInterface,
+		cfg.Network.LoopbackSubnet,
+	)
+	volumes := volume.New(store, clients.datasets, cfg.ZFS.Dataset)
+	remove := lifecycle.NewRemove(
+		reconciler,
+		clients.jails,
+		clients.datasets,
+		store,
+		release,
+	)
+	remove.WithLimits(clients.limits)
+	return remove.WithVolumeCleanup(volumes.CleanupJail), nil
+}
+
+func newHelperPruneService() (pruneService, error) {
+	cfg, err := config.Load(viper.GetViper())
+	if err != nil {
+		return nil, err
+	}
+	clients, err := newLifecycleClients(cfg)
+	if err != nil {
+		return nil, err
+	}
+	hostRunner := runner.New()
+	store := state.New(cfg.DataDir)
+	reconciler := newHelperReconciler(cfg, clients, store, hostRunner)
+	release := lifecycle.NewNetworkRelease(
+		network.NewLoopback(hostRunner),
+		network.NewPF(hostRunner),
+		store,
+		cfg.Network.LoopbackInterface,
+		cfg.Network.LoopbackSubnet,
+	)
+	remover := lifecycle.NewRemove(
+		reconciler,
+		clients.jails,
+		clients.datasets,
+		store,
+		release,
+	).WithLimits(clients.limits)
+	return lifecycle.NewPrune(reconciler, remover), nil
+}

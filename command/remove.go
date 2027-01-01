@@ -4,17 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/geo-gaussian/harry/internal/config"
-	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/lifecycle"
-	"github.com/geo-gaussian/harry/internal/limits"
-	"github.com/geo-gaussian/harry/internal/network"
-	"github.com/geo-gaussian/harry/internal/runner"
-	"github.com/geo-gaussian/harry/internal/state"
-	"github.com/geo-gaussian/harry/internal/volume"
-	"github.com/geo-gaussian/harry/internal/zfs"
 	"github.com/spf13/cobra"
-	"github.com/spf13/viper"
 )
 
 // removeService is the part of lifecycle.RemoveService the command needs.
@@ -23,38 +14,7 @@ type removeService interface {
 }
 
 // removeFactory is a seam so command tests never touch the host.
-var removeFactory = func() (removeService, error) {
-	cfg, err := config.Load(viper.GetViper())
-	if err != nil {
-		return nil, err
-	}
-
-	hostRunner := runner.New()
-	store := state.New(cfg.DataDir)
-	reconciler := lifecycle.NewReconciler(
-		jail.New(hostRunner),
-		zfs.New(hostRunner),
-		store,
-	).WithRedirects(network.NewPF(hostRunner))
-	reconciler = withBuildReconcile(reconciler, hostRunner, cfg)
-	release := lifecycle.NewNetworkRelease(
-		network.NewLoopback(hostRunner),
-		network.NewPF(hostRunner),
-		store,
-		cfg.Network.LoopbackInterface,
-		cfg.Network.LoopbackSubnet,
-	)
-	volumes := volume.New(store, zfs.New(hostRunner), cfg.ZFS.Dataset)
-	remove := lifecycle.NewRemove(
-		reconciler,
-		jail.New(hostRunner),
-		zfs.New(hostRunner),
-		store,
-		release,
-	)
-	remove.WithLimits(limits.New(hostRunner))
-	return remove.WithVolumeCleanup(volumes.CleanupJail), nil
-}
+var removeFactory = func() (removeService, error) { return newHelperRemoveService() }
 
 func runRemove(invoked *cobra.Command, args []string) error {
 	if err := rejectRemoveFlags(invoked); err != nil {
