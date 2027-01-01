@@ -345,13 +345,11 @@ func TestVNETJailsPublishingInternalAndLegacyGating(t *testing.T) {
 					record.Name, command, err, output.ExitCode, output.Stdout, output.Stderr)
 			}
 			output, err := h.host.Run(ctx, "/usr/bin/procstat", "-f", "-a")
-			t.Logf("rm %s procstat: err=%v exit=%d stderr=%s", record.Name, err,
-				output.ExitCode, output.Stderr)
-			for _, line := range strings.Split(string(output.Stdout), "\n") {
-				if strings.Contains(line, record.Dataset) || strings.Contains(line, record.Name) {
-					t.Logf("rm %s open: %s", record.Name, line)
-				}
-			}
+			t.Logf("rm %s procstat: err=%v exit=%d stderr=%s\n%s", record.Name, err,
+				output.ExitCode, output.Stderr, output.Stdout)
+			mountOutput, mountErr := h.host.Run(ctx, "/sbin/mount")
+			t.Logf("rm %s mount: err=%v exit=%d stdout=%s stderr=%s", record.Name,
+				mountErr, mountOutput.ExitCode, mountOutput.Stdout, mountOutput.Stderr)
 		}
 		requireQuickstartExit(t, result, "rm "+record.Name)
 		requireJailRemoved(t, ctx, env, record)
