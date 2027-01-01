@@ -6,12 +6,20 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"net"
 	"net/netip"
 	"strconv"
 	"strings"
 )
 
 const DefaultPFILCTLBinary = "/sbin/pfilctl"
+
+var (
+	listNetworkInterfaces = net.Interfaces
+	interfaceNetworkAddrs = func(iface net.Interface) ([]net.Addr, error) {
+		return iface.Addrs()
+	}
+)
 
 func RenderRedirects(externalInterface string, redirects []Redirect) ([]byte, error) {
 	externalInterface = strings.TrimSpace(externalInterface)
@@ -63,6 +71,46 @@ func (a *PFAdapter) ensureLocalFiltering(ctx context.Context) error {
 	return nil
 }
 
+func hostBridgeInterface(jailIP string) string {
+	target := net.ParseIP(jailIP)
+	if target == nil || target.To4() == nil {
+		return ""
+	}
+	interfaces, err := listNetworkInterfaces()
+	if err != nil {
+		return ""
+	}
+	for _, iface := range interfaces {
+		if !strings.HasPrefix(iface.Name, "harry") || !interfacePattern.MatchString(iface.Name) {
+			continue
+		}
+		addrs, err := interfaceNetworkAddrs(iface)
+		if err != nil {
+			continue
+		}
+		for _, addr := range addrs {
+			ipnet, ok := addr.(*net.IPNet)
+			if ok && ipnet.IP.To4() != nil && ipnet.Contains(target) {
+				return iface.Name
+			}
+		}
+	}
+	return ""
+}
+
+func bridgeNATRules(redirects []Redirect, bridgeFor func(string) string) []byte {
+	var rules strings.Builder
+	for _, redirect := range redirects {
+		bridge := bridgeFor(redirect.JailIP)
+		if bridge == "" || !interfacePattern.MatchString(bridge) {
+			continue
+		}
+		fmt.Fprintf(&rules, "nat on %s inet proto %s from (lo0) to %s port %d -> (%s)\n",
+			bridge, redirect.Protocol, redirect.JailIP, redirect.JailPort, bridge)
+	}
+	return []byte(rules.String())
+}
+
 func validateRedirect(redirect Redirect) error {
 	if redirect.HostIP != "" {
 		address, err := netip.ParseAddr(redirect.HostIP)
@@ -100,6 +148,7 @@ func (a *PFAdapter) ApplyRedirects(ctx context.Context, jailID string, redirects
 	if err != nil {
 		return Report{}, err
 	}
+	rules = append(rules, bridgeNATRules(redirects, hostBridgeInterface)...)
 	if err := a.ensureLocalFiltering(ctx); err != nil {
 		return Report{}, err
 	}

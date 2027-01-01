@@ -5,6 +5,7 @@ package network
 import (
 	"context"
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -648,5 +649,65 @@ func TestEnsureLocalFiltering(t *testing.T) {
 	if err := NewPF(runner.NewFake(runner.Response{}, runner.Response{Err: boom})).
 		ensureLocalFiltering(context.Background()); !errors.Is(err, boom) {
 		t.Fatalf("link runner error = %v", err)
+	}
+}
+
+func TestHostBridgeNATRules(t *testing.T) {
+	_, _ = interfaceNetworkAddrs(net.Interface{})
+	oldList, oldAddrs := listNetworkInterfaces, interfaceNetworkAddrs
+	t.Cleanup(func() { listNetworkInterfaces, interfaceNetworkAddrs = oldList, oldAddrs })
+	boom := errors.New("boom")
+	cases := []struct {
+		jail  string
+		list  func() ([]net.Interface, error)
+		addrs func(net.Interface) ([]net.Addr, error)
+		want  string
+	}{
+		{"bad", nil, nil, ""},
+		{"10.50.0.2", func() ([]net.Interface, error) { return nil, boom }, nil, ""},
+		{"10.50.0.2", func() ([]net.Interface, error) { return []net.Interface{{Name: "em0"}}, nil }, nil, ""},
+		{"10.50.0.2", func() ([]net.Interface, error) { return []net.Interface{{Name: "harry bad"}}, nil }, nil, ""},
+		{"10.50.0.2", func() ([]net.Interface, error) {
+			return []net.Interface{{Name: "harryabcdef01"}}, nil
+		}, func(net.Interface) ([]net.Addr, error) { return nil, boom }, ""},
+		{"10.50.0.2", func() ([]net.Interface, error) {
+			return []net.Interface{{Name: "harryabcdef01"}}, nil
+		}, func(net.Interface) ([]net.Addr, error) {
+			return []net.Addr{
+				&net.TCPAddr{},
+				&net.IPNet{IP: net.ParseIP("fe80::1"), Mask: net.CIDRMask(64, 128)},
+				&net.IPNet{IP: net.ParseIP("10.60.0.1"), Mask: net.CIDRMask(24, 32)},
+			}, nil
+		}, ""},
+		{"10.60.0.2", func() ([]net.Interface, error) {
+			return []net.Interface{{Name: "harryabcdef01"}}, nil
+		}, func(net.Interface) ([]net.Addr, error) {
+			return []net.Addr{&net.IPNet{IP: net.ParseIP("10.60.0.1"), Mask: net.CIDRMask(24, 32)}}, nil
+		}, "harryabcdef01"},
+	}
+	for _, tc := range cases {
+		if tc.list != nil {
+			listNetworkInterfaces = tc.list
+		}
+		if tc.addrs != nil {
+			interfaceNetworkAddrs = tc.addrs
+		}
+		if got := hostBridgeInterface(tc.jail); got != tc.want {
+			t.Fatalf("hostBridgeInterface(%q) = %q, want %q", tc.jail, got, tc.want)
+		}
+	}
+	redirects := []Redirect{
+		{HostIP: "0.0.0.0", HostPort: 8080, JailIP: "10.50.0.2", JailPort: 80, Protocol: "tcp"},
+		{HostPort: 8081, JailIP: "10.50.0.3", JailPort: 81, Protocol: "udp"},
+	}
+	rules := bridgeNATRules(redirects, func(ip string) string {
+		if ip == "10.50.0.2" {
+			return "harryabcdef01"
+		}
+		return "bad name"
+	})
+	want := "nat on harryabcdef01 inet proto tcp from (lo0) to 10.50.0.2 port 80 -> (harryabcdef01)\n"
+	if string(rules) != want {
+		t.Fatalf("bridgeNATRules = %q, want %q", rules, want)
 	}
 }
