@@ -5,15 +5,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/geo-gaussian/harry/internal/config"
 	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/lifecycle"
-	"github.com/geo-gaussian/harry/internal/network"
-	"github.com/geo-gaussian/harry/internal/runner"
-	"github.com/geo-gaussian/harry/internal/state"
-	"github.com/geo-gaussian/harry/internal/zfs"
 	"github.com/spf13/cobra"
-	"github.com/spf13/viper"
 )
 
 // stopService is the part of lifecycle.StopService the command needs.
@@ -22,32 +16,7 @@ type stopService interface {
 }
 
 // stopFactory is a seam so command tests never touch the host.
-var stopFactory = func() (stopService, lifecycle.StopOptions, error) {
-	cfg, err := config.Load(viper.GetViper())
-	if err != nil {
-		return nil, lifecycle.StopOptions{}, err
-	}
-
-	hostRunner := runner.New()
-	store := state.New(cfg.DataDir)
-	reconciler := lifecycle.NewReconciler(
-		jail.New(hostRunner),
-		zfs.New(hostRunner),
-		store,
-	).WithRedirects(network.NewPF(hostRunner))
-	reconciler = withBuildReconcile(reconciler, hostRunner, cfg)
-	release := lifecycle.NewNetworkRelease(
-		network.NewLoopback(hostRunner),
-		network.NewPF(hostRunner),
-		store,
-		cfg.Network.LoopbackInterface,
-		cfg.Network.LoopbackSubnet,
-	)
-	service := lifecycle.NewStop(reconciler, jail.New(hostRunner), zfs.New(hostRunner), store, release)
-	return service, lifecycle.StopOptions{
-		Timeout: time.Duration(cfg.Stop.TimeoutSeconds) * time.Second,
-	}, nil
-}
+var stopFactory = newHelperStopService
 
 func runStop(invoked *cobra.Command, args []string) error {
 	if len(args) == 0 {
