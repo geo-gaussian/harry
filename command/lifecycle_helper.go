@@ -141,6 +141,7 @@ func helperLifecycleRunner(withReconciler bool) (*lifecycle.Runner, lifecycle.Ru
 			helper: clients.mounts,
 			legacy: volume.NewHostMounter(hostRunner),
 		}).
+		WithVolumes(clients.mounts).
 		WithLimits(clients.limits).
 		WithNetworkRelease(lifecycle.NewNetworkRelease(
 			network.NewLoopback(hostRunner),

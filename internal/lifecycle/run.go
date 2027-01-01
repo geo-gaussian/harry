@@ -91,6 +91,11 @@ type redirectManager interface {
 	RemoveRedirects(ctx context.Context, jailID string) error
 }
 
+type volumeManager interface {
+	CreateAnonymous(ctx context.Context) (jail.Volume, error)
+	Remove(ctx context.Context, ref string) (jail.Volume, error)
+}
+
 // Runner creates, starts and restarts jails.
 type Runner struct {
 	datasets     zfs.Manager
@@ -99,6 +104,7 @@ type Runner struct {
 	networks     NetworkMembershipManager
 	redirects    redirectManager
 	mounts       mountManager
+	volumes      volumeManager
 	limits       limits.Controller
 	release      NetworkReleaser
 	reconciler   ReconcileService
@@ -146,6 +152,12 @@ func (r *Runner) WithRedirects(redirects redirectManager) *Runner {
 
 func (r *Runner) WithMounts(mounts mountManager) *Runner {
 	r.mounts = mounts
+	return r
+}
+
+// WithVolumes returns the runner configured with a helper-backed volume manager.
+func (r *Runner) WithVolumes(volumes volumeManager) *Runner {
+	r.volumes = volumes
 	return r
 }
 

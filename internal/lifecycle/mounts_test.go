@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/geo-gaussian/harry/internal/jail"
+	"github.com/geo-gaussian/harry/internal/volume"
 	"github.com/geo-gaussian/harry/internal/zfs"
 )
 
@@ -232,5 +233,116 @@ func TestRemoveCreatedVolumesAndRollbackErrors(t *testing.T) {
 		) {
 			t.Fatalf("rollback error = %v", err)
 		}
+	}
+}
+
+type fakeVolumeManager struct {
+	record      jail.Volume
+	createErr   error
+	removeErr   error
+	createCalls int
+	removeRefs  []string
+}
+
+func (f *fakeVolumeManager) CreateAnonymous(context.Context) (jail.Volume, error) {
+	f.createCalls++
+	if f.createErr != nil {
+		return jail.Volume{}, f.createErr
+	}
+	return f.record, nil
+}
+
+func (f *fakeVolumeManager) Remove(_ context.Context, ref string) (jail.Volume, error) {
+	f.removeRefs = append(f.removeRefs, ref)
+	if f.removeErr != nil {
+		return jail.Volume{}, f.removeErr
+	}
+	return f.record, nil
+}
+
+func TestHelperVolumeManagerAnonymousCreateAndCleanup(t *testing.T) {
+	ctx := context.Background()
+	anonymous := jail.Volume{
+		ID: "ccccccccc3", Name: "volume-ccccccccc3", Driver: "local", Anonymous: true,
+		Dataset: "zroot/harry/volumes/volume-ccccccccc3", Mountpoint: "/zroot/harry/volumes/volume-ccccccccc3",
+	}
+	fixture, _, _ := newMountFixture(t)
+	fixture.store.images.Images[0].Config.Volumes = []string{"/image"}
+	volumes := &fakeVolumeManager{record: anonymous}
+	fixture.runner.WithVolumes(volumes)
+	record, err := fixture.runner.Run(ctx, "freebsd:14.5-RELEASE", fixture.options)
+	if err != nil || volumes.createCalls != 1 || len(record.Mounts) != 1 ||
+		len(fixture.store.volumes.Volumes) != 2 ||
+		fixture.store.volumes.Volumes[1].ID != anonymous.ID {
+		t.Fatalf("Run record=%+v err=%v createCalls=%d volumes=%+v",
+			record, err, volumes.createCalls, fixture.store.volumes.Volumes)
+	}
+
+	boom := errors.New("boom")
+	fixture, _, _ = newMountFixture(t)
+	fixture.store.images.Images[0].Config.Volumes = []string{"/image"}
+	volumes = &fakeVolumeManager{record: anonymous, createErr: boom}
+	fixture.runner.WithVolumes(volumes)
+	if _, err := fixture.runner.Run(ctx, "freebsd:14.5-RELEASE", fixture.options); !errors.Is(err, boom) {
+		t.Fatalf("create error = %v", err)
+	}
+
+	for _, removeErr := range []error{nil, volume.ErrNotFound, boom} {
+		fixture, _, _ = newMountFixture(t)
+		fixture.store.images.Images[0].Config.Volumes = []string{"/image"}
+		volumes = &fakeVolumeManager{record: anonymous, removeErr: removeErr}
+		fixture.runner.WithVolumes(volumes)
+		fixture.mounts.validateErr = errors.New("validate")
+		_, err := fixture.runner.Run(ctx, "freebsd:14.5-RELEASE", fixture.options)
+		if removeErr == nil || errors.Is(removeErr, volume.ErrNotFound) {
+			if err == nil || len(volumes.removeRefs) != 1 || volumes.removeRefs[0] != anonymous.ID {
+				t.Fatalf("validate cleanup err=%v removes=%v", err, volumes.removeRefs)
+			}
+		} else if !errors.Is(err, boom) {
+			t.Fatalf("cleanup remove error = %v", err)
+		}
+	}
+
+	created := []jail.Volume{anonymous}
+	fixture, _, _ = newMountFixture(t)
+	remover := &fakeVolumeManager{record: anonymous}
+	fixture.runner.WithVolumes(remover)
+	if err := fixture.runner.cleanupCreatedVolumes(ctx, created); err != nil ||
+		len(remover.removeRefs) != 1 {
+		t.Fatalf("cleanupCreatedVolumes = %v removes=%v", err, remover.removeRefs)
+	}
+	remover.removeErr = volume.ErrNotFound
+	if err := fixture.runner.cleanupCreatedVolumes(ctx, created); err != nil {
+		t.Fatalf("cleanupCreatedVolumes not found = %v", err)
+	}
+	remover.removeErr = boom
+	if err := fixture.runner.cleanupCreatedVolumes(ctx, created); !errors.Is(err, boom) {
+		t.Fatalf("cleanupCreatedVolumes error = %v", err)
+	}
+
+	fixture, _, _ = newMountFixture(t)
+	fixture.store.volumes.Volumes = append(fixture.store.volumes.Volumes, anonymous)
+	remover = &fakeVolumeManager{record: anonymous}
+	fixture.runner.WithVolumes(remover)
+	if err := fixture.runner.removeCreatedVolumes(ctx, created); err != nil ||
+		len(remover.removeRefs) != 1 || len(fixture.store.volumes.Volumes) != 1 {
+		t.Fatalf("removeCreatedVolumes = %v removes=%v volumes=%+v",
+			err, remover.removeRefs, fixture.store.volumes.Volumes)
+	}
+	fixture, _, _ = newMountFixture(t)
+	fixture.store.volumes.Volumes = append(fixture.store.volumes.Volumes, anonymous)
+	remover = &fakeVolumeManager{record: anonymous, removeErr: volume.ErrNotFound}
+	fixture.runner.WithVolumes(remover)
+	if err := fixture.runner.removeCreatedVolumes(ctx, created); err != nil ||
+		len(fixture.store.volumes.Volumes) != 1 {
+		t.Fatalf("removeCreatedVolumes not found = %v", err)
+	}
+	fixture, _, _ = newMountFixture(t)
+	fixture.store.volumes.Volumes = append(fixture.store.volumes.Volumes, anonymous)
+	remover = &fakeVolumeManager{record: anonymous, removeErr: boom}
+	fixture.runner.WithVolumes(remover)
+	if err := fixture.runner.removeCreatedVolumes(ctx, created); !errors.Is(err, boom) ||
+		len(fixture.store.volumes.Volumes) != 2 {
+		t.Fatalf("removeCreatedVolumes error = %v volumes=%+v", err, fixture.store.volumes.Volumes)
 	}
 }
