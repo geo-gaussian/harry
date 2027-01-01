@@ -1,17 +1,21 @@
 ---
-name: phase-exit
+name: sdd-template-phase-exit
 description: Use when preparing or evaluating a phase or milestone exit, running repository exit or ticket audits, collecting required evidence, handling approved carry-overs or writing an exit report.
 license: BSD-3-Clause
 compatibility: Requires a repository checkout and, when audits or evidence collection are required, the repository's documented tracking and isolated verification tooling; never run privileged or destructive host operations on a development machine.
+metadata:
+  module: sdd-template
+  module-version: unreleased
+  source: skills/phase-exit/SKILL.md
 ---
 
 # 🚪 Phase Exit Workflow
 
 Use this skill when a phase or milestone is being evaluated for exit. Read
-[AGENTS.md](../../../AGENTS.md),
-[CONTRIBUTING.md](../../../CONTRIBUTING.md),
-[DEVELOPMENT.md](../../../DEVELOPMENT.md), the
-[constitution](../../../.specify/memory/constitution.md), the current
+`AGENTS.md`,
+`CONTRIBUTING.md`,
+`DEVELOPMENT.md`, the
+`.specify/memory/constitution.md`, the current
 roadmap or requirements document, and the relevant phase quickstart, test
 host runbook or evidence guide first; they remain canonical. If the repository
 has no phase model, apply this workflow to its documented milestone or release

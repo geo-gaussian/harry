@@ -1,18 +1,24 @@
 ---
-name: diagramming
+name: joyce-diagramming
 description: Use when adding or updating architecture, lifecycle, data-flow or operational diagrams in repository Markdown documentation, choosing Mermaid by default and the D2 exception when Mermaid is insufficient.
 license: BSD-3-Clause
 compatibility: Requires a repository checkout and Markdown documentation; Mermaid renders in supported Markdown viewers, while D2 may need local rendering until repository automation exists.
+metadata:
+  module: joyce
+  module-version: unreleased
+  source: skills/diagramming/SKILL.md
 ---
 
 # 🗺️ Diagramming Workflow
 
 Use this skill for architecture and documentation diagrams. Read
-[AGENTS.md](../../../AGENTS.md),
-[CONTRIBUTING.md](../../../CONTRIBUTING.md),
-[DEVELOPMENT.md](../../../DEVELOPMENT.md), the architecture document and the
+`AGENTS.md`,
+`CONTRIBUTING.md`,
+`DEVELOPMENT.md`, the architecture document and the
 relevant specification or runbook before changing diagrams; those documents
 remain canonical.
+
+Use Joyce document-style configuration in `joyce.yaml` and run `joyce check --root .` when the local command is available. The step-level action is `geo-gaussian/joyce/actions/check`.
 
 ## 🧭 Default Format: Mermaid
 

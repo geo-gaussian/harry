@@ -1,18 +1,24 @@
 ---
-name: docs-compatibility
+name: joyce-docs-compatibility
 description: Use when updating repository documentation, generated references, compatibility or status tables and badges, or auditing documentation links, prose style and documentation checks.
 license: BSD-3-Clause
 compatibility: Requires a repository checkout and the documentation or check tooling documented by the repository; documentation checks are read-only against local files.
+metadata:
+  module: joyce
+  module-version: unreleased
+  source: skills/docs-compatibility/SKILL.md
 ---
 
 # 📚 Documentation and Compatibility Workflow
 
 Use this skill when changing user, architecture, compatibility, generated or
-operational documentation. Read [AGENTS.md](../../../AGENTS.md),
-[CONTRIBUTING.md](../../../CONTRIBUTING.md),
-[DEVELOPMENT.md](../../../DEVELOPMENT.md), [README.md](../../../README.md),
-[ARCHITECTURE.md](../../../ARCHITECTURE.md) and any repository compatibility
+operational documentation. Read `AGENTS.md`,
+`CONTRIBUTING.md`,
+`DEVELOPMENT.md`, `README.md`,
+`ARCHITECTURE.md` and any repository compatibility
 or status source first; they remain canonical.
+
+Use Joyce document-style configuration in `joyce.yaml` and run `joyce check --root .` when the local command is available. The step-level action is `geo-gaussian/joyce/actions/check`.
 
 ## 🔄 Currency and Evidence
 

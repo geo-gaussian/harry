@@ -1,18 +1,22 @@
 ---
-name: ticket-audit
+name: sdd-template-ticket-audit
 description: Use when creating or auditing issues, project-board items, labels, milestones, epics, parent-child hierarchy or pull-request and ticket traceability under the repository's conventions.
 license: BSD-3-Clause
 compatibility: Requires a repository checkout with Git and, for live tracking audits, an authenticated GitHub CLI with project access; audit commands are read-only against local files and tracker state.
+metadata:
+  module: sdd-template
+  module-version: unreleased
+  source: skills/ticket-audit/SKILL.md
 ---
 
 # 🎫 Ticket and Board Audit Workflow
 
 Use this skill when creating or auditing tickets, project-board items and
-pull-request hygiene. Read [AGENTS.md](../../../AGENTS.md),
-[CONTRIBUTING.md](../../../CONTRIBUTING.md),
-[DEVELOPMENT.md](../../../DEVELOPMENT.md),
-[project.yaml](../../../project.yaml), the
-[constitution](../../../.specify/memory/constitution.md) and any repository
+pull-request hygiene. Read `AGENTS.md`,
+`CONTRIBUTING.md`,
+`DEVELOPMENT.md`,
+`project.yaml`, the
+`.specify/memory/constitution.md` and any repository
 tracking or audit documentation first; they remain canonical.
 
 ## 🏷️ Identity and Titles
@@ -57,7 +61,7 @@ tracking or audit documentation first; they remain canonical.
 ## 🧹 Audits, Carry-overs and Hygiene
 
 - Run the repository's documented ticket and board audit command when one is
-  defined, and follow its documented cutoffs and historical exceptions. Report
+  defined, and follow its documented cut-off dates and historical exceptions. Report
   findings explicitly; do not silently ignore or waive failures.
 - Carry-overs or deferrals require the explicit maintainer approval and
   label, assignee and comment fields documented by the repository. Agents
