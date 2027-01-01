@@ -10,8 +10,6 @@ import (
 	"github.com/geo-gaussian/harry/internal/helper"
 	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/runner"
-	"github.com/geo-gaussian/harry/internal/volume"
-	"github.com/geo-gaussian/harry/internal/zfs"
 	"github.com/spf13/viper"
 )
 
@@ -161,101 +159,6 @@ func TestLifecycleHelperFactoryErrorPaths(t *testing.T) {
 		t.Fatalf("buildFactory helper error = %v", err)
 	}
 	newHelperClient = func() (*helper.Client, error) { return &helper.Client{}, nil }
-}
-
-type fakeMountManager struct {
-	err      error
-	calls    int
-	lastRoot string
-	lastList []jail.Mount
-}
-
-func (f *fakeMountManager) Validate(_ context.Context, mounts []jail.Mount) error {
-	f.calls++
-	f.lastList = append([]jail.Mount(nil), mounts...)
-	return f.err
-}
-
-func (f *fakeMountManager) MountAll(_ context.Context, root string, mounts []jail.Mount) error {
-	f.calls++
-	f.lastRoot = root
-	f.lastList = append([]jail.Mount(nil), mounts...)
-	return f.err
-}
-
-func (f *fakeMountManager) UnmountAll(_ context.Context, root string, mounts []jail.Mount) error {
-	f.calls++
-	f.lastRoot = root
-	f.lastList = append([]jail.Mount(nil), mounts...)
-	return f.err
-}
-
-func TestLifecycleFallbackMounts(t *testing.T) {
-	ctx := context.Background()
-	mounts := []jail.Mount{{Source: "data", Destination: "/data"}}
-	boom := errors.New("boom")
-	for name, call := range map[string]func(*lifecycleFallbackMounts) error{
-		"validate":    func(m *lifecycleFallbackMounts) error { return m.Validate(ctx, mounts) },
-		"mount-all":   func(m *lifecycleFallbackMounts) error { return m.MountAll(ctx, "/root", mounts) },
-		"unmount-all": func(m *lifecycleFallbackMounts) error { return m.UnmountAll(ctx, "/root", mounts) },
-	} {
-		t.Run(name, func(t *testing.T) {
-			helper := &fakeMountManager{}
-			legacy := &fakeMountManager{}
-			fallback := &lifecycleFallbackMounts{helper: helper, legacy: legacy}
-			if err := call(fallback); err != nil || helper.calls != 1 || legacy.calls != 0 {
-				t.Fatalf("helper mount = %v helper=%d legacy=%d", err, helper.calls, legacy.calls)
-			}
-			helper.err = volume.ErrNotFound
-			if err := call(fallback); err != nil || helper.calls != 2 || legacy.calls != 1 {
-				t.Fatalf("fallback mount = %v helper=%d legacy=%d", err, helper.calls, legacy.calls)
-			}
-			helper.err = boom
-			if err := call(fallback); !errors.Is(err, boom) || helper.calls != 3 || legacy.calls != 1 {
-				t.Fatalf("hard mount error = %v helper=%d legacy=%d", err, helper.calls, legacy.calls)
-			}
-		})
-	}
-}
-
-type fakeLegacyVolumeZFS struct {
-	zfs.Manager
-	ensureName string
-	setKey     string
-}
-
-func (f *fakeLegacyVolumeZFS) EnsureDataset(_ context.Context, name string) (bool, error) {
-	f.ensureName = name
-	return true, nil
-}
-
-func (f *fakeLegacyVolumeZFS) SetProperty(_ context.Context, _ string, key, _ string) error {
-	f.setKey = key
-	return nil
-}
-
-func TestLifecycleVolumeDatasetsKeepVolumeWritesLocal(t *testing.T) {
-	ctx := context.Background()
-	client, err := helper.NewZFSClient(&helper.Client{})
-	if err != nil {
-		t.Fatalf("NewZFSClient = %v", err)
-	}
-	legacy := &fakeLegacyVolumeZFS{}
-	wrapped := &lifecycleVolumeDatasets{ClientZFS: client, legacy: legacy}
-	if created, err := wrapped.EnsureDataset(ctx, "zroot/harry/volumes/volume-a1"); err != nil ||
-		!created || legacy.ensureName != "zroot/harry/volumes/volume-a1" {
-		t.Fatalf("volume EnsureDataset = %v %v legacy=%q", created, err, legacy.ensureName)
-	}
-	if err := wrapped.SetProperty(ctx, "zroot/harry/volumes/volume-a1", "mountpoint", "/x"); err != nil ||
-		legacy.setKey != "mountpoint" {
-		t.Fatalf("volume SetProperty = %v key=%q", err, legacy.setKey)
-	}
-	if _, err := wrapped.EnsureDataset(ctx, "zroot/harry/jails/a1"); err == nil {
-		t.Fatal("jail EnsureDataset bypassed the helper client")
-	}
-	if err := wrapped.SetProperty(ctx, "zroot/harry/jails/a1", "harry:identity", "x"); err == nil {
-		t.Fatal("jail SetProperty bypassed the helper client")
-	}
 }
 
 func TestLifecycleOpsHelperFactoryErrors(t *testing.T) {

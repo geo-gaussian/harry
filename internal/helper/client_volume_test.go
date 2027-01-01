@@ -278,6 +278,12 @@ func TestVolumeClientErrorMappingAndMissingHelper(t *testing.T) {
 			operation); !errors.Is(err, volume.ErrInvalidMount) {
 			t.Fatalf("mount map %s = %v", operation, err)
 		}
+		if err := mapVolumeClientError(protocol.ErrorDetail{
+			Code: protocol.CodeNotFound, Message: "source path does not exist",
+		}, operation); !errors.Is(err, volume.ErrInvalidMount) ||
+			!strings.Contains(err.Error(), "mount source") {
+			t.Fatalf("missing mount source %s = %v", operation, err)
+		}
 	}
 	missing, _ := NewClient(ClientOptions{SocketPath: "/tmp/hp-volume-missing.sock"})
 	volumeClient, _ := NewVolumeClient(missing, "tank/harry")

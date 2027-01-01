@@ -2,8 +2,6 @@ package command
 
 import (
 	"context"
-	"errors"
-	"strings"
 	"time"
 
 	"github.com/geo-gaussian/harry/internal/config"
@@ -13,8 +11,6 @@ import (
 	"github.com/geo-gaussian/harry/internal/network"
 	"github.com/geo-gaussian/harry/internal/runner"
 	"github.com/geo-gaussian/harry/internal/state"
-	"github.com/geo-gaussian/harry/internal/volume"
-	"github.com/geo-gaussian/harry/internal/zfs"
 	"github.com/spf13/viper"
 )
 
@@ -27,32 +23,11 @@ var (
 )
 
 type lifecycleHelperClients struct {
-	datasets zfs.Manager
+	datasets *helper.ClientZFS
 	jails    *lifecycleHelperJail
 	networks *helper.ClientNetwork
 	mounts   *helper.ClientVolume
 	limits   *helper.ClientLimits
-}
-
-// lifecycleVolumeDatasets keeps legacy volume datasets writable until the
-// volume-command cutover gives the helper ownership of new volumes.
-type lifecycleVolumeDatasets struct {
-	*helper.ClientZFS
-	legacy zfs.Manager
-}
-
-func (d *lifecycleVolumeDatasets) EnsureDataset(ctx context.Context, name string) (bool, error) {
-	if strings.Contains(name, "/volumes/") {
-		return d.legacy.EnsureDataset(ctx, name)
-	}
-	return d.ClientZFS.EnsureDataset(ctx, name)
-}
-
-func (d *lifecycleVolumeDatasets) SetProperty(ctx context.Context, dataset, key, value string) error {
-	if strings.Contains(dataset, "/volumes/") {
-		return d.legacy.SetProperty(ctx, dataset, key, value)
-	}
-	return d.ClientZFS.SetProperty(ctx, dataset, key, value)
 }
 
 type lifecycleHelperJail struct {
@@ -102,10 +77,7 @@ func newLifecycleClients(cfg *config.Config) (*lifecycleHelperClients, error) {
 	}
 	hostRunner := runner.New()
 	return &lifecycleHelperClients{
-		datasets: &lifecycleVolumeDatasets{
-			ClientZFS: datasets,
-			legacy:    zfs.New(hostRunner),
-		},
+		datasets: datasets,
 		jails: &lifecycleHelperJail{
 			ClientJail: jailClient,
 			legacy:     jail.New(hostRunner),
@@ -137,10 +109,7 @@ func helperLifecycleRunner(withReconciler bool) (*lifecycle.Runner, lifecycle.Ru
 		network.NewLoopback(hostRunner),
 		store,
 	).WithRedirects(network.NewPF(hostRunner).WithExternalInterface(cfg.Network.ExternalInterface)).
-		WithMounts(&lifecycleFallbackMounts{
-			helper: clients.mounts,
-			legacy: volume.NewHostMounter(hostRunner),
-		}).
+		WithMounts(clients.mounts).
 		WithVolumes(clients.mounts).
 		WithLimits(clients.limits).
 		WithNetworkRelease(lifecycle.NewNetworkRelease(
@@ -168,43 +137,6 @@ func helperLifecycleRunner(withReconciler bool) (*lifecycle.Runner, lifecycle.Ru
 	}
 	service.WithDefaults(options)
 	return service, options, nil
-}
-
-type hostMountManager interface {
-	Validate(ctx context.Context, mounts []jail.Mount) error
-	MountAll(ctx context.Context, root string, mounts []jail.Mount) error
-	UnmountAll(ctx context.Context, root string, mounts []jail.Mount) error
-}
-
-// lifecycleFallbackMounts uses helper-owned mounts when available and keeps
-// volumes created before the volume-command cutover mountable.
-type lifecycleFallbackMounts struct {
-	helper hostMountManager
-	legacy hostMountManager
-}
-
-func (m *lifecycleFallbackMounts) Validate(ctx context.Context, mounts []jail.Mount) error {
-	err := m.helper.Validate(ctx, mounts)
-	if errors.Is(err, volume.ErrNotFound) {
-		return m.legacy.Validate(ctx, mounts)
-	}
-	return err
-}
-
-func (m *lifecycleFallbackMounts) MountAll(ctx context.Context, root string, mounts []jail.Mount) error {
-	err := m.helper.MountAll(ctx, root, mounts)
-	if errors.Is(err, volume.ErrNotFound) {
-		return m.legacy.MountAll(ctx, root, mounts)
-	}
-	return err
-}
-
-func (m *lifecycleFallbackMounts) UnmountAll(ctx context.Context, root string, mounts []jail.Mount) error {
-	err := m.helper.UnmountAll(ctx, root, mounts)
-	if errors.Is(err, volume.ErrNotFound) {
-		return m.legacy.UnmountAll(ctx, root, mounts)
-	}
-	return err
 }
 
 // createFactory is a seam so command tests never touch the host.
