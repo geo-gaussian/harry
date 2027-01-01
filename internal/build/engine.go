@@ -28,6 +28,8 @@ type Engine struct {
 	reconciler       ReconcileService
 	publisher        LayerPublisher
 	buildJail        BuildJail
+	workspace        WorkspaceService
+	apply            ApplyService
 	leases           AddressLeaser
 	archiveHandler   ArchiveHandler
 	fileOps          *fileOps
@@ -68,6 +70,18 @@ func NewEngine(store state.Store, datasets zfs.Manager, reconciler ReconcileServ
 // WithAddressLeases configures an ephemeral build address allocator.
 func (e *Engine) WithAddressLeases(leases AddressLeaser) *Engine {
 	e.leases = leases
+	return e
+}
+
+// WithWorkspace configures helper-backed working workspace preparation.
+func (e *Engine) WithWorkspace(workspace WorkspaceService) *Engine {
+	e.workspace = workspace
+	return e
+}
+
+// WithApply configures helper-backed build filesystem mutations.
+func (e *Engine) WithApply(apply ApplyService) *Engine {
+	e.apply = apply
 	return e
 }
 
@@ -167,9 +181,14 @@ func (e *Engine) buildLocked(
 	if len(builds.Builds) > 0 {
 		return Result{}, fmt.Errorf("another build is already active: %s", builds.Builds[0].ID)
 	}
-	layerRoot, buildRoot, err := prepareBuildDatasets(ctx, e.datasets, options.DatasetRoot)
-	if err != nil {
-		return Result{}, err
+	var layerRoot, buildRoot string
+	if e.workspace != nil {
+		layerRoot, buildRoot = buildDatasetRoots(options.DatasetRoot)
+	} else {
+		layerRoot, buildRoot, err = prepareBuildDatasets(ctx, e.datasets, options.DatasetRoot)
+		if err != nil {
+			return Result{}, err
+		}
 	}
 	id, err := e.newID()
 	if err != nil {

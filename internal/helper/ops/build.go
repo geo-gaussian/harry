@@ -126,11 +126,11 @@ func buildOperationError(err error) error {
 	case errors.Is(err, zfs.ErrNotFound):
 		return protocol.ErrorDetail{Code: protocol.CodeNotFound, Message: err.Error()}
 	case errors.Is(err, zfs.ErrExists):
-		return protocol.ErrorDetail{Code: protocol.CodeConflict, Message: "zfs resource already exists"}
+		return protocol.ErrorDetail{Code: protocol.CodeConflict, Message: err.Error()}
 	case errors.Is(err, zfs.ErrBusy):
-		return protocol.ErrorDetail{Code: protocol.CodeBusy, Message: "zfs resource is busy"}
+		return protocol.ErrorDetail{Code: protocol.CodeBusy, Message: err.Error()}
 	case errors.Is(err, zfs.ErrPermission):
-		return protocol.ErrorDetail{Code: protocol.CodeUnauthorized, Message: "zfs operation is not permitted"}
+		return protocol.ErrorDetail{Code: protocol.CodeUnauthorized, Message: err.Error()}
 	case errors.Is(err, jail.ErrInvalidParams):
 		return protocol.ErrorDetail{Code: protocol.CodeInvalidArgument, Message: err.Error()}
 	case errors.Is(err, jail.ErrNotFound):

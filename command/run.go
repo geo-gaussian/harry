@@ -5,19 +5,11 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/geo-gaussian/harry/internal/config"
 	"github.com/geo-gaussian/harry/internal/host"
 	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/lifecycle"
-	"github.com/geo-gaussian/harry/internal/limits"
-	"github.com/geo-gaussian/harry/internal/network"
-	"github.com/geo-gaussian/harry/internal/runner"
-	"github.com/geo-gaussian/harry/internal/state"
-	"github.com/geo-gaussian/harry/internal/volume"
-	"github.com/geo-gaussian/harry/internal/zfs"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
-	"github.com/spf13/viper"
 )
 
 // runService is the part of lifecycle.Runner the command needs.
@@ -32,54 +24,7 @@ var devfsRulesetFactory = func() (string, error) {
 
 // runFactory is a seam so command tests never touch the host.
 var runFactory = func() (runService, lifecycle.RunOptions, error) {
-	return lifecycleRunner(false)
-}
-
-func lifecycleRunner(withReconciler bool) (*lifecycle.Runner, lifecycle.RunOptions, error) {
-	cfg, err := config.Load(viper.GetViper())
-	if err != nil {
-		return nil, lifecycle.RunOptions{}, err
-	}
-	ruleset, err := devfsRulesetFactory()
-	if err != nil {
-		return nil, lifecycle.RunOptions{}, err
-	}
-
-	hostRunner := runner.New()
-	store := state.New(cfg.DataDir)
-	service := lifecycle.New(
-		zfs.New(hostRunner),
-		jail.New(hostRunner),
-		network.NewLoopback(hostRunner),
-		store,
-	).WithRedirects(network.NewPF(hostRunner).WithExternalInterface(cfg.Network.ExternalInterface)).
-		WithMounts(volume.NewHostMounter(hostRunner)).
-		WithLimits(limits.New(hostRunner)).
-		WithNetworkRelease(lifecycle.NewNetworkRelease(
-			network.NewLoopback(hostRunner),
-			network.NewPF(hostRunner),
-			store,
-			cfg.Network.LoopbackInterface,
-			cfg.Network.LoopbackSubnet,
-		))
-	if withReconciler {
-		reconciler, err := reconcileFactory()
-		if err != nil {
-			return nil, lifecycle.RunOptions{}, err
-		}
-		service.WithReconciler(reconciler)
-	}
-	options := lifecycle.RunOptions{
-		DatasetRoot:       cfg.ZFS.Dataset,
-		DataDir:           cfg.DataDir,
-		LogDir:            cfg.LogDir,
-		Subnet:            cfg.Network.LoopbackSubnet,
-		Interface:         cfg.Network.LoopbackInterface,
-		ExternalInterface: cfg.Network.ExternalInterface,
-		DevfsRuleset:      ruleset,
-	}
-	service.WithDefaults(options)
-	return service, options, nil
+	return helperLifecycleRunner(false)
 }
 
 func runJail(invoked *cobra.Command, args []string) error {

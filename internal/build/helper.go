@@ -196,7 +196,8 @@ func PublishBuildLayer(
 	}
 	publisher := newZFSLayerPublisher(datasets)
 	if err := publisher.Snapshot(ctx, request.WorkingDataset, LayerSnapshotName); err != nil {
-		return PublishResult{LayerDataset: layerDataset}, err
+		return PublishResult{LayerDataset: layerDataset},
+			fmt.Errorf("snapshotting working layer: %w", err)
 	}
 	published, err := publisher.Publish(ctx, request.WorkingDataset, layerDataset,
 		request.LayerIdentity, request.Parent, request.Mode)

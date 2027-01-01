@@ -10,10 +10,13 @@ import (
 	"github.com/geo-gaussian/harry/internal/zfs"
 )
 
-func prepareBuildDatasets(ctx context.Context, datasets zfs.Manager, root string) (string, string, error) {
+func buildDatasetRoots(root string) (string, string) {
 	trimmed := strings.TrimRight(root, "/")
-	layerRoot := trimmed + "/layers"
-	buildRoot := trimmed + "/build"
+	return trimmed + "/layers", trimmed + "/build"
+}
+
+func prepareBuildDatasets(ctx context.Context, datasets zfs.Manager, root string) (string, string, error) {
+	layerRoot, buildRoot := buildDatasetRoots(root)
 	for _, name := range []string{layerRoot, buildRoot} {
 		if _, err := datasets.EnsureDataset(ctx, name); err != nil {
 			return "", "", fmt.Errorf("preparing build dataset %s: %w", name, err)
