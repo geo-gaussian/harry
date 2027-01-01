@@ -33,7 +33,7 @@ func helperFrame(body []byte) []byte {
 func dialHelperSocket(t *testing.T) net.Conn {
 	t.Helper()
 	conn, err := net.DialTimeout("unix", helperSocketPath, 2*time.Second)
-	mustOK(t, err, "dialing helper socket")
+	mustOK(t, err, "connecting to helper socket")
 	_ = conn.SetDeadline(time.Now().Add(3 * time.Second))
 	return conn
 }

@@ -131,7 +131,7 @@ func (h *harness) stopHelper() error {
 	}
 	if h.helperDirMade {
 		h.helperDirMade = false
-		if err := os.Remove(helperRuntimeDir); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if err := os.RemoveAll(helperRuntimeDir); err != nil && !errors.Is(err, os.ErrNotExist) {
 			failures = append(failures, fmt.Errorf("removing %s: %w", helperRuntimeDir, err))
 		}
 	}
