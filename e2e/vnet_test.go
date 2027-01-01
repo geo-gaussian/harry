@@ -330,11 +330,14 @@ func TestVNETJailsPublishingInternalAndLegacyGating(t *testing.T) {
 	for _, record := range records {
 		result := run("rm", record.Name)
 		if result.exit != 0 {
+			mountpoint := "/" + record.Dataset
 			for _, command := range [][]string{
 				{"/usr/sbin/jls", "-v"},
-				{"/sbin/mount"},
-				{"/sbin/zfs", "list", "-H", "-o", "name,mounted,mountpoint", "-r", record.Dataset},
 				{"/bin/ps", "-ax"},
+				{"/usr/bin/fstat", mountpoint},
+				{"/sbin/zfs", "list", "-t", "all", "-H", "-o",
+					"name,mounted,mountpoint,clones", "-r", record.Dataset},
+				{"/sbin/umount", "-f", mountpoint},
 			} {
 				output, err := h.host.Run(ctx, command[0], command[1:]...)
 				t.Logf("rm %s diagnostics %v: err=%v exit=%d stdout=%s stderr=%s",
