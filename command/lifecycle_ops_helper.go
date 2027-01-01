@@ -6,7 +6,6 @@ import (
 	"github.com/geo-gaussian/harry/internal/network"
 	"github.com/geo-gaussian/harry/internal/runner"
 	"github.com/geo-gaussian/harry/internal/state"
-	"github.com/geo-gaussian/harry/internal/volume"
 	"github.com/spf13/viper"
 )
 
@@ -74,7 +73,9 @@ func newHelperRemoveService() (*lifecycle.RemoveService, error) {
 		cfg.Network.LoopbackInterface,
 		cfg.Network.LoopbackSubnet,
 	)
-	volumes := volume.New(store, clients.datasets, cfg.ZFS.Dataset)
+	volumes := &helperVolumeAdmin{
+		client: clients.mounts, store: store, datasetRoot: cfg.ZFS.Dataset,
+	}
 	remove := lifecycle.NewRemove(
 		reconciler,
 		clients.jails,

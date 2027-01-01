@@ -6,30 +6,15 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/geo-gaussian/harry/internal/config"
 	"github.com/geo-gaussian/harry/internal/jail"
-	"github.com/geo-gaussian/harry/internal/runner"
-	"github.com/geo-gaussian/harry/internal/state"
 	"github.com/geo-gaussian/harry/internal/volume"
-	"github.com/geo-gaussian/harry/internal/zfs"
 	"github.com/spf13/cobra"
-	"github.com/spf13/viper"
 )
 
 type volumeAdminService interface {
 	Create(ctx context.Context, options volume.CreateOptions) (jail.Volume, error)
 	RemoveAll(ctx context.Context, refs []string) ([]jail.Volume, error)
 	Prune(ctx context.Context, options volume.PruneOptions) (volume.PruneReport, error)
-}
-
-// volumeAdminFactory is a seam so command tests never touch host storage.
-var volumeAdminFactory = func() (volumeAdminService, error) {
-	cfg, err := config.Load(viper.GetViper())
-	if err != nil {
-		return nil, err
-	}
-	hostRunner := runner.New()
-	return volume.New(state.New(cfg.DataDir), zfs.New(hostRunner), cfg.ZFS.Dataset), nil
 }
 
 func runVolumeCreate(invoked *cobra.Command, args []string) error {
