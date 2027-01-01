@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"regexp"
 	"strings"
 
 	"github.com/geo-gaussian/harry/internal/runner"
@@ -14,6 +15,8 @@ import (
 
 // ErrInvalidGateway reports a malformed bridge gateway address.
 var ErrInvalidGateway = errors.New("invalid bridge gateway")
+
+var jailReferencePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]*$`)
 
 // VNetAdapter manages bridge and epair interfaces through ifconfig.
 type VNetAdapter struct {
@@ -160,6 +163,25 @@ func (a *VNetAdapter) AttachEpair(ctx context.Context, bridge, hostName, jailNam
 	}
 	if err := a.runIfconfig(ctx, bridge, "addm", currentHost); err != nil {
 		return rollback(err)
+	}
+	return nil
+}
+
+// MoveEpairToJail moves an epair peer into a running VNET jail so it can be
+// configured inside the jail's network stack.
+func (a *VNetAdapter) MoveEpairToJail(ctx context.Context, ifName, jailName string) error {
+	if err := validateVNetInterface(ifName); err != nil {
+		return err
+	}
+	if len(jailName) == 0 || len(jailName) > 128 || !jailReferencePattern.MatchString(jailName) {
+		return fmt.Errorf("ifconfig vnet: invalid jail reference %q", jailName)
+	}
+	result, err := a.ifconfig(ctx, ifName, "vnet", jailName)
+	if err != nil {
+		return err
+	}
+	if result.ExitCode != 0 {
+		return ifconfigError(ifName+" vnet", result)
 	}
 	return nil
 }

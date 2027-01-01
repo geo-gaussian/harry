@@ -83,9 +83,12 @@ func TestNetworkConnectRuntimePaths(t *testing.T) {
 		helper.NetworkConnectParams{Network: "app", Jail: "web"}); err != nil {
 		t.Fatalf("running connect = %v", err)
 	}
-	if len(epairs.attaches) != 1 || len(epairs.detaches) != 0 || len(jails.execCalls) != 1 ||
+	if len(epairs.attaches) != 1 || len(epairs.moves) != 1 ||
+		epairs.moves[0] != "hvb1b2c3d4b|web" || len(epairs.detaches) != 0 ||
+		len(jails.execCalls) != 1 ||
 		!strings.Contains(strings.Join(jails.execCalls[0], " "), "inet 10.50.0.2/24 up") {
-		t.Fatalf("running connect attaches=%v exec=%v", epairs.attaches, jails.execCalls)
+		t.Fatalf("running connect attaches=%v moves=%v exec=%v",
+			epairs.attaches, epairs.moves, jails.execCalls)
 	}
 	registry, framework, epairs, jails, _ = runtimeConnectFixture(t, backend, nil)
 	setNetworkIDs(framework, "b1b2c3d4e5", "1111111111")
@@ -93,8 +96,8 @@ func TestNetworkConnectRuntimePaths(t *testing.T) {
 		helper.NetworkConnectParams{Network: "app", Jail: "web"}); err != nil {
 		t.Fatalf("stopped connect = %v", err)
 	}
-	if len(epairs.attaches) != 0 || len(jails.execCalls) != 0 {
-		t.Fatalf("stopped connect attached epair: %v", epairs.attaches)
+	if len(epairs.attaches) != 0 || len(epairs.moves) != 0 || len(jails.execCalls) != 0 {
+		t.Fatalf("stopped connect attached epair: %v moves=%v", epairs.attaches, epairs.moves)
 	}
 	registry, framework, _, jails, _ = runtimeConnectFixture(t, backend, []jail.Runtime{{Name: "web"}})
 	jails.listErr = errors.New("list")
@@ -236,8 +239,9 @@ func TestNetworkDisconnectRuntimePaths(t *testing.T) {
 	}
 	setNetworkIDs(framework, "3333333333")
 	if _, err := networkDispatch(t, registry, ctx, 1000, "network.disconnect",
-		helper.NetworkDisconnectParams{Network: "app", Jail: "web"}); err == nil || len(epairs.attaches) != 1 {
-		t.Fatalf("running rollback = %v attaches=%v", err, epairs.attaches)
+		helper.NetworkDisconnectParams{Network: "app", Jail: "web"}); err == nil ||
+		len(epairs.attaches) != 1 || len(epairs.moves) != 1 {
+		t.Fatalf("running rollback = %v attaches=%v moves=%v", err, epairs.attaches, epairs.moves)
 	}
 	registry, framework, epairs, _, dir = runtimeDisconnectFixture(t, backend, []jail.Runtime{{Name: "web"}})
 	epairs.detachHook = func() {

@@ -15,6 +15,7 @@ import (
 
 type epairManager interface {
 	AttachEpair(ctx context.Context, bridge, hostName, jailName string) error
+	MoveEpairToJail(ctx context.Context, ifName, jailName string) error
 	DetachEpair(ctx context.Context, bridge, hostName string) error
 }
 
@@ -98,6 +99,20 @@ func (m *membershipRuntime) AttachMembership(
 	ctx context.Context, network vnet.NetworkRecord, membership vnet.NetworkMembership,
 ) error {
 	return m.vnet.AttachEpair(ctx, network.Bridge, membership.EpairHost, membership.EpairJail)
+}
+
+func (m *membershipRuntime) AttachMembershipToJail(
+	ctx context.Context, network vnet.NetworkRecord, membership vnet.NetworkMembership,
+	jailName string,
+) error {
+	if err := m.vnet.AttachEpair(ctx, network.Bridge, membership.EpairHost, membership.EpairJail); err != nil {
+		return err
+	}
+	if err := m.vnet.MoveEpairToJail(ctx, membership.EpairJail, jailName); err != nil {
+		return errors.Join(err,
+			m.vnet.DetachEpair(context.WithoutCancel(ctx), network.Bridge, membership.EpairHost))
+	}
+	return nil
 }
 
 func (m *membershipRuntime) DetachMembership(

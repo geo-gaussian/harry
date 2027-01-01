@@ -16,7 +16,9 @@ import (
 type fakeEpairManager struct {
 	attaches   []string
 	detaches   []string
+	moves      []string
 	attachErr  error
+	moveErr    error
 	detachErr  error
 	attachFail int
 	attachHook func()
@@ -32,6 +34,11 @@ func (f *fakeEpairManager) AttachEpair(_ context.Context, bridge, host, jailName
 		return f.attachErr
 	}
 	return nil
+}
+
+func (f *fakeEpairManager) MoveEpairToJail(_ context.Context, ifName, jailName string) error {
+	f.moves = append(f.moves, ifName+"|"+jailName)
+	return f.moveErr
 }
 
 func (f *fakeEpairManager) DetachEpair(_ context.Context, bridge, host string) error {
@@ -172,6 +179,37 @@ func TestMembershipRuntimePrepareConfigureDetach(t *testing.T) {
 	if err := runtime.Configure(ctx, call, "demo", endpoints); err == nil ||
 		!strings.Contains(err.Error(), "exit status 2") {
 		t.Fatalf("empty stderr error = %v", err)
+	}
+}
+
+func TestMembershipRuntimeAttachToJail(t *testing.T) {
+	ctx := context.Background()
+	runtime, epairs, _, _ := runtimeFixture(t)
+	network := runtimeNetworkRecord()
+	membership := network.Memberships[0]
+	if err := runtime.AttachMembershipToJail(ctx, network, membership, "demo"); err != nil {
+		t.Fatalf("AttachMembershipToJail = %v", err)
+	}
+	if strings.Join(epairs.attaches, ",") != "harryabcdef01|hvb1b2c3d4a|hvb1b2c3d4b" ||
+		strings.Join(epairs.moves, ",") != "hvb1b2c3d4b|demo" || len(epairs.detaches) != 0 {
+		t.Fatalf("attaches=%v moves=%v detaches=%v", epairs.attaches, epairs.moves, epairs.detaches)
+	}
+	epairs.moves, epairs.detaches = nil, nil
+	epairs.moveErr = errors.New("move")
+	if err := runtime.AttachMembershipToJail(ctx, network, membership, "demo"); !errors.Is(
+		err, epairs.moveErr) || len(epairs.detaches) != 1 {
+		t.Fatalf("move error = %v detaches=%v", err, epairs.detaches)
+	}
+	epairs.attaches, epairs.moves, epairs.detaches = nil, nil, nil
+	epairs.moveErr, epairs.attachErr = nil, errors.New("attach")
+	if err := runtime.AttachMembershipToJail(ctx, network, membership, "demo"); !errors.Is(
+		err, epairs.attachErr) || len(epairs.moves) != 0 || len(epairs.detaches) != 0 {
+		t.Fatalf("attach error = %v moves=%v detaches=%v", err, epairs.moves, epairs.detaches)
+	}
+	epairs.attachErr, epairs.moveErr, epairs.detachErr = nil, errors.New("move"), errors.New("detach")
+	if err := runtime.AttachMembershipToJail(ctx, network, membership, "demo"); err == nil ||
+		!strings.Contains(err.Error(), "move") || !strings.Contains(err.Error(), "detach") {
+		t.Fatalf("rollback error = %v", err)
 	}
 }
 
