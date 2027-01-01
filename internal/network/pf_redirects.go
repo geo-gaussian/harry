@@ -1,23 +1,17 @@
 package network
 
+// cspell:ignore PFILCTL pfilctl
+
 import (
 	"bytes"
 	"context"
 	"fmt"
-	"net"
 	"net/netip"
 	"strconv"
 	"strings"
 )
 
 const DefaultPFILCTLBinary = "/sbin/pfilctl"
-
-var (
-	listNetworkInterfaces = net.Interfaces
-	interfaceNetworkAddrs = func(iface net.Interface) ([]net.Addr, error) {
-		return iface.Addrs()
-	}
-)
 
 func RenderRedirects(externalInterface string, redirects []Redirect) ([]byte, error) {
 	externalInterface = strings.TrimSpace(externalInterface)
@@ -49,51 +43,6 @@ func RenderRedirects(externalInterface string, redirects []Redirect) ([]byte, er
 		}
 	}
 	return []byte(rules.String()), nil
-}
-
-func hostBridgeInterface(jailIP string) string {
-	target := net.ParseIP(jailIP)
-	if target == nil || target.To4() == nil {
-		return ""
-	}
-	interfaces, err := listNetworkInterfaces()
-	if err != nil {
-		return ""
-	}
-	for _, iface := range interfaces {
-		if !strings.HasPrefix(iface.Name, "harry") || !interfacePattern.MatchString(iface.Name) {
-			continue
-		}
-		addrs, err := interfaceNetworkAddrs(iface)
-		if err != nil {
-			continue
-		}
-		for _, addr := range addrs {
-			ipnet, ok := addr.(*net.IPNet)
-			if !ok || ipnet.IP.To4() == nil || !ipnet.Contains(target) {
-				continue
-			}
-			return iface.Name
-		}
-	}
-	return ""
-}
-
-func loopbackNeedsLocalFiltering(redirects []Redirect, bridgeFor func(string) string) bool {
-	for _, redirect := range redirects {
-		hostIP := redirect.HostIP
-		if hostIP == "" {
-			hostIP = "0.0.0.0"
-		}
-		if hostIP != "0.0.0.0" && hostIP != "127.0.0.1" {
-			continue
-		}
-		bridge := bridgeFor(redirect.JailIP)
-		if bridge != "" && interfacePattern.MatchString(bridge) {
-			return true
-		}
-	}
-	return false
 }
 
 func (a *PFAdapter) ensureLocalFiltering(ctx context.Context) error {
@@ -151,10 +100,8 @@ func (a *PFAdapter) ApplyRedirects(ctx context.Context, jailID string, redirects
 	if err != nil {
 		return Report{}, err
 	}
-	if loopbackNeedsLocalFiltering(redirects, hostBridgeInterface) {
-		if err := a.ensureLocalFiltering(ctx); err != nil {
-			return Report{}, err
-		}
+	if err := a.ensureLocalFiltering(ctx); err != nil {
+		return Report{}, err
 	}
 	result, err := a.runner.RunInput(ctx, bytes.NewReader(rules),
 		a.binary, "-a", DefaultAnchor+"/"+jailID, "-f", "-")

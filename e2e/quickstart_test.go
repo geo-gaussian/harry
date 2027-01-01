@@ -2,6 +2,8 @@
 
 package e2e
 
+// cspell:ignore pfilctl
+
 import (
 	"bytes"
 	"context"
@@ -668,6 +670,8 @@ func logPublishedPortDiagnostics(ctx context.Context, t *testing.T, h *harness, 
 	result, err := h.host.RunInput(ctx, strings.NewReader(manual), "/sbin/pfctl", "-a", "harry/manual", "-f", "-")
 	t.Logf("manual pf load: err=%v exit=%d stdout=%s stderr=%s", err, result.ExitCode, result.Stdout, result.Stderr)
 	commands := [][]string{
+		{"/sbin/sysctl", "net.pf.filter_local"},
+		{"/sbin/pfilctl", "heads"},
 		{"/usr/sbin/jls", "-v"},
 		{"/sbin/pfctl", "-sA"},
 		{"/sbin/pfctl", "-a", "harry", "-sA"},

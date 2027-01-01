@@ -1,5 +1,7 @@
 package network
 
+// cspell:ignore PFILCTL
+
 import (
 	"context"
 	"errors"
@@ -222,6 +224,7 @@ func TestPFAdapterBuildsScopedCommands(t *testing.T) {
 		responses []runner.Response
 		run       func(*PFAdapter) error
 		want      [][]string
+		bins      []string
 	}{
 		{
 			name: "verify anchor",
@@ -237,12 +240,17 @@ func TestPFAdapterBuildsScopedCommands(t *testing.T) {
 		},
 		{
 			name:      "apply redirects",
-			responses: []runner.Response{{}},
+			responses: []runner.Response{{}, {}, {}},
 			run: func(a *PFAdapter) error {
 				_, err := a.ApplyRedirects(context.Background(), jailID, redirects)
 				return err
 			},
-			want: [][]string{{"-a", DefaultAnchor + "/" + jailID, "-f", "-"}},
+			want: [][]string{
+				{"-w", "net.pf.filter_local=1"},
+				{"link", "-o", "pf:default-out", "inet-local"},
+				{"-a", DefaultAnchor + "/" + jailID, "-f", "-"},
+			},
+			bins: []string{DefaultSysctlBinary, DefaultPFILCTLBinary, DefaultPFCTLBinary},
 		},
 		{
 			name:      "list redirects",
@@ -289,8 +297,12 @@ func TestPFAdapterBuildsScopedCommands(t *testing.T) {
 				t.Fatalf("calls = %+v, want %d", calls, len(testCase.want))
 			}
 			for i, call := range calls {
-				if call.Name != DefaultPFCTLBinary {
-					t.Errorf("call %d binary = %q, want %q", i, call.Name, DefaultPFCTLBinary)
+				wantBinary := DefaultPFCTLBinary
+				if len(testCase.bins) > i {
+					wantBinary = testCase.bins[i]
+				}
+				if call.Name != wantBinary {
+					t.Errorf("call %d binary = %q, want %q", i, call.Name, wantBinary)
 				}
 				if !reflect.DeepEqual(call.Args, testCase.want[i]) {
 					t.Errorf("call %d args = %v, want %v", i, call.Args, testCase.want[i])
