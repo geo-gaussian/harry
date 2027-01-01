@@ -164,10 +164,10 @@ func (s *RemoveService) removeJail(ctx context.Context, target jail.Jail) error 
 	if err != nil {
 		return err
 	}
-	if !hasRuntime(runtimes, target.Name) {
-		return nil
+	if hasRuntime(runtimes, target.Name) {
+		return s.jails.Remove(ctx, target.Name)
 	}
-	if err := s.jails.Remove(ctx, target.Name); err != nil {
+	if err := s.jails.Remove(ctx, target.Name); err != nil && !errors.Is(err, jail.ErrNotFound) {
 		return err
 	}
 	return nil

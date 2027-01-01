@@ -227,7 +227,7 @@ func (r *Runner) launchStart(ctx context.Context, plan runPlan, actions []string
 	}
 	jid, err := r.jails.Start(ctx, plan.jailParams(plan.mountpoint))
 	if err != nil {
-		return jail.Jail{}, r.rollbackStart(ctx, plan, true, false,
+		return jail.Jail{}, r.rollbackStart(ctx, plan, !plan.vnet, false,
 			fmt.Errorf("starting jail %s: %w", plan.record.Name, err))
 	}
 	running, err := r.finishStart(ctx, &plan, jid, actions)
@@ -236,7 +236,7 @@ func (r *Runner) launchStart(ctx context.Context, plan runPlan, actions []string
 	}
 	if len(plan.redirects) > 0 {
 		if _, err := r.redirects.ApplyRedirects(ctx, plan.record.ID, plan.redirects); err != nil {
-			return jail.Jail{}, r.rollbackStart(ctx, plan, true, true,
+			return jail.Jail{}, r.rollbackStart(ctx, plan, !plan.vnet, true,
 				fmt.Errorf("publishing ports: %w", err))
 		}
 	}
