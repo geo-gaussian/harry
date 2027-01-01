@@ -11,6 +11,7 @@ import (
 
 	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/state"
+	"github.com/geo-gaussian/harry/internal/volume"
 	"github.com/geo-gaussian/harry/internal/zfs"
 )
 
@@ -342,6 +343,13 @@ func (r *Runner) removeCreatedVolumes(ctx context.Context, created []jail.Volume
 	for _, record := range volumes.Volumes {
 		if !ids[record.ID] {
 			kept = append(kept, record)
+			continue
+		}
+		if r.volumes != nil {
+			if _, err := r.volumes.Remove(ctx, record.ID); err != nil && !errors.Is(err, volume.ErrNotFound) {
+				failures = append(failures, fmt.Errorf("removing anonymous volume %s: %w", record.Name, err))
+				kept = append(kept, record)
+			}
 			continue
 		}
 		if err := r.datasets.Destroy(ctx, record.Dataset, true); err != nil && !errors.Is(err, zfs.ErrNotFound) {

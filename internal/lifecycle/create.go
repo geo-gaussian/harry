@@ -13,8 +13,6 @@ import (
 	"github.com/geo-gaussian/harry/internal/image"
 	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/state"
-	"github.com/geo-gaussian/harry/internal/volume"
-	"github.com/geo-gaussian/harry/internal/zfs"
 )
 
 // Create creates a stopped jail record, clone and persisted configuration.
@@ -315,43 +313,6 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 
 		createdVolumes: createdVolumes,
 	}, nil
-}
-
-func (r *Runner) resolveRunMounts(ctx context.Context, options RunOptions, imageVolumes []string,
-	volumes *state.VolumesFile, jails []jail.Jail) ([]jail.Mount, []jail.Volume, error) {
-	created := make([]jail.Volume, 0)
-	var validate func(jail.Mount) error
-	if r.mounts != nil {
-		validate = func(mount jail.Mount) error { return r.mounts.Validate(ctx, []jail.Mount{mount}) }
-	}
-	service := volume.New(r.store, r.datasets, options.DatasetRoot)
-	mounts, err := volume.ResolveMounts(volume.MountRequest{
-		VolumeSpecs: options.Volumes, VolumesFrom: options.VolumesFrom, ImageVolumes: imageVolumes,
-	}, volumes.Volumes, jails, validate, func(string) (jail.Volume, error) {
-		record, err := service.CreateAnonymousLocked(ctx, volumes)
-		if err != nil {
-			return jail.Volume{}, err
-		}
-		created = append(created, record)
-		return record, nil
-	})
-	if err != nil {
-		return nil, nil, errors.Join(err, r.cleanupCreatedVolumes(ctx, created))
-	}
-	if len(mounts) > 0 && r.mounts == nil {
-		return nil, nil, errors.Join(fmt.Errorf("%w: mount manager is not configured",
-			ErrInvalidOptions), r.cleanupCreatedVolumes(ctx, created))
-	}
-	return mounts, created, nil
-}
-func (r *Runner) cleanupCreatedVolumes(ctx context.Context, created []jail.Volume) error {
-	failures := make([]error, 0)
-	for _, record := range created {
-		if err := r.datasets.Destroy(ctx, record.Dataset, true); err != nil && !errors.Is(err, zfs.ErrNotFound) {
-			failures = append(failures, fmt.Errorf("removing anonymous volume dataset %s: %w", record.Dataset, err))
-		}
-	}
-	return errors.Join(failures...)
 }
 
 func (r *Runner) markCreated(ctx context.Context, id string) (jail.Jail, error) {
