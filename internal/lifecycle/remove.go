@@ -201,7 +201,6 @@ func usableMountpoint(mountpoint string) bool {
 func (s *RemoveService) destroy(ctx context.Context, dataset string) error {
 	delay := s.delay
 	for attempt := 1; attempt <= s.attempts; attempt++ {
-		_ = s.datasets.Unmount(ctx, dataset, false)
 		err := s.datasets.Destroy(ctx, dataset, true)
 		if err == nil || errors.Is(err, zfs.ErrNotFound) {
 			return nil
