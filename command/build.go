@@ -8,13 +8,7 @@ import (
 
 	"github.com/geo-gaussian/harry/internal/build"
 	"github.com/geo-gaussian/harry/internal/config"
-	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/jailfile"
-	"github.com/geo-gaussian/harry/internal/lifecycle"
-	"github.com/geo-gaussian/harry/internal/network"
-	"github.com/geo-gaussian/harry/internal/runner"
-	"github.com/geo-gaussian/harry/internal/state"
-	"github.com/geo-gaussian/harry/internal/zfs"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
@@ -125,12 +119,10 @@ var buildFactory = func(cmd *cobra.Command, request buildRequest) (buildService,
 	if err != nil {
 		return nil, build.Options{}, err
 	}
-	hostRunner := runner.New()
-	store := state.New(cfg.DataDir)
-	addresses := network.NewLoopback(hostRunner)
-	service := build.NewEngine(store, zfs.New(hostRunner), nil, jail.New(hostRunner)).
-		WithAddressLeases(lifecycle.NewBuildAddressLease(
-			store, addresses, cfg.Network.LoopbackInterface, cfg.Network.LoopbackSubnet))
+	service, err := newHelperBuildEngine(cfg)
+	if err != nil {
+		return nil, build.Options{}, err
+	}
 	progressMode := request.progress
 	if progressMode == "" {
 		progressMode = build.ProgressModeAuto

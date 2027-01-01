@@ -3,11 +3,8 @@ package build
 import (
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 
 	"github.com/geo-gaussian/harry/internal/jail"
-	"github.com/geo-gaussian/harry/internal/jailfile"
 	"github.com/geo-gaussian/harry/internal/state"
 )
 
@@ -60,13 +57,27 @@ func (s *buildSession) executeStepAction(index int, step PlannedLayer, decision 
 	if decision.Action == CacheReuse {
 		return s.reuseStep(index, step, *decision.Existing, true)
 	}
-	if err := s.e.publisher.CreateWorkingClone(s.ctx, s.parentSnapshot, s.workingDataset); err != nil {
-		return fmt.Errorf("creating working clone for step %d: %w", index+1, err)
-	}
-	s.workingCreated = true
-	mountpoint, err := s.e.datasets.GetProperty(s.ctx, s.workingDataset, "mountpoint")
-	if err != nil {
-		return fmt.Errorf("reading working mountpoint: %w", err)
+	var mountpoint string
+	if s.e.workspace != nil {
+		workspace, err := s.e.workspace.PrepareWorkspace(s.ctx, WorkspaceRequest{
+			DatasetRoot: s.options.DatasetRoot, ParentSnapshot: s.parentSnapshot, BuildID: s.id,
+		})
+		if err != nil {
+			return fmt.Errorf("preparing working workspace for step %d: %w", index+1, err)
+		}
+		s.workingDataset = workspace.Dataset
+		s.workingCreated = true
+		mountpoint = workspace.Mountpoint
+	} else {
+		if err := s.e.publisher.CreateWorkingClone(s.ctx, s.parentSnapshot, s.workingDataset); err != nil {
+			return fmt.Errorf("creating working clone for step %d: %w", index+1, err)
+		}
+		s.workingCreated = true
+		var err error
+		mountpoint, err = s.e.datasets.GetProperty(s.ctx, s.workingDataset, "mountpoint")
+		if err != nil {
+			return fmt.Errorf("reading working mountpoint: %w", err)
+		}
 	}
 	if !usableMountpoint(mountpoint) {
 		return fmt.Errorf("working dataset %s has unusable mountpoint %q", s.workingDataset, mountpoint)
@@ -78,205 +89,6 @@ func (s *buildSession) executeStepAction(index int, step PlannedLayer, decision 
 		return s.compareRebuild(index, step, *decision.Existing, mountpoint)
 	}
 	return s.publishNew(index, step)
-}
-
-func (s *buildSession) applyInstruction(instruction jailfile.Instruction,
-	config jail.ImageConfig, mountpoint string) error {
-	if instruction.Skipped {
-		return nil
-	}
-	switch instruction.Kind {
-	case "COPY", "ADD":
-		passwd, err := readImageDatabase(mountpoint, "etc/passwd")
-		if err != nil {
-			return err
-		}
-		group, err := readImageDatabase(mountpoint, "etc/group")
-		if err != nil {
-			return err
-		}
-		options := ApplyOptions{
-			Mode: s.planned.selection.Mode, Profile: jailfile.ProfileFor(s.planned.selection.Mode),
-			DestinationRoot: mountpoint, Passwd: passwd, Group: group,
-			Handler: s.e.archiveHandler, ops: s.e.fileOps,
-		}
-		var result ApplyResult
-		if instruction.Kind == "COPY" {
-			result, err = ApplyCopy(s.ctx, s.planned.reader, instruction, options)
-		} else {
-			result, err = ApplyAdd(s.ctx, s.planned.reader, instruction, options)
-		}
-		if err != nil {
-			return err
-		}
-		for _, message := range result.Warnings {
-			warning := jailfile.Warning{Line: instruction.Line, Directive: instruction.Kind, Message: message}
-			s.warnings = append(s.warnings, warning)
-			if err := s.recordWarning(s.ctx, warning); err != nil {
-				return err
-			}
-		}
-		return nil
-	case "RUN":
-		if s.e.buildJail == nil {
-			return fmt.Errorf("RUN requires a build jail adapter")
-		}
-		if config.User != "" && config.UserID == nil {
-			passwd, err := readImageDatabase(mountpoint, "etc/passwd")
-			if err != nil {
-				return err
-			}
-			group, err := readImageDatabase(mountpoint, "etc/group")
-			if err != nil {
-				return err
-			}
-			if err := jail.ResolveUserIDs(&config, passwd, group); err != nil {
-				return fmt.Errorf("resolving RUN user %s: %w", config.User, err)
-			}
-		}
-		command, err := runCommand(instruction, config)
-		if err != nil {
-			return err
-		}
-		bootstrap := newBuildBootstrapContext(config)
-		resolverConfig, err := s.e.readFile(s.e.resolverPath)
-		if errors.Is(err, os.ErrNotExist) {
-			resolverConfig = nil
-			err = nil
-		}
-		if err != nil {
-			return fmt.Errorf("reading host resolver configuration: %w", err)
-		}
-		spec := BuildJailSpec{
-			ID: s.id, Name: s.jailName, Path: mountpoint, WorkingDataset: s.workingDataset,
-			DevfsRuleset: s.options.DevfsRuleset,
-			ConfigPath:   s.configPath, Address: s.address, NetworkCIDR: s.options.Subnet,
-			Command: command, Env: bootstrap.RuntimeEnv, WorkDir: config.WorkDir,
-			UserID: config.UserID, GroupID: config.GroupID, ResolverConfig: resolverConfig,
-		}
-		var output *runOutput
-		if s.options.Progress != nil && !s.options.Quiet {
-			stepNumber, total := s.step, s.total
-			if stepNumber == 0 {
-				stepNumber = 1
-			}
-			if total == 0 {
-				total = 1
-			}
-			output = newRunOutput(stepNumber, total, config.Env, s.emitProgress)
-			spec.Stdout = output.stdoutWriter()
-			spec.Stderr = output.stderrWriter()
-		}
-		s.jailActive = true
-		s.jailMountpoint = mountpoint
-		result, runErr := s.e.buildJail.Run(s.ctx, spec)
-		if output != nil {
-			if finishErr := output.finish(); finishErr != nil && !errors.Is(runErr, finishErr) {
-				if runErr == nil {
-					runErr = finishErr
-				} else {
-					runErr = errors.Join(runErr, finishErr)
-				}
-			}
-		}
-		bootstrap.finish(runErr, result.ExitCode)
-		removeErr := s.removeBuildJail(s.ctx)
-		if runErr != nil {
-			if removeErr != nil {
-				return errors.Join(runErr, removeErr)
-			}
-			return runErr
-		}
-		if removeErr != nil {
-			return removeErr
-		}
-		if result.ExitCode != 0 {
-			stderr := ""
-			if output != nil {
-				stderr = output.stderrDetail()
-			}
-			if stderr == "" {
-				stderr = boundedOutput(result.Stderr, config.Env)
-			}
-			if stderr != "" {
-				return fmt.Errorf("%s exited with status %d: %s",
-					instruction.SafeSummary(), result.ExitCode, stderr)
-			}
-			return fmt.Errorf("%s exited with status %d", instruction.SafeSummary(), result.ExitCode)
-		}
-		return nil
-	case "WORKDIR":
-		if len(instruction.Args) != 1 {
-			return fmt.Errorf("WORKDIR requires one path")
-		}
-		target, err := resolveDestination(mountpoint, instruction.Args[0])
-		if err != nil {
-			return err
-		}
-		created := make([]string, 0)
-		if err := ensureDestinationDirectory(effectiveFileOps(s.e.fileOps), mountpoint, target, &created); err != nil {
-			return err
-		}
-		return nil
-	case "USER":
-		if len(instruction.Args) != 1 {
-			return fmt.Errorf("USER requires one user[:group]")
-		}
-		passwd, err := readImageDatabase(mountpoint, "etc/passwd")
-		if err != nil {
-			return err
-		}
-		group, err := readImageDatabase(mountpoint, "etc/group")
-		if err != nil {
-			return err
-		}
-		if _, err := jail.ResolveUserSpec(instruction.Args[0], passwd, group); err != nil {
-			return fmt.Errorf("resolving USER %s: %w", instruction.Args[0], err)
-		}
-		return nil
-	case "VOLUME":
-		created := make([]string, 0)
-		for _, raw := range instruction.Args {
-			target, err := resolveDestination(mountpoint, raw)
-			if err != nil {
-				return err
-			}
-			if err := ensureDestinationDirectory(effectiveFileOps(s.e.fileOps), mountpoint, target, &created); err != nil {
-				return err
-			}
-		}
-		return nil
-	case "ENV", "EXPOSE", "SHELL", "LABEL", "MAINTAINER", "ENTRYPOINT", "CMD", "STOPSIGNAL", "HEALTHCHECK":
-		return nil
-	default:
-		return fmt.Errorf("unsupported instruction %s", instruction.Kind)
-	}
-}
-
-func readImageDatabase(mountpoint, name string) ([]byte, error) {
-	data, err := os.ReadFile(filepath.Join(mountpoint, filepath.FromSlash(name)))
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("reading image database %s: %w", name, err)
-	}
-	return data, nil
-}
-
-func runCommand(instruction jailfile.Instruction, config jail.ImageConfig) ([]string, error) {
-	switch instruction.Form {
-	case jailfile.CommandShell:
-		shell := append([]string(nil), config.Shell...)
-		if len(shell) == 0 {
-			shell = []string{"/bin/sh", "-c"}
-		}
-		return append(shell, instruction.Command), nil
-	case jailfile.CommandExec:
-		return append([]string(nil), instruction.Args...), nil
-	default:
-		return nil, fmt.Errorf("RUN requires shell or exec form")
-	}
 }
 
 func (s *buildSession) reuseStep(index int, step PlannedLayer, layer jail.Layer, cacheHit bool) error {
@@ -344,16 +156,36 @@ func (s *buildSession) publishNew(index int, step PlannedLayer) error {
 	if err := s.persistRecord(); err != nil {
 		return err
 	}
-	if err := s.e.publisher.Snapshot(s.ctx, s.workingDataset, LayerSnapshotName); err != nil {
-		return fmt.Errorf("snapshotting working layer: %w", err)
-	}
-	published, err := s.e.publisher.Publish(s.ctx, s.workingDataset, layerDataset,
-		step.Identity, step.Parent, string(s.planned.selection.Mode))
-	if published {
-		s.uncommittedLayer = layerDataset
-	}
-	if err != nil {
-		return fmt.Errorf("publishing layer %s: %w", step.Identity, err)
+	var published bool
+	if session, ok := s.e.buildJail.(BuildSessionService); ok {
+		result, err := session.Publish(s.ctx, PublishRequest{
+			DatasetRoot: s.options.DatasetRoot, WorkingDataset: s.workingDataset,
+			LayerIdentity: step.Identity, Parent: step.Parent,
+			Mode: string(s.planned.selection.Mode),
+		})
+		if result.Published {
+			published = true
+			layerDataset = result.LayerDataset
+		}
+		if published {
+			s.uncommittedLayer = layerDataset
+		}
+		if err != nil {
+			return fmt.Errorf("publishing layer %s: %w", step.Identity, err)
+		}
+	} else {
+		if err := s.e.publisher.Snapshot(s.ctx, s.workingDataset, LayerSnapshotName); err != nil {
+			return fmt.Errorf("snapshotting working layer: %w", err)
+		}
+		var err error
+		published, err = s.e.publisher.Publish(s.ctx, s.workingDataset, layerDataset,
+			step.Identity, step.Parent, string(s.planned.selection.Mode))
+		if published {
+			s.uncommittedLayer = layerDataset
+		}
+		if err != nil {
+			return fmt.Errorf("publishing layer %s: %w", step.Identity, err)
+		}
 	}
 	s.workingCreated = false
 	layer := jail.Layer{

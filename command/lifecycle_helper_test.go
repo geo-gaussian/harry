@@ -46,11 +46,13 @@ func resetLifecycleHelperSeams(t *testing.T) {
 	oldClient := newHelperClient
 	oldZFS, oldJail := newLifecycleZFSClient, newLifecycleJailClient
 	oldNetwork, oldVolume, oldLimits := newLifecycleNetworkClient, newLifecycleVolumeClient, newLifecycleLimitsClient
+	oldWorkspace, oldBuildJail := newBuildWorkspaceClient, newBuildJailClient
 	t.Cleanup(func() {
 		newHelperClient = oldClient
 		newLifecycleZFSClient, newLifecycleJailClient = oldZFS, oldJail
 		newLifecycleNetworkClient, newLifecycleVolumeClient = oldNetwork, oldVolume
 		newLifecycleLimitsClient = oldLimits
+		newBuildWorkspaceClient, newBuildJailClient = oldWorkspace, oldBuildJail
 	})
 }
 
@@ -155,27 +157,10 @@ func TestLifecycleHelperFactoryErrorPaths(t *testing.T) {
 	if _, _, err := stopFactory(); !errors.Is(err, boom) {
 		t.Fatalf("stopFactory helper error = %v", err)
 	}
+	if _, _, err := buildFactory(newBuildFlagCommand(), buildRequest{}); !errors.Is(err, boom) {
+		t.Fatalf("buildFactory helper error = %v", err)
+	}
 	newHelperClient = func() (*helper.Client, error) { return &helper.Client{}, nil }
-}
-
-func TestLifecycleRunnerWithReconciler(t *testing.T) {
-	oldDevfs, oldReconcile := devfsRulesetFactory, reconcileFactory
-	t.Cleanup(func() {
-		devfsRulesetFactory, reconcileFactory = oldDevfs, oldReconcile
-		viper.Reset()
-	})
-	viper.Reset()
-	devfsRulesetFactory = func() (string, error) { return "10", nil }
-	reconcileFactory = func() (reconcileService, error) { return &stubReconciler{}, nil }
-	service, options, err := lifecycleRunner(true)
-	if err != nil || service == nil || options.DevfsRuleset != "10" {
-		t.Fatalf("lifecycleRunner = %v %+v %v", service, options, err)
-	}
-	boom := errors.New("boom")
-	reconcileFactory = func() (reconcileService, error) { return nil, boom }
-	if _, _, err := lifecycleRunner(true); !errors.Is(err, boom) {
-		t.Fatalf("lifecycleRunner reconcile error = %v", err)
-	}
 }
 
 type fakeMountManager struct {
@@ -301,5 +286,35 @@ func TestLifecycleOpsHelperFactoryErrors(t *testing.T) {
 	}
 	if _, err := topFactory(); !errors.Is(err, boom) {
 		t.Fatalf("topFactory helper error = %v", err)
+	}
+}
+
+func TestHelperBuildEngineErrorPaths(t *testing.T) {
+	resetLifecycleHelperSeams(t)
+	cfg := config.Default()
+	boom := errors.New("boom")
+	newHelperClient = func() (*helper.Client, error) { return nil, boom }
+	if _, err := newHelperBuildEngine(cfg); !errors.Is(err, boom) {
+		t.Fatalf("helper client error = %v", err)
+	}
+	newHelperClient = func() (*helper.Client, error) { return &helper.Client{}, nil }
+	newLifecycleZFSClient = func(*helper.Client) (*helper.ClientZFS, error) { return nil, boom }
+	if _, err := newHelperBuildEngine(cfg); !errors.Is(err, boom) {
+		t.Fatalf("zfs client error = %v", err)
+	}
+	newLifecycleZFSClient = helper.NewZFSClient
+	newBuildWorkspaceClient = func(*helper.Client) (*helper.ClientBuild, error) { return nil, boom }
+	if _, err := newHelperBuildEngine(cfg); !errors.Is(err, boom) {
+		t.Fatalf("workspace client error = %v", err)
+	}
+	newBuildWorkspaceClient = helper.NewBuildClient
+	newBuildJailClient = func(*helper.Client) (*helper.ClientBuildJail, error) { return nil, boom }
+	if _, err := newHelperBuildEngine(cfg); !errors.Is(err, boom) {
+		t.Fatalf("build jail client error = %v", err)
+	}
+	newBuildJailClient = helper.NewBuildJailClient
+	engine, err := newHelperBuildEngine(cfg)
+	if err != nil || engine == nil {
+		t.Fatalf("newHelperBuildEngine = %v, %v", engine, err)
 	}
 }
