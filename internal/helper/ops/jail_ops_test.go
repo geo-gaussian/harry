@@ -59,7 +59,7 @@ func TestJailHandlerExecAndAttachStreams(t *testing.T) {
 		ctx    context.Context
 	}{
 		{helper.JailExecParams{Ref: "bad name", Command: []string{"true"}}, jailStreamCtx(jailFakeStream(""))},
-		{helper.JailExecParams{Ref: "demo", Command: []string{"bad\n"}}, jailStreamCtx(jailFakeStream(""))},
+		{helper.JailExecParams{Ref: "demo", Command: []string{"bad\x1b"}}, jailStreamCtx(jailFakeStream(""))},
 	}
 	for _, tc := range invalid {
 		if _, err := jailDispatch(t, registry, tc.ctx, 1000, "jail.exec", tc.params); err == nil {
@@ -184,5 +184,17 @@ func TestJailHandlerTopStreamsAndErrors(t *testing.T) {
 	if _, err := jailDispatch(t, registry, jailStreamCtx(jailFakeStream("")), 1000, "jail.top",
 		helper.JailTopParams{Ref: "demo"}); errorCodeOf(err) != protocol.CodeNotOwner {
 		t.Fatalf("foreign top = %v", err)
+	}
+}
+
+func TestValidateJailExecCommand(t *testing.T) {
+	if err := validateJailExecCommand(nil); err == nil {
+		t.Fatal("empty exec command accepted")
+	}
+	if err := validateJailExecCommand([]string{"/bin/sh", "-c", "line one\n\tline two\r\n"}); err != nil {
+		t.Fatalf("multi-line exec command rejected: %v", err)
+	}
+	if err := validateJailExecCommand([]string{"bad\x00"}); err == nil {
+		t.Fatal("exec command with NUL accepted")
 	}
 }

@@ -171,17 +171,13 @@ func TestUpdateValidationsAndErrors(t *testing.T) {
 func TestUpdateFactoryBuildsService(t *testing.T) {
 	viper.Reset()
 	t.Cleanup(viper.Reset)
-	oldReconcile := reconcileFactory
-	t.Cleanup(func() { reconcileFactory = oldReconcile })
-	reconcileFactory = func() (reconcileService, error) { return &stubReconciler{}, nil }
 	service, err := updateFactory()
 	if err != nil || service == nil {
 		t.Fatalf("updateFactory = %v, %v", service, err)
 	}
-	boom := errors.New("reconcile")
-	reconcileFactory = func() (reconcileService, error) { return nil, boom }
-	if _, err := updateFactory(); !errors.Is(err, boom) {
-		t.Fatalf("updateFactory error = %v", err)
+	viper.Set("stop", "invalid")
+	if _, err := updateFactory(); err == nil {
+		t.Fatal("updateFactory accepted invalid configuration")
 	}
 }
 

@@ -2,6 +2,7 @@ package ops
 
 import (
 	"context"
+	"fmt"
 	"io"
 
 	"github.com/geo-gaussian/harry/internal/helper"
@@ -17,7 +18,7 @@ func (h *JailHandler) exec(ctx context.Context, call *Call) (any, error) {
 	if err := validateJailRef(params.Ref); err != nil {
 		return nil, err
 	}
-	if _, err := jail.WrapCommand(params.Command, jail.LaunchOptions{}); err != nil {
+	if err := validateJailExecCommand(params.Command); err != nil {
 		return nil, invalidBuildArgument(err.Error())
 	}
 	code, err := h.serveJailStream(ctx, call, params)
@@ -129,4 +130,21 @@ func (h *JailHandler) top(ctx context.Context, call *Call) (any, error) {
 		return nil, jailOperationError(err)
 	}
 	return result, nil
+}
+
+func validateJailExecCommand(command []string) error {
+	if len(command) == 0 {
+		return fmt.Errorf("%w: command is empty", jail.ErrInvalidParams)
+	}
+	for _, argument := range command {
+		for _, char := range argument {
+			if char == '\n' || char == '\r' || char == '\t' {
+				continue
+			}
+			if char < 0x20 || char == 0x7f {
+				return fmt.Errorf("%w: command arguments cannot contain control characters", jail.ErrInvalidParams)
+			}
+		}
+	}
+	return nil
 }

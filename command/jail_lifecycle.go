@@ -7,15 +7,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/geo-gaussian/harry/internal/config"
 	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/lifecycle"
 	"github.com/geo-gaussian/harry/internal/limits"
-	"github.com/geo-gaussian/harry/internal/runner"
-	"github.com/geo-gaussian/harry/internal/state"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
-	"github.com/spf13/viper"
 )
 
 type createService interface {
@@ -54,26 +50,11 @@ type updateService interface {
 	Update(ctx context.Context, refs []string, options lifecycle.UpdateOptions) ([]jail.Jail, error)
 }
 
-func newLifecycleService() (*lifecycle.LifecycleService, error) {
-	cfg, err := config.Load(viper.GetViper())
-	if err != nil {
-		return nil, err
-	}
-	reconciler, err := reconcileFactory()
-	if err != nil {
-		return nil, err
-	}
-	hostRunner := runner.New()
-	service := lifecycle.NewLifecycle(reconciler, jail.New(hostRunner), state.New(cfg.DataDir)).
-		WithLimits(limits.New(hostRunner))
-	return service, nil
-}
-
 var renameFactory = func() (renameService, error) { return newHelperLifecycleService() }
 var pauseFactory = func() (pauseService, error) { return newHelperLifecycleService() }
 var unpauseFactory = func() (unpauseService, error) { return newHelperLifecycleService() }
 var killFactory = func() (killService, error) { return newHelperLifecycleService() }
-var waitFactory = func() (waitService, error) { return newLifecycleService() }
+var waitFactory = func() (waitService, error) { return newHelperLifecycleService() }
 var updateFactory = func() (updateService, error) { return newHelperLifecycleService() }
 
 func runCreate(invoked *cobra.Command, args []string) error {

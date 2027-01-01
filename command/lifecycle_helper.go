@@ -248,11 +248,10 @@ func newHelperLifecycleService() (*lifecycle.LifecycleService, error) {
 	if err != nil {
 		return nil, err
 	}
-	reconciler, err := reconcileFactory()
-	if err != nil {
-		return nil, err
-	}
-	return lifecycle.NewLifecycle(reconciler, clients.jails, state.New(cfg.DataDir)).
+	hostRunner := runner.New()
+	store := state.New(cfg.DataDir)
+	reconciler := newHelperReconciler(cfg, clients, store, hostRunner)
+	return lifecycle.NewLifecycle(reconciler, clients.jails, store).
 		WithLimits(clients.limits), nil
 }
 

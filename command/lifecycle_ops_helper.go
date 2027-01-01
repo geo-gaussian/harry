@@ -24,6 +24,37 @@ func newHelperReconciler(
 	return withBuildReconcile(reconciler, hostRunner, cfg)
 }
 
+func newHelperCopyService() (*lifecycle.CopyService, error) {
+	cfg, err := config.Load(viper.GetViper())
+	if err != nil {
+		return nil, err
+	}
+	clients, err := newLifecycleClients(cfg)
+	if err != nil {
+		return nil, err
+	}
+	hostRunner := runner.New()
+	store := state.New(cfg.DataDir)
+	reconciler := newHelperReconciler(cfg, clients, store, hostRunner)
+	return lifecycle.NewCopy(reconciler, clients.datasets, store).
+		WithRemote(clients.jails), nil
+}
+
+func newHelperExecService() (*lifecycle.ExecService, error) {
+	cfg, err := config.Load(viper.GetViper())
+	if err != nil {
+		return nil, err
+	}
+	clients, err := newLifecycleClients(cfg)
+	if err != nil {
+		return nil, err
+	}
+	hostRunner := runner.New()
+	store := state.New(cfg.DataDir)
+	reconciler := newHelperReconciler(cfg, clients, store, hostRunner)
+	return lifecycle.NewExec(reconciler, clients.jails), nil
+}
+
 func newHelperRemoveService() (*lifecycle.RemoveService, error) {
 	cfg, err := config.Load(viper.GetViper())
 	if err != nil {

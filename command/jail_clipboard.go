@@ -5,13 +5,8 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/geo-gaussian/harry/internal/config"
 	"github.com/geo-gaussian/harry/internal/lifecycle"
-	"github.com/geo-gaussian/harry/internal/runner"
-	"github.com/geo-gaussian/harry/internal/state"
-	"github.com/geo-gaussian/harry/internal/zfs"
 	"github.com/spf13/cobra"
-	"github.com/spf13/viper"
 )
 
 type copyService interface {
@@ -26,21 +21,9 @@ type topService interface {
 	Top(ctx context.Context, ref string, args []string, w io.Writer) error
 }
 
-func newCopyService() (*lifecycle.CopyService, error) {
-	cfg, err := config.Load(viper.GetViper())
-	if err != nil {
-		return nil, err
-	}
-	reconciler, err := reconcileFactory()
-	if err != nil {
-		return nil, err
-	}
-	return lifecycle.NewCopy(reconciler, zfs.New(runner.New()), state.New(cfg.DataDir)), nil
-}
-
-var copyFactory = func() (copyService, error) { return newCopyService() }
-var attachFactory = func() (attachService, error) { return newLifecycleService() }
-var topFactory = func() (topService, error) { return newLifecycleService() }
+var copyFactory = func() (copyService, error) { return newHelperCopyService() }
+var attachFactory = func() (attachService, error) { return newHelperLifecycleService() }
+var topFactory = func() (topService, error) { return newHelperLifecycleService() }
 
 func runCopy(invoked *cobra.Command, args []string) error {
 	if len(args) != 2 {
