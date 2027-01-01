@@ -343,6 +343,119 @@ func TestNetworkHandlerCreateErrors(t *testing.T) {
 	}
 }
 
+func TestNetworkCreateReplaceDefault(t *testing.T) {
+	ctx := context.Background()
+	record := func(id, name, subnet string, owner uint32) vnet.NetworkRecord {
+		prefix, _ := netip.ParsePrefix(subnet)
+		return vnet.NetworkRecord{
+			ID: id, Name: name, Driver: vnet.DriverBridge, Subnet: subnet,
+			Gateway: prefix.Masked().Addr().Next().String(), Bridge: "harry" + id[:8],
+			OwnerUID: owner, CreatedAt: fixedOpsTime(),
+		}
+	}
+	ownership := func(records ...vnet.NetworkRecord) helper.OwnershipFile {
+		file := helper.OwnershipFile{SchemaVersion: helper.HelperStateVersion}
+		for _, record := range records {
+			file.Records = append(file.Records, helper.OwnershipRecord{
+				ID: record.ID, Kind: "network", Name: record.Name, OwnerUID: record.OwnerUID,
+				State: "active", CreatedAt: fixedOpsTime(), UpdatedAt: fixedOpsTime(),
+			})
+		}
+		return file
+	}
+	setup := func(t *testing.T, records ...vnet.NetworkRecord) (
+		*Registry, *Framework, *fakeNetworkBackend,
+	) {
+		t.Helper()
+		backend := &fakeNetworkBackend{}
+		registry, framework, _ := networkOpsFixture(t, backend)
+		if err := framework.State().SaveNetworks(helper.NetworksFile{
+			SchemaVersion: helper.HelperStateVersion, Networks: records,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if err := framework.State().SaveOwnership(ownership(records...)); err != nil {
+			t.Fatal(err)
+		}
+		setNetworkIDs(framework, "1111111111", "2222222222")
+		return registry, framework, backend
+	}
+	t.Run("invalid name", func(t *testing.T) {
+		registry, _, backend := setup(t)
+		_, err := networkDispatch(t, registry, ctx, 1000, "network.create",
+			helper.NetworkCreateParams{Name: "app", Subnet: "10.50.0.0/24", ReplaceDefault: true})
+		if errorDetailCode(t, err) != protocol.CodeInvalidArgument || len(backend.createCalls) != 0 {
+			t.Fatalf("invalid replace = %v creates=%+v", err, backend.createCalls)
+		}
+	})
+	t.Run("foreign owner", func(t *testing.T) {
+		registry, _, _ := setup(t, record("abcdef0123", "harry", "10.50.0.0/24", 2000))
+		_, err := networkDispatch(t, registry, ctx, 1000, "network.create",
+			helper.NetworkCreateParams{Name: "harry", Subnet: "10.60.0.0/24", ReplaceDefault: true})
+		if errorDetailCode(t, err) != protocol.CodeNotOwner {
+			t.Fatalf("foreign replace = %v", err)
+		}
+	})
+	t.Run("same subnet external", func(t *testing.T) {
+		existing := record("abcdef0123", "harry", "10.50.0.0/24", 1000)
+		registry, _, backend := setup(t, existing)
+		result, err := networkDispatch(t, registry, ctx, 1000, "network.create",
+			helper.NetworkCreateParams{Name: "harry", Subnet: "10.50.0.0/24", ReplaceDefault: true})
+		if err != nil || result.(helper.NetworkResult).Network.ID != existing.ID ||
+			len(backend.createCalls) != 0 || len(backend.removeCalls) != 0 {
+			t.Fatalf("same subnet replace = %+v, %v creates=%+v", result, err, backend.createCalls)
+		}
+	})
+	t.Run("same subnet internal", func(t *testing.T) {
+		existing := record("abcdef0123", "harry", "10.50.0.0/24", 1000)
+		existing.Internal = true
+		registry, _, _ := setup(t, existing)
+		_, err := networkDispatch(t, registry, ctx, 1000, "network.create",
+			helper.NetworkCreateParams{Name: "harry", Subnet: "10.50.0.0/24", ReplaceDefault: true})
+		if errorDetailCode(t, err) != protocol.CodeInvalidArgument {
+			t.Fatalf("internal replace = %v", err)
+		}
+	})
+	t.Run("busy mismatch", func(t *testing.T) {
+		existing := record("abcdef0123", "harry", "10.50.0.0/24", 1000)
+		existing.Memberships = runtimeNetworkRecord().Memberships
+		registry, _, _ := setup(t, existing)
+		_, err := networkDispatch(t, registry, ctx, 1000, "network.create",
+			helper.NetworkCreateParams{Name: "harry", Subnet: "10.60.0.0/24", ReplaceDefault: true})
+		if errorDetailCode(t, err) != protocol.CodeConflict {
+			t.Fatalf("busy replace = %v", err)
+		}
+	})
+	t.Run("replace unused", func(t *testing.T) {
+		other := record("aaaaaaaaaa", "other", "10.70.0.0/24", 1000)
+		old := record("abcdef0123", "harry", "10.50.0.0/24", 1000)
+		registry, framework, backend := setup(t, other, old)
+		result, err := networkDispatch(t, registry, ctx, 1000, "network.create",
+			helper.NetworkCreateParams{Name: "harry", Subnet: "10.60.0.0/24", ReplaceDefault: true})
+		if err != nil || result.(helper.NetworkResult).Network.ID != "1111111111" ||
+			len(backend.removeCalls) != 1 || backend.removeCalls[0].ID != old.ID ||
+			len(backend.createCalls) != 1 || backend.createCalls[0].Subnet != "10.60.0.0/24" {
+			t.Fatalf("replace unused = %+v, %v remove=%+v create=%+v",
+				result, err, backend.removeCalls, backend.createCalls)
+		}
+		networks, err := framework.State().LoadNetworks()
+		if err != nil || len(networks.Networks) != 2 ||
+			networks.Networks[0].ID != other.ID || networks.Networks[1].ID != "1111111111" {
+			t.Fatalf("networks after replace = %+v, %v", networks, err)
+		}
+	})
+	t.Run("remove failure", func(t *testing.T) {
+		old := record("abcdef0123", "harry", "10.50.0.0/24", 1000)
+		registry, _, backend := setup(t, old)
+		backend.removeErr = errors.New("remove")
+		_, err := networkDispatch(t, registry, ctx, 1000, "network.create",
+			helper.NetworkCreateParams{Name: "harry", Subnet: "10.60.0.0/24", ReplaceDefault: true})
+		if errorDetailCode(t, err) != protocol.CodeInternal || len(backend.createCalls) != 0 {
+			t.Fatalf("replace remove failure = %v creates=%+v", err, backend.createCalls)
+		}
+	})
+}
+
 func fixedOpsTime() time.Time {
 	return time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
 }

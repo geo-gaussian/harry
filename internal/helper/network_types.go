@@ -4,13 +4,14 @@ import "github.com/geo-gaussian/harry/internal/vnet"
 
 // NetworkCreateParams is the closed helper network create request.
 type NetworkCreateParams struct {
-	Name     string            `json:"name"`
-	Driver   string            `json:"driver,omitempty"`
-	Subnet   string            `json:"subnet,omitempty"`
-	Gateway  string            `json:"gateway,omitempty"`
-	IPRange  string            `json:"ip_range,omitempty"`
-	Internal bool              `json:"internal,omitempty"`
-	Labels   map[string]string `json:"labels,omitempty"`
+	Name           string            `json:"name"`
+	Driver         string            `json:"driver,omitempty"`
+	Subnet         string            `json:"subnet,omitempty"`
+	Gateway        string            `json:"gateway,omitempty"`
+	IPRange        string            `json:"ip_range,omitempty"`
+	Internal       bool              `json:"internal,omitempty"`
+	Labels         map[string]string `json:"labels,omitempty"`
+	ReplaceDefault bool              `json:"replace_default,omitempty"`
 }
 
 // NetworkInspectParams is the closed helper network inspect request.

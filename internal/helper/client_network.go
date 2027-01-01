@@ -71,6 +71,29 @@ func (c *ClientNetwork) Inspect(ctx context.Context, refs []string) ([]vnet.Netw
 	return append([]vnet.NetworkRecord(nil), result.Networks...), nil
 }
 
+// EnsureDefaultNetwork returns the named default network, creating it with
+// subnet when absent.
+func (c *ClientNetwork) EnsureDefaultNetwork(
+	ctx context.Context, name, subnet string,
+) (vnet.NetworkRecord, error) {
+	networks, err := c.List(ctx)
+	if err != nil {
+		return vnet.NetworkRecord{}, err
+	}
+	for _, record := range networks {
+		if record.Name != name {
+			continue
+		}
+		if record.Subnet == subnet {
+			return record, nil
+		}
+		return c.Create(ctx, NetworkCreateParams{
+			Name: name, Subnet: subnet, ReplaceDefault: true,
+		})
+	}
+	return c.Create(ctx, NetworkCreateParams{Name: name, Subnet: subnet})
+}
+
 // List returns all networks owned by the caller.
 func (c *ClientNetwork) List(ctx context.Context) ([]vnet.NetworkRecord, error) {
 	if err := c.configured(); err != nil {

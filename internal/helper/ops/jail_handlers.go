@@ -92,11 +92,15 @@ func (h *JailHandler) stop(ctx context.Context, call *Call) (any, error) {
 			if err := authorizeJail(call, "", params.Ref); err != nil {
 				return nil, jailOperationError(err)
 			}
-			if err := h.backend.Stop(ctx, params); err != nil {
-				return nil, jailOperationError(err)
+			stopErr := h.backend.Stop(ctx, params)
+			if stopErr != nil && !errors.Is(stopErr, jail.ErrNotFound) {
+				return nil, jailOperationError(stopErr)
 			}
 			if err := h.detachStoppedJail(ctx, call, params.Ref); err != nil {
 				return nil, jailOperationError(err)
+			}
+			if stopErr != nil && h.memberships == nil {
+				return nil, jailOperationError(stopErr)
 			}
 			return struct{}{}, nil
 		})
@@ -114,17 +118,22 @@ func (h *JailHandler) remove(ctx context.Context, call *Call) (any, error) {
 	if err := validateOptionalJailID(params.ID); err != nil {
 		return nil, err
 	}
-	return withJailLock(ctx, call, []string{params.Ref}, func() (any, error) {
-		if err := authorizeJail(call, params.ID, params.Ref); err != nil {
-			return nil, jailOperationError(err)
-		}
-		if err := h.backend.Remove(ctx, params.Ref); err != nil {
-			return nil, jailOperationError(err)
-		}
-		if err := removeJailOwnership(ctx, call, params.ID, params.Ref); err != nil {
-			return nil, jailOperationError(err)
-		}
-		return struct{}{}, nil
+	return withNetworkLock(ctx, call, []string{"all"}, func() (any, error) {
+		return withJailLock(ctx, call, []string{params.Ref}, func() (any, error) {
+			if err := authorizeJail(call, params.ID, params.Ref); err != nil {
+				return nil, jailOperationError(err)
+			}
+			if err := h.backend.Remove(ctx, params.Ref); err != nil {
+				return nil, jailOperationError(err)
+			}
+			if err := h.cleanupRemovedMemberships(ctx, call, params.ID, params.Ref); err != nil {
+				return nil, jailOperationError(err)
+			}
+			if err := removeJailOwnership(ctx, call, params.ID, params.Ref); err != nil {
+				return nil, jailOperationError(err)
+			}
+			return struct{}{}, nil
+		})
 	})
 }
 
