@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -25,28 +26,120 @@ const (
 	ActionBuildReconcile = "build.reconcile"
 )
 
-var sensitiveDetailKeys = map[string]bool{
-	"env": true, "environment": true, "secret": true, "secrets": true,
-	"password": true, "token": true, "key": true, "value": true, "values": true,
+var (
+	redactURLPattern   = regexp.MustCompile(`(?i)([a-z][a-z0-9+.-]*://)[^/@\s]+@`)
+	redactQueryPattern = regexp.MustCompile(
+		`(?i)([?&](?:access[_-]?token|api[_-]?key|auth|authorization|` +
+			`credential|credentials|key|password|passwd|secret|token)=)[^&\s]+`,
+	)
+	redactAuthorizationPattern = regexp.MustCompile(
+		`(?i)\b(authorization)\s*[=:]\s*(?:(?:bearer|basic)\s+)?[^\s,;]+`,
+	)
+	redactPairPattern = regexp.MustCompile(
+		`(?i)\b((?:[a-z0-9]+[_-])*(?:access[_-]?token|api[_-]?key|` +
+			`authorization|auth|credential|credentials|env|environment|` +
+			`key|password|passwd|secret|token))\s*[=:]\s*[^\s,;&]+`,
+	)
+)
+
+// RedactString removes quoted and unquoted credentials, URL userinfo, secret
+// query values and secret-like key/value pairs from text output.
+func RedactString(value string) string {
+	value = redactURLPattern.ReplaceAllString(value, `${1}***@`)
+	value = redactQueryPattern.ReplaceAllString(value, `${1}***`)
+	value = redactAuthorizationPattern.ReplaceAllString(value, `${1}=***`)
+	return redactPairPattern.ReplaceAllString(value, `${1}=***`)
 }
 
-// SafeDetail returns a copy of detail without sensitive keys or values that
-// cannot be represented safely in the event log.
+func sensitiveDetailKey(key string) bool {
+	normalized := strings.ToLower(strings.TrimSpace(strings.ReplaceAll(key, "-", "_")))
+	switch normalized {
+	case "auth", "authorization", "credential", "credentials", "env",
+		"environment", "key", "passwd", "password", "secret", "secrets",
+		"token", "value", "values":
+		return true
+	}
+	if strings.HasPrefix(normalized, "env_") {
+		return true
+	}
+	for _, suffix := range []string{
+		"_credential", "_credentials", "_key", "_passwd", "_password", "_secret", "_token",
+	} {
+		if strings.HasSuffix(normalized, suffix) {
+			return true
+		}
+	}
+	return false
+}
+
+// SafeDetail returns a copy of detail with sensitive keys removed and
+// credential-like string values redacted recursively.
 func SafeDetail(detail map[string]any) map[string]any {
 	if len(detail) == 0 {
 		return nil
 	}
-	safe := make(map[string]any, len(detail))
-	for key, value := range detail {
-		if sensitiveDetailKeys[strings.ToLower(key)] {
-			continue
-		}
-		safe[key] = value
-	}
+	safe := safeDetailMap(detail)
 	if len(safe) == 0 {
 		return nil
 	}
 	return safe
+}
+
+func safeDetailMap(detail map[string]any) map[string]any {
+	safe := make(map[string]any, len(detail))
+	for key, value := range detail {
+		if sensitiveDetailKey(key) {
+			continue
+		}
+		cleaned, keep := safeDetailValue(value)
+		if keep {
+			safe[key] = cleaned
+		}
+	}
+	return safe
+}
+
+func safeDetailValue(value any) (any, bool) {
+	switch typed := value.(type) {
+	case nil:
+		return nil, true
+	case string:
+		return RedactString(typed), true
+	case map[string]any:
+		cleaned := safeDetailMap(typed)
+		if len(cleaned) == 0 {
+			return nil, false
+		}
+		return cleaned, true
+	case map[string]string:
+		cleaned := make(map[string]string, len(typed))
+		for key, item := range typed {
+			if sensitiveDetailKey(key) {
+				continue
+			}
+			cleaned[key] = RedactString(item)
+		}
+		if len(cleaned) == 0 {
+			return nil, false
+		}
+		return cleaned, true
+	case []any:
+		cleaned := make([]any, 0, len(typed))
+		for _, item := range typed {
+			if value, keep := safeDetailValue(item); keep {
+				cleaned = append(cleaned, value)
+			}
+		}
+		return cleaned, true
+	case []string:
+		cleaned := make([]string, len(typed))
+		for index, item := range typed {
+			cleaned[index] = RedactString(item)
+		}
+		return cleaned, true
+	default:
+		return value, true
+	}
 }
 
 // AppendEvent writes one newline-terminated record and flushes it with fsync. A
@@ -64,6 +157,8 @@ func (s *FileStore) AppendEvent(ctx context.Context, event Event) error {
 	if event.Timestamp.IsZero() {
 		event.Timestamp = time.Now().UTC()
 	}
+	event.Subject = RedactString(event.Subject)
+	event.Detail = SafeDetail(event.Detail)
 	if err := event.validate(); err != nil {
 		return err
 	}

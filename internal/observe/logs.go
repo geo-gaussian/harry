@@ -7,6 +7,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -134,7 +135,29 @@ func (r *JailLogReader) Read(ctx context.Context, ref string, opts LogOptions, w
 	if err != nil {
 		return fmt.Errorf("stat log %s: %w", record.LogPath, err)
 	}
-	return r.readEntries(ctx, file, info, record.LogPath, opts, w)
+	return r.readEntries(ctx, file, info, record.LogPath, opts, w, logSecrets(record.Env))
+}
+
+func logSecrets(env map[string]string) []string {
+	secrets := make([]string, 0, len(env))
+	seen := make(map[string]bool, len(env))
+	for _, value := range env {
+		if value == "" || seen[value] {
+			continue
+		}
+		seen[value] = true
+		secrets = append(secrets, value)
+	}
+	sort.Slice(secrets, func(i, j int) bool { return len(secrets[i]) > len(secrets[j]) })
+	return secrets
+}
+
+func redactLogText(text string, secrets []string) string {
+	text = state.RedactString(text)
+	for _, secret := range secrets {
+		text = strings.ReplaceAll(text, secret, "***")
+	}
+	return text
 }
 
 func resolveJail(records []jail.Jail, ref string) (jail.Jail, bool) {
@@ -152,7 +175,7 @@ func resolveJail(records []jail.Jail, ref string) (jail.Jail, bool) {
 }
 
 func (r *JailLogReader) readEntries(ctx context.Context, file *os.File, info os.FileInfo,
-	path string, opts LogOptions, w io.Writer) error {
+	path string, opts LogOptions, w io.Writer, secrets []string) error {
 	offset := int64(0)
 	pending := ""
 	initial := true
@@ -179,7 +202,7 @@ func (r *JailLogReader) readEntries(ctx context.Context, file *os.File, info os.
 				}
 				raw := pending[:newline]
 				pending = pending[newline+1:]
-				entry, parseErr := parseLogEntry(raw, info.ModTime(), path)
+				entry, parseErr := parseLogEntry(raw, info.ModTime(), path, secrets)
 				if parseErr != nil {
 					return parseErr
 				}
@@ -233,7 +256,7 @@ func (r *JailLogReader) readEntries(ctx context.Context, file *os.File, info os.
 	}
 }
 
-func parseLogEntry(raw string, fallback time.Time, path string) (logEntry, error) {
+func parseLogEntry(raw string, fallback time.Time, path string, secrets []string) (logEntry, error) {
 	line, err := jail.ParseLogLine(raw)
 	if err != nil {
 		return logEntry{}, fmt.Errorf("%w: %s: %v", ErrLogMalformed, path, err)
@@ -242,7 +265,10 @@ func parseLogEntry(raw string, fallback time.Time, path string) (logEntry, error
 	if timestamp.IsZero() {
 		timestamp = fallback
 	}
-	return logEntry{timestamp: timestamp, stream: line.Stream, text: line.Text}, nil
+	return logEntry{
+		timestamp: timestamp, stream: line.Stream,
+		text: redactLogText(line.Text, secrets),
+	}, nil
 }
 
 func matchesFilters(entry logEntry, opts LogOptions) bool {

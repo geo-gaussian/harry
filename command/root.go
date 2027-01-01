@@ -7,9 +7,9 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"regexp"
 
 	"github.com/geo-gaussian/harry/internal/config"
+	"github.com/geo-gaussian/harry/internal/state"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
@@ -35,12 +35,6 @@ jails, virtual networks, ZFS-backed snapshots, and base system templates.`,
 		SilenceUsage:      true,
 		PersistentPreRunE: rootPreRun,
 	}
-)
-
-var (
-	urlUserinfoPattern = regexp.MustCompile(`(?i)([a-z][a-z0-9+.-]*://)[^/@\s]+@`)
-	secretQueryPattern = regexp.MustCompile(`(?i)([?&](?:token|password|secret|key|access_token|api_key)=)[^&\s]+`)
-	secretPairPattern  = regexp.MustCompile(`(?i)\b(password|token|secret|api[_-]?key)\s*[=:]\s*[^\s,;]+`)
 )
 
 func Execute() {
@@ -106,13 +100,10 @@ func initConfig() {
 	}
 }
 
-// redactSecrets removes URL userinfo, secret query values and secret-like
+// redactSecrets removes credentials, secret query values and secret-like
 // key/value pairs from an error before it is printed.
 func redactSecrets(message string) string {
-	message = urlUserinfoPattern.ReplaceAllString(message, `${1}***@`)
-	message = secretQueryPattern.ReplaceAllString(message, `${1}***`)
-	message = secretPairPattern.ReplaceAllString(message, `${1}=***`)
-	return message
+	return state.RedactString(message)
 }
 
 func binaryName() string {

@@ -368,6 +368,12 @@ func TestRedactSecrets(t *testing.T) {
 		{name: "password pair", in: "password=hunter2", want: "password=***"},
 		{name: "token pair", in: "token: abc, other", want: "token=***, other"},
 		{name: "api key pair", in: "api_key=abc", want: "api_key=***"},
+		{name: "credential and environment",
+			in:   "Authorization: Bearer abc env=PROFILE=prod client_secret=xyz",
+			want: "Authorization=*** env=*** client_secret=***"},
+		{name: "secret query",
+			in:   "https://example.test/x?client_secret=abc",
+			want: "https://example.test/x?client_secret=***"},
 		{name: "nothing secret", in: "no secrets here", want: "no secrets here"},
 	}
 	for _, testCase := range cases {

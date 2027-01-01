@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/geo-gaussian/harry/internal/helper/protocol"
+	"github.com/geo-gaussian/harry/internal/state"
 )
 
 const AuditOutcomeSuccess, AuditOutcomeFailure, AuditOutcomeDenied = "success", "failure", "denied"
@@ -17,12 +18,7 @@ const MaxAuditLineBytes, MaxAuditDetailBytes = 4096, 1024
 
 var (
 	ErrAuditTooLarge = errors.New("audit record exceeds size limit")
-	auditURLSecret   = regexp.MustCompile(`(?i)([a-z][a-z0-9+.-]*://)[^/@\s]+@`)
-	auditPairSecret  = regexp.MustCompile(
-		`(?i)\b(password|token|secret|api[_-]?key|authorization|` +
-			`env|environment|key)\s*[=:]\s*[^\s,;]+`,
-	)
-	auditControl = regexp.MustCompile(`[\x00-\x1f\x7f]+`)
+	auditControl     = regexp.MustCompile(`[\x00-\x1f\x7f]+`)
 )
 
 type AuditRecord struct {
@@ -58,8 +54,7 @@ func (record AuditRecord) Validate() error {
 	return nil
 }
 func RedactAuditDetail(detail string) string {
-	detail = auditURLSecret.ReplaceAllString(detail, "${1}***@")
-	detail = auditPairSecret.ReplaceAllString(detail, "${1}=***")
+	detail = state.RedactString(detail)
 	detail = auditControl.ReplaceAllString(detail, " ")
 	if len(detail) > MaxAuditDetailBytes {
 		detail = strings.ToValidUTF8(detail[:MaxAuditDetailBytes], "")

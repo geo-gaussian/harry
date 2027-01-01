@@ -3,6 +3,7 @@ package ops
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sort"
 
 	"github.com/geo-gaussian/harry/internal/helper"
@@ -76,6 +77,11 @@ func (h *ObserveHandler) stats(ctx context.Context, call *Call) (any, error) {
 	if err := decodeCallParams(call, &params); err != nil {
 		return nil, err
 	}
+	visibility, err := observeVisibilityFor(call)
+	if err != nil {
+		return nil, observeOperationError(err)
+	}
+	params.Jails = visibility.filterJails(params.Jails)
 	records, err := h.backend.Stats(ctx, params)
 	if err != nil {
 		return nil, observeOperationError(err)
@@ -88,6 +94,13 @@ func (h *ObserveHandler) diskUsage(ctx context.Context, call *Call) (any, error)
 	if err := decodeCallParams(call, &params); err != nil {
 		return nil, err
 	}
+	visibility, err := observeVisibilityFor(call)
+	if err != nil {
+		return nil, observeOperationError(err)
+	}
+	params.Images.Images = visibility.filterImages(params.Images.Images)
+	params.Jails.Jails = visibility.filterJails(params.Jails.Jails)
+	params.Volumes.Volumes = visibility.filterVolumes(params.Volumes.Volumes)
 	usage, err := h.backend.DiskUsage(ctx, params, call.Framework.Policy())
 	if err != nil {
 		return nil, observeOperationError(err)
@@ -147,6 +160,113 @@ func (m observeZFS) GetProperty(ctx context.Context, dataset, key string) (strin
 		}
 	}
 	return m.Manager.GetProperty(ctx, dataset, key)
+}
+
+type observeVisibility struct {
+	root    bool
+	jails   map[string]struct{}
+	images  map[string]struct{}
+	volumes map[string]struct{}
+}
+
+func observeVisibilityFor(call *Call) (observeVisibility, error) {
+	if call == nil || call.Framework == nil || call.Framework.State() == nil {
+		return observeVisibility{}, fmt.Errorf("%w: helper state is unavailable", observe.ErrUnavailable)
+	}
+	view := observeVisibility{
+		root:    call.Peer.UID == 0,
+		jails:   make(map[string]struct{}),
+		images:  make(map[string]struct{}),
+		volumes: make(map[string]struct{}),
+	}
+	ownership, err := call.Framework.State().LoadOwnership()
+	if err != nil {
+		return observeVisibility{}, fmt.Errorf("%w: ownership state is unavailable", observe.ErrUnavailable)
+	}
+	if view.root {
+		return view, nil
+	}
+	for _, record := range ownership.Records {
+		if record.OwnerUID != call.Peer.UID {
+			continue
+		}
+		var target map[string]struct{}
+		switch record.Kind {
+		case "jail":
+			target = view.jails
+		case "image":
+			target = view.images
+		case "volume":
+			target = view.volumes
+		default:
+			continue
+		}
+		if record.ID != "" {
+			target[record.ID] = struct{}{}
+		}
+		if record.Name != "" {
+			target[record.Name] = struct{}{}
+		}
+	}
+	return view, nil
+}
+
+func (v observeVisibility) filterJails(records []jail.Jail) []jail.Jail {
+	if v.root || len(records) == 0 {
+		return records
+	}
+	visible := make([]jail.Jail, 0, len(records))
+	for _, record := range records {
+		if !v.matches(v.jails, record.ID, record.Name) {
+			continue
+		}
+		visible = append(visible, record)
+	}
+	return visible
+}
+
+func (v observeVisibility) filterImages(records []jail.Image) []jail.Image {
+	if v.root || len(records) == 0 {
+		return records
+	}
+	visible := make([]jail.Image, 0, len(records))
+	for _, record := range records {
+		keys := []string{record.Identity, record.ID}
+		if record.Repository != "" && record.Tag != "" {
+			keys = append(keys, record.Repository+":"+record.Tag)
+		}
+		if !v.matches(v.images, keys...) {
+			continue
+		}
+		visible = append(visible, record)
+	}
+	return visible
+}
+
+func (v observeVisibility) filterVolumes(records []jail.Volume) []jail.Volume {
+	if v.root || len(records) == 0 {
+		return records
+	}
+	visible := make([]jail.Volume, 0, len(records))
+	for _, record := range records {
+		if !v.matches(v.volumes, record.ID, record.Name) {
+			continue
+		}
+		visible = append(visible, record)
+	}
+	return visible
+}
+
+func (v observeVisibility) matches(owned map[string]struct{}, keys ...string) bool {
+	for _, key := range keys {
+		if key == "" {
+			continue
+		}
+		if _, ok := owned[key]; ok {
+			return true
+		}
+	}
+	return false
 }
 
 func (o *observeOperations) Stats(
