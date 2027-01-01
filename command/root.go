@@ -14,41 +14,13 @@ import (
 	"github.com/spf13/viper"
 )
 
-// ErrRootRequired reports a mutating command run without privilege.
+// ErrRootRequired reports a root-only helper command run without privilege.
 var ErrRootRequired = errors.New("root privileges required")
-
-// mutatingCommands lists the implemented commands that change host or state.
-// Read-only commands stay usable without root.
-var mutatingCommands = map[string]bool{
-	"build":      true,
-	"commit":     true,
-	"create":     true,
-	"host-setup": true,
-	"start":      true,
-	"cp":         true,
-	"attach":     true,
-	"restart":    true,
-	"rename":     true,
-	"pause":      true,
-	"unpause":    true,
-	"kill":       true,
-	"pull":       true,
-	"run":        true,
-	"exec":       true,
-	"export":     true,
-	"import":     true,
-	"stop":       true,
-	"update":     true,
-	"prune":      true,
-	"rm":         true,
-	"rmi":        true,
-	"tag":        true,
-}
 
 var (
 	configFile string
 	initErr    error
-	// isRoot is a seam so tests can exercise the privilege check without root.
+	// isRoot is a seam so helper command tests can exercise root checks without root.
 	isRoot = runningAsRoot
 	// exitProcess is a seam so tests can exercise Execute's failure path.
 	exitProcess = os.Exit
@@ -89,15 +61,11 @@ func Execute() {
 	exitProcess(1)
 }
 
-func rootPreRun(cmd *cobra.Command, _ []string) error {
+func rootPreRun(_ *cobra.Command, _ []string) error {
 	if initErr != nil {
 		return initErr
 	}
-	if isRoot() || !mutatingCommands[cmd.Name()] {
-		return nil
-	}
-	return fmt.Errorf("%w: %s requires root; run it as root or with sudo",
-		ErrRootRequired, cmd.CommandPath())
+	return nil
 }
 
 func init() {

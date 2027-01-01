@@ -5,11 +5,7 @@ import (
 
 	"github.com/geo-gaussian/harry/internal/config"
 	"github.com/geo-gaussian/harry/internal/jail"
-	"github.com/geo-gaussian/harry/internal/lifecycle"
-	"github.com/geo-gaussian/harry/internal/network"
-	"github.com/geo-gaussian/harry/internal/runner"
 	"github.com/geo-gaussian/harry/internal/state"
-	"github.com/geo-gaussian/harry/internal/zfs"
 	"github.com/spf13/viper"
 )
 
@@ -18,33 +14,15 @@ type reconcileService interface {
 	Reconcile(ctx context.Context) ([]jail.Jail, error)
 }
 
-// withBuildReconcile configures stale build cleanup for a reconciler.
-func withBuildReconcile(
-	reconciler *lifecycle.Reconciler,
-	hostRunner runner.CommandRunner,
-	cfg *config.Config,
-) *lifecycle.Reconciler {
-	return reconciler.WithBuildCleanup(lifecycle.BuildReconcileOptions{
-		DatasetRoot: cfg.ZFS.Dataset,
-		DataDir:     cfg.DataDir,
-		Interface:   cfg.Network.LoopbackInterface,
-		Subnet:      cfg.Network.LoopbackSubnet,
-		Addresses:   network.NewLoopback(hostRunner),
-	})
-}
-
 // reconcileFactory is a seam so command tests never touch the host.
 var reconcileFactory = func() (reconcileService, error) {
 	cfg, err := config.Load(viper.GetViper())
 	if err != nil {
 		return nil, err
 	}
-
-	hostRunner := runner.New()
-	reconciler := lifecycle.NewReconciler(
-		jail.New(hostRunner),
-		zfs.New(hostRunner),
-		state.New(cfg.DataDir),
-	).WithRedirects(network.NewPF(hostRunner))
-	return withBuildReconcile(reconciler, hostRunner, cfg), nil
+	clients, err := newLifecycleClients(cfg)
+	if err != nil {
+		return nil, err
+	}
+	return newHelperReconciler(cfg, clients, state.New(cfg.DataDir)), nil
 }

@@ -103,9 +103,6 @@ func TestExportImportCommandsAndFactories(t *testing.T) {
 			t.Errorf("%s handler missing", command.Name())
 		}
 	}
-	if !mutatingCommands["export"] || !mutatingCommands["import"] {
-		t.Error("export or import is not marked as mutating")
-	}
 	viper.Reset()
 	t.Cleanup(viper.Reset)
 	export, err := exportFactory()

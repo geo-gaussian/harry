@@ -271,7 +271,4 @@ func TestCreateAndRunRejectInvalidLimitFlags(t *testing.T) {
 			t.Fatalf("run restart error = %v", err)
 		}
 	})
-	if !mutatingCommands["update"] {
-		t.Error("update is not marked as a mutating command")
-	}
 }

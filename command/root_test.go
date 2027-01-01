@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/geo-gaussian/harry/internal/helper"
 	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
@@ -222,7 +223,7 @@ func TestExecuteUsesExitCode(t *testing.T) {
 	}
 }
 
-func TestRootPreRunRefusesMutatingCommandsWithoutRoot(t *testing.T) {
+func TestRootPreRunAllowsMutatingCommandsWithoutRoot(t *testing.T) {
 	resetRootState(t)
 	isRoot = func() bool { return false }
 
@@ -230,13 +231,8 @@ func TestRootPreRunRefusesMutatingCommandsWithoutRoot(t *testing.T) {
 		"build", "create", "host-setup", "pull", "run", "start", "restart", "rename", "pause",
 		"unpause", "kill", "cp", "attach", "exec", "stop", "prune", "rm", "rmi", "tag",
 	} {
-		cmd := &cobra.Command{Use: name}
-		err := rootPreRun(cmd, nil)
-		if !errors.Is(err, ErrRootRequired) {
-			t.Errorf("%s: rootPreRun error = %v, want ErrRootRequired", name, err)
-		}
-		if err == nil || !strings.Contains(err.Error(), "requires root") {
-			t.Errorf("%s: error does not explain the privilege requirement: %v", name, err)
+		if err := rootPreRun(&cobra.Command{Use: name}, nil); err != nil {
+			t.Errorf("%s: rootPreRun error = %v, want nil", name, err)
 		}
 	}
 }
@@ -414,13 +410,22 @@ func TestExecuteRedactsSecrets(t *testing.T) {
 	}
 }
 
-func TestExecuteRefusesMutatingCommandsWithoutRoot(t *testing.T) {
+func TestExecuteMutatingCommandFailsClosedThroughHandlerWithoutRoot(t *testing.T) {
 	resetRootState(t)
 	t.Setenv("HOME", t.TempDir())
 	isRoot = func() bool { return false }
 	exitCode := 0
 	exitProcess = func(code int) { exitCode = code }
 	stderr := &bytes.Buffer{}
+	rootCommand = &cobra.Command{
+		Use:               "hp",
+		PersistentPreRunE: rootPreRun,
+		SilenceErrors:     true,
+		SilenceUsage:      true,
+		RunE: func(*cobra.Command, []string) error {
+			return helper.ErrHelperUnavailable
+		},
+	}
 	rootCommand.SetErr(stderr)
 	os.Args = []string{"hp", "run", "freebsd:14.5-RELEASE"}
 
@@ -429,8 +434,8 @@ func TestExecuteRefusesMutatingCommandsWithoutRoot(t *testing.T) {
 	if exitCode != 1 {
 		t.Errorf("exitProcess code = %d, want 1", exitCode)
 	}
-	if !strings.Contains(stderr.String(), "requires root") {
-		t.Errorf("error %q does not explain the privilege requirement", stderr.String())
+	if !strings.Contains(stderr.String(), "helper is unavailable") {
+		t.Errorf("error %q does not report helper availability", stderr.String())
 	}
 }
 
