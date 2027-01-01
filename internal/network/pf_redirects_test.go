@@ -1,8 +1,11 @@
 package network
 
+// cspell:ignore PFILCTL PFILIOC pfilctl
+
 import (
 	"context"
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -129,7 +132,7 @@ func TestRenderRedirectsRejectsInvalidInputs(t *testing.T) {
 }
 
 func TestApplyRedirectsLoadsTheJailAnchor(t *testing.T) {
-	fake := runner.NewFake(runner.Response{})
+	fake := runner.NewFake(runner.Response{}, runner.Response{}, runner.Response{})
 	adapter := NewPF(fake).WithExternalInterface("em0")
 
 	report, err := adapter.ApplyRedirects(context.Background(), "a1b2c3d4e5", []Redirect{{
@@ -142,8 +145,10 @@ func TestApplyRedirectsLoadsTheJailAnchor(t *testing.T) {
 		t.Errorf("report = %+v", report)
 	}
 	calls := fake.Calls()
-	if len(calls) != 1 || calls[0].Name != DefaultPFCTLBinary ||
-		strings.Join(calls[0].Args, " ") != "-a harry/a1b2c3d4e5 -f -" {
+	if len(calls) != 3 || calls[0].Name != DefaultSysctlBinary ||
+		calls[1].Name != DefaultPFILCTLBinary ||
+		calls[2].Name != DefaultPFCTLBinary ||
+		strings.Join(calls[2].Args, " ") != "-a harry/a1b2c3d4e5 -f -" {
 		t.Fatalf("calls = %+v", calls)
 	}
 }
@@ -162,7 +167,10 @@ func TestApplyRedirectsFlushesWhenThereAreNoRules(t *testing.T) {
 }
 
 func TestApplyRedirectsIsRepeatable(t *testing.T) {
-	fake := runner.NewFake(runner.Response{}, runner.Response{})
+	fake := runner.NewFake(
+		runner.Response{}, runner.Response{}, runner.Response{},
+		runner.Response{}, runner.Response{}, runner.Response{},
+	)
 	adapter := NewPF(fake).WithExternalInterface("em0")
 	redirects := []Redirect{{HostIP: "0.0.0.0", HostPort: 8080, JailIP: "10.0.0.2", JailPort: 80, Protocol: "tcp"}}
 
@@ -172,11 +180,14 @@ func TestApplyRedirectsIsRepeatable(t *testing.T) {
 		}
 	}
 	calls := fake.Calls()
-	if len(calls) != 2 {
-		t.Fatalf("calls = %+v, want two", calls)
+	if len(calls) != 6 {
+		t.Fatalf("calls = %+v, want six", calls)
 	}
-	for _, call := range calls {
-		if strings.Join(call.Args, " ") != "-a harry/a1b2c3d4e5 -f -" {
+	for index, call := range calls {
+		if index%3 != 2 {
+			continue
+		}
+		if call.Name != DefaultPFCTLBinary || strings.Join(call.Args, " ") != "-a harry/a1b2c3d4e5 -f -" {
 			t.Errorf("call = %+v", call)
 		}
 	}
@@ -198,13 +209,22 @@ func TestApplyRedirectsReportsFailures(t *testing.T) {
 	redirects := []Redirect{{HostIP: "0.0.0.0", HostPort: 8080, JailIP: "10.0.0.2", JailPort: 80, Protocol: "tcp"}}
 
 	boom := errors.New("boom")
-	adapter := NewPF(runner.NewFake(runner.Response{Err: boom})).WithExternalInterface("em0")
+	adapter := NewPF(runner.NewFake(
+		runner.Response{}, runner.Response{}, runner.Response{Err: boom},
+	)).WithExternalInterface("em0")
 	if _, err := adapter.ApplyRedirects(context.Background(), "a1b2c3d4e5", redirects); !errors.Is(err, boom) {
 		t.Fatalf("ApplyRedirects error = %v, want boom", err)
 	}
+	if _, err := NewPF(runner.NewFake(runner.Response{Err: boom})).
+		WithExternalInterface("em0").ApplyRedirects(context.Background(), "a1b2c3d4e5", redirects); !errors.Is(err, boom) {
+		t.Fatalf("ApplyRedirects local filtering error = %v, want boom", err)
+	}
 
 	adapter = NewPF(
-		runner.NewFake(runner.Response{ExitCode: 1, Stderr: fixture(t, "pf-not-enabled.txt")}),
+		runner.NewFake(
+			runner.Response{}, runner.Response{},
+			runner.Response{ExitCode: 1, Stderr: fixture(t, "pf-not-enabled.txt")},
+		),
 	).WithExternalInterface("em0")
 	if _, err := adapter.ApplyRedirects(context.Background(), "a1b2c3d4e5", redirects); !errors.Is(err, ErrPFDisabled) {
 		t.Fatalf("ApplyRedirects error = %v, want ErrPFDisabled", err)
@@ -212,6 +232,8 @@ func TestApplyRedirectsReportsFailures(t *testing.T) {
 
 	adapter = NewPF(
 		runner.NewFake(
+			runner.Response{},
+			runner.Response{},
 			runner.Response{
 				ExitCode: capturedExitCode(t, "pfctl-syntax-error.exit"),
 				Stderr:   capturedFixture(t, "pfctl-syntax-error.txt"),
@@ -223,7 +245,10 @@ func TestApplyRedirectsReportsFailures(t *testing.T) {
 	}
 
 	adapter = NewPF(
-		runner.NewFake(runner.Response{ExitCode: 1, Stderr: fixture(t, "pf-failure.txt")}),
+		runner.NewFake(
+			runner.Response{}, runner.Response{},
+			runner.Response{ExitCode: 1, Stderr: fixture(t, "pf-failure.txt")},
+		),
 	).WithExternalInterface("em0")
 	if _, err := adapter.ApplyRedirects(context.Background(), "a1b2c3d4e5", redirects); err == nil {
 		t.Fatal("ApplyRedirects returned no error for a pf failure")
@@ -557,7 +582,7 @@ func TestListRedirectsRejectsAnInvalidJailID(t *testing.T) {
 }
 
 func TestPFAdapterScopesMutationsToTheAnchor(t *testing.T) {
-	fake := runner.NewFake(runner.Response{}, runner.Response{})
+	fake := runner.NewFake(runner.Response{}, runner.Response{}, runner.Response{}, runner.Response{})
 	adapter := NewPF(fake).WithExternalInterface("em0")
 	redirects := []Redirect{{
 		HostIP: "0.0.0.0", HostPort: 8080, JailIP: "10.0.0.2", JailPort: 80, Protocol: "tcp",
@@ -585,4 +610,104 @@ func containsArgument(args []string, want string) bool {
 		}
 	}
 	return false
+}
+
+func TestEnsureLocalFiltering(t *testing.T) {
+	fake := runner.NewFake(runner.Response{}, runner.Response{})
+	adapter := NewPF(fake).WithExternalInterface("em0")
+	if err := adapter.ensureLocalFiltering(context.Background()); err != nil {
+		t.Fatalf("ensureLocalFiltering error: %v", err)
+	}
+	calls := fake.Calls()
+	if len(calls) != 2 || calls[0].Name != DefaultSysctlBinary ||
+		strings.Join(calls[0].Args, " ") != "-w net.pf.filter_local=1" ||
+		calls[1].Name != DefaultPFILCTLBinary ||
+		strings.Join(calls[1].Args, " ") != "link -o pf:default-out inet-local" {
+		t.Fatalf("ensureLocalFiltering calls = %+v", calls)
+	}
+	existing := runner.NewFake(
+		runner.Response{},
+		runner.Response{ExitCode: 1, Stderr: []byte("ioctl(PFILIOC_LINK): File exists")},
+	)
+	if err := NewPF(existing).ensureLocalFiltering(context.Background()); err != nil {
+		t.Fatalf("existing linked hook error: %v", err)
+	}
+	boom := errors.New("boom")
+	if err := NewPF(runner.NewFake(runner.Response{Err: boom})).
+		ensureLocalFiltering(context.Background()); !errors.Is(err, boom) {
+		t.Fatalf("sysctl runner error = %v", err)
+	}
+	if err := NewPF(runner.NewFake(runner.Response{ExitCode: 1, Stderr: []byte("denied")})).
+		ensureLocalFiltering(context.Background()); err == nil {
+		t.Fatal("sysctl exit error was ignored")
+	}
+	if err := NewPF(runner.NewFake(
+		runner.Response{}, runner.Response{ExitCode: 1, Stderr: []byte("denied")},
+	)).ensureLocalFiltering(context.Background()); err == nil {
+		t.Fatal("link exit error was ignored")
+	}
+	if err := NewPF(runner.NewFake(runner.Response{}, runner.Response{Err: boom})).
+		ensureLocalFiltering(context.Background()); !errors.Is(err, boom) {
+		t.Fatalf("link runner error = %v", err)
+	}
+}
+
+func TestHostBridgeNATRules(t *testing.T) {
+	_, _ = interfaceNetworkAddrs(net.Interface{})
+	oldList, oldAddrs := listNetworkInterfaces, interfaceNetworkAddrs
+	t.Cleanup(func() { listNetworkInterfaces, interfaceNetworkAddrs = oldList, oldAddrs })
+	boom := errors.New("boom")
+	cases := []struct {
+		jail  string
+		list  func() ([]net.Interface, error)
+		addrs func(net.Interface) ([]net.Addr, error)
+		want  string
+	}{
+		{"bad", nil, nil, ""},
+		{"10.50.0.2", func() ([]net.Interface, error) { return nil, boom }, nil, ""},
+		{"10.50.0.2", func() ([]net.Interface, error) { return []net.Interface{{Name: "em0"}}, nil }, nil, ""},
+		{"10.50.0.2", func() ([]net.Interface, error) { return []net.Interface{{Name: "harry bad"}}, nil }, nil, ""},
+		{"10.50.0.2", func() ([]net.Interface, error) {
+			return []net.Interface{{Name: "harryabcdef01"}}, nil
+		}, func(net.Interface) ([]net.Addr, error) { return nil, boom }, ""},
+		{"10.50.0.2", func() ([]net.Interface, error) {
+			return []net.Interface{{Name: "harryabcdef01"}}, nil
+		}, func(net.Interface) ([]net.Addr, error) {
+			return []net.Addr{
+				&net.TCPAddr{},
+				&net.IPNet{IP: net.ParseIP("fe80::1"), Mask: net.CIDRMask(64, 128)},
+				&net.IPNet{IP: net.ParseIP("10.60.0.1"), Mask: net.CIDRMask(24, 32)},
+			}, nil
+		}, ""},
+		{"10.60.0.2", func() ([]net.Interface, error) {
+			return []net.Interface{{Name: "harryabcdef01"}}, nil
+		}, func(net.Interface) ([]net.Addr, error) {
+			return []net.Addr{&net.IPNet{IP: net.ParseIP("10.60.0.1"), Mask: net.CIDRMask(24, 32)}}, nil
+		}, "harryabcdef01"},
+	}
+	for _, tc := range cases {
+		if tc.list != nil {
+			listNetworkInterfaces = tc.list
+		}
+		if tc.addrs != nil {
+			interfaceNetworkAddrs = tc.addrs
+		}
+		if got := hostBridgeInterface(tc.jail); got != tc.want {
+			t.Fatalf("hostBridgeInterface(%q) = %q, want %q", tc.jail, got, tc.want)
+		}
+	}
+	redirects := []Redirect{
+		{HostIP: "0.0.0.0", HostPort: 8080, JailIP: "10.50.0.2", JailPort: 80, Protocol: "tcp"},
+		{HostPort: 8081, JailIP: "10.50.0.3", JailPort: 81, Protocol: "udp"},
+	}
+	rules := bridgeNATRules(redirects, func(ip string) string {
+		if ip == "10.50.0.2" {
+			return "harryabcdef01"
+		}
+		return "bad name"
+	})
+	want := "nat on harryabcdef01 inet proto tcp from (lo0) to 10.50.0.2 port 80 -> (harryabcdef01)\n"
+	if string(rules) != want {
+		t.Fatalf("bridgeNATRules = %q, want %q", rules, want)
+	}
 }

@@ -74,10 +74,15 @@ func resetLifecycleCommands() {
 		jailRestartCommand, restartCommand,
 	} {
 		command.Flags().VisitAll(func(flag *pflag.Flag) {
-			if flag.Changed {
-				_ = command.Flags().Set(flag.Name, flag.DefValue)
-				flag.Changed = false
+			if !flag.Changed {
+				return
 			}
+			if slice, ok := flag.Value.(pflag.SliceValue); ok {
+				_ = slice.Replace(nil)
+			} else {
+				_ = command.Flags().Set(flag.Name, flag.DefValue)
+			}
+			flag.Changed = false
 		})
 		command.SetOut(&bytes.Buffer{})
 		command.SetErr(nil)
@@ -485,10 +490,15 @@ func resetOpsCommands() {
 		jailWaitCommand, waitCommand,
 	} {
 		command.Flags().VisitAll(func(flag *pflag.Flag) {
-			if flag.Changed {
-				_ = command.Flags().Set(flag.Name, flag.DefValue)
-				flag.Changed = false
+			if !flag.Changed {
+				return
 			}
+			if slice, ok := flag.Value.(pflag.SliceValue); ok {
+				_ = slice.Replace(nil)
+			} else {
+				_ = command.Flags().Set(flag.Name, flag.DefValue)
+			}
+			flag.Changed = false
 		})
 		command.SetOut(&bytes.Buffer{})
 		command.SetErr(nil)

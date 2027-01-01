@@ -22,6 +22,8 @@ type fakeNetworkManager struct {
 	inspectHook      func([]string) ([]vnet.NetworkRecord, error)
 	inspectErr       error
 	disconnectErr    error
+	ensures          []string
+	ensureErr        error
 }
 
 func (f *fakeNetworkManager) ConnectJail(
@@ -54,7 +56,26 @@ func (f *fakeNetworkManager) ConnectJail(
 			membership.IPAddress = "10.60.0.2"
 		}
 	}
+	if request.Network == "harry" {
+		record.ID, record.Name, record.Subnet, record.Gateway, record.Bridge =
+			"2222222222", "harry", "10.0.0.0/24", "10.0.0.1", "harry22222222"
+		membership.ID, membership.NetworkID = "d1d2d3d4e5", record.ID
+		membership.EpairHost, membership.EpairJail = "hvd1d2d3d4a", "hvd1d2d3d4b"
+		if request.IPAddress == "" {
+			membership.IPAddress = "10.0.0.2"
+		}
+	}
 	return record, membership, nil
+}
+
+func (f *fakeNetworkManager) EnsureDefaultNetwork(
+	_ context.Context, name, subnet string,
+) (vnet.NetworkRecord, error) {
+	f.ensures = append(f.ensures, name+"/"+subnet)
+	if f.ensureErr != nil {
+		return vnet.NetworkRecord{}, f.ensureErr
+	}
+	return vnet.NetworkRecord{ID: "abcdef0123", Name: name, Subnet: subnet}, nil
 }
 
 func (f *fakeNetworkManager) DisconnectJail(
@@ -357,5 +378,60 @@ func TestVNETStopReleaseSkipsLoopbackAddress(t *testing.T) {
 	ports, err := store.LoadPorts(context.Background())
 	if err != nil || len(ports.Addresses) != 0 {
 		t.Fatalf("ports after VNET release = %+v, %v", ports, err)
+	}
+}
+
+func TestDefaultNetworkEnsure(t *testing.T) {
+	ctx := context.Background()
+	fixture, manager := newVnetFixture(t)
+	fixture.options.Name = "demo"
+	fixture.options.Networks = []NetworkSpec{{Name: "harry"}}
+	if _, err := fixture.runner.Create(ctx, "freebsd:14.5-RELEASE", fixture.options); err != nil {
+		t.Fatalf("default Create error: %v", err)
+	}
+	if len(manager.ensures) != 1 || manager.ensures[0] != "harry/10.0.0.0/24" {
+		t.Fatalf("ensures = %v", manager.ensures)
+	}
+	failing, failingManager := newVnetFixture(t)
+	failing.options.Networks = []NetworkSpec{{Name: "harry"}}
+	failingManager.ensureErr = errors.New("ensure")
+	if _, err := failing.runner.Create(ctx, "freebsd:14.5-RELEASE", failing.options); !errors.Is(
+		err, failingManager.ensureErr) || !strings.Contains(err.Error(), "ensuring default network") {
+		t.Fatalf("default Create error = %v", err)
+	}
+	if err := (&Runner{}).ensureDefaultNetwork(ctx, []NetworkSpec{{Name: "harry"}},
+		"10.0.0.0/24"); err != nil {
+		t.Fatalf("ensure without manager = %v", err)
+	}
+	connectFixture, connectManager, _ := createNetworkFixture(t, []NetworkSpec{{Name: "app"}}, nil)
+	if _, err := connectFixture.runner.ConnectNetwork(ctx, "demo", "harry",
+		NetworkConnectOptions{}); err != nil || len(connectManager.ensures) != 1 {
+		t.Fatalf("default ConnectNetwork err=%v ensures=%v", err, connectManager.ensures)
+	}
+	connectFixture, connectManager, _ = createNetworkFixture(t, []NetworkSpec{{Name: "app"}}, nil)
+	connectManager.ensureErr = errors.New("ensure")
+	if _, err := connectFixture.runner.ConnectNetwork(ctx, "demo", "harry",
+		NetworkConnectOptions{}); !errors.Is(err, connectManager.ensureErr) {
+		t.Fatalf("default ConnectNetwork error = %v", err)
+	}
+}
+
+func TestVNETExitReconcileKeepsMembership(t *testing.T) {
+	record := runningRecord()
+	record.NetworkMode = jail.NetworkModeVNET
+	record.Networks = []jail.NetworkEndpoint{{
+		NetworkID: "abcdef0123", NetworkName: "app", EpairHost: "hvb1b2c3d4a",
+		EpairJail: "hvb1b2c3d4b", IPAddress: "10.50.0.2",
+	}}
+	reconciler, _, jails, datasets := newReconcileFixture(record)
+	datasets.datasets = []string{record.Dataset}
+	datasets.mountpoint = t.TempDir()
+	if err := os.WriteFile(filepath.Join(datasets.mountpoint, ".harry-exit"), []byte("3\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	jails.list = []jail.Runtime{{JID: 4, Name: "demo"}}
+	records, err := reconciler.Reconcile(context.Background())
+	if err != nil || len(records) != 1 || records[0].State != jail.StateExited || jails.removeCalls != 0 {
+		t.Fatalf("VNET reconcile = %+v, %v removes=%d", records, err, jails.removeCalls)
 	}
 }

@@ -91,6 +91,27 @@ func resolveNetworkSpecs(options RunOptions) ([]NetworkSpec, error) {
 	return specs, nil
 }
 
+type defaultNetworkEnsurer interface {
+	EnsureDefaultNetwork(ctx context.Context, name, subnet string) (vnet.NetworkRecord, error)
+}
+
+func (r *Runner) ensureDefaultNetwork(ctx context.Context, specs []NetworkSpec, subnet string) error {
+	for _, spec := range specs {
+		if spec.Name != "harry" {
+			continue
+		}
+		provider, ok := r.networks.(defaultNetworkEnsurer)
+		if !ok {
+			return nil
+		}
+		if _, err := provider.EnsureDefaultNetwork(ctx, spec.Name, subnet); err != nil {
+			return fmt.Errorf("ensuring default network %q: %w", spec.Name, err)
+		}
+		return nil
+	}
+	return nil
+}
+
 func (r *Runner) connectNetworks(
 	ctx context.Context, id, name string, specs []NetworkSpec,
 ) ([]createdMembership, error) {

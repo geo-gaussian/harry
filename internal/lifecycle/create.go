@@ -61,11 +61,6 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 			return runPlan{}, fmt.Errorf("%w: publishing ports needs a pf adapter and an external interface",
 				ErrInvalidOptions)
 		}
-		if len(vnetSpecs) > 0 {
-			if err := r.requirePublishablePrimary(ctx, vnetSpecs[0].Name); err != nil {
-				return runPlan{}, err
-			}
-		}
 	}
 	if strings.TrimSpace(options.DatasetRoot) == "" || strings.TrimSpace(options.DataDir) == "" {
 		return runPlan{}, fmt.Errorf("%w: dataset root and data directory are required", ErrInvalidOptions)
@@ -186,6 +181,14 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 	addressCIDR := ""
 	var createdNetworks []createdMembership
 	if len(vnetSpecs) > 0 {
+		if err := r.ensureDefaultNetwork(ctx, vnetSpecs, options.Subnet); err != nil {
+			return runPlan{}, err
+		}
+		if len(bindings) > 0 {
+			if err := r.requirePublishablePrimary(ctx, vnetSpecs[0].Name); err != nil {
+				return runPlan{}, err
+			}
+		}
 		createdNetworks, err = r.connectNetworks(ctx, id, name, vnetSpecs)
 		if err != nil {
 			return runPlan{}, fmt.Errorf("connecting jail networks: %w", err)

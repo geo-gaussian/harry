@@ -2,6 +2,8 @@
 
 package e2e
 
+// cspell:ignore pfilctl
+
 import (
 	"bytes"
 	"context"
@@ -215,8 +217,9 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 	ps := runQuickstartCLI(ctx, t, cli, configPath, "ps")
 	requireQuickstartExit(t, ps, "ps")
 	requireQuickstartOutput(t, ps.stdout, id, "demo", "freebsd:14.5-RELEASE", jailAddress, "running")
-	ifconfig = runHostCommand(ctx, t, h, "/sbin/ifconfig", interfaceName)
-	requireQuickstartOutput(t, ifconfig, jailAddress)
+	jailIfconfig := runQuickstartCLI(ctx, t, cli, configPath, "exec", "demo", "/sbin/ifconfig")
+	requireQuickstartExit(t, jailIfconfig, "exec ifconfig")
+	requireQuickstartOutput(t, jailIfconfig.stdout, jailAddress)
 
 	// 4. Run a command in the jail.
 	execResult := runQuickstartCLI(ctx, t, cli, configPath, "exec", "demo", "/bin/sh", "-c", "exit 7")
@@ -667,6 +670,8 @@ func logPublishedPortDiagnostics(ctx context.Context, t *testing.T, h *harness, 
 	result, err := h.host.RunInput(ctx, strings.NewReader(manual), "/sbin/pfctl", "-a", "harry/manual", "-f", "-")
 	t.Logf("manual pf load: err=%v exit=%d stdout=%s stderr=%s", err, result.ExitCode, result.Stdout, result.Stderr)
 	commands := [][]string{
+		{"/sbin/sysctl", "net.pf.filter_local"},
+		{"/sbin/pfilctl", "heads"},
 		{"/usr/sbin/jls", "-v"},
 		{"/sbin/pfctl", "-sA"},
 		{"/sbin/pfctl", "-a", "harry", "-sA"},

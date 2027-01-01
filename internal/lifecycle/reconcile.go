@@ -128,8 +128,10 @@ func (r *Reconciler) Reconcile(ctx context.Context) ([]jail.Jail, error) {
 			}
 			if code != nil {
 				// The persisted jail has no entry-point process left. Only
-				// remove it when the captured runtime identity still matches.
-				if jailPresent && record.JID != 0 && runtime.JID == record.JID {
+				// remove it when the captured runtime identity still matches;
+				// VNET memberships must survive until explicit removal.
+				if jailPresent && record.JID != 0 && runtime.JID == record.JID &&
+					record.NetworkMode != jail.NetworkModeVNET {
 					_ = r.jails.Remove(ctx, record.Name)
 				}
 				next = jail.StateExited
