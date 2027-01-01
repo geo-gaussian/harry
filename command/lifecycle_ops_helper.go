@@ -18,6 +18,9 @@ func newHelperReconciler(
 		WithBuildCleanup(lifecycle.BuildReconcileOptions{
 			DatasetRoot: cfg.ZFS.Dataset,
 			DataDir:     cfg.DataDir,
+			Interface:   cfg.Network.LoopbackInterface,
+			Subnet:      cfg.Network.LoopbackSubnet,
+			Addresses:   network.NewLoopback(runner.New()),
 		})
 }
 
