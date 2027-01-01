@@ -54,17 +54,25 @@ func (h *BuildJailHandler) ensureDefaultNetwork(
 	if err != nil {
 		return vnet.NetworkRecord{}, networkOperationError(err)
 	}
-	for _, record := range file.Networks {
+	for index := range file.Networks {
+		record := file.Networks[index]
 		if record.Name != buildDefaultNetworkName {
 			continue
 		}
-		if record.Subnet != cidr {
-			return vnet.NetworkRecord{}, invalidBuildArgument(
-				"default network subnet " + record.Subnet + " does not match configured CIDR " + cidr)
-		}
-		if record.Internal {
+		if record.Internal && record.Subnet == cidr {
 			return vnet.NetworkRecord{}, invalidBuildArgument(
 				"build jail requires an external default network")
+		}
+		if record.Subnet != cidr {
+			if len(record.Memberships) > 0 {
+				return vnet.NetworkRecord{}, invalidBuildArgument(
+					"default network subnet " + record.Subnet + " does not match configured CIDR " + cidr)
+			}
+			if err := h.removeUnusedDefaultNetwork(ctx, call, record); err != nil {
+				return vnet.NetworkRecord{}, err
+			}
+			file.Networks = removeNetworkByID(file.Networks, record.ID)
+			break
 		}
 		return record, nil
 	}
@@ -112,6 +120,50 @@ func (h *BuildJailHandler) ensureDefaultNetwork(
 	}
 	closeNetworkJournal(call, journal, helper.JournalCommitted)
 	return record, nil
+}
+
+func (h *BuildJailHandler) removeUnusedDefaultNetwork(
+	ctx context.Context, call *Call, record vnet.NetworkRecord,
+) error {
+	if h.networks == nil {
+		return protocol.ErrorDetail{
+			Code: protocol.CodeInternal, Message: "build network backend is unavailable",
+		}
+	}
+	if err := h.networks.Remove(ctx, record, call.Framework.Policy()); err != nil {
+		return networkOperationError(err)
+	}
+	cleanupCtx := context.WithoutCancel(ctx)
+	if err := updateBuildNetworks(ctx, call, func(file *helper.NetworksFile) error {
+		file.Networks = removeNetworkByID(file.Networks, record.ID)
+		return nil
+	}); err != nil {
+		restoreErr := h.networks.Create(cleanupCtx, record, call.Framework.Policy())
+		return networkOperationError(errors.Join(err, restoreErr))
+	}
+	if err := updateBuildOwnership(ctx, call, func(file *helper.OwnershipFile) error {
+		return removeNetworkOwnership(file, record.ID)
+	}); err != nil {
+		restoreNetworks := updateBuildNetworks(cleanupCtx, call, func(file *helper.NetworksFile) error {
+			file.Networks = append(append([]vnet.NetworkRecord(nil), file.Networks...), record)
+			return nil
+		})
+		restoreBackend := h.networks.Create(cleanupCtx, record, call.Framework.Policy())
+		return networkOperationError(errors.Join(err, restoreNetworks, restoreBackend))
+	}
+	return nil
+}
+
+func removeNetworkOwnership(file *helper.OwnershipFile, id string) error {
+	kept := file.Records[:0]
+	for _, record := range file.Records {
+		if record.Kind == "network" && record.ID == id {
+			continue
+		}
+		kept = append(kept, record)
+	}
+	file.Records = kept
+	return file.Validate()
 }
 
 func (h *BuildJailHandler) prepareBuildNetwork(

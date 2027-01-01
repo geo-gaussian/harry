@@ -235,26 +235,47 @@ func TestBuildJailHandlerVNETValidationAndErrors(t *testing.T) {
 		requireBuildTrue(t, len(h.networks.createCalls) == 0 && len(h.epairs.attaches) == 0 &&
 			h.backend.runParams.BuildID == "", "CIDR %q mutated resources", tc.cidr)
 	}
-	for _, tc := range []struct {
-		name     string
-		cidr     string
-		internal bool
-	}{
-		{"subnet mismatch", "10.60.0.0/24", false},
-		{"internal", "10.50.0.0/24", true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			h := newBuildNetworkHarness(t)
-			network := buildDefaultRuntimeNetwork("abcdef0123", "10.50.0.0/24")
-			network.Internal = tc.internal
-			h.seedDefault(t, network)
-			params := buildJailNetworkParams()
-			params.NetworkCIDR = tc.cidr
-			requireBuildCode(t, h.registry, ctx, "build.run", params, protocol.CodeInvalidArgument)
-			requireBuildTrue(t, len(h.epairs.attaches) == 0 && h.backend.runParams.BuildID == "",
-				"%s mutated resources", tc.name)
-		})
-	}
+	t.Run("internal", func(t *testing.T) {
+		h := newBuildNetworkHarness(t)
+		network := buildDefaultRuntimeNetwork("abcdef0123", "10.50.0.0/24")
+		network.Internal = true
+		h.seedDefault(t, network)
+		params := buildJailNetworkParams()
+		params.NetworkCIDR = "10.50.0.0/24"
+		requireBuildCode(t, h.registry, ctx, "build.run", params, protocol.CodeInvalidArgument)
+		requireBuildTrue(t, len(h.epairs.attaches) == 0 && h.backend.runParams.BuildID == "",
+			"internal mutated resources")
+	})
+	t.Run("unused subnet mismatch recreates default network", func(t *testing.T) {
+		h := newBuildNetworkHarness(t)
+		old := buildDefaultRuntimeNetwork("abcdef0123", "10.50.0.0/24")
+		h.seedDefault(t, old)
+		if err := h.framework.State().SaveOwnership(helper.OwnershipFile{Records: []helper.OwnershipRecord{{
+			ID: old.ID, Kind: "network", Name: old.Name, OwnerUID: 1000, State: "active",
+			CreatedAt: fixedOpsTime(), UpdatedAt: fixedOpsTime(),
+		}, {
+			ID: "b1b2c3d4e5", Kind: "jail", Name: "demo", OwnerUID: 1000, State: "active",
+			CreatedAt: fixedOpsTime(), UpdatedAt: fixedOpsTime(),
+		}}}); err != nil {
+			t.Fatal(err)
+		}
+		setNetworkIDs(h.framework, "1111111111", "2222222222", "3333333333", "4444444444")
+		params := buildJailNetworkParams()
+		params.NetworkCIDR = "10.60.0.0/24"
+		result, err := jailDispatch(t, h.registry, ctx, 1000, "build.run", params)
+		requireBuildTrue(t, err == nil && result.(helper.BuildRunResult).ExitCode == 0,
+			"recreated network run = %+v, %v", result, err)
+		requireBuildTrue(t, len(h.networks.removeCalls) == 1 &&
+			h.networks.removeCalls[0].ID == old.ID &&
+			len(h.networks.createCalls) == 1 &&
+			h.networks.createCalls[0].Subnet == "10.60.0.0/24",
+			"replace calls remove=%+v create=%+v", h.networks.removeCalls, h.networks.createCalls)
+		networks, loadErr := h.framework.State().LoadNetworks()
+		requireBuildTrue(t, loadErr == nil && len(networks.Networks) == 1 &&
+			networks.Networks[0].ID == "1111111111" &&
+			networks.Networks[0].Subnet == "10.60.0.0/24",
+			"networks after replace = %+v, %v", networks, loadErr)
+	})
 	t.Run("overlap and missing backend", func(t *testing.T) {
 		h := newBuildNetworkHarness(t)
 		overlap := buildDefaultRuntimeNetwork("abcdef0123", "10.0.0.0/24")
@@ -486,4 +507,55 @@ func TestBuildJailHandlerVNETStreamCloseFailure(t *testing.T) {
 	requireBuildTrue(t, err != nil, "stream close failure was ignored")
 	requireBuildTrue(t, len(h.epairs.detaches) == 1,
 		"close failure did not clean membership: %v", h.epairs.detaches)
+}
+
+func TestBuildJailHandlerVNETDefaultNetworkReplacementErrors(t *testing.T) {
+	ctx := context.Background()
+	old := buildDefaultRuntimeNetwork("abcdef0123", "10.50.0.0/24")
+	params := buildJailNetworkParams()
+	params.NetworkCIDR = "10.60.0.0/24"
+	t.Run("memberships block replacement", func(t *testing.T) {
+		h := newBuildNetworkHarness(t)
+		busy := old
+		busy.Memberships = []vnet.NetworkMembership{{
+			ID: "b1b2c3d4e5", NetworkID: busy.ID, JailID: "ffffffffff", OwnerUID: 1000,
+			IPAddress: "10.50.0.2", EpairHost: "hvb1b2c3d4a", EpairJail: "hvb1b2c3d4b",
+			State: vnet.MembershipActive, CreatedAt: fixedOpsTime(),
+		}}
+		h.seedDefault(t, busy)
+		requireBuildCode(t, h.registry, ctx, "build.run", params, protocol.CodeInvalidArgument)
+		requireBuildTrue(t, len(h.networks.removeCalls) == 0, "busy default network was removed")
+	})
+	t.Run("remove failure", func(t *testing.T) {
+		h := newBuildNetworkHarness(t)
+		h.seedDefault(t, old)
+		h.networks.removeErr = errors.New("remove")
+		requireBuildCode(t, h.registry, ctx, "build.run", params, protocol.CodeInternal)
+	})
+	t.Run("missing backend", func(t *testing.T) {
+		h := newBuildNetworkHarness(t)
+		h.seedDefault(t, old)
+		handler := &BuildJailHandler{
+			backend: h.backend, memberships: mustMembershipRuntime(t, h.epairs),
+		}
+		h.registry, _ = NewRegistry(h.framework)
+		if err := handler.Register(h.registry); err != nil {
+			t.Fatal(err)
+		}
+		requireBuildCode(t, h.registry, ctx, "build.run", params, protocol.CodeInternal)
+	})
+	t.Run("network state rollback failure", func(t *testing.T) {
+		h := newBuildNetworkHarness(t)
+		h.seedDefault(t, old)
+		failBuildUpdate(t, &updateBuildNetworks, 1, errors.New("networks"))
+		requireBuildCode(t, h.registry, ctx, "build.run", params, protocol.CodeInternal)
+		requireBuildTrue(t, len(h.networks.createCalls) == 1, "old network was not restored")
+	})
+	t.Run("ownership rollback failure", func(t *testing.T) {
+		h := newBuildNetworkHarness(t)
+		h.seedDefault(t, old)
+		failBuildUpdate(t, &updateBuildOwnership, 1, errors.New("ownership"))
+		requireBuildCode(t, h.registry, ctx, "build.run", params, protocol.CodeInternal)
+		requireBuildTrue(t, len(h.networks.createCalls) == 1, "old network backend was not restored")
+	})
 }
