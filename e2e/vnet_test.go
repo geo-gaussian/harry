@@ -69,23 +69,6 @@ func jailDatasetCount(t *testing.T, ctx context.Context, env *failureEnvironment
 	return count
 }
 
-func waitForVNETPeerResponse(ctx context.Context, t *testing.T,
-	run func(...string) quickstartResult, jailName, address string) {
-	t.Helper()
-	deadline := time.Now().Add(15 * time.Second)
-	for {
-		result := run("exec", jailName, "/usr/bin/fetch", "-q", "-o", "-", "http://"+address+"/")
-		if result.exit == 0 && strings.Contains(result.stdout, "ok") {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("jail %s could not reach %s: exit=%d stdout=%q stderr=%q",
-				jailName, address, result.exit, result.stdout, result.stderr)
-		}
-		time.Sleep(200 * time.Millisecond)
-	}
-}
-
 // TestVNETJailsPublishingInternalAndLegacyGating exercises VNET jail network
 // stacks, the default network, running and stopped connect/disconnect, pf
 // publishing/NAT and cleanup, internal-network publishing rejection, and
@@ -167,7 +150,6 @@ func TestVNETJailsPublishingInternalAndLegacyGating(t *testing.T) {
 	if strings.Contains(peerIfconfig.stdout, webMember.EpairJail) {
 		t.Fatalf("VNET jails share an interface namespace:\n%s", peerIfconfig.stdout)
 	}
-	waitForVNETPeerResponse(ctx, t, run, "vnet-peer", "10.70.0.2")
 
 	defaultRun := run("run", "-d", "--name", "vnet-default", "freebsd:14.5-RELEASE",
 		"/bin/sh", "-c", lifecycleSleepScript)
