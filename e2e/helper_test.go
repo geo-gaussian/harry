@@ -155,7 +155,9 @@ func TestHelperSetupRootlessAndFailureModes(t *testing.T) {
 		t.Fatal("helper setup --dry-run created the harry group")
 	}
 
-	applied := runHelperTestCLI(ctx, t, env.cli, nil, nil, "helper", "setup", "-y")
+	setupCtx, setupCancel := context.WithTimeout(ctx, 2*time.Minute)
+	applied := runHelperTestCLI(setupCtx, t, env.cli, nil, nil, "helper", "setup", "-y")
+	setupCancel()
 	requireQuickstartExit(t, applied, "helper setup -y")
 	requireQuickstartOutput(t, applied.stdout,
 		"change: create rc.d script "+helper.DefaultRCPath,
