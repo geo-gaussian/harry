@@ -277,3 +277,22 @@ func TestLifecycleVolumeDatasetsKeepVolumeWritesLocal(t *testing.T) {
 		t.Fatal("jail SetProperty bypassed the helper client")
 	}
 }
+
+func TestLifecycleOpsHelperFactoryErrors(t *testing.T) {
+	resetLifecycleHelperSeams(t)
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	viper.Set("zfs.enabled", "invalid")
+	if _, err := waitFactory(); err == nil {
+		t.Fatal("waitFactory accepted invalid configuration")
+	}
+	viper.Reset()
+	boom := errors.New("boom")
+	newHelperClient = func() (*helper.Client, error) { return nil, boom }
+	if _, err := removeFactory(); !errors.Is(err, boom) {
+		t.Fatalf("removeFactory helper error = %v", err)
+	}
+	if _, err := pruneFactory(); !errors.Is(err, boom) {
+		t.Fatalf("pruneFactory helper error = %v", err)
+	}
+}
