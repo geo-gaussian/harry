@@ -167,7 +167,7 @@ while IFS= read -r path || [ -n "${path:-}" ]; do
 	*.md | LICENSE | docs/_config.yml | \
 		.github/ISSUE_TEMPLATE/* | .github/DISCUSSION_TEMPLATE/*.yml | \
 		.github/DISCUSSION_TEMPLATE/*.yaml | \
-		.specify/* | .cspell/* | cspell.config.yaml | .editorconfig | \
+		.specify/* | .panini/* | panini.yaml | .editorconfig | \
 		codecov.yaml | \
 		scripts/quality-checks/ticket-audit.sh | scripts/quality-checks/phase-exit-audit.sh | \
 			scripts/quality-checks/ticket-key.sh | scripts/quality-checks/documentation-links.sh | \

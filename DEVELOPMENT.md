@@ -6,10 +6,10 @@ Install Git, Make, and Go 1.27.4, as specified by `go.mod`. Build from
 the repository root with `make build`. This writes `bin/harry`, which is
 ignored by Git.
 
-Spelling is checked in GitHub CI through the pinned Panini reusable workflow.
+Spelling is checked in GitHub CI through the pinned Panini composite action.
 To run `make check-spelling` locally, install Bun 1.5.0 and link the Panini CLI
 from a Panini checkout. The Forgejo workflow omits spelling because Panini
-currently exposes a GitHub Actions reusable workflow.
+currently exposes a GitHub Actions composite action.
 
 Spec Kit's bundled scripts use Bash; Python 3 is needed for some template
 composition and feature-name operations. The repository includes the Copilot
@@ -110,12 +110,12 @@ the diff exceeds either limit.
 Use the smallest relevant checks during development and run the applicable
 checks before submitting changes. Race-enabled checks require a supported Go
 platform and C toolchain. GitHub CI runs spelling through the pinned Panini
-workflow, formatting, YAML extension, documentation link, Docker compatibility,
+action step, formatting, YAML extension, documentation link, Docker compatibility,
 file-length, line-length, inline-program, pull-request-size, Windows
 cross-build, vet and coverage checks, FreeBSD cross-builds on Ubuntu, and a
 FreeBSD 14.5 E2E job on pull requests; the Forgejo workflow runs analogous jobs
 on its configured runner except spelling, because Panini currently exposes a
-GitHub Actions reusable workflow. Both workflows
+GitHub Actions composite action. Both workflows
 keep one `ci-<pull-request-number>` concurrency group with cancellation enabled
 for pull requests, while pushes use their ref group without cancellation so
 `main` pushes queue sequentially. On GitHub, a `stack-gate` job reads native
@@ -437,8 +437,8 @@ separate check.
 Spelling uses the pinned Panini baseline, which checks Go, Markdown, JSON,
 text, YAML, and other recognised text files. Managed Spec Kit scripts,
 templates, workflows, and skills are excluded; add project-specific
-terminology to `.cspell/project-terms.txt` and keep exceptions for external
-identifiers narrowly scoped.
+terminology to `.panini/project-terms.txt` and keep exceptions for external
+identifiers narrowly scoped in `panini.yaml`.
 
 ## 🗄️ Preserving Spike Evidence
 

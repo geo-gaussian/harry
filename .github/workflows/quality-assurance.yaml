@@ -96,7 +96,10 @@ jobs:
     name: Spelling
     needs: [stack-gate]
     if: needs.stack-gate.outputs.proceed == 'true'
-    uses: geo-gaussian/panini/.github/workflows/check-spelling.yaml@v0.3.0
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: geo-gaussian/panini/actions/spell-check@v0.5.0
 
   test:
     name: Test
