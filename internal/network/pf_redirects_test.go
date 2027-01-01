@@ -3,6 +3,7 @@ package network
 import (
 	"context"
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -585,4 +586,110 @@ func containsArgument(args []string, want string) bool {
 		}
 	}
 	return false
+}
+
+func TestHostBridgeInterfaceDiscovery(t *testing.T) {
+	_, _ = interfaceNetworkAddrs(net.Interface{})
+	oldList, oldAddrs := listNetworkInterfaces, interfaceNetworkAddrs
+	t.Cleanup(func() { listNetworkInterfaces, interfaceNetworkAddrs = oldList, oldAddrs })
+	boom := errors.New("boom")
+	cases := []struct {
+		name  string
+		jail  string
+		list  func() ([]net.Interface, error)
+		addrs func(net.Interface) ([]net.Addr, error)
+		want  string
+	}{
+		{"invalid", "bad", nil, nil, ""},
+		{"list error", "10.50.0.2", func() ([]net.Interface, error) { return nil, boom }, nil, ""},
+		{"not bridge", "10.50.0.2", func() ([]net.Interface, error) {
+			return []net.Interface{{Name: "em0"}}, nil
+		}, nil, ""},
+		{"invalid bridge", "10.50.0.2", func() ([]net.Interface, error) {
+			return []net.Interface{{Name: "harry bad"}}, nil
+		}, nil, ""},
+		{"addr error", "10.50.0.2", func() ([]net.Interface, error) {
+			return []net.Interface{{Name: "harryabcdef01"}}, nil
+		}, func(net.Interface) ([]net.Addr, error) { return nil, boom }, ""},
+		{"non matching addresses", "10.50.0.2", func() ([]net.Interface, error) {
+			return []net.Interface{{Name: "harryabcdef01"}}, nil
+		}, func(net.Interface) ([]net.Addr, error) {
+			return []net.Addr{
+				&net.TCPAddr{},
+				&net.IPNet{IP: net.ParseIP("fe80::1"), Mask: net.CIDRMask(64, 128)},
+				&net.IPNet{IP: net.ParseIP("10.60.0.1"), Mask: net.CIDRMask(24, 32)},
+			}, nil
+		}, ""},
+		{"matches bridge", "10.60.0.2", func() ([]net.Interface, error) {
+			return []net.Interface{{Name: "harryabcdef01"}}, nil
+		}, func(net.Interface) ([]net.Addr, error) {
+			return []net.Addr{&net.IPNet{IP: net.ParseIP("10.60.0.1"), Mask: net.CIDRMask(24, 32)}}, nil
+		}, "harryabcdef01"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.list != nil {
+				listNetworkInterfaces = tc.list
+			}
+			if tc.addrs != nil {
+				interfaceNetworkAddrs = tc.addrs
+			}
+			if got := hostBridgeInterface(tc.jail); got != tc.want {
+				t.Fatalf("hostBridgeInterface(%q) = %q, want %q", tc.jail, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestLoopbackLocalFiltering(t *testing.T) {
+	redirects := []Redirect{
+		{HostIP: "192.0.2.10", HostPort: 8080, JailIP: "10.50.0.2", JailPort: 80, Protocol: "tcp"},
+		{HostPort: 8081, JailIP: "10.50.0.2", JailPort: 81, Protocol: "tcp"},
+		{HostIP: "127.0.0.1", HostPort: 8082, JailIP: "10.50.0.2", JailPort: 82, Protocol: "udp"},
+		{HostIP: "127.0.0.1", HostPort: 8083, JailIP: "10.50.0.3", JailPort: 83, Protocol: "tcp"},
+	}
+	bridgeFor := func(ip string) string {
+		if ip == "10.50.0.2" {
+			return "harryabcdef01"
+		}
+		return "bad name"
+	}
+	if !loopbackNeedsLocalFiltering(redirects, bridgeFor) {
+		t.Fatal("loopbackNeedsLocalFiltering missed a VNET redirect")
+	}
+	if loopbackNeedsLocalFiltering(redirects[:1], bridgeFor) ||
+		loopbackNeedsLocalFiltering(redirects[1:2], func(string) string { return "" }) {
+		t.Fatal("loopbackNeedsLocalFiltering accepted a non-loopback or non-VNET redirect")
+	}
+	oldList, oldAddrs := listNetworkInterfaces, interfaceNetworkAddrs
+	t.Cleanup(func() { listNetworkInterfaces, interfaceNetworkAddrs = oldList, oldAddrs })
+	listNetworkInterfaces = func() ([]net.Interface, error) {
+		return []net.Interface{{Name: "harryabcdef01"}}, nil
+	}
+	interfaceNetworkAddrs = func(net.Interface) ([]net.Addr, error) {
+		return []net.Addr{&net.IPNet{IP: net.ParseIP("10.50.0.1"), Mask: net.CIDRMask(24, 32)}}, nil
+	}
+	bridgeRedirect := []Redirect{{HostPort: 8080, JailIP: "10.50.0.2", JailPort: 80, Protocol: "tcp"}}
+	fake := runner.NewFake(runner.Response{}, runner.Response{})
+	if _, err := NewPF(fake).WithExternalInterface("em0").ApplyRedirects(
+		context.Background(), "a1b2c3d4e5", bridgeRedirect); err != nil {
+		t.Fatalf("Bridge ApplyRedirects error: %v", err)
+	}
+	calls := fake.Calls()
+	if len(calls) != 2 || calls[0].Name != DefaultSysctlBinary ||
+		strings.Join(calls[0].Args, " ") != "-w net.pf.filter_local=1" ||
+		calls[1].Name != DefaultPFCTLBinary {
+		t.Fatalf("Bridge ApplyRedirects calls = %+v", calls)
+	}
+	boom := errors.New("boom")
+	if _, err := NewPF(runner.NewFake(runner.Response{Err: boom})).
+		WithExternalInterface("em0").ApplyRedirects(
+		context.Background(), "a1b2c3d4e5", bridgeRedirect); !errors.Is(err, boom) {
+		t.Fatalf("local filtering runner error = %v", err)
+	}
+	if _, err := NewPF(runner.NewFake(runner.Response{ExitCode: 1, Stderr: []byte("denied")})).
+		WithExternalInterface("em0").ApplyRedirects(
+		context.Background(), "a1b2c3d4e5", bridgeRedirect); err == nil {
+		t.Fatal("local filtering exit error was ignored")
+	}
 }

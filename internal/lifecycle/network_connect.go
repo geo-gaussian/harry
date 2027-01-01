@@ -71,6 +71,9 @@ func (r *Runner) ConnectNetwork(
 	if err := jail.RequireVNETNetwork(target); err != nil {
 		return jail.Jail{}, fmt.Errorf("%w: %w", ErrInvalidOptions, err)
 	}
+	if err := r.ensureDefaultNetwork(ctx, []NetworkSpec{{Name: network}}, r.defaults.Subnet); err != nil {
+		return jail.Jail{}, err
+	}
 	created, membership, err := r.networks.ConnectJail(ctx, NetworkConnectRequest{
 		Network: network, JailID: target.ID, JailName: target.Name,
 		IPAddress: options.IPAddress, Aliases: options.Aliases,

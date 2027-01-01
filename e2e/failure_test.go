@@ -538,6 +538,14 @@ func (e *failureEnvironment) cleanup(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), failureTimeout)
 	defer cancel()
 
+	if cli, err := e2eCLIPath(); err == nil {
+		if file, err := state.New(e.dataDir).LoadJails(ctx); err == nil {
+			for _, record := range file.Jails {
+				_ = runQuickstartCLI(ctx, t, cli, e.config, "stop", record.Name)
+				_ = runQuickstartCLI(ctx, t, cli, e.config, "rm", record.Name)
+			}
+		}
+	}
 	manager := jail.New(e.h.host)
 	if runtimes, err := manager.List(ctx); err == nil {
 		for _, runtime := range runtimes {

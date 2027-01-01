@@ -140,8 +140,9 @@ func TestLifecycleCommandsAndResidue(t *testing.T) {
 		t.Fatalf("started jail record = %+v", life)
 	}
 	requireLifecycleEvent(t, env, "jail.start", life.ID, state.OutcomeSuccess, nil)
-	ifconfig := runHostCommand(ctx, t, h, "/sbin/ifconfig", env.interfaceName)
-	requireQuickstartOutput(t, ifconfig, env.gateway, life.Address)
+	jailIfconfig := runQuickstartCLI(ctx, t, cli, env.config, "exec", "life", "/sbin/ifconfig")
+	requireQuickstartExit(t, jailIfconfig, "exec ifconfig")
+	requireQuickstartOutput(t, jailIfconfig.stdout, life.Address)
 	startRunning := runQuickstartCLI(ctx, t, cli, env.config, "start", "life")
 	if startRunning.exit == 0 {
 		t.Fatal("start accepted an already running jail")
@@ -327,7 +328,7 @@ func TestLifecycleCommandsAndResidue(t *testing.T) {
 		t.Fatal("exec succeeded on a stopped jail")
 	}
 	requireQuickstartOutput(t, stoppedExec.stderr, "not running")
-	ifconfig = runHostCommand(ctx, t, h, "/sbin/ifconfig", env.interfaceName)
+	ifconfig := runHostCommand(ctx, t, h, "/sbin/ifconfig", env.interfaceName)
 	if strings.Contains(ifconfig, life.Address) {
 		t.Fatalf("stopped jail address %s remains:\n%s", life.Address, ifconfig)
 	}

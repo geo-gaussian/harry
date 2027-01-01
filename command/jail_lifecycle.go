@@ -72,6 +72,10 @@ func runCreate(invoked *cobra.Command, args []string) error {
 	name, _ := invoked.Flags().GetString("name")
 	hostname, _ := invoked.Flags().GetString("hostname")
 	ip, _ := invoked.Flags().GetString("ip")
+	networks, networkAliases, err := parseRunNetworks(invoked, ip)
+	if err != nil {
+		return err
+	}
 	publish, _ := invoked.Flags().GetStringSlice("publish")
 	volumes, _ := invoked.Flags().GetStringSlice("volume")
 	volumesFrom, _ := invoked.Flags().GetStringSlice("volumes-from")
@@ -98,6 +102,8 @@ func runCreate(invoked *cobra.Command, args []string) error {
 	options.Name = name
 	options.Hostname = hostname
 	options.IP = ip
+	options.Networks = networks
+	options.NetworkAliases = networkAliases
 	options.Publish = publish
 	options.Volumes = volumes
 	options.VolumesFrom = volumesFrom
@@ -299,17 +305,19 @@ func runUpdate(invoked *cobra.Command, args []string) error {
 
 func rejectCreateFlags(invoked *cobra.Command) error {
 	supported := map[string]bool{
-		"name":        true,
-		"hostname":    true,
-		"ip":          true,
-		"publish":     true,
-		"runtime":     true,
-		"cpus":        true,
-		"cpuset-cpus": true,
-		"memory":      true,
-		"memory-swap": true,
-		"pids-limit":  true,
-		"restart":     true,
+		"name":          true,
+		"hostname":      true,
+		"ip":            true,
+		"network":       true,
+		"network-alias": true,
+		"publish":       true,
+		"runtime":       true,
+		"cpus":          true,
+		"cpuset-cpus":   true,
+		"memory":        true,
+		"memory-swap":   true,
+		"pids-limit":    true,
+		"restart":       true,
 	}
 	supported["volume"], supported["volumes-from"] = true, true
 	unsupported := ""

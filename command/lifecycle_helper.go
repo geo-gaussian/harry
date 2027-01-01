@@ -111,6 +111,7 @@ func helperLifecycleRunner(withReconciler bool) (*lifecycle.Runner, lifecycle.Ru
 		network.NewLoopback(hostRunner),
 		store,
 	).WithRedirects(network.NewPF(hostRunner).WithExternalInterface(cfg.Network.ExternalInterface)).
+		WithNetworks(clients.networks).
 		WithMounts(clients.mounts).
 		WithVolumes(clients.mounts).
 		WithLimits(clients.limits).

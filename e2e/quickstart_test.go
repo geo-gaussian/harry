@@ -215,8 +215,9 @@ func TestQuickstartDocumentedFlow(t *testing.T) {
 	ps := runQuickstartCLI(ctx, t, cli, configPath, "ps")
 	requireQuickstartExit(t, ps, "ps")
 	requireQuickstartOutput(t, ps.stdout, id, "demo", "freebsd:14.5-RELEASE", jailAddress, "running")
-	ifconfig = runHostCommand(ctx, t, h, "/sbin/ifconfig", interfaceName)
-	requireQuickstartOutput(t, ifconfig, jailAddress)
+	jailIfconfig := runQuickstartCLI(ctx, t, cli, configPath, "exec", "demo", "/sbin/ifconfig")
+	requireQuickstartExit(t, jailIfconfig, "exec ifconfig")
+	requireQuickstartOutput(t, jailIfconfig.stdout, jailAddress)
 
 	// 4. Run a command in the jail.
 	execResult := runQuickstartCLI(ctx, t, cli, configPath, "exec", "demo", "/bin/sh", "-c", "exit 7")

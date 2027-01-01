@@ -209,7 +209,7 @@ func addJailRunFlags(target *cobra.Command) {
 	target.Flags().String("memory-swap", "", "Swap limit equal to memory plus swap")
 	target.Flags().String("pids-limit", "", "Tune jail process limits via RCTL")
 	target.Flags().String("name", "", "Assign a name to the jail")
-	target.Flags().String("network", "", "Connect a jail to a network")
+	target.Flags().StringSlice("network", nil, "Connect a jail to a network")
 	target.Flags().StringSlice("network-alias", nil, "Add network-scoped alias for the jail")
 	target.Flags().Bool("privileged", false, "Give extended privileges to this jail")
 	target.Flags().StringSliceP("publish", "p", nil, "Publish jail ports to the host (via pf(4))")

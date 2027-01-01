@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/geo-gaussian/harry/internal/config"
+	"github.com/geo-gaussian/harry/internal/helper"
 	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/lifecycle"
 	"github.com/spf13/cobra"
@@ -44,10 +45,15 @@ func resetRun(t *testing.T) {
 		stdinIsTerminal = oldTerminal
 		for _, command := range []*cobra.Command{jailRunCommand, runCommand} {
 			command.Flags().VisitAll(func(flag *pflag.Flag) {
-				if flag.Changed {
-					_ = command.Flags().Set(flag.Name, flag.DefValue)
-					flag.Changed = false
+				if !flag.Changed {
+					return
 				}
+				if slice, ok := flag.Value.(pflag.SliceValue); ok {
+					_ = slice.Replace(nil)
+				} else {
+					_ = command.Flags().Set(flag.Name, flag.DefValue)
+				}
+				flag.Changed = false
 			})
 			command.SetOut(nil)
 			command.SetErr(nil)
@@ -541,4 +547,199 @@ func TestRunPassesHostnameFlag(t *testing.T) {
 	if service.options.Hostname != "demo.example" {
 		t.Errorf("Hostname = %q, want demo.example", service.options.Hostname)
 	}
+}
+
+type stubNetworkMembership struct {
+	connectJail, connectNetwork       string
+	connectOptions                    lifecycle.NetworkConnectOptions
+	disconnectJail, disconnectNetwork string
+	disconnectForce                   bool
+	connectErr, disconnectErr         error
+	connectCalls, disconnectCalls     int
+}
+
+func (s *stubNetworkMembership) ConnectNetwork(
+	_ context.Context, ref, network string, options lifecycle.NetworkConnectOptions,
+) (jail.Jail, error) {
+	s.connectCalls++
+	s.connectJail, s.connectNetwork, s.connectOptions = ref, network, options
+	return jail.Jail{}, s.connectErr
+}
+func (s *stubNetworkMembership) DisconnectNetwork(
+	_ context.Context, ref, network string, force bool,
+) (jail.Jail, error) {
+	s.disconnectCalls++
+	s.disconnectJail, s.disconnectNetwork, s.disconnectForce = ref, network, force
+	return jail.Jail{}, s.disconnectErr
+}
+
+func TestNetworkMembershipFactory(t *testing.T) {
+	resetLifecycleHelperSeams(t)
+	oldDevfs, oldReconcile := devfsRulesetFactory, reconcileFactory
+	t.Cleanup(func() { devfsRulesetFactory, reconcileFactory = oldDevfs, oldReconcile; viper.Reset() })
+	viper.Reset()
+	devfsRulesetFactory = func() (string, error) { return "10", nil }
+	reconcileFactory = func() (reconcileService, error) { return &stubReconciler{}, nil }
+	service, err := networkMembershipFactory()
+	networkCheck(t, err == nil && service != nil, "factory = %v, %v", service, err)
+	boom := errors.New("boom")
+	newHelperClient = func() (*helper.Client, error) { return nil, boom }
+	_, err = networkMembershipFactory()
+	networkCheck(t, errors.Is(err, boom), "factory error = %v", err)
+}
+
+func TestNetworkConnectCommand(t *testing.T) {
+	old := networkMembershipFactory
+	t.Cleanup(func() { networkMembershipFactory = old })
+	service := &stubNetworkMembership{}
+	networkMembershipFactory = func() (networkMembershipService, error) { return service, nil }
+	command := netCmd(t, networkConnectCommand)
+	setNetworkFlags(t, command, map[string]string{"ip": "10.60.0.20", "alias": "web,api"})
+	err := runNetworkConnect(command, []string{"backend", "demo"})
+	networkCheck(t, err == nil && service.connectCalls == 1 && service.connectJail == "demo" &&
+		service.connectNetwork == "backend" && service.connectOptions.IPAddress == "10.60.0.20" &&
+		strings.Join(service.connectOptions.Aliases, ",") == "web,api",
+		"connect err=%v calls=%d args=%q/%q options=%+v", err, service.connectCalls,
+		service.connectJail, service.connectNetwork, service.connectOptions)
+	for _, flag := range []string{"ip6", "link", "link-local-ip"} {
+		service.connectCalls = 0
+		cmd := netCmd(t, networkConnectCommand)
+		setNetworkFlags(t, cmd, map[string]string{flag: "value"})
+		err := runNetworkConnect(cmd, []string{"backend", "demo"})
+		networkCheck(t, err != nil && strings.Contains(err.Error(), "--"+flag) && service.connectCalls == 0,
+			"unsupported %s err=%v calls=%d", flag, err, service.connectCalls)
+	}
+	for _, args := range [][]string{nil, {"backend"}, {"bad/ref", "demo"}} {
+		cmd := netCmd(t, networkConnectCommand)
+		wantNetworkErr(t, runNetworkConnect(cmd, args), "")
+	}
+	for _, address := range []string{"bad", "10.0.0.010", "::1"} {
+		cmd := netCmd(t, networkConnectCommand)
+		setNetworkFlags(t, cmd, map[string]string{"ip": address})
+		wantNetworkErr(t, runNetworkConnect(cmd, []string{"backend", "demo"}), "canonical IPv4")
+	}
+	for _, alias := range []string{"bad alias", "web,web"} {
+		cmd := netCmd(t, networkConnectCommand)
+		setNetworkFlags(t, cmd, map[string]string{"alias": alias})
+		wantNetworkErr(t, runNetworkConnect(cmd, []string{"backend", "demo"}), "")
+	}
+	boom := errors.New("boom")
+	networkMembershipFactory = func() (networkMembershipService, error) { return nil, boom }
+	netErr(t, runNetworkConnect, networkConnectCommand, []string{"backend", "demo"}, nil, "boom")
+	networkMembershipFactory = func() (networkMembershipService, error) {
+		return &stubNetworkMembership{connectErr: boom}, nil
+	}
+	netErr(t, runNetworkConnect, networkConnectCommand, []string{"backend", "demo"}, nil, "boom")
+}
+
+func TestNetworkDisconnectCommand(t *testing.T) {
+	old := networkMembershipFactory
+	t.Cleanup(func() { networkMembershipFactory = old })
+	service := &stubNetworkMembership{}
+	networkMembershipFactory = func() (networkMembershipService, error) { return service, nil }
+	command := netCmd(t, networkDisconnectCommand)
+	setNetworkFlags(t, command, map[string]string{"force": "true"})
+	err := runNetworkDisconnect(command, []string{"backend", "demo"})
+	networkCheck(t, err == nil && service.disconnectCalls == 1 && service.disconnectJail == "demo" &&
+		service.disconnectNetwork == "backend" && service.disconnectForce,
+		"disconnect err=%v calls=%d %q/%q force=%v", err, service.disconnectCalls,
+		service.disconnectJail, service.disconnectNetwork, service.disconnectForce)
+	for _, args := range [][]string{nil, {"backend"}, {"bad/ref", "demo"}} {
+		cmd := netCmd(t, networkDisconnectCommand)
+		wantNetworkErr(t, runNetworkDisconnect(cmd, args), "")
+	}
+	boom := errors.New("boom")
+	networkMembershipFactory = func() (networkMembershipService, error) { return nil, boom }
+	netErr(t, runNetworkDisconnect, networkDisconnectCommand, []string{"backend", "demo"}, nil, "boom")
+	networkMembershipFactory = func() (networkMembershipService, error) {
+		return &stubNetworkMembership{disconnectErr: boom}, nil
+	}
+	netErr(t, runNetworkDisconnect, networkDisconnectCommand, []string{"backend", "demo"}, nil, "boom")
+}
+
+func TestParseRunNetworks(t *testing.T) {
+	newCommand := func() *cobra.Command {
+		command := &cobra.Command{Use: "run"}
+		command.Flags().StringSlice("network", nil, "")
+		command.Flags().StringSlice("network-alias", nil, "")
+		return command
+	}
+	command := newCommand()
+	specs, aliases, err := parseRunNetworks(command, "10.60.0.20")
+	networkCheck(t, err == nil && len(specs) == 1 && specs[0].Name == "harry" && len(aliases) == 0,
+		"default networks = %+v aliases=%v err=%v", specs, aliases, err)
+	command = newCommand()
+	_ = command.Flags().Set("network", "app")
+	_ = command.Flags().Set("network", "db")
+	_ = command.Flags().Set("network-alias", "web,api")
+	specs, aliases, err = parseRunNetworks(command, "")
+	networkCheck(t, err == nil && len(specs) == 2 && specs[0].Name == "app" && specs[1].Name == "db" &&
+		strings.Join(aliases, ",") == "web,api", "explicit networks = %+v aliases=%v err=%v", specs, aliases, err)
+	invalid := []struct {
+		flags map[string]string
+		ip    string
+	}{
+		{map[string]string{"network": ""}, ""},
+		{map[string]string{"network": " bad"}, ""},
+		{map[string]string{"network": "app,app"}, ""},
+		{map[string]string{"network": "app,db"}, "10.60.0.20"},
+		{map[string]string{"network": "app"}, "bad"},
+		{map[string]string{"network-alias": "bad alias"}, ""},
+		{map[string]string{"network-alias": "web,web"}, ""},
+	}
+	for _, testCase := range invalid {
+		cmd := newCommand()
+		for name, value := range testCase.flags {
+			_ = cmd.Flags().Set(name, value)
+		}
+		_, _, err := parseRunNetworks(cmd, testCase.ip)
+		networkCheck(t, err != nil, "invalid networks %v ip=%q accepted", testCase.flags, testCase.ip)
+	}
+}
+
+func TestRunAndCreateRejectInvalidNetworkFlags(t *testing.T) {
+	resetRun(t)
+	service := &stubRunService{}
+	runFactory = func() (runService, lifecycle.RunOptions, error) { return service, lifecycle.RunOptions{}, nil }
+	command := netCmd(t, runCommand)
+	_ = command.Flags().Set("detach", "true")
+	_ = command.Flags().Set("network", " bad")
+	wantNetworkErr(t, runJail(command, []string{"freebsd:14.5-RELEASE"}), "network reference")
+	networkCheck(t, service.calls == 0, "invalid run network reached service")
+
+	resetLifecycle(t)
+	createStub := &stubCreateService{}
+	createFactory = func() (createService, lifecycle.RunOptions, error) { return createStub, lifecycle.RunOptions{}, nil }
+	createCommand := netCmd(t, createCommand)
+	_ = createCommand.Flags().Set("network", " bad")
+	wantNetworkErr(t, runCreate(createCommand, []string{"freebsd:14.5-RELEASE"}), "network reference")
+	networkCheck(t, createStub.calls == 0, "invalid create network reached service")
+
+	resetRun(t)
+	service = &stubRunService{record: jail.Jail{ID: "a1b2c3d4e5"}}
+	runFactory = func() (runService, lifecycle.RunOptions, error) { return service, lifecycle.RunOptions{}, nil }
+	command = netCmd(t, runCommand)
+	_ = command.Flags().Set("detach", "true")
+	_ = command.Flags().Set("network", "app")
+	_ = command.Flags().Set("network-alias", "web")
+	_ = command.Flags().Set("ip", "10.60.0.20")
+	if err := runJail(command, []string{"freebsd:14.5-RELEASE"}); err != nil {
+		t.Fatalf("explicit run networks error = %v", err)
+	}
+	networkCheck(t, len(service.options.Networks) == 1 && service.options.Networks[0].Name == "app" &&
+		strings.Join(service.options.NetworkAliases, ",") == "web" && service.options.IP == "10.60.0.20",
+		"run networks = %+v aliases=%v", service.options.Networks, service.options.NetworkAliases)
+
+	resetLifecycle(t)
+	createStub = &stubCreateService{record: jail.Jail{ID: "a1b2c3d4e5", Name: "demo"}}
+	createFactory = func() (createService, lifecycle.RunOptions, error) { return createStub, lifecycle.RunOptions{}, nil }
+	createCommand = netCmd(t, createCommand)
+	_ = createCommand.Flags().Set("network", "app")
+	_ = createCommand.Flags().Set("network-alias", "web")
+	if err := runCreate(createCommand, []string{"freebsd:14.5-RELEASE"}); err != nil {
+		t.Fatalf("explicit create networks error = %v", err)
+	}
+	networkCheck(t, len(createStub.options.Networks) == 1 && createStub.options.Networks[0].Name == "app" &&
+		strings.Join(createStub.options.NetworkAliases, ",") == "web",
+		"create networks = %+v aliases=%v", createStub.options.Networks, createStub.options.NetworkAliases)
 }
