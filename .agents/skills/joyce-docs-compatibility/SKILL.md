@@ -44,9 +44,11 @@ Use Joyce document-style configuration in `joyce.yaml` and run `joyce check --ro
 ## ✍️ Style and Links
 
 - Follow the repository's documented prose language, style, heading and
-  formatting conventions, starting project-authored headings at levels 1–3
-  with a relevant emoji when required. Preserve headings and filenames that
-  tools or managed assets require.
+  formatting conventions. Every project-authored Markdown heading at levels
+  1–3 MUST start with a relevant emoji. This requirement is unconditional and
+  independent of repository configuration. Preserve exact headings and
+  filenames only where an external tool or managed asset requires them
+  verbatim; those are not project-authored content.
 - Use relative Markdown links and check their targets exist. Link issues,
   commits, releases and tags as durable evidence rather than workflow runs,
   jobs or expiring artefacts. Do not manually wrap issue, pull-request or
