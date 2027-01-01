@@ -141,6 +141,12 @@ func (s *helperVolumeAdmin) resolveUnreferenced(ctx context.Context, ref string)
 	return target, nil
 }
 
+func (s *helperVolumeAdmin) PlanPrune(
+	ctx context.Context, options volume.PruneOptions,
+) ([]jail.Volume, error) {
+	return volume.New(s.store, nil, s.datasetRoot).PlanPrune(ctx, options)
+}
+
 func (s *helperVolumeAdmin) Prune(
 	ctx context.Context, options volume.PruneOptions,
 ) (volume.PruneReport, error) {

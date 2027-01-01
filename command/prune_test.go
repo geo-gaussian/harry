@@ -8,9 +8,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/geo-gaussian/harry/internal/helper"
 	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/lifecycle"
 	"github.com/geo-gaussian/harry/internal/observe"
+	"github.com/geo-gaussian/harry/internal/state"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
@@ -456,5 +458,24 @@ func TestSystemPruneFactoryDefault(t *testing.T) {
 	viper.Set("zfs.enabled", "not-a-boolean")
 	if _, err := systemPruneFactory(); err == nil {
 		t.Fatal("systemPruneFactory accepted invalid config")
+	}
+}
+
+func TestSystemPruneFactoryHelperErrors(t *testing.T) {
+	resetLifecycleHelperSeams(t)
+	oldObserve := newSystemPruneObserveClient
+	t.Cleanup(func() { newSystemPruneObserveClient = oldObserve; viper.Reset() })
+	viper.Reset()
+	boom := errors.New("boom")
+	newHelperClient = func() (*helper.Client, error) { return nil, boom }
+	if _, err := systemPruneFactory(); !errors.Is(err, boom) {
+		t.Fatalf("helper client error = %v", err)
+	}
+	newHelperClient = func() (*helper.Client, error) { return &helper.Client{}, nil }
+	newSystemPruneObserveClient = func(*helper.Client, state.Store, string) (*helper.ClientObserve, error) {
+		return nil, boom
+	}
+	if _, err := systemPruneFactory(); !errors.Is(err, boom) {
+		t.Fatalf("observe client error = %v", err)
 	}
 }

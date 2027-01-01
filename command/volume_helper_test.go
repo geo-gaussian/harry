@@ -279,6 +279,9 @@ func TestHelperVolumeAdminPrunePaths(t *testing.T) {
 	client := &fakeVolumeHelper{}
 	admin := &helperVolumeAdmin{client: client, store: store, datasetRoot: "tank/harry"}
 
+	if candidates, err := admin.PlanPrune(ctx, volume.PruneOptions{}); err != nil || len(candidates) != 2 {
+		t.Fatalf("PlanPrune = %+v, %v", candidates, err)
+	}
 	if _, err := admin.Prune(ctx, volume.PruneOptions{}); !errors.Is(err, volume.ErrPruneConfirmationRequired) {
 		t.Fatalf("confirmation requirement = %v", err)
 	}

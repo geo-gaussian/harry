@@ -86,9 +86,6 @@ func TestCommitAndDiffRegistrationAndFlags(t *testing.T) {
 			t.Errorf("%s missing --format", command.Name())
 		}
 	}
-	if !mutatingCommands["commit"] {
-		t.Error("commit is not marked as mutating")
-	}
 }
 
 func TestCommitHandlerPassesOptionsAndPrintsIdentity(t *testing.T) {

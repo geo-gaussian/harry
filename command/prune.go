@@ -9,16 +9,11 @@ import (
 	"strings"
 
 	"github.com/geo-gaussian/harry/internal/config"
-	"github.com/geo-gaussian/harry/internal/host"
+	"github.com/geo-gaussian/harry/internal/helper"
 	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/lifecycle"
-	"github.com/geo-gaussian/harry/internal/limits"
-	"github.com/geo-gaussian/harry/internal/network"
 	"github.com/geo-gaussian/harry/internal/observe"
-	"github.com/geo-gaussian/harry/internal/runner"
 	"github.com/geo-gaussian/harry/internal/state"
-	"github.com/geo-gaussian/harry/internal/volume"
-	"github.com/geo-gaussian/harry/internal/zfs"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
@@ -43,33 +38,37 @@ type systemPruneService interface {
 	Prune(ctx context.Context, options observe.PruneOptions) (observe.PruneReport, error)
 }
 
+var newSystemPruneObserveClient = helper.NewObserveClient
+
 var systemPruneFactory = func() (systemPruneService, error) {
 	cfg, err := config.Load(viper.GetViper())
 	if err != nil {
 		return nil, err
 	}
-	hostRunner := runner.New()
-	datasets := zfs.New(hostRunner)
+	clients, err := newLifecycleClients(cfg)
+	if err != nil {
+		return nil, err
+	}
 	store := state.New(cfg.DataDir)
-	jailManager := jail.New(hostRunner)
-	reconciler := lifecycle.NewReconciler(jailManager, datasets, store).
-		WithRedirects(network.NewPF(hostRunner))
-	reconciler = withBuildReconcile(reconciler, hostRunner, cfg)
+	reconciler := newHelperReconciler(cfg, clients, store)
 	release := lifecycle.NewNetworkRelease(
-		network.NewLoopback(hostRunner),
-		network.NewPF(hostRunner),
-		store,
-		cfg.Network.LoopbackInterface,
-		cfg.Network.LoopbackSubnet,
+		nil, nil, store, cfg.Network.LoopbackInterface, cfg.Network.LoopbackSubnet,
 	)
-	remover := lifecycle.NewRemove(reconciler, jailManager, datasets, store, release).
-		WithLimits(limits.New(hostRunner))
-	usage := observe.NewSystemReader(store, datasets, hostRunner, host.NewProber(hostRunner), Version)
+	remover := lifecycle.NewRemove(
+		reconciler, clients.jails, clients.datasets, store, release,
+	).WithLimits(clients.limits)
+	volumes := &helperVolumeAdmin{
+		client: clients.mounts, store: store, datasetRoot: cfg.ZFS.Dataset,
+	}
+	observeClient, err := newSystemPruneObserveClient(clients.client, store, Version)
+	if err != nil {
+		return nil, err
+	}
 	return observe.NewSystemPrune(
-		lifecycle.NewImages(store, datasets, reconciler),
+		lifecycle.NewImages(store, clients.datasets, reconciler),
 		lifecycle.NewPrune(reconciler, remover),
-		volume.New(store, datasets, cfg.ZFS.Dataset),
-		usage,
+		volumes,
+		observeClient,
 	), nil
 }
 

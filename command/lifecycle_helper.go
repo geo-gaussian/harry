@@ -23,6 +23,7 @@ var (
 )
 
 type lifecycleHelperClients struct {
+	client   *helper.Client
 	datasets *helper.ClientZFS
 	jails    *lifecycleHelperJail
 	networks *helper.ClientNetwork
@@ -77,6 +78,7 @@ func newLifecycleClients(cfg *config.Config) (*lifecycleHelperClients, error) {
 	}
 	hostRunner := runner.New()
 	return &lifecycleHelperClients{
+		client:   client,
 		datasets: datasets,
 		jails: &lifecycleHelperJail{
 			ClientJail: jailClient,
@@ -181,9 +183,8 @@ func newHelperLifecycleService() (*lifecycle.LifecycleService, error) {
 	if err != nil {
 		return nil, err
 	}
-	hostRunner := runner.New()
 	store := state.New(cfg.DataDir)
-	reconciler := newHelperReconciler(cfg, clients, store, hostRunner)
+	reconciler := newHelperReconciler(cfg, clients, store)
 	return lifecycle.NewLifecycle(reconciler, clients.jails, store).
 		WithLimits(clients.limits), nil
 }
@@ -199,12 +200,7 @@ func newHelperStopService() (stopService, lifecycle.StopOptions, error) {
 	}
 	hostRunner := runner.New()
 	store := state.New(cfg.DataDir)
-	reconciler := lifecycle.NewReconciler(
-		clients.jails,
-		clients.datasets,
-		store,
-	).WithRedirects(network.NewPF(hostRunner))
-	reconciler = withBuildReconcile(reconciler, hostRunner, cfg)
+	reconciler := newHelperReconciler(cfg, clients, store)
 	release := lifecycle.NewNetworkRelease(
 		network.NewLoopback(hostRunner),
 		network.NewPF(hostRunner),

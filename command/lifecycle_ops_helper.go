@@ -13,14 +13,15 @@ func newHelperReconciler(
 	cfg *config.Config,
 	clients *lifecycleHelperClients,
 	store state.Store,
-	hostRunner runner.CommandRunner,
 ) *lifecycle.Reconciler {
-	reconciler := lifecycle.NewReconciler(
-		clients.jails,
-		clients.datasets,
-		store,
-	).WithRedirects(network.NewPF(hostRunner))
-	return withBuildReconcile(reconciler, hostRunner, cfg)
+	return lifecycle.NewReconciler(clients.jails, clients.datasets, store).
+		WithBuildCleanup(lifecycle.BuildReconcileOptions{
+			DatasetRoot: cfg.ZFS.Dataset,
+			DataDir:     cfg.DataDir,
+			Interface:   cfg.Network.LoopbackInterface,
+			Subnet:      cfg.Network.LoopbackSubnet,
+			Addresses:   network.NewLoopback(runner.New()),
+		})
 }
 
 func newHelperCopyService() (*lifecycle.CopyService, error) {
@@ -32,9 +33,8 @@ func newHelperCopyService() (*lifecycle.CopyService, error) {
 	if err != nil {
 		return nil, err
 	}
-	hostRunner := runner.New()
 	store := state.New(cfg.DataDir)
-	reconciler := newHelperReconciler(cfg, clients, store, hostRunner)
+	reconciler := newHelperReconciler(cfg, clients, store)
 	return lifecycle.NewCopy(reconciler, clients.datasets, store).
 		WithRemote(clients.jails), nil
 }
@@ -48,9 +48,8 @@ func newHelperExecService() (*lifecycle.ExecService, error) {
 	if err != nil {
 		return nil, err
 	}
-	hostRunner := runner.New()
 	store := state.New(cfg.DataDir)
-	reconciler := newHelperReconciler(cfg, clients, store, hostRunner)
+	reconciler := newHelperReconciler(cfg, clients, store)
 	return lifecycle.NewExec(reconciler, clients.jails), nil
 }
 
@@ -65,7 +64,7 @@ func newHelperRemoveService() (*lifecycle.RemoveService, error) {
 	}
 	hostRunner := runner.New()
 	store := state.New(cfg.DataDir)
-	reconciler := newHelperReconciler(cfg, clients, store, hostRunner)
+	reconciler := newHelperReconciler(cfg, clients, store)
 	release := lifecycle.NewNetworkRelease(
 		network.NewLoopback(hostRunner),
 		network.NewPF(hostRunner),
@@ -98,7 +97,7 @@ func newHelperPruneService() (pruneService, error) {
 	}
 	hostRunner := runner.New()
 	store := state.New(cfg.DataDir)
-	reconciler := newHelperReconciler(cfg, clients, store, hostRunner)
+	reconciler := newHelperReconciler(cfg, clients, store)
 	release := lifecycle.NewNetworkRelease(
 		network.NewLoopback(hostRunner),
 		network.NewPF(hostRunner),
