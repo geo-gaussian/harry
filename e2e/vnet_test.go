@@ -328,7 +328,20 @@ func TestVNETJailsPublishingInternalAndLegacyGating(t *testing.T) {
 		requireQuickstartExit(t, run("stop", name), "stop "+name)
 	}
 	for _, record := range records {
-		requireQuickstartExit(t, run("rm", record.Name), "rm "+record.Name)
+		result := run("rm", record.Name)
+		if result.exit != 0 {
+			for _, command := range [][]string{
+				{"/usr/sbin/jls", "-v"},
+				{"/sbin/mount"},
+				{"/sbin/zfs", "list", "-H", "-o", "name,mounted,mountpoint", "-r", record.Dataset},
+				{"/bin/ps", "-ax"},
+			} {
+				output, err := h.host.Run(ctx, command[0], command[1:]...)
+				t.Logf("rm %s diagnostics %v: err=%v exit=%d stdout=%s stderr=%s",
+					record.Name, command, err, output.ExitCode, output.Stdout, output.Stderr)
+			}
+		}
+		requireQuickstartExit(t, result, "rm "+record.Name)
 		requireJailRemoved(t, ctx, env, record)
 	}
 	requireNoHostEpairs(t, ctx, h, epairs)
