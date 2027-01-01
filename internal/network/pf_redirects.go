@@ -10,6 +10,8 @@ import (
 	"strings"
 )
 
+const DefaultPFILCTLBinary = "/sbin/pfilctl"
+
 var (
 	listNetworkInterfaces = net.Interfaces
 	interfaceNetworkAddrs = func(iface net.Interface) ([]net.Addr, error) {
@@ -101,6 +103,13 @@ func (a *PFAdapter) ensureLocalFiltering(ctx context.Context) error {
 	}
 	if result.ExitCode != 0 {
 		return pfFailure("enabling pf local filtering", result.Stderr)
+	}
+	result, err = a.runner.Run(ctx, DefaultPFILCTLBinary, "link", "-o", "pf:default-out", "inet-local")
+	if err != nil {
+		return fmt.Errorf("linking pf local filtering: %w", err)
+	}
+	if result.ExitCode != 0 && !strings.Contains(string(result.Stderr), "File exists") {
+		return pfFailure("linking pf local filtering", result.Stderr)
 	}
 	return nil
 }

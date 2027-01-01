@@ -670,16 +670,27 @@ func TestLoopbackLocalFiltering(t *testing.T) {
 		return []net.Addr{&net.IPNet{IP: net.ParseIP("10.50.0.1"), Mask: net.CIDRMask(24, 32)}}, nil
 	}
 	bridgeRedirect := []Redirect{{HostPort: 8080, JailIP: "10.50.0.2", JailPort: 80, Protocol: "tcp"}}
-	fake := runner.NewFake(runner.Response{}, runner.Response{})
+	fake := runner.NewFake(runner.Response{}, runner.Response{}, runner.Response{})
 	if _, err := NewPF(fake).WithExternalInterface("em0").ApplyRedirects(
 		context.Background(), "a1b2c3d4e5", bridgeRedirect); err != nil {
 		t.Fatalf("Bridge ApplyRedirects error: %v", err)
 	}
 	calls := fake.Calls()
-	if len(calls) != 2 || calls[0].Name != DefaultSysctlBinary ||
+	if len(calls) != 3 || calls[0].Name != DefaultSysctlBinary ||
 		strings.Join(calls[0].Args, " ") != "-w net.pf.filter_local=1" ||
-		calls[1].Name != DefaultPFCTLBinary {
+		calls[1].Name != DefaultPFILCTLBinary ||
+		strings.Join(calls[1].Args, " ") != "link -o pf:default-out inet-local" ||
+		calls[2].Name != DefaultPFCTLBinary {
 		t.Fatalf("Bridge ApplyRedirects calls = %+v", calls)
+	}
+	existing := runner.NewFake(
+		runner.Response{},
+		runner.Response{ExitCode: 1, Stderr: []byte("ioctl(PFILIOC_LINK): File exists")},
+		runner.Response{},
+	)
+	if _, err := NewPF(existing).WithExternalInterface("em0").ApplyRedirects(
+		context.Background(), "a1b2c3d4e5", bridgeRedirect); err != nil {
+		t.Fatalf("existing linked hook error: %v", err)
 	}
 	boom := errors.New("boom")
 	if _, err := NewPF(runner.NewFake(runner.Response{Err: boom})).
@@ -690,6 +701,16 @@ func TestLoopbackLocalFiltering(t *testing.T) {
 	if _, err := NewPF(runner.NewFake(runner.Response{ExitCode: 1, Stderr: []byte("denied")})).
 		WithExternalInterface("em0").ApplyRedirects(
 		context.Background(), "a1b2c3d4e5", bridgeRedirect); err == nil {
-		t.Fatal("local filtering exit error was ignored")
+		t.Fatal("local filtering sysctl exit error was ignored")
+	}
+	if _, err := NewPF(runner.NewFake(runner.Response{}, runner.Response{ExitCode: 1,
+		Stderr: []byte("denied")})).WithExternalInterface("em0").ApplyRedirects(
+		context.Background(), "a1b2c3d4e5", bridgeRedirect); err == nil {
+		t.Fatal("local filtering link exit error was ignored")
+	}
+	if _, err := NewPF(runner.NewFake(runner.Response{}, runner.Response{Err: boom})).
+		WithExternalInterface("em0").ApplyRedirects(
+		context.Background(), "a1b2c3d4e5", bridgeRedirect); !errors.Is(err, boom) {
+		t.Fatalf("local filtering link runner error = %v", err)
 	}
 }
