@@ -376,8 +376,11 @@ func TestVNETJailsPublishingInternalAndLegacyGating(t *testing.T) {
 	requireQuickstartExit(t, legacyPS, "ps legacy state")
 	requireQuickstartOutput(t, legacyPS.stdout, "legacy", "stopped")
 	raw, err := os.ReadFile(filepath.Join(env.dataDir, state.JailsName))
-	if err != nil || !strings.Contains(string(raw), `"schema_version":3`) {
-		t.Fatalf("legacy schema migration = %q, %v", raw, err)
+	if err != nil {
+		t.Fatalf("reading migrated jails state: %v", err)
+	}
+	if onDisk := decodeFormatJSON[state.JailsFile](t, string(raw)); onDisk.SchemaVersion != state.JailsSchemaVersion {
+		t.Fatalf("legacy schema version = %d, want %d", onDisk.SchemaVersion, state.JailsSchemaVersion)
 	}
 	migrated, err := state.New(env.dataDir).LoadJails(ctx)
 	if err != nil || len(migrated.Jails) != 1 ||
