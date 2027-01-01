@@ -83,7 +83,8 @@ func (a *Adapter) jid(ctx context.Context, name string) (int, error) {
 		return 0, fmt.Errorf("reading the JID of %s: %w", name, err)
 	}
 	if result.ExitCode != 0 {
-		if errors.Is(classify(result.Stderr), ErrNotFound) {
+		if errors.Is(classify(result.Stderr), ErrNotFound) ||
+			strings.Contains(strings.ToLower(string(result.Stderr)), "is dying") {
 			// The entry-point command may have exited before jls ran.
 			return 0, nil
 		}

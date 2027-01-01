@@ -3,6 +3,7 @@
 package e2e
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -11,6 +12,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/geo-gaussian/harry/internal/helper"
 )
 
 const (
@@ -109,6 +112,9 @@ func (h *harness) stopHelper() error {
 	if err := os.Remove(helperSocketPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 		failures = append(failures, fmt.Errorf("removing %s: %w", helperSocketPath, err))
 	}
+	if err := h.cleanupHelperNetworks(); err != nil {
+		failures = append(failures, err)
+	}
 	if err := os.RemoveAll(helperStateDir); err != nil {
 		failures = append(failures, fmt.Errorf("removing %s: %w", helperStateDir, err))
 	}
@@ -122,4 +128,29 @@ func (h *harness) stopHelper() error {
 		}
 	}
 	return errors.Join(failures...)
+}
+
+func (h *harness) cleanupHelperNetworks() error {
+	if _, err := os.Stat(helperStateDir); errors.Is(err, os.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return fmt.Errorf("inspecting %s: %w", helperStateDir, err)
+	}
+	state, err := helper.OpenHelperState(
+		helperStateDir, filepath.Join(helperStateDir, "audit.jsonl"), 1,
+	)
+	if err != nil {
+		return fmt.Errorf("opening helper state for network cleanup: %w", err)
+	}
+	networks, err := state.LoadNetworks()
+	if err != nil {
+		return fmt.Errorf("loading helper networks for cleanup: %w", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	for _, record := range networks.Networks {
+		_, _ = h.host.Run(ctx, "/sbin/ifconfig", record.Bridge, "destroy")
+		_, _ = h.host.Run(ctx, "/sbin/pfctl", "-a", "harry/net-"+record.ID, "-F", "all")
+	}
+	return nil
 }
