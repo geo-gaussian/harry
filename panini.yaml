@@ -1,0 +1,11 @@
+spell-overrides:
+  ignore-paths:
+    - panini.yaml
+    - .agents/skills/**
+  dictionaries:
+    project-terms: .panini/project-terms.txt
+  ignore-patterns:
+    - '/\bnormalize\b/g'
+    - '/\bnormalized\b/g'
+    - '/\bNormalized\b/g'
+    - '/\bOnInitialize\b/g'
