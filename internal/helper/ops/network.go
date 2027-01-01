@@ -81,6 +81,46 @@ func (h *NetworkHandler) create(ctx context.Context, call *Call) (any, error) {
 		if err != nil {
 			return nil, networkOperationError(err)
 		}
+		if params.ReplaceDefault {
+			if params.Name != buildDefaultNetworkName {
+				return nil, networkOperationError(protocol.ErrorDetail{
+					Code:    protocol.CodeInvalidArgument,
+					Message: "replace_default requires the default network name",
+				})
+			}
+			for _, existing := range networks.Networks {
+				if existing.Name != params.Name {
+					continue
+				}
+				if existing.OwnerUID != call.Peer.UID && call.Peer.UID != 0 {
+					return nil, networkOperationError(protocol.ErrorDetail{
+						Code:    protocol.CodeNotOwner,
+						Message: "network is owned by another operator",
+					})
+				}
+				if existing.Subnet == record.Subnet {
+					if existing.Internal {
+						return nil, networkOperationError(protocol.ErrorDetail{
+							Code:    protocol.CodeInvalidArgument,
+							Message: "default network must be external",
+						})
+					}
+					return helper.NetworkResult{Network: existing}, nil
+				}
+				if len(existing.Memberships) > 0 {
+					return nil, networkOperationError(protocol.ErrorDetail{
+						Code: protocol.CodeConflict,
+						Message: "default network subnet " + existing.Subnet +
+							" does not match configured CIDR " + record.Subnet,
+					})
+				}
+				if err := removeUnusedDefaultNetwork(ctx, call, h.backend, existing); err != nil {
+					return nil, networkOperationError(err)
+				}
+				networks.Networks = removeNetworkByID(networks.Networks, existing.ID)
+				break
+			}
+		}
 		if err := vnet.ValidateNetworkOverlaps(record, networks.Networks, nil); err != nil {
 			return nil, networkOperationError(err)
 		}

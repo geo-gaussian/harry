@@ -48,7 +48,8 @@ func TestClientNetworkOperations(t *testing.T) {
 				`{"networks":[{"id":"abcdef0123","name":"app"}]}`))
 		case "network.list":
 			writeProto(conn, response(request.ID,
-				`{"networks":[{"id":"abcdef0123","name":"app"},{"id":"1234567890","name":"db"}]}`))
+				`{"networks":[{"id":"abcdef0123","name":"app","subnet":"10.50.0.0/24"},`+
+					`{"id":"1234567890","name":"db"}]}`))
 		case "network.remove":
 			var params NetworkRemoveParams
 			_ = json.Unmarshal(request.Params, &params)
@@ -118,6 +119,35 @@ func TestClientNetworkOperations(t *testing.T) {
 	_ = json.Unmarshal(requests[5].Params, &removeParams)
 	if removeParams.Ref != "app" {
 		t.Fatalf("remove params = %+v", removeParams)
+	}
+	ensured, err := networkClient.EnsureDefaultNetwork(ctx, "app", "10.50.0.0/24")
+	if err != nil || ensured.Name != "app" {
+		t.Fatalf("EnsureDefaultNetwork existing = %+v, %v", ensured, err)
+	}
+	requestsBefore := len(requests)
+	ensured, err = networkClient.EnsureDefaultNetwork(ctx, "app", "10.60.0.0/24")
+	if err != nil || ensured.Name != "app" || len(requests) != requestsBefore+2 {
+		t.Fatalf("EnsureDefaultNetwork replace = %+v, %v requests=%d", ensured, err, len(requests))
+	}
+	var ensureParams NetworkCreateParams
+	_ = json.Unmarshal(requests[len(requests)-1].Params, &ensureParams)
+	if ensureParams.Name != "app" || ensureParams.Subnet != "10.60.0.0/24" ||
+		!ensureParams.ReplaceDefault {
+		t.Fatalf("replace params = %+v", ensureParams)
+	}
+	if _, err := networkClient.EnsureDefaultNetwork(ctx, "conflict", "10.50.0.0/24"); !errors.Is(
+		err, ErrNetworkConflict) {
+		t.Fatalf("EnsureDefaultNetwork create error = %v", err)
+	}
+	if ensured, err = networkClient.EnsureDefaultNetwork(ctx, "new", "10.90.0.0/24"); err != nil ||
+		ensured.Name != "app" {
+		t.Fatalf("EnsureDefaultNetwork create = %+v, %v", ensured, err)
+	}
+	ensureParams = NetworkCreateParams{}
+	_ = json.Unmarshal(requests[len(requests)-1].Params, &ensureParams)
+	if ensureParams.Name != "new" || ensureParams.Subnet != "10.90.0.0/24" ||
+		ensureParams.ReplaceDefault {
+		t.Fatalf("ensure params = %+v", ensureParams)
 	}
 }
 
@@ -245,6 +275,9 @@ func TestClientNetworkNilReceiverAndHelperUnavailable(t *testing.T) {
 		}
 		if _, err := configured.List(ctx); err == nil {
 			t.Fatal("List accepted empty client")
+		}
+		if _, err := configured.EnsureDefaultNetwork(ctx, "harry", "10.0.0.0/24"); err == nil {
+			t.Fatal("EnsureDefaultNetwork accepted empty client")
 		}
 		if _, err := configured.Remove(ctx, "app"); err == nil {
 			t.Fatal("Remove accepted empty client")

@@ -125,12 +125,18 @@ func (h *BuildJailHandler) ensureDefaultNetwork(
 func (h *BuildJailHandler) removeUnusedDefaultNetwork(
 	ctx context.Context, call *Call, record vnet.NetworkRecord,
 ) error {
-	if h.networks == nil {
+	return removeUnusedDefaultNetwork(ctx, call, h.networks, record)
+}
+
+func removeUnusedDefaultNetwork(
+	ctx context.Context, call *Call, backend networkBackend, record vnet.NetworkRecord,
+) error {
+	if backend == nil {
 		return protocol.ErrorDetail{
 			Code: protocol.CodeInternal, Message: "build network backend is unavailable",
 		}
 	}
-	if err := h.networks.Remove(ctx, record, call.Framework.Policy()); err != nil {
+	if err := backend.Remove(ctx, record, call.Framework.Policy()); err != nil {
 		return networkOperationError(err)
 	}
 	cleanupCtx := context.WithoutCancel(ctx)
@@ -138,7 +144,7 @@ func (h *BuildJailHandler) removeUnusedDefaultNetwork(
 		file.Networks = removeNetworkByID(file.Networks, record.ID)
 		return nil
 	}); err != nil {
-		restoreErr := h.networks.Create(cleanupCtx, record, call.Framework.Policy())
+		restoreErr := backend.Create(cleanupCtx, record, call.Framework.Policy())
 		return networkOperationError(errors.Join(err, restoreErr))
 	}
 	if err := updateBuildOwnership(ctx, call, func(file *helper.OwnershipFile) error {
@@ -148,7 +154,7 @@ func (h *BuildJailHandler) removeUnusedDefaultNetwork(
 			file.Networks = append(append([]vnet.NetworkRecord(nil), file.Networks...), record)
 			return nil
 		})
-		restoreBackend := h.networks.Create(cleanupCtx, record, call.Framework.Policy())
+		restoreBackend := backend.Create(cleanupCtx, record, call.Framework.Policy())
 		return networkOperationError(errors.Join(err, restoreNetworks, restoreBackend))
 	}
 	return nil
