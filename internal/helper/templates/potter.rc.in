@@ -7,9 +7,10 @@
 name=potter
 rcvar=potter_enable
 
+pidfile="/var/run/potter.pid"
 command="/usr/sbin/daemon"
 command_args="-p ${pidfile} -f @HARRY_BINARY@ helper serve --config @HARRY_POLICY@"
-pidfile="/var/run/potter.pid"
+procname="@HARRY_BINARY@"
 
 load_rc_config "$name"
 : "${potter_enable:="NO"}"
