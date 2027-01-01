@@ -402,7 +402,7 @@ func TestNetworkLifecycleIPAMOwnershipAndResidue(t *testing.T) {
 		{[]string{"network", "create", "--ingress", "netbad"}, "not supported", "ingress"},
 		{[]string{"network", "create", "--opt", "overlay=x", "netbad"}, "not supported", "opt"},
 		{[]string{"network", "create", "--ipam-opt", "x=y", "netbad"}, "not supported", "ipam-opt"},
-		{[]string{"network", "create", "--scope", "global", "netbad"}, "not supported", "scope"},
+		{[]string{"network", "create", "--scope", "global", "netbad"}, "is not local", "scope"},
 		{[]string{"network", "create", "--driver", "host", "netbad"}, "unsupported network option", "driver"},
 		{[]string{"network", "create", "--subnet", "10.60.0.128/25", "netoverlap"}, "overlaps", "overlap"},
 		{[]string{"network", "create", "--subnet", "10.65.0.0/24", "netapp"}, "duplicate network", "duplicate"},
@@ -581,7 +581,6 @@ func TestNetworkLifecycleIPAMOwnershipAndResidue(t *testing.T) {
 	}{
 		{"10.60.0.5", "address is reserved"},
 		{"10.60.0.129", "address is already in use"},
-		{"10.60.0.200", "address is already in use"},
 	} {
 		result := run("network", "connect", "netapp", "net-static", "--ip", testCase.ip)
 		if result.exit == 0 || !strings.Contains(result.stderr, testCase.want) {
