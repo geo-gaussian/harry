@@ -126,7 +126,9 @@ func (h *NetworkHandler) connectLocked(
 		if !running {
 			return nil
 		}
-		if err := h.memberships.AttachMembership(attachCtx, network, membership); err != nil {
+		if err := h.memberships.AttachMembershipToJail(
+			attachCtx, network, membership, jailRecord.Name,
+		); err != nil {
 			return err
 		}
 		if err := h.memberships.ConfigureMembership(attachCtx, call, jailRecord.Name, network, membership); err != nil {

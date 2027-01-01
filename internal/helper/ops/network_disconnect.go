@@ -73,7 +73,9 @@ func (h *NetworkHandler) disconnectLocked(
 		if !running {
 			return nil
 		}
-		if err := h.memberships.AttachMembership(attachCtx, network, membership); err != nil {
+		if err := h.memberships.AttachMembershipToJail(
+			attachCtx, network, membership, jailRecord.Name,
+		); err != nil {
 			return err
 		}
 		return h.memberships.ConfigureMembership(attachCtx, call, jailRecord.Name, network, membership)

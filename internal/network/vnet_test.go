@@ -226,6 +226,36 @@ func TestAttachEpairFailuresRollBack(t *testing.T) {
 	}
 }
 
+func TestMoveEpairToJail(t *testing.T) {
+	ctx := context.Background()
+	fake := runner.NewFake(runner.Response{})
+	requireNoError(t, NewVNet(fake).MoveEpairToJail(ctx, testEpairJail, "demo"))
+	if got := callArgs(fake); strings.Join(got, "|") != "/sbin/ifconfig "+testEpairJail+" vnet demo" {
+		t.Fatalf("calls = %v", got)
+	}
+	boom := errors.New("boom")
+	if err := NewVNet(runner.NewFake(runner.Response{Err: boom})).
+		MoveEpairToJail(ctx, testEpairJail, "demo"); err == nil {
+		t.Fatal("runner error accepted")
+	}
+	if err := NewVNet(runner.NewFake(runner.Response{ExitCode: 1, Stderr: []byte("bad")})).
+		MoveEpairToJail(ctx, testEpairJail, "demo"); err == nil {
+		t.Fatal("exit error accepted")
+	}
+	for _, testCase := range []struct{ ifName, jailName string }{
+		{"bad name", "demo"},
+		{testEpairJail, ""},
+		{testEpairJail, "bad name"},
+		{testEpairJail, strings.Repeat("a", 129)},
+	} {
+		if err := NewVNet(runner.NewFake()).MoveEpairToJail(
+			ctx, testCase.ifName, testCase.jailName,
+		); err == nil {
+			t.Fatalf("MoveEpairToJail(%q, %q) returned no error", testCase.ifName, testCase.jailName)
+		}
+	}
+}
+
 func TestDetachEpair(t *testing.T) {
 	ctx := context.Background()
 	fake := runner.NewFake(runner.Response{}, runner.Response{})
