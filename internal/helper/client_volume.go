@@ -169,13 +169,17 @@ func mapVolumeClientError(err error, operation string) error {
 		return err
 	}
 	invalid := volume.ErrInvalidOptions
-	if operation == "volume.mount" || operation == "volume.unmount" {
+	mountOperation := operation == "volume.mount" || operation == "volume.unmount"
+	if mountOperation {
 		invalid = volume.ErrInvalidMount
 	}
 	switch detail.Code {
 	case protocol.CodeInvalidArgument, protocol.CodeInvalidPath, protocol.CodePathEscape:
 		return fmt.Errorf("%w: %w", invalid, detail)
 	case protocol.CodeNotFound:
+		if mountOperation {
+			return fmt.Errorf("%w: mount source: %w", invalid, detail)
+		}
 		return fmt.Errorf("%w: %w", volume.ErrNotFound, detail)
 	case protocol.CodeConflict:
 		return fmt.Errorf("%w: %w", volume.ErrAlreadyExists, detail)
