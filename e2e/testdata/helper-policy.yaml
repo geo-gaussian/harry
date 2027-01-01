@@ -7,7 +7,7 @@ state:
   dir: /var/run/harry/e2e-state
 policy:
   allowed_users: []
-  allowed_groups: []
+  allowed_groups: [wheel]
   allowed_capabilities: [sysvshm, sysvsem, sysvmsg]
 managed:
   datasets: [zroot/harry]
