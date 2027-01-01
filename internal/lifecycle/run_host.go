@@ -26,13 +26,13 @@ func (r *Runner) start(ctx context.Context, plan runPlan) (jail.Jail, error) {
 	}
 	cloned, err := r.provision(ctx, &plan)
 	if err != nil {
-		return jail.Jail{}, r.rollback(ctx, plan, true, cloned, false, err)
+		return jail.Jail{}, r.rollback(ctx, plan, !plan.vnet, cloned, false, err)
 	}
 
 	params := plan.jailParams(plan.mountpoint)
 	jid, err := r.jails.Start(ctx, params)
 	if err != nil {
-		return jail.Jail{}, r.rollback(ctx, plan, true, cloned, false,
+		return jail.Jail{}, r.rollback(ctx, plan, !plan.vnet, cloned, false,
 			fmt.Errorf("starting jail %s: %w", record.Name, err))
 	}
 
@@ -42,7 +42,7 @@ func (r *Runner) start(ctx context.Context, plan runPlan) (jail.Jail, error) {
 	}
 	if len(plan.redirects) > 0 {
 		if _, err := r.redirects.ApplyRedirects(ctx, record.ID, plan.redirects); err != nil {
-			return jail.Jail{}, r.rollback(ctx, plan, true, cloned, true,
+			return jail.Jail{}, r.rollback(ctx, plan, !plan.vnet, cloned, true,
 				fmt.Errorf("publishing ports: %w", err))
 		}
 	}
@@ -91,9 +91,9 @@ func (r *Runner) attach(ctx context.Context, plan runPlan, running jail.Jail) (j
 
 func (r *Runner) attachFailure(ctx context.Context, plan runPlan, cause error) error {
 	if plan.startOnly {
-		return r.rollbackStart(ctx, plan, true, true, cause)
+		return r.rollbackStart(ctx, plan, !plan.vnet, true, cause)
 	}
-	return r.rollback(ctx, plan, true, true, true, cause)
+	return r.rollback(ctx, plan, !plan.vnet, true, true, cause)
 }
 
 func (r *Runner) writeExitStatus(plan runPlan, code int) error {
@@ -287,7 +287,7 @@ func (r *Runner) rollback(ctx context.Context, plan runPlan, aliasAdded, cloned,
 		if mp, err := r.datasets.GetProperty(ctx, record.Dataset, "mountpoint"); err == nil && usableMountpoint(mp) {
 			unmountDevfs(ctx, r.jails, mp)
 		}
-		if err := r.datasets.Destroy(ctx, record.Dataset, true); err != nil && !errors.Is(err, zfs.ErrNotFound) {
+		if err := r.destroyRollbackClone(ctx, record); err != nil {
 			failures = append(failures, fmt.Errorf("destroying clone %s: %w", record.Dataset, err))
 		}
 	}
@@ -317,6 +317,24 @@ func (r *Runner) rollback(ctx context.Context, plan runPlan, aliasAdded, cloned,
 		failures = append(failures, err)
 	}
 	return errors.Join(failures...)
+}
+
+func (r *Runner) destroyRollbackClone(ctx context.Context, record jail.Jail) error {
+	var err error
+	for attempt := 0; attempt < 5; attempt++ {
+		if attempt > 0 {
+			r.sleep(r.pollInterval)
+			unmountDatasetDevfs(ctx, r.jails, r.datasets, record.Dataset)
+		}
+		err = r.datasets.Destroy(ctx, record.Dataset, true)
+		if err == nil || errors.Is(err, zfs.ErrNotFound) {
+			return nil
+		}
+		if !errors.Is(err, zfs.ErrBusy) {
+			return err
+		}
+	}
+	return err
 }
 
 func (r *Runner) removeCreatedVolumes(ctx context.Context, created []jail.Volume) error {

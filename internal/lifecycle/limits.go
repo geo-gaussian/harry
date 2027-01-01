@@ -123,24 +123,24 @@ func (r *Runner) applyStartLimits(ctx context.Context, plan *runPlan) error {
 
 func (r *Runner) finishRunStart(ctx context.Context, plan *runPlan, jid int) (jail.Jail, error) {
 	if err := r.applyStartLimits(ctx, plan); err != nil {
-		return jail.Jail{}, errors.Join(r.rollback(ctx, *plan, true, true, true, err),
+		return jail.Jail{}, errors.Join(r.rollback(ctx, *plan, !plan.vnet, true, true, err),
 			r.recordLimitFailure(ctx, plan.record.ID, "apply"))
 	}
 	running, err := r.markRunning(ctx, plan.record.ID, jid, plan.record.AppliedResources, "jail.create", "jail.start")
 	if err != nil {
-		return jail.Jail{}, r.rollback(ctx, *plan, true, true, true, err)
+		return jail.Jail{}, r.rollback(ctx, *plan, !plan.vnet, true, true, err)
 	}
 	return running, nil
 }
 
 func (r *Runner) finishStart(ctx context.Context, plan *runPlan, jid int, actions []string) (jail.Jail, error) {
 	if err := r.applyStartLimits(ctx, plan); err != nil {
-		return jail.Jail{}, errors.Join(r.rollbackStart(ctx, *plan, true, true, err),
+		return jail.Jail{}, errors.Join(r.rollbackStart(ctx, *plan, !plan.vnet, true, err),
 			r.recordLimitFailure(ctx, plan.record.ID, "apply"))
 	}
 	running, err := r.markRunning(ctx, plan.record.ID, jid, plan.record.AppliedResources, actions...)
 	if err != nil {
-		return jail.Jail{}, r.rollbackStart(ctx, *plan, true, true, err)
+		return jail.Jail{}, r.rollbackStart(ctx, *plan, !plan.vnet, true, err)
 	}
 	return running, nil
 }

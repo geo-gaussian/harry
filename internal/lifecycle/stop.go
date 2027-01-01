@@ -135,6 +135,11 @@ func (s *StopService) Stop(ctx context.Context, ref string, options StopOptions)
 		}
 	}
 
+	if target.NetworkMode == jail.NetworkModeVNET && target.RuntimeMode != jail.RuntimeRunControl {
+		if err := s.jails.Stop(ctx, target.Name, signal, 0); err != nil && !errors.Is(err, jail.ErrNotFound) {
+			return jail.Jail{}, fmt.Errorf("detaching networks for %s: %w", target.Name, err)
+		}
+	}
 	unmountDatasetDevfs(ctx, s.jails, s.datasets, target.Dataset)
 	if s.release != nil {
 		if err := s.release.Release(ctx, target); err != nil {

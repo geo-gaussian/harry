@@ -132,6 +132,11 @@ func (r *Runner) stopForRestart(
 				fmt.Errorf("%w: %s", ErrStopTimeout, target.Name))
 		}
 	}
+	if target.NetworkMode == jail.NetworkModeVNET && target.RuntimeMode != jail.RuntimeRunControl {
+		if err := r.jails.Stop(ctx, target.Name, signal, 0); err != nil && !errors.Is(err, jail.ErrNotFound) {
+			return jail.Jail{}, fmt.Errorf("detaching networks for %s: %w", target.Name, err)
+		}
+	}
 	unmountDatasetDevfs(ctx, r.jails, r.datasets, target.Dataset)
 	if err := r.removeRestartNetwork(ctx, target); err != nil {
 		return jail.Jail{}, err

@@ -51,8 +51,8 @@ func TestRemoveStoppedJail(t *testing.T) {
 	if removed.ID != record.ID {
 		t.Errorf("removed = %+v", removed)
 	}
-	if jails.removeCalls != 0 {
-		t.Errorf("remove calls = %d, want 0", jails.removeCalls)
+	if jails.removeCalls != 1 {
+		t.Errorf("remove calls = %d, want 1", jails.removeCalls)
 	}
 	if strings.Join(
 		jails.unmounted,
@@ -257,6 +257,20 @@ func TestRemoveReportsJailRemoveError(t *testing.T) {
 
 	if _, err := service.Remove(context.Background(), "demo"); !errors.Is(err, boom) {
 		t.Fatalf("Remove error = %v, want boom", err)
+	}
+}
+
+func TestRemoveClearsStoppedHostStateAndReportsErrors(t *testing.T) {
+	record := removeJail("a1b2c3d4e5", "demo", jail.StateStopped)
+	service, _, jails, _ := newRemoveFixture(record)
+	if _, err := service.Remove(context.Background(), "demo"); err != nil || jails.removeCalls != 1 {
+		t.Fatalf("stopped remove = %v calls=%d", err, jails.removeCalls)
+	}
+	service, _, jails, _ = newRemoveFixture(record)
+	boom := errors.New("remove")
+	jails.removeErr = boom
+	if _, err := service.Remove(context.Background(), "demo"); !errors.Is(err, boom) {
+		t.Fatalf("stopped remove error = %v", err)
 	}
 }
 
@@ -509,5 +523,67 @@ func TestRemoveVolumeCleanupOptionsAndFailure(t *testing.T) {
 	) ||
 		removed.ID != record.ID {
 		t.Fatalf("cleanup removed=%+v error=%v, want boom", removed, err)
+	}
+}
+
+func TestVNETRestartDetachesNetworks(t *testing.T) {
+	ctx := context.Background()
+	fixture, _ := newVnetFixture(t)
+	fixture.options.Name = "demo"
+	fixture.options.Networks = []NetworkSpec{{Name: "app"}}
+	fixture.runner.WithDefaults(fixture.options)
+	if _, err := fixture.runner.Create(ctx, "freebsd:14.5-RELEASE", fixture.options); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fixture.runner.Start(ctx, []string{"demo"}, StartOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	fixture.jails.stopErr = errors.New("detach")
+	if _, err := fixture.runner.Restart(ctx, []string{"demo"}, RestartOptions{}); err == nil ||
+		!strings.Contains(err.Error(), "detaching networks") {
+		t.Fatalf("VNET restart detach error = %v", err)
+	}
+}
+
+func TestStopVNETDetachesRuntimeNetworks(t *testing.T) {
+	record := stopJail("a1b2c3d4e5", "demo", jail.StateRunning)
+	record.NetworkMode = jail.NetworkModeVNET
+	service, _, jails, _ := newStopFixture(record)
+	if _, err := service.Stop(context.Background(), "demo", StopOptions{}); err != nil || jails.stopCalls != 1 {
+		t.Fatalf("VNET stop = %v stops=%d", err, jails.stopCalls)
+	}
+	service, _, jails, _ = newStopFixture(record)
+	jails.stopErr = errors.New("detach")
+	if _, err := service.Stop(context.Background(), "demo", StopOptions{}); err == nil ||
+		!strings.Contains(err.Error(), "detaching networks") {
+		t.Fatalf("VNET stop detach error = %v", err)
+	}
+}
+
+func TestRunRollbackRetriesBusyCloneDestroy(t *testing.T) {
+	cause := errors.New("start")
+	for _, fail := range []bool{false, true} {
+		fixture := newRunFixture(t)
+		fixture.runner.sleep = func(time.Duration) {}
+		fixture.jails.startErr = cause
+		attempts := 0
+		fixture.datasets.destroyFunc = func(context.Context, string, bool) error {
+			attempts++
+			if fail || attempts == 1 {
+				return zfs.ErrBusy
+			}
+			return nil
+		}
+		_, err := fixture.runner.Run(context.Background(), "freebsd:14.5-RELEASE", fixture.options)
+		if !errors.Is(err, cause) || errors.Is(err, zfs.ErrBusy) != fail {
+			t.Fatalf("fail=%v Run error = %v", fail, err)
+		}
+		want := 2
+		if fail {
+			want = 5
+		}
+		if attempts != want {
+			t.Fatalf("fail=%v destroy attempts = %d, want %d", fail, attempts, want)
+		}
 	}
 }
