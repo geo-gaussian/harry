@@ -309,31 +309,7 @@ func TestVNETJailsPublishingInternalAndLegacyGating(t *testing.T) {
 		requireQuickstartExit(t, run("stop", name), "stop "+name)
 	}
 	for _, record := range records {
-		result := run("rm", record.Name)
-		if result.exit != 0 {
-			mountpoint := "/" + record.Dataset
-			for _, command := range [][]string{
-				{"/usr/sbin/jls", "-v"},
-				{"/usr/sbin/jls", "-d"},
-				{"/bin/ps", "-axo", "pid,jid,stat,command"},
-				{"/sbin/zfs", "list", "-t", "all", "-H", "-o",
-					"name,mounted,mountpoint,clones", "-r", record.Dataset},
-				{"/sbin/zfs", "destroy", "-r", record.Dataset},
-				{"/sbin/umount", mountpoint},
-				{"/sbin/umount", "-f", mountpoint},
-			} {
-				output, err := h.host.Run(ctx, command[0], command[1:]...)
-				t.Logf("rm %s diagnostics %v: err=%v exit=%d stdout=%s stderr=%s",
-					record.Name, command, err, output.ExitCode, output.Stdout, output.Stderr)
-			}
-			output, err := h.host.Run(ctx, "/usr/bin/procstat", "-f", "-a")
-			t.Logf("rm %s procstat: err=%v exit=%d stderr=%s\n%s", record.Name, err,
-				output.ExitCode, output.Stderr, output.Stdout)
-			mountOutput, mountErr := h.host.Run(ctx, "/sbin/mount")
-			t.Logf("rm %s mount: err=%v exit=%d stdout=%s stderr=%s", record.Name,
-				mountErr, mountOutput.ExitCode, mountOutput.Stdout, mountOutput.Stderr)
-		}
-		requireQuickstartExit(t, result, "rm "+record.Name)
+		requireQuickstartExit(t, run("rm", record.Name), "rm "+record.Name)
 		requireJailRemoved(t, ctx, env, record)
 	}
 	requireNoHostEpairs(t, ctx, h, epairs)
