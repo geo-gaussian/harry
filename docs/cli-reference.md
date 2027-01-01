@@ -117,8 +117,8 @@ the [Docker compatibility](./docker-compatibility.md) reference records verified
 - `harry network disconnect [OPTIONS] NETWORK JAIL` — Disconnect a jail from a network; flags: `-f, --force` Force the jail to disconnect from a network
 - `harry network inspect [OPTIONS] NETWORK [NETWORK...]` — Display detailed information on one or more networks; flags: `-f, --format string` Format output using a custom template; `--verbose` Show detailed information about network resources
 - `harry network ls [OPTIONS]` (aliases: list) — List networks; flags: `-f, --filter string` Provide filter values (e.g. 'driver=bridge'); `--format string` Format output using a custom template; `--no-trunc` Do not truncate the output; `-q, --quiet` Only display network IDs
-- `harry network prune [OPTIONS]` — Remove all unused networks; flags: `--filter string` Provide filter values (e.g. 'until=<timestamp>'); `-f, --force` Do not prompt for confirmation
-- `harry network rm NETWORK [NETWORK...]` (aliases: remove) — Remove one or more networks
+- `harry network prune [OPTIONS]` — Remove all unused networks; flags: `--filter string` Provide filter values (e.g. 'label=k=v'); `-f, --force` Do not prompt for confirmation
+- `harry network rm [OPTIONS] NETWORK [NETWORK...]` (aliases: remove) — Remove one or more networks; flags: `-f, --force` Force removal of one or more networks
 
 ### 🧩 `harry system` — Manage harry
 

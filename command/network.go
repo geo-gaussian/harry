@@ -21,7 +21,7 @@ var networkCreateCommand = &cobra.Command{
 	Use:   "create [OPTIONS] NETWORK",
 	Short: "Create a network",
 	Args:  cobra.ExactArgs(1),
-	RunE:  notImplemented,
+	RunE:  runNetworkCreate,
 }
 
 var networkDisconnectCommand = &cobra.Command{
@@ -35,28 +35,30 @@ var networkInspectCommand = &cobra.Command{
 	Use:   "inspect [OPTIONS] NETWORK [NETWORK...]",
 	Short: "Display detailed information on one or more networks",
 	Args:  cobra.MinimumNArgs(1),
-	RunE:  notImplemented,
+	RunE:  runNetworkInspect,
 }
 
 var networkListCommand = &cobra.Command{
 	Use:     "ls [OPTIONS]",
 	Aliases: []string{"list"},
 	Short:   "List networks",
-	RunE:    notImplemented,
+	Args:    cobra.NoArgs,
+	RunE:    runNetworkList,
 }
 
 var networkPruneCommand = &cobra.Command{
 	Use:   "prune [OPTIONS]",
 	Short: "Remove all unused networks",
-	RunE:  notImplemented,
+	Args:  cobra.NoArgs,
+	RunE:  runNetworkPrune,
 }
 
 var networkRemoveCommand = &cobra.Command{
-	Use:     "rm NETWORK [NETWORK...]",
+	Use:     "rm [OPTIONS] NETWORK [NETWORK...]",
 	Aliases: []string{"remove"},
 	Short:   "Remove one or more networks",
 	Args:    cobra.MinimumNArgs(1),
-	RunE:    notImplemented,
+	RunE:    runNetworkRemove,
 }
 
 // ── flag helpers (shared with top-level shorthands) ──────────────────────────
@@ -94,8 +96,9 @@ func init() {
 
 	addNetworkListFlags(networkListCommand)
 
-	networkPruneCommand.Flags().String("filter", "", "Provide filter values (e.g. 'until=<timestamp>')")
+	networkPruneCommand.Flags().String("filter", "", "Provide filter values (e.g. 'label=k=v')")
 	networkPruneCommand.Flags().BoolP("force", "f", false, "Do not prompt for confirmation")
+	networkRemoveCommand.Flags().BoolP("force", "f", false, "Force removal of one or more networks")
 
 	networkCommand.AddCommand(
 		networkConnectCommand,
