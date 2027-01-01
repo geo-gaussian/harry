@@ -665,10 +665,8 @@ func TestWaitCommandHandler(t *testing.T) {
 
 func TestLifecycleOperationFactories(t *testing.T) {
 	resetOpsFactories(t)
-	oldReconcile := reconcileFactory
-	t.Cleanup(func() { viper.Reset(); reconcileFactory = oldReconcile })
+	t.Cleanup(viper.Reset)
 	viper.Reset()
-	reconcileFactory = func() (reconcileService, error) { return &stubReconciler{}, nil }
 
 	if service, err := renameFactory(); err != nil || service == nil {
 		t.Fatalf("renameFactory = %v, %v", service, err)
@@ -686,14 +684,11 @@ func TestLifecycleOperationFactories(t *testing.T) {
 		t.Fatalf("waitFactory = %v, %v", service, err)
 	}
 
-	boom := errors.New("boom")
 	viper.Set("stop", "invalid")
 	if _, err := killFactory(); err == nil {
 		t.Fatal("killFactory accepted invalid configuration")
 	}
-	viper.Reset()
-	reconcileFactory = func() (reconcileService, error) { return nil, boom }
-	if _, err := waitFactory(); !errors.Is(err, boom) {
-		t.Fatalf("waitFactory reconcile error = %v", err)
+	if _, err := waitFactory(); err == nil {
+		t.Fatal("waitFactory accepted invalid configuration")
 	}
 }

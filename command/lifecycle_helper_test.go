@@ -156,11 +156,6 @@ func TestLifecycleHelperFactoryErrorPaths(t *testing.T) {
 		t.Fatalf("stopFactory helper error = %v", err)
 	}
 	newHelperClient = func() (*helper.Client, error) { return &helper.Client{}, nil }
-
-	reconcileFactory = func() (reconcileService, error) { return nil, boom }
-	if _, err := renameFactory(); !errors.Is(err, boom) {
-		t.Fatalf("renameFactory reconcile error = %v", err)
-	}
 }
 
 func TestLifecycleRunnerWithReconciler(t *testing.T) {
@@ -294,5 +289,17 @@ func TestLifecycleOpsHelperFactoryErrors(t *testing.T) {
 	}
 	if _, err := pruneFactory(); !errors.Is(err, boom) {
 		t.Fatalf("pruneFactory helper error = %v", err)
+	}
+	if _, err := execFactory(); !errors.Is(err, boom) {
+		t.Fatalf("execFactory helper error = %v", err)
+	}
+	if _, err := copyFactory(); !errors.Is(err, boom) {
+		t.Fatalf("copyFactory helper error = %v", err)
+	}
+	if _, err := attachFactory(); !errors.Is(err, boom) {
+		t.Fatalf("attachFactory helper error = %v", err)
+	}
+	if _, err := topFactory(); !errors.Is(err, boom) {
+		t.Fatalf("topFactory helper error = %v", err)
 	}
 }

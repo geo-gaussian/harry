@@ -217,10 +217,8 @@ func TestTopCommandHandler(t *testing.T) {
 
 func TestClipboardFactories(t *testing.T) {
 	resetClipboardCommands(t)
-	oldReconcile := reconcileFactory
-	t.Cleanup(func() { reconcileFactory = oldReconcile; viper.Reset() })
 	viper.Reset()
-	reconcileFactory = func() (reconcileService, error) { return &stubReconciler{}, nil }
+	t.Cleanup(viper.Reset)
 	if service, err := copyFactory(); err != nil || service == nil {
 		t.Fatalf("copyFactory = %v, %v", service, err)
 	}
@@ -234,10 +232,10 @@ func TestClipboardFactories(t *testing.T) {
 	if _, err := copyFactory(); err == nil {
 		t.Fatal("copyFactory accepted invalid configuration")
 	}
-	viper.Reset()
-	boom := errors.New("boom")
-	reconcileFactory = func() (reconcileService, error) { return nil, boom }
-	if _, err := copyFactory(); !errors.Is(err, boom) {
-		t.Fatalf("copyFactory reconcile error = %v", err)
+	if _, err := attachFactory(); err == nil {
+		t.Fatal("attachFactory accepted invalid configuration")
+	}
+	if _, err := topFactory(); err == nil {
+		t.Fatal("topFactory accepted invalid configuration")
 	}
 }
