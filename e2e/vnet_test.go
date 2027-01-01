@@ -73,9 +73,8 @@ func waitForVNETPeerResponse(ctx context.Context, t *testing.T,
 	run func(...string) quickstartResult, jailName, address string) {
 	t.Helper()
 	deadline := time.Now().Add(15 * time.Second)
-	script := fmt.Sprintf("printf 'GET / HTTP/1.0\\r\\n\\r\\n' | /usr/bin/nc -w 2 %s 80", address)
 	for {
-		result := run("exec", jailName, "/bin/sh", "-c", script)
+		result := run("exec", jailName, "/usr/bin/fetch", "-q", "-o", "-", "http://"+address+"/")
 		if result.exit == 0 && strings.Contains(result.stdout, "ok") {
 			return
 		}
@@ -333,6 +332,7 @@ func TestVNETJailsPublishingInternalAndLegacyGating(t *testing.T) {
 			mountpoint := "/" + record.Dataset
 			for _, command := range [][]string{
 				{"/usr/sbin/jls", "-v"},
+				{"/usr/sbin/jls", "-d"},
 				{"/bin/ps", "-axo", "pid,jid,stat,command"},
 				{"/sbin/zfs", "list", "-t", "all", "-H", "-o",
 					"name,mounted,mountpoint,clones", "-r", record.Dataset},
