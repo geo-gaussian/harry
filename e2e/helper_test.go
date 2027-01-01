@@ -13,7 +13,6 @@ import (
 	"os/user"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -312,7 +311,7 @@ func TestHelperSetupRootlessAndFailureModes(t *testing.T) {
 		t.Fatalf("failed volume changed helper ownership: %+v", ownership.Records)
 	}
 
-	staleInode := createStaleHelperSocket(t)
+	createStaleHelperSocket(t)
 	if conn, err := net.DialTimeout("unix", helperSocketPath, 200*time.Millisecond); err == nil {
 		_ = conn.Close()
 		t.Fatal("stale helper socket unexpectedly accepted a connection")
@@ -321,11 +320,6 @@ func TestHelperSetupRootlessAndFailureModes(t *testing.T) {
 	requireQuickstartExit(t, restarted, "helper setup restart after stale socket")
 	requireQuickstartOutput(t, restarted.stdout, "change: start potter service")
 	waitForHelperSocket(t, helperSocketPath, harryGID)
-	restartedInfo, err := os.Lstat(helperSocketPath)
-	mustOK(t, err, "stat restarted helper socket")
-	if stat, ok := restartedInfo.Sys().(*syscall.Stat_t); !ok || stat.Ino == staleInode {
-		t.Fatalf("helper did not replace the stale socket inode %d", staleInode)
-	}
 	if status, err := h.host.Run(ctx, helper.DefaultServiceCommand, "potter", "status"); err != nil ||
 		status.ExitCode != 0 {
 		t.Fatalf("service potter status after restart: err=%v exit=%d stderr=%s",

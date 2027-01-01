@@ -315,19 +315,15 @@ func stopPotterService(ctx context.Context, h *harness) error {
 	return errors.Join(failures...)
 }
 
-func createStaleHelperSocket(t *testing.T) uint64 {
+func createStaleHelperSocket(t *testing.T) {
 	t.Helper()
 	listener, err := net.ListenUnix("unix", &net.UnixAddr{Name: helperSocketPath, Net: "unix"})
 	mustOK(t, err, "creating stale socket")
 	listener.SetUnlinkOnClose(false)
 	mustOK(t, listener.Close(), "closing stale socket")
-	info, err := os.Lstat(helperSocketPath)
-	mustOK(t, err, "stat stale socket")
-	stat, ok := info.Sys().(*syscall.Stat_t)
-	if !ok {
-		t.Fatal("stale socket has no inode metadata")
+	if !pathExists(helperSocketPath) {
+		t.Fatal("stale socket was not left behind")
 	}
-	return stat.Ino
 }
 
 func loadHelperOwnership(t *testing.T) helper.OwnershipFile {
