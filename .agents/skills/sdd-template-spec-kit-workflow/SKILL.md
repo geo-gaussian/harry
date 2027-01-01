@@ -1,18 +1,22 @@
 ---
-name: spec-kit-workflow
+name: sdd-template-spec-kit-workflow
 description: Use when running Spec Kit specification, clarification, planning, tasking or implementation commands, reviewing generated artefacts, or mapping specification work to repository tickets and managed assets.
 license: BSD-3-Clause
 compatibility: Requires a repository checkout with Spec Kit assets and the repository's documented tooling; commands operate on local specifications, plans, tasks and tickets without requiring a daemon or external service unless the repository documents one.
+metadata:
+  module: sdd-template
+  module-version: unreleased
+  source: skills/spec-kit-workflow/SKILL.md
 ---
 
 # 🧩 Spec Kit Workflow
 
 Use this skill when preparing or carrying out substantial feature work with
-Spec Kit. Read [AGENTS.md](../../../AGENTS.md),
-[CONTRIBUTING.md](../../../CONTRIBUTING.md),
-[DEVELOPMENT.md](../../../DEVELOPMENT.md), the
-[constitution](../../../.specify/memory/constitution.md) and
-[project.yaml](../../../project.yaml) first; they remain
+Spec Kit. Read `AGENTS.md`,
+`CONTRIBUTING.md`,
+`DEVELOPMENT.md`, the
+`.specify/memory/constitution.md` and
+`project.yaml` first; they remain
 canonical.
 
 ## 🗺️ Command Selection and Review Gates
@@ -27,9 +31,9 @@ canonical.
   `/speckit-implement`. Do not treat scaffold output, templates or proposed
   architecture as implemented behaviour.
 - Use `/speckit-converge` or a follow-up specification when reviewed scope
-  changes. Amend the [constitution](../../../.specify/memory/constitution.md)
+  changes. Amend the `.specify/memory/constitution.md`
   only through `/speckit-constitution` with maintainer review, and keep
-  [AGENTS.md](../../../AGENTS.md) consistent with it.
+  `AGENTS.md` consistent with it.
 - Keep changes within the reviewed phase or delivery boundary recorded in the
   repository roadmap or requirements document. Do not pull later-phase
   behaviour forward without a reviewed specification.

@@ -1,16 +1,20 @@
 ---
-name: pull-request-lifecycle
+name: sdd-template-pull-request-lifecycle
 description: Use when preparing a ticket branch, opening or promoting a pull request, responding to review feedback, managing stacked layers or verifying post-merge completion in a repository using this workflow.
 license: BSD-3-Clause
 compatibility: Requires a repository checkout with the repository's documented Git, ticketing and pull-request tooling; some steps need an authenticated GitHub CLI or continuous-integration access when the repository uses them.
+metadata:
+  module: sdd-template
+  module-version: unreleased
+  source: skills/pull-request-lifecycle/SKILL.md
 ---
 
 # 🔄 Pull-Request Lifecycle
 
 Use this skill for every pull request in a repository using this workflow.
-Read [AGENTS.md](../../../AGENTS.md),
-[CONTRIBUTING.md](../../../CONTRIBUTING.md),
-[DEVELOPMENT.md](../../../DEVELOPMENT.md) and the repository pull-request
+Read `AGENTS.md`,
+`CONTRIBUTING.md`,
+`DEVELOPMENT.md` and the repository pull-request
 template, normally `.github/pull_request_template.md`, first; they remain
 canonical.
 
