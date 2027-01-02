@@ -73,11 +73,20 @@ func (h *repairHostAdapter) ListAnchors(ctx context.Context) ([]string, error) {
 		return nil, fmt.Errorf("listing pf anchors: %s", stderr)
 	}
 	anchors := make([]string, 0)
+	prefix := network.DefaultAnchor + "/"
 	for _, line := range strings.Split(string(result.Stdout), "\n") {
 		anchor := strings.TrimSpace(line)
-		if strings.HasPrefix(anchor, network.DefaultAnchor+"/") {
-			anchors = append(anchors, anchor)
+		if !strings.HasPrefix(anchor, prefix) {
+			continue
 		}
+		id := strings.TrimPrefix(anchor, prefix)
+		if strings.HasPrefix(id, "net-") {
+			id = strings.TrimPrefix(id, "net-")
+		}
+		if !stateIDPattern.MatchString(id) {
+			continue
+		}
+		anchors = append(anchors, anchor)
 	}
 	return anchors, nil
 }
