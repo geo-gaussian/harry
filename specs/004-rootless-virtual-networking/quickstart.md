@@ -142,3 +142,28 @@ gate and FreeBSD `amd64`/`arm64` cross-builds. On the isolated guest run
 `scripts/phase-exit.sh prepare`, `run`, reboot, `resume` and `clean` on clean
 `amd64` and `arm64` hosts and record identical results and platform
 differences in the Phase 4 exit report.
+
+## 📋 Phase 4 Exit Report
+
+Recorded on 2 January 2027 by running the scripted Phase 4 clean-host cycle (`prepare`, `run`, reboot, `resume`, `clean`) on fresh FreeBSD `14.5-RELEASE` cloud guests for `amd64` and `arm64`. The scripts and helper rc.d template are commit `23853cd`; guests had no git binary, so transcript branch and commit fields are `unknown`, and the prebuilt CLI binaries were built from that commit. Evidence is tracked in [#590](https://github.com/geo-gaussian/harry/issues/590); no expiring workflow run, job or artefact link is used.
+
+| Environment item | amd64 | arm64 |
+| :--- | :--- | :--- |
+| Architecture and release | `amd64`, `14.5-RELEASE` | `arm64`, `14.5-RELEASE` |
+| Emulator and network | QEMU 11.1.4 `qemu-system-x86_64`, TCG, `q35`, `-cpu max`, 4 vCPU, 4 GiB, edk2 UEFI; `vtnet0` user-mode network | QEMU 11.1.4 `qemu-system-aarch64`, `virt,accel=hvf`, `-cpu host`, 4 vCPU, 4 GiB, edk2 UEFI; `vtnet0` user-mode network |
+| Host baseline | ZFS root with `rollback-14.5`, `pf_enable=YES`, `/etc/pf.conf` `pass all`, `kern.racct.enable=1`, `vmm_load=YES`; no git or Go | ZFS root with `rollback-14.5`, `pf_enable=YES`, `/etc/pf.conf` `pass all`, `kern.racct.enable=1`; no git or Go |
+| Base image identity | `freebsd:14.5-RELEASE@sha256:d16b68fe0e9e` | `freebsd:14.5-RELEASE@sha256:4b7a61ed4ddb` |
+| Host checker | `PASS: all automated checks passed, 1 warning(s)`; `bhyve` present and optional `vm-bhyve` warning | `PASS: all automated checks passed, 0 warning(s)`; bhyve is not checked on arm64 |
+
+| Check | amd64 | arm64 |
+| :--- | :--- | :--- |
+| `phase-exit.sh prepare` | exit `0`; created the operator, private paths and nested configuration | exit `0`; same result |
+| `phase-exit.sh run` | exit `0`; `10:41:00Z`–`10:53:03Z` | exit `0`; `10:27:00Z`–`10:30:52Z` |
+| Reboot and auto-start | `shutdown -r now`; SSH returned after `37s`; `potter` socket ready | `shutdown -r now`; SSH returned after `19s`; `potter` socket ready |
+| `phase-exit.sh resume` | exit `0`; `10:53:50Z`; repaired bridge and network anchor, removed `reboot-demo` and base image | exit `0`; `10:31:17Z`; same reconciliation |
+| `phase-exit.sh clean` | exit `0`; `10:53:56Z`; clean-host verification passed | exit `0`; `10:31:18Z`; clean-host verification passed |
+
+- Helper bootstrap and rootless access: `helper setup --dry-run` planned the policy, runtime directories, rc.d script, rc.conf flag and service; apply created them with the socket `root:harry` `0660`; repeat setup was idempotent, unprivileged setup failed with `requires root`, and `host-setup` failed closed while the helper was stopped. Legacy `data_dir`, root state path and `HARRY_DATA_DIR` inputs were rejected, and operator private directories were `0700`.
+- Host-setup, pull, Phase 2 build, Phase 3 operational and Phase 4 checks passed on both hosts: operator builds and cache-hit/rebuild layers, lifecycle, mounts, volumes, commit/export/import and pruning; deterministic package-bootstrap overrides with cache hits and no injected variable leakage; typed capability expansion to `sysvshm = "new";`, `sysvsem = "new";` and `sysvmsg = "new";`, IPC probe success, restart/start persistence, invalid and policy-denied rejection and audit detail; plain, `rawjson`, quiet and failing live `RUN` output redaction, sanitisation, cache-hit silence and no persisted output; VNET IPAM, internal-network isolation, overlap, IPv6 and internal-publish rejection, static addresses, aliases, connect/disconnect, default-network protection and bridge, anchor, lease and epair cleanup.
+- Reboot found `potter` running via the `# PROVIDE: potter` / `# REQUIRE: NETWORKING` rc.d template. `resume` recreated the helper-managed bridge and `harry/net-*` anchor, reconciled `reboot-demo` to `stopped` and removed it, removed the base image, and verified empty state, datasets, jails and anchors. `clean` restored `/etc/pf.conf`, removed the managed devfs block, pool, helper, operator and group, flushed `harry/*` sub-anchors, destroyed bridges and epairs, removed configuration, state, log and temporary files, and printed `clean host verification passed`.
+- Unverified items: the full automated E2E suite was not rerun for this cycle; published-port checks ran through the root CLI on root-owned explicit networks because unprivileged CLI-side pf redirect application is still a product gap; attached foreground `run -i` is represented by detached/exec checks; real `pkg.FreeBSD.org` package installation and pinned PostgreSQL 16/PostGIS evidence were not rerun.

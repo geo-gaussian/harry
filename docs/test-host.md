@@ -568,13 +568,10 @@ checks.
 
 ## 🚦 Phase-Exit Hardware Run
 
-The scripted cycle below records the historical Phase 1–3 root-oriented exit
-flow and remains valid against its retained v0.2.0 configuration. Phase 4
-extends the automated E2E suite with the rootless helper, VNET, capability,
-package-bootstrap and live-output scenarios; use the
+The scripted cycle now runs the Phase 4 operator flow with the nested
+configuration. The
 [Phase 4 quickstart](../specs/004-rootless-virtual-networking/quickstart.md)
-and E2E suite for Phase 4 validation until the scripted Phase 4 clean-host
-cycle is recorded.
+records the scripted clean-host cycle and exit report.
 
 Run the operator flow once directly on the pinned host after the checker
 passes. Use the test configuration and the disposable `hp-test` pool, never the
