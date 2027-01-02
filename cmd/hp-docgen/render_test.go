@@ -83,7 +83,7 @@ func TestRenderMarkdown(t *testing.T) {
 		}
 	}
 	if strings.Contains(markdown, "{{binary}}") {
-		t.Errorf("markdown contains an unreplaced binary placeholder:\n%s", markdown)
+		t.Errorf("markdown contains an unresolved binary placeholder:\n%s", markdown)
 	}
 	if strings.Contains(markdown, "hidden") {
 		t.Errorf("markdown contains hidden command:\n%s", markdown)
