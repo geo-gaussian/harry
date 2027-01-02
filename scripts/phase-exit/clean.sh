@@ -130,6 +130,56 @@ clean_bhyve() {
   rmdir /vm 2>/dev/null || true
 }
 
+clean_helper_installation() {
+  [ -x /usr/local/etc/rc.d/potter ] && execute /usr/sbin/service potter stop
+  [ -S "$helper_socket" ] && wait_for_helper_stopped
+  rm -f "$helper_socket" /var/run/potter.pid
+  rm -rf /usr/local/etc/harry /var/db/potter /var/run/harry
+  rm -f /usr/local/etc/rc.d/potter /etc/rc.conf.d/potter
+  for anchor in $(/sbin/pfctl -a harry -sA 2>/dev/null |
+    awk '$1 ~ /^harry\// { print $1 }'); do
+    /sbin/pfctl -a "$anchor" -F all 2>/dev/null || true
+  done
+  /sbin/pfctl -a harry -F all 2>/dev/null || true
+  for interface in $(/sbin/ifconfig -l 2>/dev/null | tr ' ' '\n' |
+    grep -E '^(harry[0-9a-f]{8}|hv[0-9a-f]{8}[ab])$' || true); do
+    /sbin/ifconfig "$interface" destroy 2>/dev/null || true
+  done
+}
+
+clean_operator_account() {
+  operator_removed=0; harry_group_removed=0
+  [ -f "$operator_marker" ] || return 0
+  marker_operator=$(sed -n 's/^operator=//p' "$operator_marker" | head -n 1)
+  marker_created=$(sed -n 's/^created=//p' "$operator_marker" | head -n 1)
+  marker_group=$(sed -n 's/^harry_group_existed=//p' "$operator_marker" | head -n 1)
+  marker_in_harry=$(sed -n 's/^in_harry_before=//p' "$operator_marker" | head -n 1)
+  [ -n "$marker_operator" ] && operator=$marker_operator
+  set_operator_paths || true
+  if [ "$marker_created" = 1 ]; then
+    if operator_exists; then
+      execute /usr/sbin/pw userdel -n "$operator"
+      [ "$last_code" -eq 0 ] || die "deleting operator $operator failed"
+      operator_removed=1
+    fi
+    [ -n "$operator_home" ] && rm -rf "$operator_home"
+  else
+    if operator_exists && [ "$marker_in_harry" = 0 ]; then
+      /usr/sbin/pw groupmod harry -d "$operator" 2>/dev/null || true
+    fi
+    [ -n "$config" ] && rm -f "$config"
+    [ -n "$data_dir" ] && rm -rf "$data_dir"
+    [ -n "$log_dir" ] && rm -rf "$log_dir"
+    [ -n "$operator_harry" ] && rmdir "$operator_harry" 2>/dev/null || true
+  fi
+  if [ "$marker_group" = 0 ] && /usr/sbin/pw groupshow harry >/dev/null 2>&1; then
+    execute /usr/sbin/pw groupdel harry
+    [ "$last_code" -eq 0 ] || die "deleting group harry failed"
+    harry_group_removed=1
+  fi
+  rm -f "$operator_marker"
+}
+
 verify_clean_host() {
   say "== clean-host verification =="
   run_ok /bin/freebsd-version -kru
@@ -171,11 +221,29 @@ verify_clean_host() {
       die "live pf $kind still contains harry"
     fi
   done
+  execute /sbin/pfctl -a harry -sA
+  printf '%s\n' "$last_output" | grep -q 'harry/' && die "live pf sub-anchors remain"
+  execute /bin/sh -c \
+    '/sbin/ifconfig -l | tr " " "\n" | grep -Eq "^(harry[0-9a-f]{8}|hv[0-9a-f]{8}[ab])$"'
+  [ "$last_code" -ne 0 ] || die "managed bridge or epair interfaces remain"
+  execute /bin/ps -ax -o command
+  printf '%s\n' "$last_output" | grep -Fq "helper serve" && die "potter helper remains"
   for path in "$data_dir" "$log_dir" "$config" \
     /tmp/harry-test.img \
-    /etc/pf.conf.pre-harry /etc/devfs.rules.pre-harry; do
+    /etc/pf.conf.pre-harry /etc/devfs.rules.pre-harry \
+    "$helper_policy" /usr/local/etc/rc.d/potter /etc/rc.conf.d/potter \
+    /var/run/potter.pid "$helper_socket" "$helper_state" /var/run/harry \
+    /usr/local/etc/harry "$operator_marker"; do
     [ ! -e "$path" ] || die "$path still exists"
   done
+  if [ "${operator_removed:-0}" -eq 1 ] &&
+    /usr/sbin/pw usershow -n "$operator" >/dev/null 2>&1; then
+    die "test operator $operator still exists"
+  fi
+  if [ "${harry_group_removed:-0}" -eq 1 ] &&
+    /usr/sbin/pw groupshow harry >/dev/null 2>&1; then
+    die "created harry group still exists"
+  fi
   say "clean host verification passed"
 }
 
@@ -183,19 +251,25 @@ clean_cycle() {
   require_freebsd
   require_root
   setup_clean_log
-  if [ -f "$config" ]; then
+  if [ -f "$operator_marker" ] && [ -z "$operator_home" ]; then
+    resolve_operator
+  fi
+  if [ -f "$config" ] && [ -n "$operator_home" ]; then
     load_test_config
   else
     load_meta
     [ -n "${dataset:-}" ] || dataset=hp-test/harry
-    [ -n "${data_dir:-}" ] || data_dir=/var/db/harry-test
-    [ -n "${log_dir:-}" ] || log_dir=/var/log/harry-test
     [ -n "${lo_if:-}" ] || lo_if=lo1
     [ -n "${ext_if:-}" ] || ext_if=em0
     [ -n "${port:-}" ] || port=8080
+    [ -n "${operator_home:-}" ] ||
+      die "operator metadata is missing; cannot verify clean host"
+    operator_harry="$operator_home/.harry"
+    [ -n "${data_dir:-}" ] || data_dir="$operator_harry/state"
+    [ -n "${log_dir:-}" ] || log_dir="$operator_harry/logs"
+    [ -n "${config:-}" ] || config="$operator_harry/test-host.yaml"
     pool=${dataset%%/*}
     validate_test_values
-    config=${config:-/root/.harry/test-host.yaml}
   fi
   say "== phase-exit clean ($(date -u +%Y-%m-%dT%H:%M:%SZ)) =="
   say "host: $(hostname) dataset: $dataset data_dir: $data_dir loopback: $lo_if"
@@ -204,6 +278,7 @@ clean_cycle() {
     die "clean cancelled"
   cd "$repo_root"
   stop_named_jails
+  clean_helper_installation
   remove_test_pf_config
   strip_devfs_block
   run_ok /usr/sbin/service devfs restart
@@ -213,6 +288,7 @@ clean_cycle() {
   /bin/rm -rf "$data_dir" "$log_dir"
   /bin/rm -f "$config"
   rmdir "$(dirname "$config")" 2>/dev/null || true
+  clean_operator_account
   strip_netif_block
   /sbin/ifconfig "$lo_if" destroy 2>/dev/null || true
   /bin/rm -f /tmp/hp-pf-sr-before /tmp/hp-pf-sn-before \

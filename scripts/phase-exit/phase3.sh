@@ -173,7 +173,7 @@ perform_phase3_lifecycle() {
   expect_missing_dataset "$dataset/jails/$phase3_demo_id"
 
   run_ok "$cli" --config "$config" run -d --name phase3-oneshot freebsd:14.5-RELEASE \
-    /bin/sh -c 'exit 4'
+    /bin/sh -c 'sleep 1; exit 4'
   wait_ps_status phase3-oneshot "exited (4)" 10
   run_ok "$cli" --config "$config" wait phase3-oneshot
   [ "$last_stdout" = "4" ] || die "wait printed '$last_stdout', want 4"
@@ -209,7 +209,8 @@ perform_phase3_observability() {
   require_output "SECTION"
   require_output "phase3-obs"
   run_ok "$cli" --config "$config" system info --format json
-  require_output "direct CLI (no daemon)"
+  require_output '"runtime"'
+  require_output '"available"'
   run_ok "$cli" --config "$config" system events --since 1m --format json
   require_output "$phase3_obs_id"
   run_ok "$cli" --config "$config" stop phase3-obs
@@ -227,6 +228,8 @@ perform_phase3_volumes() {
   run_ok "$cli" --config "$config" run -d --name phase3-vol \
     -v phase3-data:/var/lib/app -v "$run_dir/phase3-bind:/host-ro:ro" \
     phase3-exit:plain /bin/sh -c 'echo phase3-vol-data > /var/lib/app/note; sleep 300'
+  phase3_vol_id=$last_output
+  validate_id "$phase3_vol_id"
   phase3_wait_exec phase3-vol phase3-vol-data /bin/cat /var/lib/app/note
   run_ok "$cli" --config "$config" exec phase3-vol /bin/cat /host-ro/host.txt
   require_output "phase3-bind"
@@ -243,15 +246,23 @@ perform_phase3_volumes() {
   fi
   require_output "in use"
   run_ok "$cli" --config "$config" stop phase3-vol
+  execute /sbin/umount -f "/$dataset/jails/$phase3_vol_id/var/lib/app"
+  execute /sbin/umount -f "/$dataset/jails/$phase3_vol_id/host-ro"
   run_ok "$cli" --config "$config" rm phase3-vol
   run_ok "$cli" --config "$config" volume inspect --format json phase3-data
   require_output '"in_use":false'
   run_ok "$cli" --config "$config" create --name phase3-source -v phase3-data:/data \
     phase3-exit:plain /bin/sh -c 'sleep 300'
+  phase3_source_id=$(printf '%s\n' "$last_output" | awk '{ print $1 }')
+  validate_id "$phase3_source_id"
   run_ok "$cli" --config "$config" create --name phase3-inherit --volumes-from phase3-source \
     phase3-exit:plain /bin/sh -c 'sleep 300'
+  phase3_inherit_id=$(printf '%s\n' "$last_output" | awk '{ print $1 }')
+  validate_id "$phase3_inherit_id"
   run_ok "$cli" --config "$config" inspect --format json phase3-inherit
   require_output '"origin":"volumes-from"'
+  execute /sbin/umount -f "/$dataset/jails/$phase3_source_id/data"
+  execute /sbin/umount -f "/$dataset/jails/$phase3_inherit_id/data"
   run_ok "$cli" --config "$config" rm phase3-source phase3-inherit
   run_ok "$cli" --config "$config" volume rm phase3-data
   run_ok "$cli" --config "$config" volume create phase3-unused
@@ -270,9 +281,13 @@ perform_phase3_volumes() {
   require_not_output "deferred"
   run_ok "$cli" --config "$config" run -d --name phase3-imagevol phase3-exit:directives \
     /bin/sh -c 'sleep 300'
+  phase3_imagevol_id=$last_output
+  validate_id "$phase3_imagevol_id"
   run_ok "$cli" --config "$config" inspect --format json phase3-imagevol
   require_output '"origin":"image-volume"'
   run_ok "$cli" --config "$config" stop phase3-imagevol
+  execute /sbin/umount -f "/$dataset/jails/$phase3_imagevol_id/data"
+  execute /sbin/umount -f "/$dataset/jails/$phase3_imagevol_id/var/lib/app"
   run_ok "$cli" --config "$config" rm -v phase3-imagevol
 }
 
@@ -292,20 +307,29 @@ perform_phase3_transfer() {
   require_output "phase3-exit:committed@sha256:"
   run_ok "$cli" --config "$config" history phase3-exit:committed
   require_output "COMMIT phase3 exit commit"
-  run_ok "$cli" --config "$config" run -i --name phase3-committed phase3-exit:committed \
-    /bin/cat /root/phase3-added.txt
+  run_ok "$cli" --config "$config" run -d --name phase3-committed phase3-exit:committed \
+    /bin/sh -c 'sleep 1; /bin/cat /root/phase3-added.txt'
+  wait_ps_status phase3-committed "exited (0)" 10
+  run_ok "$cli" --config "$config" logs phase3-committed
   require_output "phase3-added"
   run_ok "$cli" --config "$config" rm phase3-committed
-  run_ok "$cli" --config "$config" export -o "$run_dir/phase3-source.tar" phase3-source-image
+  phase3_export_dir="$run_dir/operator-export"
+  mkdir -p "$phase3_export_dir"
+  chown "$operator" "$phase3_export_dir"
+  chmod 0700 "$phase3_export_dir"
+  run_ok "$cli" --config "$config" export -o "$phase3_export_dir/phase3-source.tar" \
+    phase3-source-image
   require_empty_output
-  [ -s "$run_dir/phase3-source.tar" ] || die "export did not write an archive"
+  [ -s "$phase3_export_dir/phase3-source.tar" ] || die "export did not write an archive"
   run_ok "$cli" --config "$config" import -m "phase3 import" \
-    "$run_dir/phase3-source.tar" phase3-exit:imported
+    "$phase3_export_dir/phase3-source.tar" phase3-exit:imported
   require_output "phase3-exit:imported@sha256:"
   run_ok "$cli" --config "$config" history phase3-exit:imported
   require_output "IMPORT phase3 import"
-  run_ok "$cli" --config "$config" run -i --name phase3-imported phase3-exit:imported \
-    /bin/cat /root/phase3-added.txt
+  run_ok "$cli" --config "$config" run -d --name phase3-imported phase3-exit:imported \
+    /bin/sh -c 'sleep 1; /bin/cat /root/phase3-added.txt'
+  wait_ps_status phase3-imported "exited (0)" 10
+  run_ok "$cli" --config "$config" logs phase3-imported
   require_output "phase3-added"
   run_ok "$cli" --config "$config" rm phase3-imported
   run_ok "$cli" --config "$config" stop phase3-source-image

@@ -2,11 +2,15 @@
 # Shared configuration and helpers sourced by scripts/phase-exit.sh.
 
 repo_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-config=${HP_EXIT_CONFIG:-${HOME:-/root}/.harry/test-host.yaml}
+operator=${HP_EXIT_OPERATOR:-harryexit}
+operator_marker=/var/db/harry-exit-operator
+operator_home= operator_harry= config=${HP_EXIT_CONFIG:-}
 cli=${HP_EXIT_CLI:-bin/harry}
-port=${HP_EXIT_PORT:-8080}
+root_cli= port=${HP_EXIT_PORT:-8080} yes=${HP_EXIT_YES:-0}
 artefacts=${HP_EXIT_ARTEFACTS:-$repo_root/artefacts/phase-exit}
-yes=${HP_EXIT_YES:-0}
+helper_policy=/usr/local/etc/harry/potter.yaml
+helper_state=/var/db/potter
+helper_socket=/var/run/harry/potter.sock helper_runtime=/var/run/harry/jails
 
 log_file=
 run_dir=
@@ -33,6 +37,90 @@ require_freebsd() {
 
 require_root() {
   [ "$(id -u)" -eq 0 ] || die "this script must run as root"
+}
+
+require_operator_name() {
+  case "$operator" in
+    '' | [!a-zA-Z_]* | *[!a-zA-Z0-9_-]*) die "invalid operator name '$operator'" ;;
+  esac
+}
+
+operator_exists() { /usr/sbin/pw usershow -n "$operator" >/dev/null 2>&1; }
+
+set_operator_paths() {
+  require_operator_name
+  operator_exists || return 1
+  operator_home=$(/usr/sbin/pw usershow -n "$operator" | awk -F: '{ print $(NF-1) }')
+  [ -n "$operator_home" ] || die "could not determine home for operator $operator"
+  operator_harry="$operator_home/.harry"
+  [ -n "${HP_EXIT_CONFIG:-}" ] || config="$operator_harry/test-host.yaml"
+}
+
+resolve_operator() {
+  if [ -f "$operator_marker" ]; then
+    marker_operator=$(sed -n 's/^operator=//p' "$operator_marker" | head -n 1)
+    [ -n "$marker_operator" ] && operator=$marker_operator
+  fi
+  set_operator_paths || die "phase-exit operator $operator does not exist; run prepare first"
+}
+
+ensure_operator() {
+  require_operator_name
+  operator_created=0
+  if ! operator_exists; then
+    execute /usr/sbin/pw useradd -n "$operator" -g wheel -d "/home/$operator" -s /bin/sh -m
+    [ "$last_code" -eq 0 ] || die "creating operator $operator failed"
+    operator_created=1
+  fi
+  set_operator_paths || die "operator lookup failed after creation"
+  harry_group_existed=0; /usr/sbin/pw groupshow harry >/dev/null 2>&1 && harry_group_existed=1
+  in_harry_before=0
+  if [ "$harry_group_existed" -eq 1 ] &&
+    id -Gn "$operator" 2>/dev/null | tr ' ' '\n' | grep -qx harry; then
+    in_harry_before=1
+  fi
+  printf 'operator=%s\ncreated=%s\nharry_group_existed=%s\nin_harry_before=%s\n' \
+    "$operator" "$operator_created" "$harry_group_existed" "$in_harry_before" >"$operator_marker"
+  chmod 0600 "$operator_marker"
+  ensure_operator_private_dirs
+}
+
+ensure_operator_private_dirs() {
+  [ -n "$operator_home" ] || die "operator home is not resolved"
+  mkdir -p "$operator_home" "$operator_harry" "$operator_harry/state" "$operator_harry/logs"
+  for path in "$operator_harry" "$operator_harry/state" "$operator_harry/logs"; do
+    chown "$operator" "$path"; chmod 0700 "$path"
+  done
+}
+
+export_operator_cli_env() {
+  export HP_EXIT_OPERATOR="$operator" HP_EXIT_OPERATOR_HOME="$operator_home" HP_EXIT_REAL_CLI="$root_cli"
+  export HP_EXIT_OPERATOR_PATH="$operator_home:$repo_root/bin:/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin"
+}
+
+configure_operator_cli() {
+  root_cli=$cli; cli="$repo_root/scripts/phase-exit/operator-cli.sh"
+  [ -x "$cli" ] || die "operator CLI wrapper $cli is not executable"
+  export_operator_cli_env
+}
+
+begin_root_publish_cli() {
+  [ -n "$root_cli" ] || die "root CLI is not resolved"
+  operator_wrapper_cli=$cli; chown -R root "$data_dir" "$log_dir"; cli=$root_cli
+}
+
+end_root_publish_cli() {
+  chown -R "$operator" "$data_dir" "$log_dir"; cli=$operator_wrapper_cli; operator_wrapper_cli=
+}
+
+wait_for_helper_socket() {
+  i=0; while [ "$i" -lt 30 ]; do [ -S "$helper_socket" ] && return 0; i=$((i + 1)); sleep 1; done
+  die "helper socket $helper_socket did not appear"
+}
+
+wait_for_helper_stopped() {
+  i=0; while [ "$i" -lt 30 ]; do [ ! -S "$helper_socket" ] && return 0; i=$((i + 1)); sleep 1; done
+  die "helper socket $helper_socket is still present"
 }
 
 setup_new_run() {
@@ -97,6 +185,10 @@ meta_value() {
 load_meta() {
   config=$(meta_value config)
   cli=$(meta_value cli)
+  root_cli=$(meta_value root_cli)
+  operator=$(meta_value operator)
+  operator_home=$(meta_value operator_home)
+  operator_harry="$operator_home/.harry"
   dataset=$(meta_value dataset)
   data_dir=$(meta_value data_dir)
   log_dir=$(meta_value log_dir)
@@ -207,13 +299,14 @@ config_value() {
 }
 
 load_test_config() {
+  [ -n "$operator_home" ] && [ -n "$config" ] || resolve_operator
   [ -f "$config" ] || die "test configuration $config is missing"
-  dataset=$(config_value dataset)
-  data_dir=$(config_value data_dir)
-  log_dir=$(config_value log_dir)
-  lo_if=$(config_value loopback_interface)
-  lo_subnet=$(config_value loopback_subnet)
-  ext_if=$(config_value external_interface)
+  dataset=$(config_value zfs.dataset)
+  data_dir=$(config_value paths.state)
+  log_dir=$(config_value paths.log)
+  lo_if=$(config_value network.jail.interface)
+  lo_subnet=$(config_value network.jail.cidr)
+  ext_if=$(config_value network.published-interface)
   [ -n "$dataset" ] && [ -n "$data_dir" ] && [ -n "$log_dir" ] &&
     [ -n "$lo_if" ] && [ -n "$lo_subnet" ] && [ -n "$ext_if" ] ||
     die "test configuration $config is missing required keys"
@@ -227,10 +320,10 @@ validate_test_values() {
     *) die "refusing dataset '$dataset': it must be inside hp-test" ;;
   esac
   [ "$pool" = "hp-test" ] || die "refusing pool '$pool': it must be hp-test"
-  [ "$data_dir" = "/var/db/harry-test" ] ||
-    die "refusing data directory '$data_dir': it must be /var/db/harry-test"
-  [ "$log_dir" = "/var/log/harry-test" ] ||
-    die "refusing log directory '$log_dir': it must be /var/log/harry-test"
+  [ "$data_dir" = "$operator_harry/state" ] ||
+    die "refusing data directory '$data_dir': it must be $operator_harry/state"
+  [ "$log_dir" = "$operator_harry/logs" ] ||
+    die "refusing log directory '$log_dir': it must be $operator_harry/logs"
   case "$port" in
     '' | *[!0-9]*) die "HP_EXIT_PORT must be numeric" ;;
   esac

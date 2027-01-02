@@ -14,8 +14,8 @@ strip_netif_block() {
 }
 
 flush_jail_anchors() {
-  for anchor in $(/sbin/pfctl -sA 2>/dev/null |
-    awk 'substr($1, 1, 6) == "harry/" && length($1) == 16 { print $1 }'); do
+  for anchor in $(/sbin/pfctl -a harry -sA 2>/dev/null |
+    awk '$1 ~ /^harry\// { print $1 }'); do
     /sbin/pfctl -a "$anchor" -F all 2>/dev/null || true
   done
 }
@@ -24,7 +24,9 @@ stop_named_jails() {
   for jail_name in demo oneshot interactive rc web oob reboot-demo phase2-exit-app phase2-exit-web \
     phase3-demo phase3-renamed phase3-oneshot phase3-kill phase3-prune phase3-obs phase3-vol \
     phase3-source phase3-inherit phase3-imagevol phase3-source-image phase3-committed \
-    phase3-imported phase3-system-prune; do
+    phase3-imported phase3-system-prune phase4-bootstrap-default phase4-bootstrap-image-override \
+    phase4-bootstrap-command-override phase4-package phase4-cap-off phase4-cap-on phase4-cap-bad \
+    phase4-cap-denied phase4-vnet phase4-default phase4-badpub; do
     if /usr/sbin/jail -r "$jail_name" >/dev/null 2>&1; then
       say "removed leftover jail $jail_name"
     fi
@@ -40,6 +42,7 @@ reset_test_state() {
   run_ok "$repo_root/scripts/test-env.sh" teardown
   run_ok "$repo_root/scripts/test-env.sh" setup
   /bin/rm -rf "$data_dir" "$log_dir"
+  ensure_operator_private_dirs
   /bin/rm -f /tmp/hp-pf-sr-before /tmp/hp-pf-sn-before \
     /tmp/hp-pf-sr-during /tmp/hp-pf-sn-during
   say "test state reset to clean pool $pool ($dataset)"
