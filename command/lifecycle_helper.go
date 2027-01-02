@@ -40,6 +40,11 @@ type lifecycleHelperJail struct {
 // helper-owned runtime config while the legacy loopback path is still active.
 func (j *lifecycleHelperJail) OwnsJailConfig() bool { return false }
 
+// OwnsJailStartScript reports that the helper writes VNET start scripts.
+func (j *lifecycleHelperJail) OwnsJailStartScript(mode jail.NetworkMode) bool {
+	return mode == jail.NetworkModeVNET
+}
+
 func (j *lifecycleHelperJail) Start(ctx context.Context, params jail.Params) (int, error) {
 	if params.NetworkMode == jail.NetworkLoopbackAlias {
 		return j.legacy.Start(ctx, params)

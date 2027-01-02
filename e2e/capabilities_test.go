@@ -9,6 +9,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/geo-gaussian/harry/internal/helper"
+	"github.com/geo-gaussian/harry/internal/helper/protocol"
+	"github.com/geo-gaussian/harry/internal/jail"
+	"github.com/geo-gaussian/harry/internal/state"
+	"github.com/geo-gaussian/harry/internal/vnet"
+	"github.com/geo-gaussian/harry/internal/zfs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -16,13 +22,6 @@ import (
 	"syscall"
 	"testing"
 	"time"
-
-	"github.com/geo-gaussian/harry/internal/helper"
-	"github.com/geo-gaussian/harry/internal/helper/protocol"
-	"github.com/geo-gaussian/harry/internal/jail"
-	"github.com/geo-gaussian/harry/internal/state"
-	"github.com/geo-gaussian/harry/internal/vnet"
-	"github.com/geo-gaussian/harry/internal/zfs"
 )
 
 const capabilityProbeImage = "capability-probe:latest"
@@ -31,7 +30,6 @@ type capabilityEnvironment struct {
 	t            *testing.T
 	h            *harness
 	ctx          context.Context
-	env          *failureEnvironment
 	cli          string
 	clientBinary string
 	configPath   string
@@ -39,14 +37,10 @@ type capabilityEnvironment struct {
 	workDir      string
 	credential   *syscall.Credential
 	uid          uint32
-	gid          uint32
 	networkName  string
 	networkID    string
 }
 
-func capabilityFixtureDir(h *harness) string {
-	return filepath.Join(h.root, "e2e", "testdata", "capabilities")
-}
 func compileCapabilityProbe(t *testing.T, ctx context.Context, h *harness, sourceDir, contextDir string) string {
 	t.Helper()
 	source := filepath.Join(sourceDir, "ipc_probe.c")
@@ -60,16 +54,6 @@ func compileCapabilityProbe(t *testing.T, ctx context.Context, h *harness, sourc
 	}
 	mustOK(t, os.Chmod(binary, 0o755), "setting capability probe mode")
 	return binary
-}
-func buildCapabilityProbeImage(
-	t *testing.T, ctx context.Context, h *harness, env *failureEnvironment, cli, contextDir string,
-) string {
-	t.Helper()
-	built := runQuickstartCLI(ctx, t, cli, env.config,
-		"build", "-t", capabilityProbeImage, contextDir)
-	requireQuickstartExit(t, built, "build capability probe image")
-	requireQuickstartOutput(t, built.stdout, "built "+capabilityProbeImage+"@sha256:")
-	return capabilityProbeImage
 }
 func newCapabilityEnvironment(
 	t *testing.T, ctx context.Context, h *harness, env *failureEnvironment, cli string,
@@ -105,10 +89,10 @@ func newCapabilityEnvironment(
 	mustOK(t, os.Chown(imagesPath, int(uid), int(gid)), "chown capability operator images state")
 	mustOK(t, os.Chmod(imagesPath, 0o600), "setting capability operator images state mode")
 	op := &capabilityEnvironment{
-		t: t, h: h, ctx: ctx, env: env, cli: operatorCLI, clientBinary: clientBinary,
+		t: t, h: h, ctx: ctx, cli: operatorCLI, clientBinary: clientBinary,
 		configPath: configPath, dataDir: dataDir, workDir: workDir,
 		credential: &syscall.Credential{Uid: uid, Gid: gid, Groups: []uint32{gid}},
-		uid:        uid, gid: gid,
+		uid:        uid,
 	}
 	t.Cleanup(func() { op.cleanup(t) })
 	return op
@@ -191,21 +175,13 @@ func (c *capabilityEnvironment) inspectCapabilities(t *testing.T, ref string, wa
 	if len(records) != 1 {
 		t.Fatalf("inspect %s returned %d records: %s", ref, len(records), result.stdout)
 	}
-	raw, ok := records[0]["capabilities"]
+	values, ok := records[0]["capabilities"].([]any)
 	if !ok {
-		t.Fatalf("inspect %s has no capabilities field: %+v", ref, records[0])
-	}
-	values, ok := raw.([]any)
-	if !ok {
-		t.Fatalf("inspect %s capabilities = %#v, want JSON array", ref, raw)
+		t.Fatalf("inspect %s capabilities = %#v, want JSON array", ref, records[0]["capabilities"])
 	}
 	got := make([]string, len(values))
 	for index, value := range values {
-		text, ok := value.(string)
-		if !ok {
-			t.Fatalf("inspect %s capability %d = %#v, want string", ref, index, value)
-		}
-		got[index] = text
+		got[index] = fmt.Sprint(value)
 	}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("inspect %s capabilities = %v, want %v", ref, got, want)
@@ -259,17 +235,14 @@ func readOperatorAudit(t *testing.T) []helper.AuditRecord {
 	}
 	return loadAuditRecords(t, path)
 }
-func requireAuditRecord(
-	t *testing.T, records []helper.AuditRecord,
-	match func(helper.AuditRecord) bool, description string,
-) {
+func requireAuditRecord(t *testing.T, records []helper.AuditRecord, match func(helper.AuditRecord) bool, desc string) {
 	t.Helper()
 	for _, record := range records {
 		if match(record) {
 			return
 		}
 	}
-	t.Fatalf("helper audit has no %s: %+v", description, records)
+	t.Fatalf("helper audit has no %s: %+v", desc, records)
 }
 func (c *capabilityEnvironment) requireJailOwnership(t *testing.T, record jail.Jail) {
 	t.Helper()
@@ -409,9 +382,13 @@ func TestTypedPrivateNamespaceCapabilitiesThroughHelper(t *testing.T) {
 	defer cancel()
 	env := newFailureEnvironment(t, ctx, h, 42, true, true, defaultE2EMirror)
 	cli := quickstartCLIPath(t)
-	contextDir := phase2CopyFixture(t, capabilityFixtureDir(h))
-	probe := compileCapabilityProbe(t, ctx, h, capabilityFixtureDir(h), contextDir)
-	image := buildCapabilityProbeImage(t, ctx, h, env, cli, contextDir)
+	fixture := filepath.Join(h.root, "e2e", "testdata", "capabilities")
+	contextDir := phase2CopyFixture(t, fixture)
+	probe := compileCapabilityProbe(t, ctx, h, fixture, contextDir)
+	built := runQuickstartCLI(ctx, t, cli, env.config, "build", "-t", capabilityProbeImage, contextDir)
+	requireQuickstartExit(t, built, "build capability probe image")
+	requireQuickstartOutput(t, built.stdout, "built "+capabilityProbeImage+"@sha256:")
+	image := capabilityProbeImage
 	op := newCapabilityEnvironment(t, ctx, h, env, cli)
 	suffix := strconv.Itoa(os.Getpid())
 	networkName := "capnet" + suffix
@@ -464,7 +441,6 @@ func TestTypedPrivateNamespaceCapabilitiesThroughHelper(t *testing.T) {
 	if file := op.jailsState(t); len(file.Jails) != 0 {
 		t.Fatalf("invalid CLI capabilities mutated operator state: %+v", file.Jails)
 	}
-
 	// Malformed raw helper capability input is rejected before any mutation.
 	malformedName := "cap-rawbad-" + suffix
 	malformedParams := helper.JailStartParams{
@@ -496,11 +472,11 @@ func TestTypedPrivateNamespaceCapabilitiesThroughHelper(t *testing.T) {
 			}
 		}
 	}
-
 	// A host-held key stays invisible to jails with private namespaces.
 	baseKey := 0x22000000 | int((time.Now().UnixNano()^int64(os.Getpid()<<8))&0x0fffffff)
-	hostKey := strconv.Itoa(baseKey)
-	jailKey := strconv.Itoa(baseKey + 1)
+	key := func(offset int) string { return strconv.Itoa(baseKey + offset) }
+	hostKey := key(0)
+	jailKey := key(1)
 	hostHeld := false
 	t.Cleanup(func() {
 		if hostHeld {
@@ -529,7 +505,6 @@ func TestTypedPrivateNamespaceCapabilitiesThroughHelper(t *testing.T) {
 		result := capabilityProbeExec(t, op, disabledName, mode, key)
 		requireProbeDisabled(t, result, mode, key)
 	}
-
 	// Aggregate alias expands to sorted canonical capabilities and survives
 	// start, stop and restart with the same rendered configuration.
 	aliasRun := op.run("run", "-d", "--name", aliasName, "--network", networkName,
@@ -557,7 +532,6 @@ func TestTypedPrivateNamespaceCapabilitiesThroughHelper(t *testing.T) {
 		result := capabilityProbeExec(t, op, aliasName, mode, key)
 		requireProbeSuccess(t, result, mode, key)
 	}
-
 	// Capabilities are immutable after creation.
 	for _, flag := range []string{"--cap-add", "--cap-drop"} {
 		updated := op.run("update", flag, "sysvshm", aliasName)
@@ -569,10 +543,9 @@ func TestTypedPrivateNamespaceCapabilitiesThroughHelper(t *testing.T) {
 		strings.Join(wantAlias, ",") {
 		t.Fatalf("update changed persisted capabilities: %v", got.Capabilities)
 	}
-
 	// A foreign unprivileged peer cannot stop the operator's jail.
 	foreignCred := &syscall.Credential{
-		Uid: op.uid - 1, Gid: op.gid, Groups: []uint32{op.gid},
+		Uid: op.uid - 1, Gid: op.credential.Gid, Groups: []uint32{op.credential.Gid},
 	}
 	deniedStop := rawHelperResponse(ctx, t, op.clientBinary, foreignCred, helperSocketPath,
 		helperRequestPayload(t, "cap-foreign-stop", "jail.stop",
@@ -585,7 +558,6 @@ func TestTypedPrivateNamespaceCapabilitiesThroughHelper(t *testing.T) {
 			record.PeerUID == op.uid-1 && record.Outcome == helper.AuditOutcomeDenied &&
 			record.ErrorCode == string(protocol.CodeNotOwner)
 	}, "foreign ownership audit record")
-
 	// Private namespaces isolate host and peer-jail keys.
 	absentHost := capabilityProbeExec(t, op, aliasName, "absent", hostKey)
 	requireProbeSuccess(t, absentHost, "alias absent host key", hostKey)
@@ -626,9 +598,9 @@ func TestTypedPrivateNamespaceCapabilitiesThroughHelper(t *testing.T) {
 	requireCapabilityConfig(t, helperJailConfigPath(aliasName), wantAlias, nil,
 		[]string{"sysvipc", "inherit", "allow.sysvipc"})
 	requireProbeSuccess(t, capabilityProbeExec(t, op, aliasName, "shm",
-		strconv.Itoa(baseKey+30)), "restarted shm", strconv.Itoa(baseKey+30))
+		key(30)), "restarted shm", key(30))
 	requireProbeSuccess(t, capabilityProbeExec(t, op, aliasName, "sem",
-		strconv.Itoa(baseKey+31)), "restarted sem", strconv.Itoa(baseKey+31))
+		key(31)), "restarted sem", key(31))
 	restarted := op.run("restart", aliasName)
 	requireQuickstartExit(t, restarted, "restart alias jail")
 	requireQuickstartOutput(t, restarted.stdout, aliasName+" running")
@@ -637,8 +609,7 @@ func TestTypedPrivateNamespaceCapabilitiesThroughHelper(t *testing.T) {
 	requireCapabilityConfig(t, helperJailConfigPath(aliasName), wantAlias, nil,
 		[]string{"sysvipc", "inherit", "allow.sysvipc"})
 	requireProbeSuccess(t, capabilityProbeExec(t, op, aliasName, "shm",
-		strconv.Itoa(baseKey+32)), "restarted2 shm", strconv.Itoa(baseKey+32))
-
+		key(32)), "restarted2 shm", key(32))
 	// Granular explicit tokens, whitespace, duplicates and drop precedence;
 	// create persists state before start applies it.
 	granularCreate := op.run("create", "--name", granularName, "--network", networkName,
@@ -665,11 +636,11 @@ func TestTypedPrivateNamespaceCapabilitiesThroughHelper(t *testing.T) {
 	requireCapabilityConfig(t, helperJailConfigPath(granularName), wantGranular,
 		[]string{"sysvmsg"}, []string{"sysvipc", "inherit", "allow.sysvipc"})
 	requireProbeSuccess(t, capabilityProbeExec(t, op, granularName, "shm",
-		strconv.Itoa(baseKey+40)), "granular shm", strconv.Itoa(baseKey+40))
+		key(40)), "granular shm", key(40))
 	requireProbeSuccess(t, capabilityProbeExec(t, op, granularName, "sem",
-		strconv.Itoa(baseKey+41)), "granular sem", strconv.Itoa(baseKey+41))
+		key(41)), "granular sem", key(41))
 	requireProbeDisabled(t, capabilityProbeExec(t, op, granularName, "msg",
-		strconv.Itoa(baseKey+42)), "msg", strconv.Itoa(baseKey+42))
+		key(42)), "msg", key(42))
 	peer := op.loadJail(t, peerName)
 	op.removeJail(t, peer, true)
 	op.removeJail(t, granular, true)
@@ -698,7 +669,6 @@ func TestTypedPrivateNamespaceCapabilitiesThroughHelper(t *testing.T) {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("reading operator jail configs: %v", err)
 	}
-
 	// A helper policy denial rejects the operator run before jail mutation,
 	// records capability audit detail and leaves zero residue.
 	t.Run("policy denied capability", func(t *testing.T) {
