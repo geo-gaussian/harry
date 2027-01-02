@@ -98,12 +98,11 @@ func (r *envRedactor) findMatch() (int, int) {
 }
 
 func (r *envRedactor) holdSuffix() int {
-	limit := len(r.pending)
+	limit := 0
 	for _, secret := range r.secrets {
-		if len(secret)-1 < limit {
-			limit = len(secret) - 1
-		}
+		limit = max(limit, len(secret)-1)
 	}
+	limit = min(limit, len(r.pending))
 	for hold := limit; hold > 0; hold-- {
 		suffix := r.pending[len(r.pending)-hold:]
 		for _, secret := range r.secrets {

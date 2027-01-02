@@ -50,29 +50,42 @@ type observeProcess struct {
 func startObserveCLI(ctx context.Context, t *testing.T, cli, config string, args ...string) *observeProcess {
 	t.Helper()
 	full := append([]string{"--config", config}, args...)
-	process := &observeProcess{
-		command: exec.CommandContext(ctx, cli, full...),
-		stdout:  &lockedBuffer{},
-		stderr:  &lockedBuffer{},
-		done:    make(chan struct{}),
+	command := exec.CommandContext(ctx, cli, full...)
+	return startObserveCommand(t, command, &lockedBuffer{}, &lockedBuffer{})
+}
+
+func startObserveCommand(
+	t *testing.T, command *exec.Cmd, stdout, stderr *lockedBuffer,
+) *observeProcess {
+	t.Helper()
+	process := newObserveProcess(command, stdout, stderr)
+	command.Stdout, command.Stderr = stdout, stderr
+	return startObserveProcess(t, process)
+}
+
+func newObserveProcess(command *exec.Cmd, stdout, stderr *lockedBuffer) *observeProcess {
+	return &observeProcess{
+		command: command, stdout: stdout, stderr: stderr, done: make(chan struct{}),
 	}
-	process.command.Stdout = process.stdout
-	process.command.Stderr = process.stderr
+}
+
+func startObserveProcess(t *testing.T, process *observeProcess) *observeProcess {
+	t.Helper()
 	if err := process.command.Start(); err != nil {
-		t.Fatalf("starting %s %v: %v", cli, full, err)
+		t.Fatalf("starting %s %v: %v", process.command.Path, process.command.Args, err)
 	}
 	go func() {
-		err := process.command.Wait()
+		waitErr := process.command.Wait()
 		process.result = quickstartResult{
 			stdout: process.stdout.String(),
 			stderr: process.stderr.String(),
 		}
-		if err != nil {
+		if waitErr != nil {
 			var exitErr *exec.ExitError
-			if errors.As(err, &exitErr) {
+			if errors.As(waitErr, &exitErr) {
 				process.result.exit = exitErr.ExitCode()
 			} else {
-				process.waitErr = err
+				process.waitErr = waitErr
 			}
 		}
 		close(process.done)

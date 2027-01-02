@@ -38,6 +38,7 @@ jails, virtual networks, ZFS-backed snapshots, and base system templates.`,
 )
 
 func Execute() {
+	ignoreBrokenPipe()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	err := rootCommand.ExecuteContext(ctx)
