@@ -1,0 +1,311 @@
+## 🧾 Configuration Reference
+
+User configuration is read from `~/.harry/config.yaml` or the global
+`--config PATH` flag when a command starts. Settings resolve in the order
+command-line flag, `HARRY_*` environment variable, configuration file and
+built-in default. The schema is a strict nested mapping with unabbreviated
+kebab-case keys; unknown, duplicate and non-string entries fail before any
+state or host mutation.
+
+```yaml
+paths:
+  state: ~/.harry/state
+  log: ~/.harry/logs
+zfs:
+  dataset: zroot/harry
+network:
+  jail:
+    interface: lo1
+    cidr: 10.0.0.0/24
+  published-interface: em0
+stop:
+  timeout: 10s
+images:
+  mirror: https://download.freebsd.org/releases
+```
+
+- `paths.state` (`HARRY_PATHS_STATE`, default `~/.harry/state`) and
+  `paths.log` (`HARRY_PATHS_LOG`, default `~/.harry/logs`) select
+  operator-private state and log directories. Paths may use `~`, must be
+  absolute after expansion, and must not contain `..` or control characters.
+  An existing directory must be a real directory owned by the operator with
+  mode `0700`; symlinks, files, foreign owners and other modes are rejected.
+  Legacy `/var/db/harry` and `/var/log/harry` paths are rejected.
+- `zfs.dataset` (`HARRY_ZFS_DATASET`, default `zroot/harry`) is the ZFS
+  dataset root used for images, layers, jails and volumes. It must be a valid
+  dataset name within the root helper policy's `managed.datasets` roots.
+- `network.jail.interface` (`HARRY_NETWORK_JAIL_INTERFACE`, default `lo1`) is
+  a safe interface name of at most 15 characters retained as the legacy
+  loopback identifier and migration diagnostic. It does not name VNET
+  interfaces.
+- `network.jail.cidr` (`HARRY_NETWORK_JAIL_CIDR`, default `10.0.0.0/24`) is
+  an IPv4 CIDR with a `/8` to `/30` prefix outside loopback, link-local,
+  multicast and unspecified ranges. It seeds the default `harry` VNET network.
+- `network.published-interface` (`HARRY_NETWORK_PUBLISHED_INTERFACE`, default
+  `em0`) is a safe interface name listed in root helper policy
+  `managed.published_interfaces`. It is used for host `pf` redirects and
+  external VNET outbound NAT, never for jail addressing.
+- `stop.timeout` (`HARRY_STOP_TIMEOUT`, default `10s`) is a strictly positive
+  Go duration string. Stop uses `SIGTERM` semantics and the configured timeout;
+  `stop.signal` is removed.
+- `images.mirror` (`HARRY_IMAGES_MIRROR`, default
+  `https://download.freebsd.org/releases`) is an absolute HTTPS URL with a
+  host and no userinfo. Non-HTTPS, malformed and credential-bearing URLs fail
+  before mutation.
+
+Create the private state and log directories as the operator before first use:
+
+```sh
+install -d -m 0700 ~/.harry ~/.harry/state ~/.harry/logs
+```
+
+### 🚫 Legacy Keys and Paths
+
+Legacy v0.2.0 keys and environment variables are rejected with the replacement
+name and a pointer to the
+[v0.2.0 to v0.3.0 migration guide](migration-v0.2-to-v0.3.md):
+
+- `data_dir`/`HARRY_DATA_DIR` to `paths.state` for domain state and `paths.log`
+  for logs; `log_dir`/`HARRY_LOG_DIR` to `paths.log`.
+- `zfs.enabled`/`HARRY_ZFS_ENABLED` is removed because ZFS is always required;
+  `zfs.pool`/`HARRY_ZFS_POOL` must be encoded in `zfs.dataset`.
+- `stop.signal`/`HARRY_STOP_SIGNAL` is removed because `SIGTERM` is fixed;
+  `stop.timeout_seconds`/`HARRY_STOP_TIMEOUT_SECONDS` maps to `stop.timeout`.
+- `templates.dir`/`HARRY_TEMPLATES_DIR` is removed;
+  `templates.mirror`/`HARRY_TEMPLATES_MIRROR` maps to `images.mirror`.
+- `network.loopback_interface`/`HARRY_NETWORK_LOOPBACK_INTERFACE` maps to
+  `network.jail.interface`;
+  `network.loopback_subnet`/`HARRY_NETWORK_LOOPBACK_SUBNET` maps to
+  `network.jail.cidr`;
+  `network.external_interface`/`HARRY_NETWORK_EXTERNAL_INTERFACE` maps to
+  `network.published-interface`.
+
+Root-owned v0.2.0 state and log paths and legacy `loopback-alias` jail records
+are never silently converted. User state and log directories are created
+`0700` and files are written `0600`; helper state and policy remain root-only.
+
+### 🔐 Root Helper Policy
+
+Root helper policy is independent of user configuration and lives in
+`/usr/local/etc/harry/potter.yaml` as a root-owned regular file with mode
+`0600`. It sets the socket `/var/run/harry/potter.sock` (`root:harry`, `0660`),
+helper state `/var/db/potter` (`0700`), runtime jail configuration under
+`/var/run/harry/jails` (`0700`), managed dataset roots, host files, runtime
+directories, network CIDRs, published interfaces, allowed users and groups,
+`policy.allowed_capabilities` and protocol limits. User configuration cannot
+widen these controls. `{{binary}} helper setup` creates or repairs defaults
+and validates policy as root; `service potter status` reports the narrow
+foreground helper service. See the
+[helper contract](../specs/004-rootless-virtual-networking/contracts/helper.md).
+
+## 🌐 Virtual Network Reference
+
+### 🕸️ Model and Address Allocation
+
+Managed networks are helper-authoritative named IPv4 `bridge(4)` networks
+attached to VNET jails with `epair(4)` pairs. A network has a ten-hex ID, a
+unique name, optional labels, an owner UID, a subnet (default `10.0.0.0/24`,
+allowed `/8` to `/30`), a gateway (default first usable address), an optional
+`--ip-range` inside the subnet and an `internal` flag. Bridge names are
+`harry` plus the first eight ID characters; epair sides are `hv` plus eight
+membership characters plus `a`/`b`. Unsupported drivers, IPv6, ingress and
+overlay options and overlapping routes or managed CIDRs fail before mutation.
+
+The default network is named `harry`, is external and non-removable, and is
+created on first VNET use from `network.jail.cidr`. Automatic IPAM selects the
+lowest free usable address in the subnet or `--ip-range`, skipping network,
+gateway, broadcast and leased addresses. Static addresses must be canonical
+IPv4 addresses in range, owned by the caller and unused. Ownership and in-use
+state are enforced, and failed operations roll back bridges, epairs, leases,
+anchors and state.
+
+### 🖥️ Command Behaviour
+
+- `{{binary}} network create NAME` accepts `--driver bridge` (the only
+  supported driver), `--subnet CIDR`, `--gateway IP`, `--ip-range CIDR`,
+  `--internal`, repeatable `--label KEY=VALUE` and `--scope local`. `--ipv6`,
+  `--ingress`, `--opt`, `--ipam-opt` and non-local scopes fail before
+  mutation. It prints the created network name.
+- `{{binary}} network ls` lists owned networks in name and ID order and
+  accepts `--filter` with `name=`, `id=`, `driver=` or `label=KEY[=VALUE]`,
+  `--format table|json|TEMPLATE`, `--no-trunc` and `-q`/`--quiet`.
+- `{{binary}} network inspect NETWORK...` resolves names or IDs, supports
+  `--format` and `--verbose`, and reports fields including ID, name, driver,
+  scope, subnet, gateway, IP range, internal flag, labels, owner UID, bridge,
+  memberships and creation time. Other owners' networks are unavailable.
+- `{{binary}} network connect NETWORK JAIL` adds a membership with an
+  automatic address or `--ip IP` and repeatable `--alias ALIAS`; `--ip6`,
+  `--link` and `--link-local-ip` fail before mutation.
+  `{{binary}} network disconnect NETWORK JAIL` removes a membership and
+  `--force` accepts an absent membership; disconnecting the primary network
+  with published ports requires `--force`, which also removes the redirects,
+  and the last network cannot be disconnected.
+- `{{binary}} network rm NETWORK...` removes unused owned networks and prints
+  each removed name. In-use networks and the default `harry` network are
+  protected even with `--force`.
+- `{{binary}} network prune` removes eligible unused owned non-default
+  networks and accepts `--filter label=KEY[=VALUE]` and `-f`/`--force`;
+  without `--force` it prompts on a terminal and fails non-interactively.
+
+### 🔌 VNET and pf Integration
+
+`{{binary}} run` and `{{binary}} create` accept repeatable `--network NAME`,
+`--network-alias ALIAS` and `--ip IP`; omitting `--network` selects the
+default `harry` network, and `--ip` applies only when exactly one network is
+selected. New jails use the helper-rendered VNET configuration
+`vnet; vnet.interface = <epair_jail>;`. Memberships persist across stop and
+start while runtime epairs are recreated on start, removed on stop and updated
+by connect or disconnect on running or stopped jails.
+
+External networks install outbound NAT and pass rules in `harry/net-<ID>`
+using the host interface allowed by root helper policy. `host-setup` manages
+`nat-anchor "harry/*"` alongside `rdr-anchor "harry/*"` and
+`anchor "harry/*"` in `/etc/pf.conf`, and the helper ensures
+`net.inet.ip.forwarding=1` when external networks exist. Internal networks
+install no outbound rules and reject published ports on the primary network
+before mutation. Port publishing redirects remain in `harry/<jailID>`, use the
+primary membership address and are removed by stop, remove or a forced
+disconnect. See the
+[networking contract](../specs/004-rootless-virtual-networking/contracts/networking.md).
+
+### 🔁 Legacy Loopback State
+
+Phase 1 and 2 records using `loopback-alias` networking remain readable for
+inspection and removal only. Start, restart, run and network connect or
+disconnect reject them with a migration error naming the migration guide and
+legacy state path.
+Legacy loopback state, addresses and anchors are never converted or reused
+silently; follow the
+[v0.2.0 to v0.3.0 migration guide](migration-v0.2-to-v0.3.md) to export and
+recreate workloads as VNET jails.
+
+## 🧩 Typed Capability Reference
+
+### 🔐 Capability Vocabulary
+
+Phase 4 exposes only canonical lowercase granular System V IPC capabilities.
+The helper renders each accepted capability as a private `new` namespace:
+
+| Capability | Helper jail configuration | Namespace |
+| :--- | :--- | :--- |
+| `sysvshm` | `sysvshm = "new";` | Private System V shared memory |
+| `sysvsem` | `sysvsem = "new";` | Private System V semaphores |
+| `sysvmsg` | `sysvmsg = "new";` | Private System V message queues |
+
+The CLI aggregate alias `sysvipc` expands to all three canonical capabilities
+before validation and persistence. It is never persisted, rendered or sent to
+the helper as a capability value. `allow.sysvipc`, raw `allow.*` parameters,
+`inherit`, `disable`, Linux capability names, arbitrary jail parameters,
+wildcards such as `ALL`, mixed-case and blank tokens are rejected before
+mutation.
+
+### 🎛️ CLI and State Semantics
+
+- `--cap-add` and `--cap-drop` are accepted only by `run` and `create` and
+  their grouped and shorthand command forms. Flags are repeatable and accept
+  comma-separated tokens; surrounding ASCII whitespace is trimmed and an empty
+  token is invalid. The default capability set is empty.
+- Duplicate tokens are idempotent after alias expansion, `--cap-drop` removes
+  resolved capabilities and wins over `--cap-add` regardless of order, and
+  dropping a known absent capability has no effect. Capabilities are immutable
+  after creation: `update` rejects these flags and changing capabilities
+  requires removing and recreating the jail.
+- `jails.json` v3 stores an optional sorted, unique `capabilities` array of
+  canonical granular names. Validation rejects aliases, duplicates,
+  non-canonical ordering, unknown values and control characters. Existing v3
+  records without the field and migrated v2 records default to an empty set.
+- `start` and `restart` validate and reapply the persisted set; removal
+  discards it with the jail. JSON and template inspection expose
+  `capabilities` as a deterministic sorted array, empty when no capabilities
+  are enabled. See the
+  [capabilities contract](../specs/004-rootless-virtual-networking/contracts/capabilities.md).
+
+### 🛡️ Policy and Audit
+
+Root policy `policy.allowed_capabilities` lists the canonical capabilities
+allowed for requests, defaulting to `sysvshm`, `sysvsem` and `sysvmsg`. An
+explicit empty list denies all capabilities; aliases, duplicates and unknown
+values fail policy loading at helper startup. The typed `jail.start`
+operation accepts only the closed canonical fields: malformed or non-canonical
+input maps to `invalid_argument`, a capability excluded by policy maps to
+`unauthorized`, and both fail before host mutation. Audit detail records the
+canonical capability names and outcome without raw parameter injection.
+
+Private `new` namespaces isolate each jail from host and other-jail System V
+IPC keys, while host administrators can still observe and manage kernel IPC
+resource use. `--privileged` remains unsupported.
+
+## 📣 Live Build Output Reference
+
+### 🎛️ Progress Modes
+
+`{{binary}} build` accepts `--progress auto|plain|tty|rawjson` (default
+`auto`), boolean `--keep-run-output` (default false) and `-q`/`--quiet`.
+Invalid progress values fail before mutation. `--quiet` takes precedence over
+`--progress` and `--keep-run-output`, suppresses live `RUN` output and
+progress, and prints only the final image identity or digest on success while
+errors remain on stderr with bounded redacted failure detail.
+
+- `auto` on a terminal, or `tty`, shows an active-step view with a bounded
+  rolling tail of at most eight lines. Successful `RUN` output is cleared or
+  collapsed when the step completes; failed `RUN` output is always retained as
+  a bounded tail regardless of flags. `--keep-run-output` commits streamed lines
+  to terminal scrollback permanently; it does not clear successful output.
+- `plain` and non-terminal `auto` stream redacted, sanitised `RUN` stdout and
+  stderr lines progressively on the progress stream between step records, in
+  arrival order, with no ANSI escapes. `--keep-run-output` has no additional
+  effect because lines are already retained.
+- `rawjson` streams newline-delimited JSON `log` records alongside existing
+  progress records with no human text on standard output. `--keep-run-output`
+  has no additional effect.
+
+### 📜 Raw JSON Log Records
+
+Each `RUN` line in `rawjson` mode is emitted as a valid newline-delimited JSON
+record before the step completion record:
+
+```json
+{"type":"log","step":4,"total":5,"stream":"stdout","data":"installing packages","truncated":false}
+```
+
+`type` is `log`; `step` is 1-based; `total` is the planned step count; `stream`
+is `stdout` or `stderr`; `data` is redacted, sanitised line text without the
+line terminator; and `truncated` is `true` when the line was bounded and may
+be omitted or false otherwise. Existing plan, cache, step, warning and result
+record formats remain compatible.
+
+### 🔒 Redaction, Bounds and Failure Handling
+
+- Every non-empty image `ENV` value is replaced with `***` before
+  sanitisation, truncation, terminal output or raw JSON emission, including
+  values split across stream chunks or line boundaries. No partial secret
+  prefix or suffix is emitted.
+- Invalid UTF-8 bytes are replaced, trailing CR in CRLF is removed, ANSI/VT
+  escape sequences and unsafe C0/DEL control characters are replaced with
+  spaces (tabs may be expanded), and line breaks are normalised to `\n`. An
+  unterminated final line is flushed at EOF.
+- Each output line is bounded to 4096 bytes on a UTF-8 boundary, the dynamic
+  terminal tail is bounded to eight lines, and in-memory buffers are bounded
+  independently of total output. Cache hits and skipped steps start no build
+  jail and emit no `RUN` output.
+- Failed `RUN` output is always retained in the active view or progress stream.
+  Closed standard output, write errors, cancellation, helper disconnect or
+  command failure report the error, cancel the helper run, restore the
+  resolver and clean the build jail, address lease and working dataset without
+  corrupting build state.
+- `RUN` output is transient: it is never written to `jails.json`,
+  `builds.json`, `events.jsonl`, image metadata, history, cache identity,
+  helper state, audit logs, journals or any build log file.
+  `--keep-run-output` affects terminal scrollback only.
+
+### 📦 Package Bootstrap
+
+Each `RUN` step receives a runtime copy of the image environment. When
+`ASSUME_ALWAYS_YES` is not explicitly set in that environment, the build adds
+`ASSUME_ALWAYS_YES=yes` only to the build-jail runtime copy so shell and exec
+forms work non-interactively on a pristine base image. An image
+`ENV ASSUME_ALWAYS_YES=...` or a command-level override such as
+`RUN env ASSUME_ALWAYS_YES=no pkg install -y curl` is preserved and wins. The
+transient default is never written to image metadata, history, cache identity,
+state or logs, and cache hits start no build jail. See the
+[build-output contract](../specs/004-rootless-virtual-networking/contracts/build-output.md).

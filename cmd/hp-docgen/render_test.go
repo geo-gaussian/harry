@@ -71,10 +71,19 @@ func TestRenderMarkdown(t *testing.T) {
 		"- `harry empty`",
 		"### 🧩 `harry group` — Group command",
 		"- `harry group sub` — Subcommand",
+		"## 🧾 Configuration Reference",
+		"## 🌐 Virtual Network Reference",
+		"## 🧩 Typed Capability Reference",
+		"## 📣 Live Build Output Reference",
+		"- `harry network create NAME` accepts",
+		"`harry build` accepts `--progress auto|plain|tty|rawjson`",
 	} {
 		if !strings.Contains(markdown, want) {
 			t.Errorf("markdown missing %q:\n%s", want, markdown)
 		}
+	}
+	if strings.Contains(markdown, "{{binary}}") {
+		t.Errorf("markdown contains an unreplaced binary placeholder:\n%s", markdown)
 	}
 	if strings.Contains(markdown, "hidden") {
 		t.Errorf("markdown contains hidden command:\n%s", markdown)
@@ -84,7 +93,9 @@ func TestRenderMarkdown(t *testing.T) {
 func TestRenderMarkdownWithoutGlobalFlags(t *testing.T) {
 	root := &cobra.Command{Use: "bare"}
 	markdown := renderMarkdown(root, "bare")
-	if !strings.Contains(markdown, "None.\n") {
+	if !strings.Contains(markdown, "None.\n") ||
+		!strings.Contains(markdown, "- `bare network create NAME` accepts") ||
+		strings.Contains(markdown, "{{binary}}") {
 		t.Fatalf("markdown = %s", markdown)
 	}
 }
