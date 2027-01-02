@@ -30,7 +30,7 @@ Keep `.github/skills/` reserved for managed Spec Kit assets.
 
 | Command | Purpose |
 | --- | --- |
-| `make docs` | Generate `docs/cli-reference.md` and man pages in `bin/man/man1` from the command tree. |
+| `make docs` | Generate `docs/cli-reference.md` and man pages in `bin/man/man1` from the command tree and reference template. |
 | `make check-spelling` | Check project-authored files for British English spelling. |
 | `make check-fmt` | Check Go formatting without modifying files. |
 | `make check-yaml-ext` | Reject project-authored YAML files that use `.yml`. |
