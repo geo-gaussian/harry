@@ -1,3 +1,5 @@
+<!-- cspell:ignore postgis -->
+
 # 🧪 Capability IPC Probe Fixture
 
 `ipc_probe.c` is the deterministic in-repo System V IPC consumer used by the

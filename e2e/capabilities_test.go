@@ -2,6 +2,8 @@
 
 package e2e
 
+// cspell:ignore Wextra
+
 import (
 	"context"
 	"errors"
