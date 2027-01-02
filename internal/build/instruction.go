@@ -1,6 +1,7 @@
 package build
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -91,7 +92,11 @@ func (s *buildSession) applyInstruction(instruction jailfile.Instruction,
 			UserID: config.UserID, GroupID: config.GroupID, ResolverConfig: resolverConfig,
 		}
 		var output *runOutput
-		if s.options.Progress != nil && !s.options.Quiet {
+		if s.options.Progress != nil {
+			emit := s.emitProgress
+			if s.options.Quiet {
+				emit = func(ProgressEvent) error { return nil }
+			}
 			stepNumber, total := s.step, s.total
 			if stepNumber == 0 {
 				stepNumber = 1
@@ -99,7 +104,7 @@ func (s *buildSession) applyInstruction(instruction jailfile.Instruction,
 			if total == 0 {
 				total = 1
 			}
-			output = newRunOutput(stepNumber, total, config.Env, s.emitProgress)
+			output = newRunOutput(stepNumber, total, config.Env, emit)
 			spec.Stdout = output.stdoutWriter()
 			spec.Stderr = output.stderrWriter()
 		}
@@ -116,7 +121,7 @@ func (s *buildSession) applyInstruction(instruction jailfile.Instruction,
 			}
 		}
 		bootstrap.finish(runErr, result.ExitCode)
-		removeErr := s.removeBuildJail(s.ctx)
+		removeErr := s.removeBuildJail(context.WithoutCancel(s.ctx))
 		if runErr != nil {
 			if removeErr != nil {
 				return errors.Join(runErr, removeErr)

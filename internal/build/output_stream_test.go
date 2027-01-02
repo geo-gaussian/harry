@@ -18,7 +18,7 @@ import (
 
 func TestRunOutputStreamsSanitizedBoundedLines(t *testing.T) {
 	var emitted []ProgressEvent
-	output := newRunOutput(2, 4, map[string]string{"SECRET": "s3cr3t", "EMPTY": ""},
+	output := newRunOutput(2, 4, map[string]string{"SECRET": "s3cr3t", "SHORT": "zz", "EMPTY": ""},
 		func(event ProgressEvent) error {
 			emitted = append(emitted, event)
 			return nil
@@ -259,4 +259,25 @@ func TestBuildRunOutputFinishAndWriteFailuresCleanup(t *testing.T) {
 			t.Errorf("direct run output = %q", probe.buffer.String())
 		}
 	})
+}
+
+func TestBuildQuietRunFailureRedactsSanitizesAndStaysBounded(t *testing.T) {
+	h := newEngineHarness(t)
+	h.useFixture(t, "env-secret-run.jailfile")
+	h.jails.onRun = func(_ context.Context, spec BuildJailSpec) (BuildJailResult, error) {
+		_, _ = spec.Stderr.Write([]byte("\x1b[31mfailed top"))
+		_, _ = spec.Stderr.Write([]byte("secret\x07\n"))
+		return BuildJailResult{ExitCode: 7}, nil
+	}
+	var output bytes.Buffer
+	options := h.options("demo:latest")
+	options.Progress, options.ProgressMode, options.Quiet = &output, ProgressModeRawJSON, true
+	_, err := h.engine.Build(context.Background(), options)
+	if err == nil || !strings.Contains(err.Error(), "exited with status 7: failed ***") ||
+		strings.Contains(err.Error(), "topsecret") || strings.ContainsAny(err.Error(), "\x1b\x07") {
+		t.Fatalf("quiet failure error = %v", err)
+	}
+	if output.Len() != 0 {
+		t.Errorf("quiet failure wrote progress output: %q", output.String())
+	}
 }

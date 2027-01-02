@@ -85,11 +85,19 @@ func (h *BuildJailHandler) run(ctx context.Context, call *Call) (any, error) {
 	if err := decodeCallParams(call, &params); err != nil {
 		return nil, err
 	}
-	if err := validateManagedDataset(call, params.WorkingDataset); err != nil {
-		return nil, err
-	}
 	if !buildpkg.ValidBuildID(params.BuildID) {
 		return nil, invalidBuildArgument("build id is invalid")
+	}
+	return withJailLock(ctx, call, []string{"build:" + params.BuildID}, func() (any, error) {
+		return h.runLocked(ctx, call, params)
+	})
+}
+
+func (h *BuildJailHandler) runLocked(
+	ctx context.Context, call *Call, params helper.BuildRunParams,
+) (any, error) {
+	if err := validateManagedDataset(call, params.WorkingDataset); err != nil {
+		return nil, err
 	}
 	if err := validateBuildRuntimeDir(call); err != nil {
 		return nil, err
@@ -206,10 +214,12 @@ func (h *BuildJailHandler) cleanup(ctx context.Context, call *Call) (any, error)
 			return nil, err
 		}
 	}
-	if err := h.backend.Cleanup(ctx, params); err != nil {
-		return nil, buildOperationError(err)
-	}
-	return struct{}{}, nil
+	return withJailLock(ctx, call, []string{"build:" + params.BuildID}, func() (any, error) {
+		if err := h.backend.Cleanup(ctx, params); err != nil {
+			return nil, buildOperationError(err)
+		}
+		return struct{}{}, nil
+	})
 }
 
 func validateBuildRuntimeDir(call *Call) error {

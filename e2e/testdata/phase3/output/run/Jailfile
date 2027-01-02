@@ -1,0 +1,4 @@
+FROM freebsd:14.5-RELEASE
+ENV SECRET=split-secret-token SCENARIO=base
+COPY entrypoint.sh /opt/entrypoint.sh
+RUN /bin/sh /opt/entrypoint.sh basic
