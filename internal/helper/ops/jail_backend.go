@@ -76,6 +76,7 @@ func (o *jailOperations) Start(
 	if err != nil {
 		return helper.JailStartResult{}, err
 	}
+	_ = o.jails.Unmount(ctx, filepath.Join(mountpoint, "dev"))
 	mode := params.RuntimeMode
 	if mode == "" {
 		mode = jail.RuntimeEntryPoint
