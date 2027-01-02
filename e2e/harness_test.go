@@ -45,6 +45,9 @@ var testHarness *harness
 
 // TestMain owns the test environment so a failing test still tears it down.
 func TestMain(m *testing.M) {
+	if handled, code := runHelperSocketClientChild(); handled {
+		os.Exit(code)
+	}
 	if os.Getenv("HP_E2E") != "1" {
 		fmt.Println("e2e: skipping; set HP_E2E=1 and run as root on FreeBSD")
 		os.Exit(0)
