@@ -47,6 +47,13 @@ is incompatible or authorization is denied; there is no direct root fallback,
   owner UID is the kernel peer UID; ownership checks use helper-private state.
 - Cross-owner read or mutation is rejected; root-only `helper.repair` may
   reconcile or transfer ownership with an audit record.
+- `observe.stats` and `observe.df` filter their caller-supplied snapshots
+  against helper ownership records for jails, images and volumes, omit foreign
+  records, reject explicit foreign statistics references and return
+  `unavailable` when ownership state cannot be read. Host facts keep explicit
+  per-field unavailable markers, and outputs, events, logs and audit details
+  redact credentials, URL userinfo, secret query values and environment
+  values.
 
 ## 📨 Protocol Frames, Limits and Errors
 

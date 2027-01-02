@@ -141,6 +141,30 @@ func TestEventReaderReadsFiltersFormatsAndValidates(t *testing.T) {
 	}
 }
 
+func TestEventReaderRedactsSecretsInStoredRecords(t *testing.T) {
+	dir := t.TempDir()
+	raw := `{"schema_version":1,"timestamp":"2026-12-24T10:00:00Z",` +
+		`"action":"jail.run","subject":"https://user:pass@example.test/x?token=abc",` +
+		`"outcome":"success","detail":{"env":"topsecret","note":"password=hunter2","url":"https://u:p@host/x"}}` + "\n"
+	if err := os.WriteFile(filepath.Join(dir, state.EventsName), []byte(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	reader := NewEventReader(dir)
+	var out bytes.Buffer
+	if err := reader.Read(context.Background(), EventOptions{Format: "json"}, &out); err != nil {
+		t.Fatalf("Read error: %v", err)
+	}
+	output := out.String()
+	for _, secret := range []string{"user:pass", "topsecret", "hunter2", "u:p"} {
+		if strings.Contains(output, secret) {
+			t.Errorf("event output leaked %q: %s", secret, output)
+		}
+	}
+	if !strings.Contains(output, "password=***") || !strings.Contains(output, "https://***@host/x") {
+		t.Errorf("redacted event output = %s", output)
+	}
+}
+
 func TestEventReaderReportsMalformedTruncatedAndWriteFailures(t *testing.T) {
 	valid := state.Event{SchemaVersion: state.SchemaVersion, Timestamp: time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC),
 		Action: "jail.start", Subject: "a", Outcome: state.OutcomeSuccess}

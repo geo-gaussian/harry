@@ -64,7 +64,7 @@ func imageOutput(record jail.Image) imageOutputRecord {
 		SizeBytes:    record.SizeBytes,
 		Architecture: record.Architecture,
 		Release:      record.Release,
-		SourceURL:    record.SourceURL,
+		SourceURL:    redactSecrets(record.SourceURL),
 		Checksum:     record.Checksum,
 		CreatedAt:    record.CreatedAt,
 		Labels:       nonNilMap(record.Labels),

@@ -9,13 +9,13 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	"github.com/geo-gaussian/harry/internal/build"
 	"github.com/geo-gaussian/harry/internal/image"
 	"github.com/geo-gaussian/harry/internal/jail"
 	"github.com/geo-gaussian/harry/internal/jailfile"
+	"github.com/geo-gaussian/harry/internal/state"
 )
 
 var allowedCommitChanges = map[string]bool{
@@ -23,11 +23,6 @@ var allowedCommitChanges = map[string]bool{
 	"LABEL": true, "MAINTAINER": true, "ENTRYPOINT": true, "CMD": true,
 	"VOLUME": true, "STOPSIGNAL": true, "HEALTHCHECK": true,
 }
-
-var (
-	secretURLPattern  = regexp.MustCompile(`(?i)([a-z][a-z0-9+.-]*://)[^/@\s]+@`)
-	secretPairPattern = regexp.MustCompile(`(?i)\b(password|secret|token|key|api[_-]?key)\s*[=:]\s*[^\s,;]+`)
-)
 
 func containsControl(value string) bool {
 	for _, char := range value {
@@ -146,8 +141,7 @@ func commitSummary(jailName, author, message string) string {
 }
 
 func redactText(value string) string {
-	value = secretURLPattern.ReplaceAllString(value, `${1}***@`)
-	return secretPairPattern.ReplaceAllString(value, `${1}=***`)
+	return state.RedactString(value)
 }
 
 func parseCommitTag(raw string) (string, string, error) {

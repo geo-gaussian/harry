@@ -203,6 +203,11 @@ func TestHelperStateAudit(t *testing.T) {
 	expect(t, !strings.Contains(redacted, "user") && !strings.Contains(redacted, "abc") &&
 		!strings.Contains(redacted, "secret") && !strings.Contains(redacted, "\n"),
 		"redacted = %q", redacted)
+	redacted = RedactAuditDetail(
+		"env=SECRET=top Authorization: Bearer abc credential=xyz client_secret=abc")
+	expect(t, !strings.Contains(redacted, "SECRET") && !strings.Contains(redacted, "top") &&
+		!strings.Contains(redacted, "abc") && !strings.Contains(redacted, "xyz"),
+		"credential redacted = %q", redacted)
 	state, dir := openState(t, 1)
 	first := mutated(audit, func(r *AuditRecord) { r.Timestamp = time.Time{}; r.Detail = "token=secret" })
 	checkErr(t, state.AppendAudit(first), nil)

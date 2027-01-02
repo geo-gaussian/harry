@@ -144,6 +144,8 @@ func parseEvents(data []byte, path string, filters []eventFilter, opts EventOpti
 			if err := validateEvent(event); err != nil {
 				return events, fmt.Errorf("%w: %s: line %d: %v", ErrEventLogMalformed, path, index+1, err)
 			}
+			event.Subject = state.RedactString(event.Subject)
+			event.Detail = state.SafeDetail(event.Detail)
 			if matchesEvent(event, filters, opts) {
 				events = append(events, event)
 			}

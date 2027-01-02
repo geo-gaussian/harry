@@ -247,4 +247,108 @@ func TestSafeDetailFiltersSensitiveKeys(t *testing.T) {
 	if _, ok := got["Value"]; ok {
 		t.Error("SafeDetail kept a sensitive key")
 	}
+	for _, key := range []string{
+		"authorization", "client-secret", "env_file", "api_key", "access_token",
+	} {
+		if !sensitiveDetailKey(key) {
+			t.Errorf("sensitiveDetailKey(%q) = false", key)
+		}
+	}
+	if sensitiveDetailKey("monkey") {
+		t.Error("sensitiveDetailKey(monkey) = true")
+	}
+}
+
+func TestRedactStringCredentialsAndEnvironment(t *testing.T) {
+	fetch := "fetch https://user:pass@example.test/a?token=abc&api_key=xyz failed"
+	redactedFetch := "fetch https://***@example.test/a?token=***&api_key=*** failed"
+	cases := map[string]string{
+		fetch:                             redactedFetch,
+		"Authorization: Bearer topsecret": "Authorization=***",
+		"client_secret=abc password: hunter2, other": "client_secret=*** password=***, other",
+		"env=HOME=/root access_token=abc":            "env=*** access_token=***",
+		"SYSTEM note":                                "SYSTEM note",
+	}
+	for input, want := range cases {
+		if got := RedactString(input); got != want {
+			t.Errorf("RedactString(%q) = %q, want %q", input, got, want)
+		}
+	}
+}
+
+func TestSafeDetailRedactsRecursively(t *testing.T) {
+	got := SafeDetail(map[string]any{
+		"name":      "demo",
+		"url":       "https://user:pass@example.test/a?token=abc",
+		"count":     2,
+		"nothing":   nil,
+		"nested":    map[string]any{"password": "x", "note": "token=abc", "safe": "ok"},
+		"allSecret": map[string]any{"password": "x", "token": "y"},
+		"labels":    map[string]string{"tier": "web", "secret": "x", "note": "password=abc"},
+		"onlyEnv":   map[string]string{"env": "x"},
+		"items":     []any{"token=abc", map[string]any{"password": "x"}, nil, "ok"},
+		"words":     []string{"password=abc", "plain"},
+		"nestedBad": map[string]any{"token": "x", "child": map[string]any{"secret": "y"}},
+	})
+	if got["name"] != "demo" || got["url"] != "https://***@example.test/a?token=***" ||
+		got["count"] != 2 || got["nothing"] != nil {
+		t.Errorf("SafeDetail scalar values = %v", got)
+	}
+	nested, ok := got["nested"].(map[string]any)
+	if !ok || nested["note"] != "token=***" || nested["safe"] != "ok" || nested["password"] != nil {
+		t.Errorf("SafeDetail nested = %#v", got["nested"])
+	}
+	labels, ok := got["labels"].(map[string]string)
+	if !ok || labels["tier"] != "web" || labels["note"] != "password=***" || labels["secret"] != "" {
+		t.Errorf("SafeDetail labels = %#v", got["labels"])
+	}
+	items, ok := got["items"].([]any)
+	if !ok || len(items) != 3 || items[0] != "token=***" || items[2] != "ok" {
+		t.Errorf("SafeDetail items = %#v", got["items"])
+	}
+	words, ok := got["words"].([]string)
+	if !ok || len(words) != 2 || words[0] != "password=***" || words[1] != "plain" {
+		t.Errorf("SafeDetail words = %#v", got["words"])
+	}
+	for _, key := range []string{"allSecret", "onlyEnv", "nestedBad"} {
+		if _, present := got[key]; present {
+			t.Errorf("SafeDetail kept %q: %#v", key, got[key])
+		}
+	}
+}
+
+func TestAppendEventRedactsSubjectAndDetail(t *testing.T) {
+	dir := t.TempDir()
+	store := New(dir)
+	event := Event{
+		Action:  "jail.run",
+		Subject: "https://user:pass@example.test/a?token=abc",
+		Outcome: OutcomeFailure,
+		Detail: map[string]any{
+			"env":  map[string]string{"SECRET": "topsecret"},
+			"url":  "https://user:pass@example.test/a?token=abc",
+			"note": "password=hunter2",
+		},
+	}
+	if err := store.AppendEvent(context.Background(), event); err != nil {
+		t.Fatalf("AppendEvent error: %v", err)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, EventsName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	for _, secret := range []string{"user:pass", "topsecret", "hunter2"} {
+		if strings.Contains(text, secret) {
+			t.Errorf("event log leaked %q: %s", secret, text)
+		}
+	}
+	var written Event
+	if err := json.Unmarshal(data, &written); err != nil {
+		t.Fatal(err)
+	}
+	if written.Detail["note"] != "password=***" ||
+		written.Detail["url"] != "https://***@example.test/a?token=***" {
+		t.Errorf("written event detail = %v", written.Detail)
+	}
 }

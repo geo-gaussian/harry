@@ -95,6 +95,37 @@ func waitForLog(t *testing.T, buffer *safeBuffer, want string) {
 	t.Fatalf("log output %q did not contain %q", buffer.String(), want)
 }
 
+func TestLogReaderRedactsSecretsAndEnvironmentValues(t *testing.T) {
+	reader, store, _, _ := logReaderFixture(t, "")
+	store.file.Jails[0].Env = map[string]string{
+		"EMPTY": "", "SHORT": "abc", "LONG": "topsecret", "DUP": "topsecret",
+	}
+	path := store.file.Jails[0].LogPath
+	content := encodedLog(t, time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC), "combined",
+		"value=topsecret password=hunter2 token=abc")
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := reader.Read(context.Background(), "demo", LogOptions{Tail: -1}, &out); err != nil {
+		t.Fatalf("Read error: %v", err)
+	}
+	output := out.String()
+	for _, secret := range []string{"topsecret", "hunter2"} {
+		if strings.Contains(output, secret) {
+			t.Errorf("log output leaked %q: %q", secret, output)
+		}
+	}
+	if !strings.Contains(output, "value=***") || !strings.Contains(output, "password=***") ||
+		!strings.Contains(output, "token=***") {
+		t.Errorf("redacted log output = %q", output)
+	}
+	if secrets := logSecrets(map[string]string{"A": "", "B": "x", "C": "x", "D": "long"}); len(secrets) != 2 ||
+		secrets[0] != "long" {
+		t.Errorf("logSecrets = %v", secrets)
+	}
+}
+
 func TestParseTailAndTimeBounds(t *testing.T) {
 	for _, value := range []string{"", "all", "ALL", " all "} {
 		got, err := ParseTail(value)

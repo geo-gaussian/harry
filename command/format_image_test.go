@@ -2,6 +2,7 @@ package command
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -95,6 +96,11 @@ func TestImageOutputIdentityHelpers(t *testing.T) {
 	image := imageOutput(jail.Image{Labels: map[string]string{"legacy": "yes"}})
 	if image.Config.Labels["legacy"] != "yes" || len(imageOutputs(nil)) != 0 {
 		t.Errorf("imageOutput = %+v", image)
+	}
+	redacted := imageOutput(jail.Image{SourceURL: "https://example.test/base?token=secret"})
+	if redacted.SourceURL != "https://example.test/base?token=***" ||
+		strings.Contains(redacted.SourceURL, "secret") {
+		t.Errorf("imageOutput source URL = %q", redacted.SourceURL)
 	}
 }
 
