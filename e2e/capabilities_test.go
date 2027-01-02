@@ -411,11 +411,11 @@ func TestTypedPrivateNamespaceCapabilitiesThroughHelper(t *testing.T) {
 	peerName := "cap-peer-" + suffix
 
 	// Invalid CLI input must fail before reconciliation or helper mutation.
-	auditBefore := len(readOperatorAudit(t))
 	ownershipBefore, err := helperState(t).LoadOwnership()
 	mustOK(t, err, "loading helper ownership before invalid capabilities")
 	networkBefore := inspectNetworkJSON(t, op.run, networkName)
 	datasetsBefore := jailDatasetCount(t, ctx, env)
+	auditBefore := len(readOperatorAudit(t))
 	for _, invalid := range []struct {
 		name  string
 		flag  string
