@@ -47,6 +47,11 @@ func TestRestartRunningJailAppliesSignalsAndRestarts(t *testing.T) {
 	if fixture.redirects.removes != 1 {
 		t.Errorf("redirect removes = %d, want 1", fixture.redirects.removes)
 	}
+	vnet := jail.Jail{ID: "a1b2c3d4e5", NetworkMode: jail.NetworkModeVNET}
+	if err := fixture.runner.removeRestartNetwork(context.Background(), vnet); err != nil ||
+		fixture.redirects.removes != 1 {
+		t.Fatalf("VNET restart network error=%v redirect removes=%d", err, fixture.redirects.removes)
+	}
 	if fixture.store.savedJails.Jails[0].State != jail.StateRunning {
 		t.Errorf("saved state = %+v", fixture.store.savedJails.Jails[0])
 	}

@@ -148,7 +148,7 @@ func (r *Runner) stopForRestart(
 }
 
 func (r *Runner) removeRestartNetwork(ctx context.Context, target jail.Jail) error {
-	if r.redirects != nil {
+	if r.redirects != nil && (target.NetworkMode != jail.NetworkModeVNET || len(target.Ports) > 0) {
 		if err := r.redirects.RemoveRedirects(ctx, target.ID); err != nil {
 			return fmt.Errorf("removing pf rules: %w", err)
 		}

@@ -17,6 +17,7 @@ import (
 type helperSeamJail struct {
 	*scriptedJail
 	owns         bool
+	ownsScript   bool
 	removeErr    error
 	removeCalls  []string
 	attachCode   int
@@ -36,6 +37,9 @@ func newHelperSeamJail() *helperSeamJail {
 }
 
 func (h *helperSeamJail) OwnsJailConfig() bool { return h.owns }
+func (h *helperSeamJail) OwnsJailStartScript(mode jail.NetworkMode) bool {
+	return h.ownsScript && mode == jail.NetworkModeVNET
+}
 
 func (h *helperSeamJail) Remove(_ context.Context, ref string) error {
 	h.removeCalls = append(h.removeCalls, ref)
@@ -97,6 +101,23 @@ func TestHelperOwnedJailFilesAndRemove(t *testing.T) {
 	seam.removeErr = boom
 	if err := remove.removeJail(context.Background(), jail.Jail{Name: "demo"}); !errors.Is(err, boom) {
 		t.Fatalf("helper-owned removeJail error = %v", err)
+	}
+}
+
+func TestHelperStartScriptOwnership(t *testing.T) {
+	seam := &helperSeamJail{scriptedJail: newScriptedJail()}
+	service := &Runner{jails: seam}
+	if service.ownsStartScript(jail.NetworkModeVNET) {
+		t.Fatal("helper seam unexpectedly owns start scripts")
+	}
+	seam.ownsScript = true
+	if !service.ownsStartScript(jail.NetworkModeVNET) ||
+		service.ownsStartScript(jail.NetworkLoopbackAlias) {
+		t.Fatal("helper seam start-script ownership is not VNET-scoped")
+	}
+	service.jails = newScriptedJail()
+	if service.ownsStartScript(jail.NetworkModeVNET) {
+		t.Fatal("legacy jail manager owns helper start scripts")
 	}
 }
 

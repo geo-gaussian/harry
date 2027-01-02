@@ -11,6 +11,10 @@ import (
 	"github.com/geo-gaussian/harry/internal/jail"
 )
 
+type startScriptOwner interface {
+	OwnsJailStartScript(jail.NetworkMode) bool
+}
+
 func (r *Runner) writeJailFiles(ctx context.Context, plan runPlan) error {
 	if jail.OwnsConfig(r.jails) {
 		return nil
@@ -19,7 +23,7 @@ func (r *Runner) writeJailFiles(ctx context.Context, plan runPlan) error {
 	if err != nil {
 		return fmt.Errorf("rendering the jail config for %s: %w", plan.record.Name, err)
 	}
-	if len(plan.startScript) > 0 {
+	if len(plan.startScript) > 0 && !r.ownsStartScript(plan.record.NetworkMode) {
 		path := filepath.Join(plan.mountpoint, strings.TrimPrefix(jail.DefaultStartScript, "/"))
 		if err := r.writeFile(path, plan.startScript, 0o700); err != nil {
 			return fmt.Errorf("writing the start script: %w", err)
@@ -32,6 +36,11 @@ func (r *Runner) writeJailFiles(ctx context.Context, plan runPlan) error {
 		return fmt.Errorf("writing %s: %w", plan.record.ConfigPath, err)
 	}
 	return nil
+}
+
+func (r *Runner) ownsStartScript(mode jail.NetworkMode) bool {
+	owner, ok := r.jails.(startScriptOwner)
+	return ok && owner.OwnsJailStartScript(mode)
 }
 
 func (r *Runner) removeConfig(record jail.Jail) error {

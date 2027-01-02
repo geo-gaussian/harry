@@ -60,6 +60,10 @@ func TestLifecycleHelperJailRoutingAndConfigOwnership(t *testing.T) {
 	if wrapped.OwnsJailConfig() {
 		t.Fatal("helper-backed lifecycle jail must keep local record config")
 	}
+	if !wrapped.OwnsJailStartScript(jail.NetworkModeVNET) ||
+		wrapped.OwnsJailStartScript(jail.NetworkLoopbackAlias) {
+		t.Fatal("helper start-script ownership must be VNET-scoped")
+	}
 	if _, err := wrapped.Start(context.Background(), jail.Params{
 		NetworkMode: jail.NetworkLoopbackAlias, Name: "legacy",
 	}); err != nil || legacy.startCalls != 1 || legacy.startParams.Name != "legacy" {

@@ -80,6 +80,10 @@ func TestNetworkReleaseSkipsEmptyAddress(t *testing.T) {
 	if addresses.calls != 0 || redirects.calls != 1 {
 		t.Errorf("address calls=%d redirect calls=%d", addresses.calls, redirects.calls)
 	}
+	vnet := jail.Jail{ID: "a1b2c3d4e5", NetworkMode: jail.NetworkModeVNET}
+	if err := release.Release(context.Background(), vnet); err != nil || redirects.calls != 1 {
+		t.Fatalf("VNET release error=%v redirect calls=%d", err, redirects.calls)
+	}
 }
 
 func TestNetworkReleaseReportsPFError(t *testing.T) {

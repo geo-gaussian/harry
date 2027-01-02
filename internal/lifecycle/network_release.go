@@ -55,7 +55,7 @@ func NewNetworkRelease(
 // belongs to it, its loopback address. It then returns its address and port
 // allocations to the pool. A failed host step leaves the state untouched.
 func (r *NetworkRelease) Release(ctx context.Context, target jail.Jail) error {
-	if r.redirects != nil {
+	if r.redirects != nil && (target.NetworkMode != jail.NetworkModeVNET || len(target.Ports) > 0) {
 		if err := r.redirects.RemoveRedirects(ctx, target.ID); err != nil {
 			return fmt.Errorf("removing pf rules: %w", err)
 		}
