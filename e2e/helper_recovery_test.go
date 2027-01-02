@@ -1,5 +1,7 @@
 //go:build freebsd
 
+// cspell:ignore hvfeedfacea
+
 package e2e
 
 import (
@@ -179,6 +181,14 @@ func TestHelperRootRepairCrashRecoveryAndResidue(t *testing.T) {
 		t.Fatalf("helper serve with pending journal exit=%d stderr=%q",
 			blocked.exit, blocked.stderr)
 	}
+	if _, err := state.LoadJournal("1111111111"); err == nil {
+		t.Fatal("blocked helper startup did not clean the terminal journal")
+	}
+	mustOK(t, state.SaveJournal(helper.OperationJournal{
+		ID: "1111111111", Operation: "network.remove", OwnerUID: 1000,
+		ResourceID: "abcdef0123", Phase: helper.JournalCommitted,
+		StartedAt: now, UpdatedAt: now,
+	}), "seeding terminal journal for repair")
 
 	dry := helperRepairResult(t, ctx, cli, "--dry-run", "--transfer", "jail:aaaaaaaaaa=2000")
 	requireQuickstartExit(t, dry, "helper repair --dry-run")
