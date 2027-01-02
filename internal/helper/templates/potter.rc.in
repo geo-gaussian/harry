@@ -1,4 +1,7 @@
 #!/bin/sh
+# PROVIDE: potter
+# REQUIRE: NETWORKING
+
 # potter: narrow root helper service for harry.
 # cspell:ignore rcvar rc.subr potter_enable
 

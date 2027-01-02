@@ -186,7 +186,9 @@ func TestBootstrapDryRunApplyAndIdempotence(t *testing.T) {
 		t.Fatalf("policy = %q, %v", policy, err)
 	}
 	rc, err := os.ReadFile(f.rcPath)
-	if err != nil || !strings.Contains(string(rc), "/usr/local/bin/harry helper serve --config "+f.policyPath) {
+	if err != nil || !strings.Contains(string(rc), "/usr/local/bin/harry helper serve --config "+f.policyPath) ||
+		!strings.Contains(string(rc), "# PROVIDE: potter") ||
+		!strings.Contains(string(rc), "# REQUIRE: NETWORKING") {
 		t.Fatalf("rc script = %q, %v", rc, err)
 	}
 	if strings.Index(string(rc), `pidfile="`) > strings.Index(string(rc), `command_args="`) {

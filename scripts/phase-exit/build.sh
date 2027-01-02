@@ -59,6 +59,15 @@ phase2_require_no_build_residue() {
   execute /sbin/ifconfig "$lo_if"
   inet_count=$(printf '%s\n' "$last_output" | grep -c 'inet ' || true)
   [ "$inet_count" -eq 1 ] || die "unexpected loopback addresses remain on $lo_if"
+  for build_conf in "$helper_runtime"/hp-build-*.conf; do
+    [ -e "$build_conf" ] || continue
+    die "helper build config $build_conf remains"
+  done
+  execute /bin/sh -c \
+    '/sbin/ifconfig -l | tr " " "\n" | grep -Eq "^hv[0-9a-f]{8}[ab]$"'
+  if [ "$last_code" -eq 0 ]; then
+    die "ephemeral build epair interfaces remain"
+  fi
 }
 
 phase2_probe_response_file() {
@@ -72,7 +81,7 @@ phase2_start_probe_server() {
     die "port $phase2_probe_port is already in use on the test host"
   fi
   phase2_probe_response_file
-  (exec /usr/bin/nc -4 -l "$phase2_probe_port" <"$run_dir/phase2-probe.txt" >/dev/null 2>&1) &
+  (exec /usr/bin/nc -N -4 -l "$phase2_probe_port" <"$run_dir/phase2-probe.txt" >/dev/null 2>&1) &
   phase2_probe_pid=$!
   trap 'phase2_stop_probe_server' EXIT INT TERM
   wait_i=0
@@ -107,6 +116,8 @@ perform_phase2_builds() {
   esac
   /bin/rm -rf "$phase2_init_dir"
   mkdir -p "$phase2_init_dir"
+  chown "$operator" "$phase2_init_dir"
+  chmod 0700 "$phase2_init_dir"
 
   execute_in_dir "$phase2_init_dir" "$cli" --config "$phase2_config" init
   [ "$last_code" -eq 0 ] || die "harry init failed"
@@ -151,6 +162,12 @@ perform_phase2_builds() {
   phase2_context_dir="$run_dir/phase2-context"
   /bin/rm -rf "$phase2_context_dir"
   cp -R "$repo_root/e2e/testdata/phase2/context" "$phase2_context_dir"
+  # Rootless rebuild comparisons read both layer trees as the operator, so keep
+  # the copied fixture operator-readable; the E2E suite covers 0640 and 0600.
+  sed -e 's/--chmod=640/--chmod=644/' \
+    -e 's/^ADD bundle.tar.gz/ADD --chmod=644 bundle.tar.gz/' \
+    "$phase2_context_dir/Jailfile" >"$phase2_context_dir/Jailfile.rootless"
+  mv "$phase2_context_dir/Jailfile.rootless" "$phase2_context_dir/Jailfile"
   run_ok "$cli" --config "$config" build -t phase2-exit:app "$phase2_context_dir"
   require_output "using $phase2_context_dir/Jailfile (bsd mode)"
   require_output "built phase2-exit:app@sha256:"
@@ -179,14 +196,18 @@ perform_phase2_builds() {
   require_output "LAYER"
   require_output "INSTRUCTION"
   require_output "ENV <redacted>"
+  require_output "SHELL /usr/bin/env HP_SHELL=yes"
+  require_output "CMD printf"
   require_not_output "do-not-print"
   run_ok "$cli" --config "$config" images
   require_output "phase2-exit:app"
   require_output "phase2-exit:app-v2"
   require_output "phase2-exit:alias"
 
-  run_ok "$cli" --config "$config" run -i --name phase2-exit-app phase2-exit:app-v2
-  require_output ":/opt/app:/opt/app:yes"
+  phase2_run_check='sleep 1; [ "$(id -u):$(id -g):$(pwd):$APP_HOME" = 1:1:/opt/app:/opt/app ]'
+  run_ok "$cli" --config "$config" run -d --name phase2-exit-app \
+    phase2-exit:app-v2 /bin/sh -c "$phase2_run_check"
+  wait_ps_status phase2-exit-app "exited (0)" 10
   run_ok "$cli" --config "$config" rm phase2-exit-app
   run_ok "$cli" --config "$config" rmi phase2-exit:alias
   run_ok "$cli" --config "$config" history phase2-exit:app-v2
@@ -233,14 +254,20 @@ perform_phase2_builds() {
   if [ -f /etc/resolv.conf ]; then
     cp -p /etc/resolv.conf "$resolv_before"
   fi
+  phase2_gateway=$(printf '%s\n' "$lo_subnet" |
+    awk -F'[./]' '{ print $1 "." $2 "." $3 "." ($4 + 1) }')
+  phase2_network_dir="$run_dir/phase2-network"
+  /bin/rm -rf "$phase2_network_dir"
+  mkdir -p "$phase2_network_dir"
+  sed "s#http://127.0.0.1:18999/#http://$phase2_gateway:18999/#" \
+    "$repo_root/e2e/testdata/phase2/network/Jailfile" >"$phase2_network_dir/Jailfile"
+  chmod 0644 "$phase2_network_dir/Jailfile"
   phase2_start_probe_server
-  run_ok "$cli" --config "$config" build -t phase2-exit:network \
-    "$repo_root/e2e/testdata/phase2/network"
+  run_ok "$cli" --config "$config" build -t phase2-exit:network "$phase2_network_dir"
   require_output "built phase2-exit:network@sha256:"
   phase2_network_identity=$(printf '%s\n' "$last_stdout" | sed -n 's/^built //p' | tail -n 1)
   phase2_stop_probe_server
-  run_ok "$cli" --config "$config" build -t phase2-exit:network \
-    "$repo_root/e2e/testdata/phase2/network"
+  run_ok "$cli" --config "$config" build -t phase2-exit:network "$phase2_network_dir"
   require_output "built $phase2_network_identity"
   if [ -f "$resolv_before" ]; then
     cmp -s "$resolv_before" /etc/resolv.conf ||
@@ -257,7 +284,11 @@ perform_phase2_builds() {
   run_ok "$cli" --config "$config" build -t phase2-exit:web \
     "$repo_root/e2e/testdata/phase2/web"
   require_output "built phase2-exit:web@sha256:"
-  run_ok "$cli" --config "$config" run -d --name phase2-exit-web \
+  # Published ports still apply host pf rules in the CLI, so run this scenario
+  # on a root-owned network and restore operator state ownership afterwards.
+  begin_root_publish_cli
+  run_ok "$cli" --config "$config" network create --subnet 10.62.0.0/24 phase2-publish
+  run_ok "$cli" --config "$config" run -d --name phase2-exit-web --network phase2-publish \
     -p "$phase2_built_port:80" phase2-exit:web
   phase2_web_id=$last_output
   validate_id "$phase2_web_id"
@@ -273,7 +304,9 @@ perform_phase2_builds() {
   run_ok "$cli" --config "$config" stop phase2-exit-web
   wait_fetch_closed "http://127.0.0.1:$phase2_built_port/"
   run_ok "$cli" --config "$config" rm phase2-exit-web
+  run_ok "$cli" --config "$config" network rm phase2-publish
   run_ok "$cli" --config "$config" rmi phase2-exit:web
+  end_root_publish_cli
   run_ok "$cli" --config "$config" ps -a
   require_not_output "phase2-exit-web"
   phase2_require_no_build_residue

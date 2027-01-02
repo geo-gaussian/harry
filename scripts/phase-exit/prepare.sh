@@ -14,17 +14,22 @@ prepare_cycle() {
   [ -n "$default_if" ] || die "no default route interface"
   template="$repo_root/docs/test-host-config.yaml"
   [ -f "$template" ] || die "test configuration template $template is missing"
+
+  ensure_operator
+  config=${HP_EXIT_CONFIG:-$operator_harry/test-host.yaml}
   if [ -f "$config" ]; then
     say "test configuration $config already exists; validating"
   else
     mkdir -p "$(dirname "$config")"
-    sed -e "s/^[[:space:]]*external_interface:.*/  external_interface: $default_if/" \
-      "$template" >"$config"
+    awk -v state="$operator_harry/state" -v logpath="$operator_harry/logs" \
+      -v iface="$default_if" \
+      -f "$repo_root/scripts/awk/phase-exit-config-render.awk" "$template" >"$config"
     chmod 600 "$config"
-    say "created $config with external_interface $default_if"
+    chown "$operator" "$config"
+    say "created $config for operator $operator with published-interface $default_if"
   fi
   load_test_config
   require_interface_matches_default_route
-  say "test configuration prepared; host-setup owns the managed pf/devfs blocks during run."
+  say "test configuration prepared for operator $operator; helper setup and host-setup run during run."
   say "transcript: $log_file"
 }

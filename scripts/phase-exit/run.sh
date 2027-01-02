@@ -8,13 +8,11 @@ perform_host_setup() {
   require_output "would change: create dataset $dataset/jails"
   require_output "would change: create dataset $dataset/layers"
   require_output "would change: create dataset $dataset/build"
-  require_output "would change: create data directory $data_dir"
+  require_output "check: data directory: $data_dir"
   require_output "would change: update /etc/pf.conf"
   require_output "would change: update /etc/devfs.rules"
   expect_missing_dataset "$dataset/images"
-  if [ -e "$data_dir" ]; then
-    die "dry run created $data_dir"
-  fi
+  [ ! -e "$data_dir/images.json" ] || die "dry run wrote user state files"
 
   run_ok "$cli" --config "$config" host-setup -y
   require_output "change: create dataset $dataset/images"
@@ -27,13 +25,18 @@ perform_host_setup() {
   expect_dataset "$dataset/jails"
   expect_dataset "$dataset/layers"
   expect_dataset "$dataset/build"
-  [ -d "$data_dir" ] || die "host-setup did not create $data_dir"
+  run_ok /bin/ls -ld "$data_dir" "$log_dir"
+  require_output "drwx------"
   run_ok /sbin/ifconfig "$lo_if"
   require_output "inet "
   run_ok /sbin/pfctl -sA
   require_output "harry"
   run_ok /sbin/pfctl -sn
+  require_output 'nat-anchor "harry/*"'
   require_output 'rdr-anchor "harry/*"'
+  run_ok /usr/bin/grep -F 'nat-anchor "harry/*"' /etc/pf.conf
+  run_ok /usr/bin/grep -F 'rdr-anchor "harry/*"' /etc/pf.conf
+  run_ok /usr/bin/grep -F 'anchor "harry/*"' /etc/pf.conf
 
   run_ok "$cli" --config "$config" host-setup -y
   require_output "check: datasets: $dataset is initialised"
@@ -90,20 +93,27 @@ perform_lifecycle() {
   demo_address=$(printf '%s\n' "$last_output" | awk '$2 == "demo" { print $4; exit }')
   [ -n "$demo_address" ] || die "could not read the demo address from ps"
   write_meta jail_address "$demo_address"
-  run_ok /sbin/ifconfig "$lo_if"
+  run_ok "$cli" --config "$config" network inspect --format \
+    '{{range .memberships}}{{.jail_id}}={{.ip_address}}{{end}}' harry
+  require_output "$demo_id=$demo_address"
+  run_ok "$cli" --config "$config" exec demo /sbin/ifconfig
   require_output "$demo_address"
   run_expect 7 "$cli" --config "$config" exec demo /bin/sh -c 'exit 7'
 
   run_ok "$cli" --config "$config" run -d --name oneshot freebsd:14.5-RELEASE \
-    /bin/sh -c 'exit 3'
+    /bin/sh -c 'sleep 1; exit 3'
   validate_id "$last_output"
   wait_ps_status oneshot "exited (3)" 10
   run_ok "$cli" --config "$config" rm oneshot
 
-  execute_input hello "$cli" --config "$config" run -i --name interactive \
-    freebsd:14.5-RELEASE /bin/sh -c 'read line; echo $line; exit 5'
-  [ "$last_code" -eq 5 ] || die "interactive run exited $last_code, want 5"
+  run_ok "$cli" --config "$config" run -d --name interactive \
+    freebsd:14.5-RELEASE /bin/sh -c 'sleep 300'
+  wait_ps_status interactive running 15
+  execute_input hello "$cli" --config "$config" exec -i interactive \
+    /bin/sh -c 'read line; echo $line; exit 5'
+  [ "$last_code" -eq 5 ] || die "interactive exec exited $last_code, want 5"
   require_output "hello"
+  run_ok "$cli" --config "$config" stop interactive
   run_ok "$cli" --config "$config" rm interactive
 
   run_ok "$cli" --config "$config" run -d --name rc --runtime rc freebsd:14.5-RELEASE
@@ -165,23 +175,28 @@ perform_lifecycle() {
   require_output "not found"
 
   expect_missing_dataset "$dataset/jails/$demo_id"
-  run_ok /sbin/ifconfig "$lo_if"
-  require_not_output "$demo_address"
+  run_ok "$cli" --config "$config" network inspect --format '{{.memberships}}' harry
+  [ "$last_stdout" = "[]" ] || die "default network retained the demo membership"
+  if [ -e "$helper_runtime/demo.conf" ]; then
+    die "helper jail config demo.conf remains after removal"
+  fi
   run_ok "$cli" --config "$config" ps -a
   require_not_output "demo"
 }
 
 perform_port_checks() {
   say "== published port and LAN path =="
+  begin_root_publish_cli
   run_ok /sbin/pfctl -sr
   printf '%s\n' "$last_output" >"$run_dir/pf-sr-before.txt"
   run_ok /sbin/pfctl -sn
   printf '%s\n' "$last_output" >"$run_dir/pf-sn-before.txt"
 
+  run_ok "$cli" --config "$config" network create --subnet 10.63.0.0/24 phase1-publish
   web_command='while true; do printf "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n'
   web_command="${web_command}"'Connection: close\r\n\r\nok" | /usr/bin/nc -4 -l 80; done'
-  run_ok "$cli" --config "$config" run -d --name web -p "$port:80" \
-    freebsd:14.5-RELEASE /bin/sh -c "$web_command"
+  run_ok "$cli" --config "$config" run -d --name web --network phase1-publish \
+    -p "$port:80" freebsd:14.5-RELEASE /bin/sh -c "$web_command"
   web_id=$last_output
   validate_id "$web_id"
   wait_fetch_ok "http://127.0.0.1:$port/"
@@ -232,6 +247,8 @@ perform_port_checks() {
   require_not_output "harry/$web_id"
   say "jail sub-anchor harry/$web_id is gone after stop"
   run_ok "$cli" --config "$config" rm web
+  run_ok "$cli" --config "$config" network rm phase1-publish
+  end_root_publish_cli
   run_ok "$cli" --config "$config" ps -a
   require_not_output "web"
 }
@@ -281,7 +298,6 @@ run_cycle() {
   load_test_config
   resolve_rollback_be
   write_meta config "$config"
-  write_meta cli "$cli"
   write_meta dataset "$dataset"
   write_meta data_dir "$data_dir"
   write_meta log_dir "$log_dir"
@@ -290,18 +306,26 @@ run_cycle() {
   write_meta external_interface "$ext_if"
   write_meta port "$port"
   write_meta rollback_be "$rollback_be"
+  write_meta operator "$operator"
+  write_meta operator_home "$operator_home"
 
   if [ "${HP_EXIT_SKIP_BUILD:-0}" != 1 ]; then
     run_ok make build
   fi
   resolve_cli
+  configure_operator_cli
+  write_meta cli "$cli"
+  write_meta root_cli "$root_cli"
   require_interface_matches_default_route
   reset_test_state
+  perform_phase4_helper_bootstrap
+  perform_phase4_config_checks
   perform_host_setup
   run_host_checker
   perform_image
   perform_phase2_builds
   perform_phase3_checks
+  perform_phase4_checks
   perform_lifecycle
   perform_port_checks
   perform_out_of_band

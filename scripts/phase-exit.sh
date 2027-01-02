@@ -1,6 +1,6 @@
 #!/bin/sh
 
-# Run and clean up a hardware phase-exit cycle (Phase 1, Phase 2 and Phase 3 checks) on the dedicated test host.
+# Run and clean up a hardware phase-exit cycle (Phase 1–4 checks) on the dedicated test host.
 #
 # Usage:
 #   scripts/phase-exit.sh prepare
@@ -8,18 +8,21 @@
 #   scripts/phase-exit.sh resume
 #   scripts/phase-exit.sh clean [-y]
 #
-# `prepare` writes the test configuration on a clean host. `run` preflights the
-# test host, builds the CLI, resets any partial previous run, runs host-setup
-# (which owns the managed pf.conf and devfs.rules blocks), runs the host checker
-# and performs the pre-reboot hardware flow including the Phase 2 build and
-# Phase 3 operational parity scenarios.
-# `resume` runs after the reboot, verifies reconciliation and cleans the test
-# resources. `clean` restores the host to a clean FreeBSD 14.5 state with no
-# harry artefacts.
+# `prepare` creates the operator account, private paths and nested test
+# configuration on a clean host. `run` preflights the test host, builds the CLI,
+# bootstraps the root potter helper, resets any partial previous run, runs
+# host-setup as the unprivileged operator, runs the host checker and performs
+# the pre-reboot flow including Phase 2 builds, Phase 3 operational parity and
+# Phase 4 rootless helper, capability, VNET, package-bootstrap and live output
+# scenarios.
+# `resume` runs after the reboot, verifies helper/operator reconciliation and
+# cleans the test resources. `clean` restores the host to a clean FreeBSD 14.5
+# state with no harry artefacts.
 #
 # Environment:
-#   HP_EXIT_CONFIG          test configuration (default /root/.harry/test-host.yaml)
+#   HP_EXIT_CONFIG          test configuration (default <operator>/.harry/test-host.yaml)
 #   HP_EXIT_CLI             CLI binary (default bin/harry)
+#   HP_EXIT_OPERATOR        dedicated unprivileged operator (default harryexit)
 #   HP_EXIT_ROLLBACK_BE     retained rollback boot environment (auto-detected when unset)
 #   HP_EXIT_PORT            published host port (default 8080; built-image smoke uses port+1)
 #   HP_EXIT_ARTEFACTS       transcript directory (default artefacts/phase-exit)
@@ -34,6 +37,9 @@ script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 . "$script_dir/phase-exit/checks.sh"
 . "$script_dir/phase-exit/build.sh"
 . "$script_dir/phase-exit/phase3.sh"
+. "$script_dir/phase-exit/phase4.sh"
+. "$script_dir/phase-exit/phase4-build.sh"
+. "$script_dir/phase-exit/phase4-network.sh"
 
 usage() {
   cat >&2 <<'EOF'
