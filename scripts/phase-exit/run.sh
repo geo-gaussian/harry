@@ -1,5 +1,6 @@
 #!/bin/sh
 # Run subcommand helpers and flow for scripts/phase-exit.sh.
+# cspell:ignore drwx
 
 perform_host_setup() {
   say "== host-setup =="

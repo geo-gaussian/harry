@@ -1,5 +1,6 @@
 #!/bin/sh
 # Phase 4 package bootstrap, capability and live output scenarios.
+# cspell:ignore nono Wextra
 phase4_no_match() {
   execute /usr/bin/grep "$@"
   [ "$last_code" -ne 0 ] || die "unexpected match: $*"

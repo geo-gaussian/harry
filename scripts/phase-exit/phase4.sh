@@ -1,5 +1,6 @@
 #!/bin/sh
 # Phase 4 helper, configuration and shared scenario helpers.
+# cspell:ignore drwx
 phase4_render_policy() {
   phase4_tmp="${helper_policy}.phase4-tmp"
   mkdir -p "$(dirname "$helper_policy")"; chmod 0700 "$(dirname "$helper_policy")"

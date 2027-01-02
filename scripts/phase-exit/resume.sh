@@ -1,5 +1,6 @@
 #!/bin/sh
 # Resume subcommand for scripts/phase-exit.sh.
+# cspell:ignore drwx
 
 resume_cycle() {
   require_freebsd
