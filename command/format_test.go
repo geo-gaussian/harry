@@ -43,7 +43,8 @@ func TestStructuredOutputRecordModelsCoverContract(t *testing.T) {
 			records: jailOutputs([]jail.Jail{observeJailFixture()}),
 			fields: []string{"id", "name", "image", "state", "runtime_mode", "hostname", "address",
 				"command", "entrypoint", "user", "workdir", "env", "labels", "mounts", "volumes", "ports",
-				"resources", "applied_resources", "restart_policy", "exit_code", "created_at", "started_at", "finished_at"},
+				"resources", "applied_resources", "restart_policy", "capabilities", "exit_code", "created_at",
+				"started_at", "finished_at"},
 			extraCheck: func(t *testing.T, decoded []map[string]any, output string) {
 				if strings.Contains(output, "do-not-print") ||
 					decoded[0]["env"].(map[string]any)["SECRET"] != "***" {

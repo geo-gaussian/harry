@@ -110,6 +110,10 @@ func (r *Runner) prepareStartPlan(ctx context.Context, record jail.Jail, attach 
 		(!vnetMode && record.NetworkMode != jail.NetworkLoopbackAlias) {
 		return runPlan{}, fmt.Errorf("%w: jail %q has invalid persisted configuration", ErrInvalidOptions, record.Name)
 	}
+	capabilities, err := validatedCapabilities(record.Capabilities)
+	if err != nil {
+		return runPlan{}, fmt.Errorf("jail %s: %w", record.Name, err)
+	}
 	if vnetMode {
 		if err := jail.RequireVNETNetwork(record); err != nil {
 			return runPlan{}, fmt.Errorf("%w: %w", ErrInvalidOptions, err)
@@ -174,6 +178,7 @@ func (r *Runner) prepareStartPlan(ctx context.Context, record jail.Jail, attach 
 	}
 	planRecord := record
 	planRecord.Command = runtime.command
+	planRecord.Capabilities = capabilities
 	addressCIDR := ""
 	if !vnetMode {
 		addressCIDR = primary + "/" + strconv.Itoa(prefix.Bits())

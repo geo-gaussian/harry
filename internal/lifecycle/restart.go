@@ -56,6 +56,9 @@ func (r *Runner) restartRef(ctx context.Context, ref, explicitSignal string, tim
 	if err != nil {
 		return jail.Jail{}, err
 	}
+	if _, err := validatedCapabilities(target.Capabilities); err != nil {
+		return jail.Jail{}, fmt.Errorf("jail %s: %w", target.Name, err)
+	}
 	switch target.State {
 	case jail.StateStopped:
 	case jail.StateRunning:

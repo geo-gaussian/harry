@@ -1,6 +1,7 @@
 package command
 
 import (
+	"sort"
 	"time"
 
 	"github.com/geo-gaussian/harry/internal/jail"
@@ -32,6 +33,7 @@ type jailOutputRecord struct {
 	Resources        jail.ResourceConfig `json:"resources"`
 	AppliedResources jail.ResourceConfig `json:"applied_resources"`
 	RestartPolicy    jail.RestartPolicy  `json:"restart_policy"`
+	Capabilities     []jail.Capability   `json:"capabilities"`
 	ExitCode         *int                `json:"exit_code"`
 	SizeBytes        *int64              `json:"size_bytes,omitempty"`
 	CreatedAt        time.Time           `json:"created_at"`
@@ -60,6 +62,7 @@ func jailOutput(record jail.Jail) jailOutputRecord {
 		Resources:        record.Resources,
 		AppliedResources: record.AppliedResources,
 		RestartPolicy:    record.RestartPolicy,
+		Capabilities:     canonicalOutputCapabilities(record.Capabilities),
 		ExitCode:         record.ExitCode,
 		CreatedAt:        record.CreatedAt,
 		StartedAt:        record.StartedAt,
@@ -130,6 +133,20 @@ func nonNilPorts(values []jail.PortBinding) []jail.PortBinding {
 		return []jail.PortBinding{}
 	}
 	return append([]jail.PortBinding(nil), values...)
+}
+
+func canonicalOutputCapabilities(values []jail.Capability) []jail.Capability {
+	out := make([]jail.Capability, 0, len(values))
+	seen := make(map[jail.Capability]bool, len(values))
+	for _, value := range values {
+		if seen[value] {
+			continue
+		}
+		seen[value] = true
+		out = append(out, value)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
+	return out
 }
 
 func jailOutputs(records []jail.Jail) []jailOutputRecord {

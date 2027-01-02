@@ -140,7 +140,7 @@ func TestJailOutputHelpers(t *testing.T) {
 	}
 	minimal := jailOutput(jail.Jail{ID: "a1b2c3d4e5"})
 	if minimal.Command == nil || minimal.Entrypoint == nil || minimal.Env == nil || minimal.Labels == nil ||
-		minimal.Mounts == nil || minimal.Volumes == nil || minimal.Ports == nil {
+		minimal.Mounts == nil || minimal.Volumes == nil || minimal.Ports == nil || minimal.Capabilities == nil {
 		t.Errorf("minimal jail output has nil collections: %+v", minimal)
 	}
 	outputs := jailOutputs([]jail.Jail{{ID: "a1b2c3d4e5"}})

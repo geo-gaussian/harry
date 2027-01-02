@@ -69,6 +69,10 @@ func runCreate(invoked *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	capabilities, err := readCapabilities(invoked)
+	if err != nil {
+		return err
+	}
 	name, _ := invoked.Flags().GetString("name")
 	hostname, _ := invoked.Flags().GetString("hostname")
 	ip, _ := invoked.Flags().GetString("ip")
@@ -109,6 +113,7 @@ func runCreate(invoked *cobra.Command, args []string) error {
 	options.VolumesFrom = volumesFrom
 	options.Resources = resources
 	options.RestartPolicy = restart
+	options.Capabilities = capabilities
 	options.RuntimeMode = mode
 	options.Command = args[1:]
 	record, err := service.Create(invoked.Context(), args[0], options)
@@ -273,6 +278,18 @@ func readRestartFlag(invoked *cobra.Command) (jail.RestartPolicy, error) {
 	return lifecycle.ParseRestartPolicy(value)
 }
 
+func readCapabilities(invoked *cobra.Command) ([]jail.Capability, error) {
+	add, _ := invoked.Flags().GetStringSlice("cap-add")
+	drop, _ := invoked.Flags().GetStringSlice("cap-drop")
+	if invoked.Flags().Changed("cap-add") && len(add) == 0 {
+		return nil, fmt.Errorf("%w: --cap-add requires a capability token", jail.ErrInvalidCapability)
+	}
+	if invoked.Flags().Changed("cap-drop") && len(drop) == 0 {
+		return nil, fmt.Errorf("%w: --cap-drop requires a capability token", jail.ErrInvalidCapability)
+	}
+	return jail.ResolveCapabilities(add, drop)
+}
+
 func runUpdate(invoked *cobra.Command, args []string) error {
 	if len(args) == 0 {
 		return fmt.Errorf("update: a jail is required")
@@ -318,6 +335,8 @@ func rejectCreateFlags(invoked *cobra.Command) error {
 		"memory-swap":   true,
 		"pids-limit":    true,
 		"restart":       true,
+		"cap-add":       true,
+		"cap-drop":      true,
 	}
 	supported["volume"], supported["volumes-from"] = true, true
 	unsupported := ""

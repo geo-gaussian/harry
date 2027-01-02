@@ -36,6 +36,10 @@ func (r *Runner) Create(ctx context.Context, ref string, options RunOptions) (ja
 }
 
 func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (runPlan, error) {
+	capabilities, err := validatedCapabilities(options.Capabilities)
+	if err != nil {
+		return runPlan{}, err
+	}
 	vnetSpecs, err := resolveNetworkSpecs(options)
 	if err != nil {
 		return runPlan{}, err
@@ -220,6 +224,7 @@ func (r *Runner) prepare(ctx context.Context, ref string, options RunOptions) (r
 		Ports:         portBindings(allocations),
 		RestartPolicy: restartPolicy,
 		Resources:     resourceLimits.ResourceConfig(),
+		Capabilities:  capabilities,
 		Dataset:       dataset,
 		ConfigPath:    configPath,
 		LogPath:       logPath,

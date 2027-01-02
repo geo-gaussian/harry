@@ -136,6 +136,16 @@ func cloneEnv(input map[string]string) map[string]string {
 	return out
 }
 
+func validatedCapabilities(capabilities []jail.Capability) ([]jail.Capability, error) {
+	if err := jail.ValidateCapabilities(capabilities); err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrInvalidOptions, err)
+	}
+	if len(capabilities) == 0 {
+		return nil, nil
+	}
+	return append([]jail.Capability(nil), capabilities...), nil
+}
+
 func applyImageMetadata(record *jail.Jail, image jail.Image) {
 	if image.Kind != jail.ImageBuilt {
 		return
