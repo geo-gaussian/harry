@@ -1,4 +1,4 @@
-# 🧭 harry Constitution
+# 🧭 Harry Constitution
 
 <!-- cspell:ignore doas -->
 

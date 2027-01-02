@@ -1,8 +1,8 @@
 ---
-title: harry
+title: Harry
 ---
 
-# 🧙 harry
+# 🧙 Harry
 
 FreeBSD jail lifecycle manager. The canonical command is `harry` (`hp` is its shorthand alias). Phases 1–4 are delivered in v0.3.0:
 prepare a host, pull an official FreeBSD image, build cached images with live

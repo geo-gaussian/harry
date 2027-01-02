@@ -1,4 +1,4 @@
-# 🧙 harry
+# 🧙 Harry
 
 <!-- cspell:ignore groupmod sysvshm sysvsem sysvmsg sysvipc -->
 
