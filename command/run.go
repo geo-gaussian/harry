@@ -48,6 +48,10 @@ func runJail(invoked *cobra.Command, args []string) error {
 	if !detach && mode == jail.RuntimeRunControl {
 		return fmt.Errorf("run: attached mode requires the entry-point runtime")
 	}
+	capabilities, err := readCapabilities(invoked)
+	if err != nil {
+		return err
+	}
 	name, _ := invoked.Flags().GetString("name")
 	hostname, _ := invoked.Flags().GetString("hostname")
 	ip, _ := invoked.Flags().GetString("ip")
@@ -89,6 +93,7 @@ func runJail(invoked *cobra.Command, args []string) error {
 	options.VolumesFrom = volumesFrom
 	options.Resources = resources
 	options.RestartPolicy = restart
+	options.Capabilities = capabilities
 	options.Attach = !detach
 	options.RuntimeMode = mode
 	options.Command = args[1:]
@@ -130,6 +135,8 @@ func rejectRunFlags(invoked *cobra.Command) error {
 		"memory-swap":   true,
 		"pids-limit":    true,
 		"restart":       true,
+		"cap-add":       true,
+		"cap-drop":      true,
 	}
 	supported["volume"], supported["volumes-from"] = true, true
 	unsupported := ""

@@ -189,8 +189,8 @@ var jailWaitCommand = &cobra.Command{
 
 func addJailRunFlags(target *cobra.Command) {
 	target.Flags().StringSliceP("attach", "a", nil, "Attach to STDIN, STDOUT or STDERR")
-	target.Flags().StringSlice("cap-add", nil, "Add jail capabilities/parameters")
-	target.Flags().StringSlice("cap-drop", nil, "Drop jail capabilities/parameters")
+	target.Flags().StringSlice("cap-add", nil, "Add typed jail capabilities: sysvshm, sysvsem, sysvmsg, sysvipc")
+	target.Flags().StringSlice("cap-drop", nil, "Drop typed jail capabilities: sysvshm, sysvsem, sysvmsg, sysvipc")
 	target.Flags().String("cidfile", "", "Write the jail ID to this file")
 	target.Flags().String("cpus", "", "Number of CPUs (RCTL limit)")
 	target.Flags().String("cpuset-cpus", "", "CPUs in which to allow execution (0-3, 0,1)")

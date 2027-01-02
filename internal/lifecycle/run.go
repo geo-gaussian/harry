@@ -58,6 +58,7 @@ type RunOptions struct {
 	VolumesFrom    []string
 	Resources      jail.ResourceConfig
 	RestartPolicy  jail.RestartPolicy
+	Capabilities   []jail.Capability
 }
 
 // StartOptions controls one start invocation.
