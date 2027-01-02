@@ -1,5 +1,7 @@
 # 🏗️ Architecture
 
+<!-- cspell:ignore doas -->
+
 ## 🎯 Purpose and Status
 
 harry aims to offer a Docker-like command-line experience for managing
