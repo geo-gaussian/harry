@@ -441,7 +441,6 @@ func TestTypedPrivateNamespaceCapabilitiesThroughHelper(t *testing.T) {
 	if file := op.jailsState(t); len(file.Jails) != 0 {
 		t.Fatalf("invalid CLI capabilities mutated operator state: %+v", file.Jails)
 	}
-	// Malformed raw helper capability input is rejected before any mutation.
 	malformedName := "cap-rawbad-" + suffix
 	malformedParams := helper.JailStartParams{
 		ID: "a1b2c3d4e5", Name: malformedName,
@@ -472,7 +471,6 @@ func TestTypedPrivateNamespaceCapabilitiesThroughHelper(t *testing.T) {
 			}
 		}
 	}
-	// A host-held key stays invisible to jails with private namespaces.
 	baseKey := 0x22000000 | int((time.Now().UnixNano()^int64(os.Getpid()<<8))&0x0fffffff)
 	key := func(offset int) string { return strconv.Itoa(baseKey + offset) }
 	hostKey := key(0)
@@ -485,7 +483,6 @@ func TestTypedPrivateNamespaceCapabilitiesThroughHelper(t *testing.T) {
 	})
 	capabilityHostProbe(t, ctx, h, probe, "hold", hostKey, "host-secret")
 	hostHeld = true
-	// Default jail: no capabilities, no rendered parameters, IPC calls fail.
 	disabledRun := op.run("run", "-d", "--name", disabledName, "--network", networkName,
 		"--cap-drop", "sysvmsg", image, "/bin/sleep", "300")
 	requireQuickstartExit(t, disabledRun, "run disabled capability jail")
@@ -505,8 +502,6 @@ func TestTypedPrivateNamespaceCapabilitiesThroughHelper(t *testing.T) {
 		result := capabilityProbeExec(t, op, disabledName, mode, key)
 		requireProbeDisabled(t, result, mode, key)
 	}
-	// Aggregate alias expands to sorted canonical capabilities and survives
-	// start, stop and restart with the same rendered configuration.
 	aliasRun := op.run("run", "-d", "--name", aliasName, "--network", networkName,
 		"--cap-add", "sysvipc", image, "/bin/sleep", "300")
 	requireQuickstartExit(t, aliasRun, "run alias capability jail")
@@ -532,7 +527,6 @@ func TestTypedPrivateNamespaceCapabilitiesThroughHelper(t *testing.T) {
 		result := capabilityProbeExec(t, op, aliasName, mode, key)
 		requireProbeSuccess(t, result, mode, key)
 	}
-	// Capabilities are immutable after creation.
 	for _, flag := range []string{"--cap-add", "--cap-drop"} {
 		updated := op.run("update", flag, "sysvshm", aliasName)
 		if updated.exit == 0 || !strings.Contains(updated.stderr, flag) {
@@ -543,7 +537,6 @@ func TestTypedPrivateNamespaceCapabilitiesThroughHelper(t *testing.T) {
 		strings.Join(wantAlias, ",") {
 		t.Fatalf("update changed persisted capabilities: %v", got.Capabilities)
 	}
-	// A foreign unprivileged peer cannot stop the operator's jail.
 	foreignCred := &syscall.Credential{
 		Uid: op.uid - 1, Gid: op.credential.Gid, Groups: []uint32{op.credential.Gid},
 	}
@@ -558,7 +551,6 @@ func TestTypedPrivateNamespaceCapabilitiesThroughHelper(t *testing.T) {
 			record.PeerUID == op.uid-1 && record.Outcome == helper.AuditOutcomeDenied &&
 			record.ErrorCode == string(protocol.CodeNotOwner)
 	}, "foreign ownership audit record")
-	// Private namespaces isolate host and peer-jail keys.
 	absentHost := capabilityProbeExec(t, op, aliasName, "absent", hostKey)
 	requireProbeSuccess(t, absentHost, "alias absent host key", hostKey)
 	requireProbeSuccess(t, capabilityProbeExec(t, op, aliasName, "create", jailKey, "alias-marker"),
@@ -610,8 +602,6 @@ func TestTypedPrivateNamespaceCapabilitiesThroughHelper(t *testing.T) {
 		[]string{"sysvipc", "inherit", "allow.sysvipc"})
 	requireProbeSuccess(t, capabilityProbeExec(t, op, aliasName, "shm",
 		key(32)), "restarted2 shm", key(32))
-	// Granular explicit tokens, whitespace, duplicates and drop precedence;
-	// create persists state before start applies it.
 	granularCreate := op.run("create", "--name", granularName, "--network", networkName,
 		"--cap-add", " sysvshm , sysvsem ", "--cap-add", "sysvshm",
 		"--cap-drop", "sysvmsg", image, "/bin/sleep", "300")
@@ -669,8 +659,6 @@ func TestTypedPrivateNamespaceCapabilitiesThroughHelper(t *testing.T) {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("reading operator jail configs: %v", err)
 	}
-	// A helper policy denial rejects the operator run before jail mutation,
-	// records capability audit detail and leaves zero residue.
 	t.Run("policy denied capability", func(t *testing.T) {
 		t.Cleanup(func() {
 			if err := h.stopHelper(); err != nil {
