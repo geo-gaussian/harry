@@ -7,11 +7,10 @@
 harry aims to offer a Docker-like command-line experience for managing
 FreeBSD jails and related resources, backed by OpenZFS. The long-term product
 covers jail lifecycle, images, virtual networks, volumes, resource limits and
-system inspection. The current release **v0.2.0** delivers Phases 1–3; Phase 4
-is implemented in this checkout and verified by unit, adapter and FreeBSD 14.5
-E2E coverage, while its clean-host `amd64`/`arm64` exit evidence remains to be
-recorded. Phases 5–6 remain planned. [BRD.md](./BRD.md) is the phased
-requirements baseline for that goal.
+system inspection. The current release **v0.3.0** delivers Phases 1–4,
+including clean-host `amd64`/`arm64` Phase 4 exit evidence, and Phases 5–6
+remain planned. [BRD.md](./BRD.md) is the phased requirements baseline for that
+goal.
 
 The repository is a Go CLI with the Phase 1 core, Phase 2 build and image
 commands, the Phase 3 operational surface and the Phase 4 rootless helper,
@@ -40,8 +39,9 @@ and live build progress. These flows are unit-tested, covered by the FreeBSD
 14.5 E2E suite and recorded with identical clean-host `amd64`/`arm64` exit
 evidence in the [Phase 3 exit report](specs/003-operational-parity/quickstart.md#-phase-3-exit-report).
 
-Phase 4 — Rootless privilege separation and virtual networking is implemented
-under [specs/004-rootless-virtual-networking](specs/004-rootless-virtual-networking/).
+Phase 4 — Rootless privilege separation and virtual networking is delivered in
+v0.3.0 under
+[specs/004-rootless-virtual-networking](specs/004-rootless-virtual-networking/).
 Normal commands run as an unprivileged operator through the narrow root-owned
 `potter` helper service over `/var/run/harry/potter.sock`; the helper is the
 only persistent `harry` background process and there is no general-purpose
@@ -72,7 +72,7 @@ explicitly before mutation; advanced build syntax remains Phase 6.
 | :--- | :--- |
 | `init`, build-file discovery, profiles and warnings | `harry init` writes the starter `Jailfile` and refuses case-insensitive overwrite; deterministic discovery, strict Docker/BSD modes, explicit mode flags, deferred warning/skip summaries and Phase 6 rejection are unit-tested and E2E-verified |
 | Build engine, cache and layer lifecycle | Canonical hash/cache decisions, ZFS layer snapshots, working clones, `--no-cache` reload/conflict handling, failure cleanup and stale-build reconciliation are unit-tested and E2E-verified; cache misses and hits are deterministic |
-| Build jails and network `RUN` | Ephemeral `hp-build-<id>` jails, temporary resolver handling, ephemeral address leases, bounded output redaction and network-dependent RUN cache miss/hit are E2E-verified on FreeBSD 14.5 `amd64` and `arm64`; shared host networking remains until Phase 4 |
+| Build jails and network `RUN` | Ephemeral `hp-build-<id>` jails, temporary resolver handling, ephemeral address leases, bounded output redaction and network-dependent RUN cache miss/hit are E2E-verified on FreeBSD 14.5 `amd64` and `arm64`; Phase 2 shared host networking was replaced by helper-owned VNET build jails in Phase 4 |
 | Extended directives, modifiers and command matrix | `WORKDIR`, `USER`, `SHELL`, `LABEL`, `MAINTAINER`, `ENV`, `EXPOSE`, `COPY`/`ADD` `--chown`/`--chmod`/`--exclude`, local tar/gzip/bzip2 `ADD`, metadata filesystem effects and the full `ENTRYPOINT`/`CMD` matrix are unit-tested and E2E-verified |
 | Tags, history and shared removal | `tag`, redacted base-to-top `history`, shared-layer `rmi` rules, referencing-jail refusal and built-image lifecycle with port publishing are unit-tested and E2E-verified |
 | Clean-host ownership and Phase 2 tooling | `host-setup` owns managed `pf.conf`/`devfs.rules` blocks with backups, validation, rollback and confirmation; the E2E suite and phase-exit script cover Phase 2 scenarios, failure injection and clean-host teardown on `amd64` and `arm64` |
@@ -103,7 +103,7 @@ explicitly before mutation; advanced build syntax remains Phase 6.
 | Virtual networks and VNET jails | Managed IPv4 bridge networks with deterministic IPAM, default `harry` network, VNET `epair`/bridge lifecycle, external `harry/net-ID` NAT/pass rules, preserved `harry/jailID` redirects, internal-network publishing rejection and legacy `loopback-alias` migration errors; unit/adapter-tested and E2E-verified |
 | Typed private-namespace capabilities | Closed canonical `sysvshm`/`sysvsem`/`sysvmsg` vocabulary with `sysvipc` expansion, root `policy.allowed_capabilities` gating, immutable persisted sorted `capabilities` in `jails.json` v3, helper-only `new` namespace rendering, canonical inspect output and audit detail; unit/adapter-tested and E2E-verified |
 | Build bootstrap and live `RUN` output | Helper-owned VNET build jails, transient build-only `ASSUME_ALWAYS_YES=yes` with explicit overrides, bounded helper `build.run` stdout/stderr streams, CLI line assembly, cross-chunk `ENV` redaction, sanitisation, line/tail bounds, terminal/plain/rawjson/quiet rendering and scrollback-only `--keep-run-output`; unit/adapter-tested and E2E-verified |
-| Phase 4 exit | Unit tests, adapter tests, the 100% per-package coverage gate, FreeBSD 14.5 E2E coverage and cross-builds are complete; clean-host `amd64`/`arm64` Phase 4 exit evidence is tracked by T039 (#590) in the [Phase 4 quickstart](specs/004-rootless-virtual-networking/quickstart.md) |
+| Phase 4 exit | Complete: unit tests, adapter tests, the 100% per-package coverage gate, FreeBSD 14.5 E2E coverage, cross-builds and clean-host `amd64`/`arm64` Phase 4 exit evidence are recorded in the [Phase 4 exit report](specs/004-rootless-virtual-networking/quickstart.md#-phase-4-exit-report) |
 
 ## 🧩 Current Structure
 
@@ -732,9 +732,8 @@ confinement, state, journal, recovery and redaction tests; private-path and
 migration checks; deterministic SysV IPC capability fixtures; and FreeBSD 14.5
 E2E scenarios for rootless workflows, helper security and recovery, VNET
 networks and jails, `pf` publishing, package bootstrap and live `RUN` output.
-Clean-host `amd64`/`arm64` Phase 4 exit evidence remains tracked by T039
-(#590) in the
-[Phase 4 quickstart](specs/004-rootless-virtual-networking/quickstart.md).
+Clean-host `amd64`/`arm64` Phase 4 exit evidence is recorded in the
+[Phase 4 exit report](specs/004-rootless-virtual-networking/quickstart.md#-phase-4-exit-report).
 
 Machine-readable output (`zfs -H -p`, `jls --libxo json`) is preferred to keep
 fixtures stable; `pfctl` text output is the most fragile and is reviewed when

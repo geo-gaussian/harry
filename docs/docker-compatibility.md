@@ -15,8 +15,9 @@ with identical clean-host `amd64`/`arm64` exit results recorded in the
 Phase 4 rows carry unit, adapter and FreeBSD 14.5 E2E evidence for the
 unprivileged helper workflow, VNET networks, typed private-namespace
 capabilities, live build `RUN` output, configuration migration and package
-bootstrap; clean-host `amd64`/`arm64` Phase 4 exit evidence is recorded
-separately when available. `Supported` and `Partial` rows describe implemented
+bootstrap; clean-host `amd64`/`arm64` Phase 4 exit evidence is recorded in the
+[Phase 4 exit report](../specs/004-rootless-virtual-networking/quickstart.md#-phase-4-exit-report).
+`Supported` and `Partial` rows describe implemented
 behaviour, while `Planned` rows describe intent and are not evidence that a
 feature exists.
 

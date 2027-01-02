@@ -1,23 +1,23 @@
 # 📊 Project Status
 
-<!-- cspell:ignore sysvshm sysvsem sysvmsg sysvipc -->
+<!-- cspell:ignore sysvshm sysvsem sysvmsg sysvipc postgis -->
 
 **Last updated:** 2 January 2027
 
 ## 📦 Current Release
 
-**v0.2.0** was released on 26 December 2026. See
-[CHANGELOG.md](../CHANGELOG.md) for the complete release notes. It combines the
-clean-break rename from `harry-potter` to `harry` with Phase 1 core lifecycle,
-Phase 2 declarative builds and Phase 3 operational parity, verified by unit
-tests, the 100% per-package coverage gate, the FreeBSD 14.5 E2E suite and
-clean-host `amd64`/`arm64` phase-exit evidence.
+**v0.3.0** was released on 2 January 2027. See
+[CHANGELOG.md](../CHANGELOG.md) for the complete release notes. It delivers
+Phase 4 rootless privilege separation and virtual networking: the unprivileged
+operator CLI and narrow root-owned `potter` helper service, nested
+configuration and private operator state, managed VNET networks and jails,
+typed private-namespace capabilities, transient package bootstrap and live
+build `RUN` output. It is verified by unit and adapter tests, the 100%
+per-package coverage gate, the FreeBSD 14.5 E2E suite and identical clean-host
+`amd64`/`arm64` phase-exit evidence.
 
-Phase 4 is implemented in this checkout and verified by unit, adapter and
-FreeBSD 14.5 E2E coverage; clean-host `amd64`/`arm64` Phase 4 exit evidence
-remains to be recorded. Follow the
-[v0.1.0 to v0.2.0 migration guide](migration-v0.1-to-v0.2.md) for the rename or
-the
+Follow the [v0.1.0 to v0.2.0 migration guide](migration-v0.1-to-v0.2.md) for the
+rename and the
 [v0.2.0 to v0.3.0 migration guide](migration-v0.2-to-v0.3.md) before upgrading
 a Phase 3 host to the helper-based workflow.
 
@@ -84,9 +84,10 @@ evidence and the verification scope.
 
 ### Phase 4 — Rootless Privilege Separation and Virtual Networking
 
-Phase 4 is implemented with unit, adapter and FreeBSD 14.5 E2E coverage and is
-documented in the
-[Phase 4 quickstart](../specs/004-rootless-virtual-networking/quickstart.md)
+Phase 4 is complete with unit, adapter, FreeBSD 14.5 E2E and clean-host
+`amd64`/`arm64` exit evidence recorded in the
+[Phase 4 exit report](../specs/004-rootless-virtual-networking/quickstart.md#-phase-4-exit-report)
+and is documented in the [Phase 4 quickstart](../specs/004-rootless-virtual-networking/quickstart.md)
 and [v0.3.0 migration guide](migration-v0.2-to-v0.3.md). It adds:
 
 - an unprivileged operator CLI in group `harry` backed by the narrow root-owned
@@ -116,20 +117,23 @@ and [v0.3.0 migration guide](migration-v0.2-to-v0.3.md). It adds:
   output, terminal clearing and scrollback-only `--keep-run-output`, cache-hit
   silence and zero output/residue persistence.
 
+The Phase 4 exit report records the unverified clean-host items: unprivileged
+CLI-side `pf` redirect application for published ports, attached foreground
+`run -i`, the full automated E2E rerun, and real `pkg.FreeBSD.org`,
+PostgreSQL 16 and PostGIS package evidence.
+
 ## 🧪 Validation
 
 Every package meets the 100% per-package statement coverage gate, and the
 FreeBSD 14.5 E2E suite exercises the host-backed workflows on `amd64`, including
 the Phase 4 rootless helper, security, VNET, capability, package-bootstrap and
-live build-output scenarios. Clean-host phase-exit evidence for Phases 1–3 is
-recorded for both `amd64` and `arm64` in the linked Phase-Exit, Phase 2 and
-Phase 3 reports above; Phase 4 clean-host exit evidence is recorded in the
-Phase 4 quickstart when the clean-host cycle is complete.
+live build-output scenarios. Clean-host phase-exit evidence for Phases 1–4 is
+recorded for both `amd64` and `arm64` in the linked Phase-Exit, Phase 2, Phase 3
+and Phase 4 reports above.
 
 ## 🚧 Later Phases and Deferred Work
 
-Phase 4 is implemented awaiting clean-host exit evidence. Phase 5 registry and
-image save/load distribution and Phase 6 advanced build syntax remain planned.
-Examples for later phases describe the intended interface, and unimplemented
-commands or flags fail explicitly before mutation. [BRD.md](../BRD.md) records
-the phased plan and requirements.
+Phase 5 registry and image save/load distribution and Phase 6 advanced build
+syntax remain planned. Examples for later phases describe the intended
+interface, and unimplemented commands or flags fail explicitly before mutation.
+[BRD.md](../BRD.md) records the phased plan and requirements.

@@ -1,8 +1,138 @@
 # 📜 Changelog
 
+<!-- cspell:ignore postgis -->
+
 All notable changes to harry are recorded in this file. Product releases
 use annotated `vMAJOR.MINOR.PATCH` Git tags; spike evidence uses the separate
 protected `spike/HP-NNN` tags.
+
+## 🚀 v0.3.0 - 2027-01-02
+
+This release delivers Phase 4 rootless privilege separation and virtual
+networking with identical clean-host FreeBSD `14.5-RELEASE` `amd64`/`arm64`
+exit evidence. Follow the
+[v0.2.0 to v0.3.0 migration guide](docs/migration-v0.2-to-v0.3.md) before
+upgrading a Phase 3 host; there is no automatic migration, legacy fallback or
+automatic deletion, and old root-oriented state, `loopback-alias` jails and
+invalid configuration remain until they are removed or rebuilt explicitly.
+
+### ⚠️ Breaking Changes
+
+- **Privilege model:** normal operation now uses an unprivileged operator CLI
+  in group `harry` backed by the narrow root-owned `potter` helper service over
+  `/var/run/harry/potter.sock`. The root CLI mutating workflow is removed;
+  root-only `harry helper setup` and `harry helper repair` provide explicit
+  bootstrap and reconciliation. Normal commands fail closed when the helper or
+  socket is unavailable, and the CLI must never be installed setuid or setgid.
+- **Configuration and environment:** the nested kebab-case schema uses
+  `paths.state`, `paths.log`, `zfs.dataset`, `network.jail.interface`,
+  `network.jail.cidr`, `network.published-interface`, `stop.timeout` and
+  `images.mirror`. Old v0.2.0 keys, `HARRY_*` names and root-owned
+  `/var/db/harry` and `/var/log/harry` paths are rejected with replacement
+  guidance. Operator state and logs live under `~/.harry/state` and
+  `~/.harry/logs`; root policy and helper state live in
+  `/usr/local/etc/harry/potter.yaml` and `/var/db/potter`.
+- **Networking and jails:** the Phase 1 loopback alias is replaced by managed
+  `epair(4)`/`bridge(4)` VNET networks and VNET jails, with a default `harry`
+  network seeded from `network.jail.cidr`. Legacy `loopback-alias` records are
+  retained for inspection and removal only; start, run and connect reject them
+  with migration guidance. Jail state moves to `jails.json` v3 for typed
+  capabilities.
+- **Builds:** build steps execute in helper-owned ephemeral VNET build jails
+  with temporary resolver injection and address leases. Package installs
+  receive a transient `ASSUME_ALWAYS_YES=yes` default unless overridden by image
+  `ENV` or the command, without persisting that value.
+
+### ✨ Added
+
+- **Rootless helper service:** `harry helper setup` and root-only
+  `harry helper repair` create or reconcile the `harry` group, policy, managed
+  roots, runtime directories and `potter` rc.d service. The Unix-socket helper
+  authenticates kernel peer credentials, accepts only closed typed operations
+  scoped to configured managed roots, bounds frames and connections, journals
+  mutations, rotates redacted audit records and exposes no arbitrary host
+  command execution or HTTP API.
+- **Private operator state and migration diagnostics:** nested configuration
+  validation, operator-private `0700`/`0600` state and logs, explicit legacy
+  key, environment, path and loopback-jail findings, and a clean-break
+  migration guide with backup, verification and rollback steps.
+- **Managed virtual networks and VNET jails:** `network create`, `connect`,
+  `disconnect`, `inspect`, `ls`, `rm` and `prune` manage deterministic IPv4
+  IPAM, default-network protection, internal-network isolation, static
+  addresses, aliases, in-use protection, `harry/net-<id>` NAT/pass anchors,
+  preserved `pf` port publishing and rollback/residue cleanup.
+- **Typed private-namespace capabilities:** `run` and `create` accept
+  `--cap-add`/`--cap-drop` for canonical `sysvshm`, `sysvsem` and `sysvmsg`
+  capabilities, with `sysvipc` expanding to all three. Capabilities are gated
+  by root helper policy, rendered only as private `"new"` namespaces, persisted
+  across start and restart and reported by structured inspection; deprecated
+  `allow.sysvipc`, `inherit`, raw parameters, wildcards and unknown values fail
+  before mutation.
+- **Live build `RUN` output:** helper-streamed stdout and stderr render as a
+  bounded rolling terminal tail, clear successful output, retain bounded
+  redacted failure output, support scrollback-only `--keep-run-output` and
+  follow the `plain`, `rawjson` and `--quiet` contracts. Output is redacted
+  across chunks, sanitised, bounded to 4096-byte lines, never persisted in
+  state, events, image metadata, cache, logs or audit, and cache hits emit no
+  output; cancellation and disconnect clean up build resources.
+- **Compatibility:** Docker compatibility coverage reached 57/76 features
+  (75%) with Phase 4 rootless-helper, VNET, capability and live-output rows;
+  remaining features are explicitly planned or deferred.
+
+### 📚 Documentation
+
+- Added the [v0.2.0 to v0.3.0 migration guide](docs/migration-v0.2-to-v0.3.md)
+  and the Phase 4 exit report in the
+  [Phase 4 quickstart](specs/004-rootless-virtual-networking/quickstart.md#-phase-4-exit-report).
+- Updated the CLI and configuration reference, architecture diagrams and
+  prose, compatibility matrix, test-host guide and active status documents for
+  the Phase 1–4 v0.3.0 release; historical release notes, specifications and
+  spike evidence remain as records.
+
+### ✅ Verification
+
+- 100% statement coverage in every included package with focused unit and
+  adapter tests for the helper, configuration, state, VNET, capability,
+  lifecycle, build and command packages.
+- FreeBSD 14.5 E2E scenarios for rootless helper bootstrap and security, crash
+  recovery and repair, VNET network and jail lifecycle, `pf` publishing, typed
+  capabilities, package bootstrap and live `RUN` output.
+- Identical clean-host `amd64` and `arm64` Phase 4 exit cycles (`prepare`,
+  `run`, reboot, `resume`, `clean`) with host setup, builds, capabilities,
+  live output, VNET networking, reboot reconciliation and clean-host residue
+  verification recorded in the Phase 4 exit report.
+- FreeBSD `amd64`/`arm64` and Windows cross-builds, formatting, documentation,
+  spelling, file-length and inline-program checks.
+
+### 🛡️ Security and Known Limitations
+
+- Normal commands run unprivileged and fail closed when `potter` is
+  unavailable; only explicit `helper setup` and `helper repair` require root.
+  The helper policy is root-owned mode `0600`, helper state and runtime
+  directories are mode `0700`, the socket is `root:harry` mode `0660` and
+  operator state and logs are private `0700`/`0600` paths.
+- The helper authenticates kernel peer credentials, validates typed operations
+  against managed roots and policy, journals mutations, rotates redacted audit
+  records and rejects arbitrary commands and path escapes. Errors, history,
+  event records and build output apply the documented redaction and
+  secret-exclusion rules.
+- System V IPC capabilities are restricted to private `new` namespaces allowed
+  by root policy; raw `allow.*` parameters, inherited namespaces, broad
+  `--privileged` semantics and additional capabilities remain out of scope.
+  Administrators must still monitor host kernel IPC resource use.
+- The runtime is not a hardened security boundary and does not guarantee jail
+  isolation. Jails and build steps use VNET networking, but build only trusted
+  `Jailfile`, context and base-image input on a shared host.
+- The Phase 4 clean-host cycle did not rerun the full automated E2E suite or
+  real `pkg.FreeBSD.org`, PostgreSQL 16 and PostGIS package evidence, and
+  represented attached foreground `run -i` with detached and `exec` checks.
+  Published-port checks used the root CLI on root-owned explicit networks
+  because unprivileged CLI-side `pf` redirect application remains a gap.
+- `HEALTHCHECK` remains report-only metadata; `--rm`, raw terminal mode and
+  window resizing remain deferred. Phase 5 registry and image save/load
+  distribution and Phase 6 advanced Dockerfile and BuildKit syntax remain
+  planned as recorded in [BRD.md](./BRD.md) and
+  [docs/docker-compatibility.md](./docs/docker-compatibility.md).
 
 ## 🚀 v0.2.0 - 2026-12-26
 

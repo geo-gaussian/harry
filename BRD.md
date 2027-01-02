@@ -1,9 +1,9 @@
 # 📋 Business Requirements
 
 **Project:** harry (binary `harry`, alias `hp`)
-**Document version:** 2.7 (future candidates and non-goals clarification)
-**Status:** Phases 1–3 delivered as v0.2.0; Phase 4 and Phase 5 scope amended
-**Date:** 28 December 2026
+**Document version:** 2.8 (v0.3.0 release)
+**Status:** Phases 1–4 delivered as v0.3.0; Phase 5 and Phase 6 planned
+**Date:** 2 January 2027
 
 ## 🚧 Status and Scope of This Document
 
@@ -21,18 +21,25 @@ v0.2.0 adds Phase 3 operational parity and the clean-break rename from
 `harry-potter` to `harry`: full jail lifecycle control, no-daemon
 observability, shared structured output, ZFS-backed volumes and mounts,
 resource limits, jail-to-image transfer, runtime directives, safe pruning and
-live build progress. Network, registry distribution and advanced build
-operations remain planned for later phases; do not treat their command
-scaffolds or descriptions as evidence of working behaviour.
+live build progress.
 
-The Phase 4 and Phase 5 scopes were expanded on 26 December 2026: Phase 4 now
+v0.3.0 adds Phase 4 rootless privilege separation and virtual networking: the
+unprivileged operator CLI backed by the narrow root-owned `potter` helper
+service, nested configuration and operator-private state, managed
+`epair(4)`/`bridge(4)` VNET networks and jails, typed private-namespace System V
+IPC capabilities, transient build package bootstrap and live `RUN` build
+output. Registry distribution and advanced build operations remain planned for
+later phases; do not treat their command scaffolds or descriptions as evidence
+of working behaviour.
+
+The Phase 4 and Phase 5 scopes were expanded on 26 December 2026: Phase 4
 delivers rootless privilege separation before virtual networking, and Phase 5
 targets generic OCI image distribution. Phase 4 was extended on 28 December
 2026 with a closed, typed jail capability surface for private-namespace System
-V IPC workloads such as PostgreSQL/PostGIS. Phase 4 also adds live progressive
-streaming of `RUN` build-step output with ephemeral terminal retention and an
-opt-in scrollback flag. These scopes remain subject to reviewed specifications
-before implementation.
+V IPC workloads such as PostgreSQL/PostGIS, live progressive streaming of `RUN`
+build-step output with ephemeral terminal retention and an opt-in scrollback
+flag. Phase 4 is delivered in v0.3.0; Phase 5 and Phase 6 remain subject to
+reviewed specifications before implementation.
 
 The **final goal** is a single Go binary that offers a Docker-like command-line
 experience for FreeBSD jails backed by OpenZFS, covering jail lifecycle,
@@ -91,9 +98,10 @@ durable state.
 ## 🗺️ Phased Delivery
 
 Phases are cumulative. Phase 1 and Phase 2 constituted the v0.1.0 MVP release,
-Phase 3 is delivered in v0.2.0, and later phases are indicative and each
-requires its own reviewed specification. The scopes of Phase 4 and Phase 5 were
-amended on 26 December 2026 as recorded in this document.
+Phase 3 is delivered in v0.2.0, Phase 4 is delivered in v0.3.0, and later phases
+are indicative and each requires its own reviewed specification. The scopes of
+Phase 4 and Phase 5 were amended on 26 December 2026 as recorded in this
+document.
 
 | Phase | Outcome | Exit criteria |
 | :--- | :--- | :--- |
@@ -197,8 +205,8 @@ The following are possible future work, but have no milestone, ticket or commitm
 
 These are recorded so that they are not mistaken for defects or final design:
 
-- jails share the host network stack; they are **not** isolated at layer 3
-  until Phase 4;
+- Phase 1 jails shared the host network stack; v0.3.0 Phase 4 replaces this
+  with managed `epair(4)`/`bridge(4)` VNET networking;
 - ZFS is required, not recommended, because layering depends on snapshots and
   clones;
 - resource limits and volumes were unavailable until Phase 3; both are delivered in v0.2.0;
@@ -287,9 +295,9 @@ These are recorded so that they are not mistaken for defects or final design:
 - Treat image content, `Jailfile` content and user arguments as untrusted: pass
   command arguments separately, never interpolate into a shell, and verify
   downloaded archives against recorded checksums.
-- Document the privilege model: from Phase 4, normal operation uses an
-  unprivileged CLI and a narrow root-owned local helper service for privileged
-  host operations; the CLI must never be installed setuid or setgid. State,
+- Document the privilege model: normal operation uses an unprivileged CLI and
+  a narrow root-owned local helper service for privileged host operations; the
+  CLI must never be installed setuid or setgid. State,
   credential and log files must remain user-private or helper-private and must
   not be world-readable. The helper must authenticate local callers, validate
   typed requests against configured managed roots, and reject arbitrary host
@@ -366,10 +374,10 @@ unprivileged CLI performs registry network operations.
 
 ### 🌐 Network Model and Migration Path
 
-Phase 1 assigns each jail an address on a dedicated loopback interface and
-configures it to use that address. Jails share the host network stack. Phase 4
-replaces this with `epair(4)`/`bridge(4)` and VNET jails through the
-privilege-separated host-operation boundary.
+Phase 1 assigned each jail an address on a dedicated loopback interface and
+configured it to use that address. Jails shared the host network stack. Phase 4,
+delivered in v0.3.0, replaces this with `epair(4)`/`bridge(4)` and VNET jails
+through the privilege-separated host-operation boundary.
 
 To keep that migration contained:
 
@@ -416,14 +424,13 @@ removes `devfs` and `nullfs` mounts first.
 
 ### 🖥️ Execution Model
 
-harry is a direct CLI with no general-purpose daemon. In v0.2.0 it runs as a
-root-privileged process; Phase 4 changes this model so the CLI runs unprivileged
-and delegates privileged host operations to a narrow root-owned local helper
-service through a typed local protocol. The helper owns or validates only
-configured managed resources and never exposes arbitrary command execution or
-network access. Observability remains direct and daemon-free where host
-permissions allow; missing permissions fail explicitly rather than silently
-degrading.
+harry is a direct CLI with no general-purpose daemon. Normal commands run as an
+unprivileged operator and delegate privileged host operations to the narrow
+root-owned local `potter` helper service through a typed local protocol. The
+helper owns or validates only configured managed resources and never exposes
+arbitrary command execution or general network access. Observability remains
+direct and daemon-free where host permissions allow; missing permissions fail
+explicitly rather than silently degrading.
 
 ## 🗓️ Milestones
 
@@ -458,10 +465,10 @@ Phase 2 scope was expanded on 16 December 2026 with additional
 Docker-compatible directives, modifiers and the compatibility reference; the
 expanded scope and Phase 2 exit were delivered in v0.1.0. Phase 3 was
 specified, implemented and exited in v0.2.0, which also performs the clean-break
-rename to `harry`. Phase 4 is expanded to deliver rootless privilege separation
-before virtual networking, and Phase 5 is scoped to generic OCI image
-distribution; both require reviewed specifications. Phase 6 is post-v0.2.0 and
-unscheduled until its own specification is reviewed.
+rename to `harry`. Phase 4 was expanded to deliver rootless privilege separation
+before virtual networking and was specified, implemented and exited in v0.3.0.
+Phase 5 is scoped to generic OCI image distribution and Phase 6 covers advanced
+build syntax; both remain subject to reviewed specifications.
 
 ## ⚠️ Risks and Mitigations
 
@@ -518,23 +525,22 @@ and is amended only through a reviewed change.
   warning.
 - **FreeBSD CI:** `vmactions/freebsd-vm@v1` provides the per-PR E2E job; a
   bhyve guest on the home server provides the isolated phase-exit run.
-- **Phase 4 to 6 contents:** indicative only; each needs its own specification
-  and may be re-sequenced. Phase 6 is post-v0.2.0 and unscheduled until its
-  specification is reviewed.
-- **Phase 4 scope and sequencing:** Phase 4 is expanded to include both
-  rootless privilege separation and virtual networking, and its timeline is
-  extended to cover both. The privilege-separation foundation is delivered
-  first within Phase 4 and virtual networking is built on its typed
-  host-operation boundary; Phase 4 remains one numbered phase with one exit
-  covering both deliverables. Phase 4 also adds typed allowlisted jail
+- **Phase 5 to 6 contents:** indicative only; each needs its own specification
+  and may be re-sequenced. Phase 6 is unscheduled until its specification is
+  reviewed.
+- **Phase 4 scope and sequencing (delivered in v0.3.0):** Phase 4 combined
+  rootless privilege separation and virtual networking in one numbered phase
+  with one exit covering both deliverables. The privilege-separation foundation
+  was delivered first within Phase 4 and virtual networking was built on its
+  typed host-operation boundary. Phase 4 also added typed allowlisted jail
   capabilities limited to private `new` System V IPC namespaces; deprecated
   `allow.sysvipc`, inherited host IPC namespaces and raw jail parameters remain
   out of scope. Phase 4 also streams `RUN` build output progressively with
   ephemeral terminal retention and an opt-in scrollback flag, without durable
-  build logs or persisted output. A timeboxed design spike resolves the helper
+  build logs or persisted output. A timeboxed design spike resolved the helper
   transport, authentication, state ownership and failure model before the
-  specification is finalised. Phase 4 default path ownership and the v0.2.0
-  migration are defined in that specification.
+  specification was finalised. Phase 4 default path ownership and the v0.2.0
+  migration are defined in that specification and migration guide.
 - **Phase 5 OCI scope:** Phase 5 adopts the OCI Image Specification and OCI
   Distribution Specification for FreeBSD image storage and transfer, with OCI
   Image Layout as the canonical archive format. Any OCI Distribution-compatible
@@ -556,7 +562,7 @@ and is amended only through a reviewed change.
   escape, versioned as `encoding_version: 1` on the record and in a ZFS user
   property. A later encoder bumps the version and reconciliation renames the
   dataset idempotently, so the scheme can improve without losing data.
-- **Canonical repository:** GitHub `geo-gaussian/harry` for v0.2.0 and
+- **Canonical repository:** GitHub `geo-gaussian/harry` for v0.3.0 and
   planned releases, and the Go module path matches it. A move to Codeberg may
-  follow after v0.2.0; the module path and import paths change in the same
+  follow after v0.3.0; the module path and import paths change in the same
   change if that move happens.

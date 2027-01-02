@@ -5,7 +5,7 @@ license: BSD-3-Clause
 compatibility: Requires a harry repository checkout with Go and the repository check tools; privileged runtime verification needs an isolated FreeBSD 14.5 guest or test host.
 ---
 
-# 🧰 harry CLI Command Workflow
+# 🧰 Harry CLI Command Workflow
 
 Use this skill when implementing or modifying a command or top-level shorthand.
 Load the `pull-request-lifecycle` skill for ticket, branch, PR and CI rules;
