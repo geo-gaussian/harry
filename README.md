@@ -9,14 +9,13 @@
 
 **harry** (`harry`, alias `hp`) is a Go command-line tool for a FreeBSD jail manager. It aims to provide a unified interface for jail lifecycle, images, networks, volumes, and system monitoring.
 
-> **Status:** **v0.2.0** (26 December 2026) delivered Phases 1–3 — core jail
-> lifecycle, declarative builds and operational parity. Phase 4 — rootless
-> privilege separation, virtual networking, typed private-namespace
-> capabilities and live build `RUN` output — is implemented in this checkout
-> and verified by unit tests, the 100% per-package coverage gate, FreeBSD 14.5
-> E2E and cross-builds; clean-host `amd64`/`arm64` Phase 4 exit evidence remains
-> to be recorded. The narrow root-owned `potter` helper service is the only
-> background process; there is no general-purpose daemon or observability
+> **Status:** **v0.3.0** (2 January 2027) delivers Phases 1–4 — core jail
+> lifecycle, declarative builds, operational parity, and rootless privilege
+> separation with virtual networking, typed private-namespace capabilities and
+> live build `RUN` output. It is verified by unit tests, the 100% per-package
+> coverage gate, FreeBSD 14.5 E2E and identical clean-host `amd64`/`arm64`
+> phase-exit evidence. The narrow root-owned `potter` helper service is the
+> only background process; there is no general-purpose daemon or observability
 > collector. Phases 5–6 remain planned. See
 > [project status and validation details](docs/status.md), follow the
 > [v0.1.0 to v0.2.0 migration guide](docs/migration-v0.1-to-v0.2.md) for the
@@ -52,9 +51,10 @@ Phases refer to the delivery plan in [BRD.md](./BRD.md).
 
 ## 📋 Intended Runtime Requirements
 
-These requirements apply to all implemented commands; the clean-host Phase 2
-and Phase 3 exits verified FreeBSD 14.5 `amd64` and `arm64` functional parity,
-with emulation recorded as functional evidence rather than a performance claim.
+These requirements apply to all implemented commands; the clean-host Phase 2,
+Phase 3 and Phase 4 exits verified FreeBSD 14.5 `amd64` and `arm64` functional
+parity, with emulation recorded as functional evidence rather than a
+performance claim.
 
 - FreeBSD `14.5-RELEASE` and its patch levels on `amd64` or `arm64`; older
   releases are unsupported
@@ -79,19 +79,19 @@ with emulation recorded as functional evidence rather than a performance claim.
 | **1 — MVP core** | `host-setup`, base image `pull`, `run`/`ps`/`exec`/`stop`/`rm`, `images`/`rmi`, dual runtime modes, `pf` port mapping, durable state. | Complete — hardware phase-exit run recorded; `--rm` remains a follow-up |
 | **2 — Builds** | `init` scaffolding, Docker-compatible Jailfile directives (`LABEL` and `MAINTAINER` included) and modifiers, Docker/BSD build modes, layer caching, tags/history, clean-host `host-setup` ownership and compatibility docs. | Complete — unit tests, FreeBSD 14.5 `amd64`/`arm64` E2E and the clean-host Phase 2 exit evidence are recorded in the [Phase 2 report](specs/002-declarative-builds/quickstart.md#-phase-2-exit-report) |
 | **3 — Operational parity** | Remaining jail commands, logs, statistics, events, structured output, volumes and `VOLUME`, `STOPSIGNAL`/`HEALTHCHECK`, `rctl` limits, jail-to-image transfer, pruning, system inspection and live build progress. | Complete — unit tests, FreeBSD 14.5 `amd64`/`arm64` E2E and clean-host exit evidence are recorded in the [Phase 3 exit report](specs/003-operational-parity/quickstart.md#-phase-3-exit-report) |
-| **4 — Virtual networking** | `epair(4)`/`bridge(4)` networks and VNET jails, rootless helper boundary, typed capabilities and live build output. | Implemented — unit, adapter and FreeBSD 14.5 E2E coverage complete; clean-host exit verification is tracked in the [Phase 4 quickstart](specs/004-rootless-virtual-networking/quickstart.md) |
+| **4 — Virtual networking** | `epair(4)`/`bridge(4)` networks and VNET jails, rootless helper boundary, typed capabilities and live build output. | Complete — unit, adapter and FreeBSD 14.5 E2E coverage plus clean-host `amd64`/`arm64` exit evidence are recorded in the [Phase 4 exit report](specs/004-rootless-virtual-networking/quickstart.md#-phase-4-exit-report) |
 | **5 — Distribution** | Registry pull/push/login/logout/search, image save/load and metadata distribution. | Planned |
 | **6 — Advanced builds** | `ARG`, `ONBUILD`, heredocs, BuildKit modifiers, remote/Git `ADD`, `xz`/`zstd`, `--unpack`, wildcard/JSON forms, instruction substitution, multi-stage builds and remaining Dockerfile compatibility. | Planned — unscheduled |
 
-The current release is v0.2.0, covering Phases 1–3: the v0.1.0 MVP baseline
-plus Phase 3 operational parity under
-[specs/003-operational-parity](specs/003-operational-parity/) with identical
-clean-host `amd64`/`arm64` exit evidence. Phase 4 is implemented under
-[specs/004-rootless-virtual-networking](specs/004-rootless-virtual-networking/)
-and the
+The current release is v0.3.0, covering Phases 1–4: the v0.1.0 MVP baseline,
+Phase 3 operational parity under
+[specs/003-operational-parity](specs/003-operational-parity/) and Phase 4
+rootless privilege separation and virtual networking under
+[specs/004-rootless-virtual-networking](specs/004-rootless-virtual-networking/),
+with identical clean-host `amd64`/`arm64` exit evidence. The
 [v0.2.0 to v0.3.0 migration guide](docs/migration-v0.2-to-v0.3.md) covers the
-clean-break helper, configuration, state and VNET changes. Phases 5–6 remain
-planned and require their own reviewed specifications.
+clean-break helper, configuration, state, VNET and capability changes. Phases
+5–6 remain planned and require their own reviewed specifications.
 See [BRD.md](./BRD.md) for requirements, acceptance criteria, and the rationale
 for this order. Work is tracked in GitHub issues and the `harry CLI` project
 board.
@@ -105,9 +105,9 @@ make build
 make install   # installs harry and creates the hp symlink in /usr/local/bin
 ```
 
-GitHub is the canonical repository for v0.2.0 and planned releases, and the Go
+GitHub is the canonical repository for v0.3.0 and planned releases, and the Go
 module path is `github.com/geo-gaussian/harry`. A move to Codeberg may follow
-after v0.2.0; the module path and import paths change with it.
+after v0.3.0; the module path and import paths change with it.
 
 ### 🔗 Command aliases
 

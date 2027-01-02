@@ -4,7 +4,7 @@ title: harry
 
 # 🧙 harry
 
-FreeBSD jail lifecycle manager. The canonical command is `harry` (`hp` is its shorthand alias). Phases 1–4 are implemented in this checkout:
+FreeBSD jail lifecycle manager. The canonical command is `harry` (`hp` is its shorthand alias). Phases 1–4 are delivered in v0.3.0:
 prepare a host, pull an official FreeBSD image, build cached images with live
 `RUN` output, run and manage VNET jails, inspect logs and host usage, persist
 volumes, apply limits, move jail state to and from images and use typed private
@@ -17,33 +17,30 @@ scheduler, remote API or observability collector.
 
 ## 🚀 Releases
 
-The current release **v0.2.0** was published on 26 December 2026; the
+The current release **v0.3.0** was published on 2 January 2027; the
 [changelog](https://github.com/geo-gaussian/harry/blob/main/CHANGELOG.md)
 records its contents and the
-[v0.1.0 to v0.2.0 migration guide](https://github.com/geo-gaussian/harry/blob/main/docs/migration-v0.1-to-v0.2.md)
-covers the clean-break rename from `harry-potter` to `harry`. Phase 4 is
-implemented in this checkout; the
 [v0.2.0 to v0.3.0 migration guide](https://github.com/geo-gaussian/harry/blob/main/docs/migration-v0.2-to-v0.3.md)
-covers its rootless helper, nested configuration, private state and VNET
-changes. Phases 1–4 add `host-setup` managed `/etc/pf.conf`,
-`/etc/devfs.rules` and `/etc/rc.conf.d/netif` blocks, deterministic Docker/BSD
-builds with layer caching and live `RUN` output, complete jail lifecycle,
-shared structured output, volumes and mounts, resource limits, jail-to-image
-transfer, runtime directives, pruning, helper-managed VNET networks and jails,
-and typed private-namespace capabilities. The implementation is verified by
-unit tests, the FreeBSD 14.5 `amd64` E2E job and clean-host evidence in the
-[Phase 2](https://github.com/geo-gaussian/harry/blob/main/specs/002-declarative-builds/quickstart.md#-phase-2-exit-report)
-and [Phase 3](https://github.com/geo-gaussian/harry/blob/main/specs/003-operational-parity/quickstart.md#-phase-3-exit-report)
-exit reports, with Phase 4 clean-host evidence tracked in the
-[Phase 4 quickstart](https://github.com/geo-gaussian/harry/blob/main/specs/004-rootless-virtual-networking/quickstart.md).
-See the
+covers its rootless helper, nested configuration, private state, VNET and
+capability changes. Phases 1–4 are delivered: `host-setup` owns managed
+`/etc/pf.conf`, `/etc/devfs.rules` and `/etc/rc.conf.d/netif` blocks,
+deterministic Docker/BSD builds with layer caching and live `RUN` output,
+complete jail lifecycle, shared structured output, volumes and mounts,
+resource limits, jail-to-image transfer, runtime directives, pruning,
+helper-managed VNET networks and jails, and typed private-namespace
+capabilities. The implementation is verified by unit tests, the FreeBSD 14.5
+`amd64` E2E job and clean-host evidence in the
+[Phase 2](https://github.com/geo-gaussian/harry/blob/main/specs/002-declarative-builds/quickstart.md#-phase-2-exit-report),
+[Phase 3](https://github.com/geo-gaussian/harry/blob/main/specs/003-operational-parity/quickstart.md#-phase-3-exit-report)
+and [Phase 4](https://github.com/geo-gaussian/harry/blob/main/specs/004-rootless-virtual-networking/quickstart.md#-phase-4-exit-report)
+exit reports. See the
 [Docker compatibility reference](https://github.com/geo-gaussian/harry/blob/main/docs/docker-compatibility.md),
 [BRD](https://github.com/geo-gaussian/harry/blob/main/BRD.md),
 [Phase 1 specification](https://github.com/geo-gaussian/harry/tree/main/specs/001-mvp-core),
 [Phase 2 specification](https://github.com/geo-gaussian/harry/tree/main/specs/002-declarative-builds),
 [Phase 3 specification and plan](https://github.com/geo-gaussian/harry/tree/main/specs/003-operational-parity),
 [Phase 4 specification and plan](https://github.com/geo-gaussian/harry/tree/main/specs/004-rootless-virtual-networking),
-[Phase 3 milestone](https://github.com/geo-gaussian/harry/milestone/4) and
+[Phase 4 milestone](https://github.com/geo-gaussian/harry/milestone/6) and
 the [releases page](https://github.com/geo-gaussian/harry/releases).
 
 ## 🧪 Spike Evidence
