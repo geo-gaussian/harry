@@ -82,9 +82,9 @@ relevant changes.
   returns a ready pull request to draft after a failure. Do not manually wrap issue
   bodies, issue comments, pull request descriptions, discussion posts or review
   comments to a fixed width; GitHub wraps them. Use an itemised list for
-  references instead of comma-separated runs of links. Run
-  `scripts/quality-checks/pull-request-description.sh` or rely on the Lint job's PR description
-  check, which validates edits and ticked Testing items even in draft.
+  references instead of comma-separated runs of links. Rely on the Lint job's
+  shared `geo-gaussian/.github/actions/pull-request-description@v1.0.1` check,
+  which validates edits and ticked Testing items even in draft.
   If review requests changes, return the pull request to draft before editing,
   audit and tick the Testing items again, then push; the next successful run
   marks it ready again. Dependabot opens its own updates ready for review and is

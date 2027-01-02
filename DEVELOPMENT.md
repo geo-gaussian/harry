@@ -65,7 +65,7 @@ the binary must load embedded template files, not Go string literals. The
 current helpers are `scripts/build.sh`, `scripts/install.sh`,
 `scripts/uninstall.sh`, and the quality checks under `scripts/quality-checks/`:
 `formatting.sh`, `file-extensions.sh`, `documentation-links.sh`, `e2e-scope.sh`,
-`pull-request-description.sh`, `docker-compatibility.sh`, `file-lengths.sh`,
+`docker-compatibility.sh`, `file-lengths.sh`,
 `line-lengths.sh`, `inline-programs.sh`, `pull-request-size.sh`, `windows-build.sh`,
 `sync-pull-request-state.sh`, `ticket-audit.sh`, `ticket-key.sh`,
 `phase-exit-audit.sh`, `sensitive-assets.sh`,
@@ -579,9 +579,9 @@ enumerating individual lint commands, tick all of them before opening the pull
 request, and do not manually wrap issue, discussion or pull request prose.
 Reference lists use itemised lists rather than comma-separated links. The Lint
 job in the single CI/CD workflows under `.github/workflows/` and
-`.forgejo/workflows/` runs
-`scripts/quality-checks/pull-request-description.sh` for every pull-request
-event and exempts Dependabot. Pull-request concurrency cancels superseded runs
+`.forgejo/workflows/` runs the shared
+`geo-gaussian/.github/actions/pull-request-description@v1.0.1` action for every
+pull-request event and exempts Dependabot. Pull-request concurrency cancels superseded runs
 so the latest event owns every check context, while the final
 `scripts/quality-checks/sync-pull-request-state.sh` job updates the draft state
 without acting on cancelled runs. Edit the description when the check fails.
@@ -659,8 +659,9 @@ links.
 The files in `.github/` are authoritative:
 
 - `pull_request_template.md` structures every pull request as Summary, Testing,
-  and Impact and Documentation, with the description rules enforced by
-  `scripts/quality-checks/pull-request-description.sh`.
+  captured evidence, optional Impact and Documentation, and References, with
+  the description rules enforced by the shared
+  `geo-gaussian/.github/actions/pull-request-description@v1.0.1` action.
 - `ISSUE_TEMPLATE/*.md` structures issues by kind: `task.md` for delivery
   tasks (with `Spec task`, `Requirements` and `Depends on` tracking fields),
   `bug_report.md` for defects, `feature_request.md` for proposals,

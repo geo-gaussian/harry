@@ -79,8 +79,8 @@ Use `.github/pull_request_template.md` and keep the description concise:
 - **References:** use an itemised list for references in issues, pull requests,
   discussions and project documents; never comma-separated runs of links.
 
-`scripts/quality-checks/pull-request-description.sh` enforces these rules in the Lint job of the
-CI/CD workflow, including draft-first and ticked-Testing checks.
+The shared `geo-gaussian/.github/actions/pull-request-description@v1.0.1` action enforces these
+rules in the Lint job of the CI/CD workflow, including draft-first and ticked-Testing checks.
 
 ### 🔁 Carrying Over Unfinished Scope
 
