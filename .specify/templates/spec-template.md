@@ -129,3 +129,18 @@
 - [Assumption about scope boundaries, e.g., "Mobile support is out of scope for v1"]
 - [Assumption about data/environment, e.g., "Existing authentication system will be reused"]
 - [Dependency on existing system/service, e.g., "Requires access to the existing user profile API"]
+
+## Open Decisions
+
+<!--
+  ACTION REQUIRED: Record decisions as short prose subsections or bullet
+  entries, including the identifier, status, value or proposal and why it
+  matters. Do not use a wide multi-column Markdown table for decisions.
+  Remove this section if the specification has no decisions to record.
+-->
+
+### OD-1 - [Decision title]
+
+**Status**: [Open / Proposed / Resolved]
+
+[Describe the decision, current value or proposal, and why it matters in prose.]

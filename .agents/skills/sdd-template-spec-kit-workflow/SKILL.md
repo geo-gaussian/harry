@@ -30,6 +30,9 @@ canonical.
   then run `/speckit-tasks` and review the task list before
   `/speckit-implement`. Do not treat scaffold output, templates or proposed
   architecture as implemented behaviour.
+- When a specification records open or resolved decisions, use prose
+  subsections or bullet entries with the identifier, status and rationale.
+  Do not use wide multi-column Markdown tables for decision records.
 - Use `/speckit-converge` or a follow-up specification when reviewed scope
   changes. Amend the `.specify/memory/constitution.md`
   only through `/speckit-constitution` with maintainer review, and keep
