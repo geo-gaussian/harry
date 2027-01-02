@@ -150,7 +150,8 @@ func TestRepairHostAdapterAnchorsAndRules(t *testing.T) {
 	ctx := context.Background()
 	boom := errors.New("boom")
 	adapter := newRepairHostAdapter(runner.NewFake(
-		runner.Response{Stdout: []byte("harry/net-abcdef0123\nharry/aaaaaaaaaa\nother/anchor\n\n")},
+		runner.Response{Stdout: []byte("harry/net-abcdef0123\nharry/aaaaaaaaaa\n" +
+			"harry/test/e2e-fixture\nharry/net-bad\nharry/bad\nother/anchor\n\n")},
 		runner.Response{ExitCode: 1, Stderr: []byte("pf not enabled")},
 		runner.Response{ExitCode: 1, Stderr: []byte("no such anchor")},
 		runner.Response{Err: boom},
