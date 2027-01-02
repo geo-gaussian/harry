@@ -22,7 +22,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: geo-gaussian/.github/actions/pull-request-description@v1.0.0
+      - uses: geo-gaussian/.github/actions/pull-request-description@v1.0.1
         if: github.event_name == 'pull_request'
         with:
           title: ${{ github.event.pull_request.title }}

@@ -83,7 +83,7 @@ relevant changes.
   bodies, issue comments, pull request descriptions, discussion posts or review
   comments to a fixed width; GitHub wraps them. Use an itemised list for
   references instead of comma-separated runs of links. Rely on the Lint job's
-  shared `geo-gaussian/.github/actions/pull-request-description@v1.0.0` check,
+  shared `geo-gaussian/.github/actions/pull-request-description@v1.0.1` check,
   which validates edits and ticked Testing items even in draft.
   If review requests changes, return the pull request to draft before editing,
   audit and tick the Testing items again, then push; the next successful run
