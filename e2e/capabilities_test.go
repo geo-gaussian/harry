@@ -6,6 +6,7 @@ package e2e
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -125,13 +126,12 @@ func (c *capabilityEnvironment) run(args ...string) quickstartResult {
 func (c *capabilityEnvironment) cleanup(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	if file, err := state.New(c.dataDir).LoadJails(ctx); err == nil {
-		for _, record := range file.Jails {
-			full := []string{"--config", c.configPath, "stop", record.Name}
-			_ = runHelperTestCLI(ctx, t, c.cli, c.credential, c.operatorEnv(), full...)
-			full = []string{"--config", c.configPath, "rm", record.Name}
-			_ = runHelperTestCLI(ctx, t, c.cli, c.credential, c.operatorEnv(), full...)
-		}
+	file := decodeCapabilityState[state.JailsFile](t, filepath.Join(c.dataDir, state.JailsName))
+	for _, record := range file.Jails {
+		full := []string{"--config", c.configPath, "stop", record.Name}
+		_ = runHelperTestCLI(ctx, t, c.cli, c.credential, c.operatorEnv(), full...)
+		full = []string{"--config", c.configPath, "rm", record.Name}
+		_ = runHelperTestCLI(ctx, t, c.cli, c.credential, c.operatorEnv(), full...)
 	}
 	if c.networkName != "" {
 		full := []string{"--config", c.configPath, "network", "rm", c.networkName}
@@ -156,10 +156,25 @@ func (c *capabilityEnvironment) createNetwork(t *testing.T, name, cidr string) v
 	requireNetworkAnchor(t, c.ctx, c.h, record)
 	return record
 }
+func decodeCapabilityState[T any](t *testing.T, path string) T {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		var zero T
+		return zero
+	}
+	mustOK(t, err, "reading operator state "+path)
+	var value T
+	mustOK(t, json.Unmarshal(data, &value), "decoding operator state "+path)
+	return value
+}
+func (c *capabilityEnvironment) jailsState(t *testing.T) state.JailsFile {
+	t.Helper()
+	return decodeCapabilityState[state.JailsFile](t, filepath.Join(c.dataDir, state.JailsName))
+}
 func (c *capabilityEnvironment) loadJail(t *testing.T, ref string) jail.Jail {
 	t.Helper()
-	file, err := state.New(c.dataDir).LoadJails(c.ctx)
-	mustOK(t, err, "loading operator jails state")
+	file := c.jailsState(t)
 	for _, record := range file.Jails {
 		if record.ID == ref || record.Name == ref {
 			return record
@@ -274,8 +289,7 @@ func (c *capabilityEnvironment) assertNoJailResidue(
 	t *testing.T, record jail.Jail, networkName string,
 ) {
 	t.Helper()
-	file, err := state.New(c.dataDir).LoadJails(c.ctx)
-	mustOK(t, err, "loading operator jails after removal")
+	file := c.jailsState(t)
 	for _, current := range file.Jails {
 		if current.ID == record.ID || current.Name == record.Name {
 			t.Fatalf("operator jail record remains after removal: %+v", current)
@@ -330,8 +344,8 @@ func (c *capabilityEnvironment) assertNoJailResidue(
 			t.Fatalf("membership lease remains: %+v", lease)
 		}
 	}
-	ports, err := state.New(c.dataDir).LoadPorts(c.ctx)
-	mustOK(t, err, "loading operator allocations after removal")
+	ports := decodeCapabilityState[state.PortsFile](t,
+		filepath.Join(c.dataDir, state.PortsName))
 	for _, allocation := range ports.Addresses {
 		if allocation.JailID == record.ID {
 			t.Fatalf("address allocation remains: %+v", allocation)
@@ -399,17 +413,14 @@ func TestTypedPrivateNamespaceCapabilitiesThroughHelper(t *testing.T) {
 	probe := compileCapabilityProbe(t, ctx, h, capabilityFixtureDir(h), contextDir)
 	image := buildCapabilityProbeImage(t, ctx, h, env, cli, contextDir)
 	op := newCapabilityEnvironment(t, ctx, h, env, cli)
-
 	suffix := strconv.Itoa(os.Getpid())
 	networkName := "capnet" + suffix
 	networkCIDR := fmt.Sprintf("10.78.%d.0/24", os.Getpid()%200+1)
 	network := op.createNetwork(t, networkName, networkCIDR)
-
 	disabledName := "cap-disabled-" + suffix
 	aliasName := "cap-alias-" + suffix
 	granularName := "cap-granular-" + suffix
 	peerName := "cap-peer-" + suffix
-
 	// Invalid CLI input must fail before reconciliation or helper mutation.
 	ownershipBefore, err := helperState(t).LoadOwnership()
 	mustOK(t, err, "loading helper ownership before invalid capabilities")
@@ -450,8 +461,8 @@ func TestTypedPrivateNamespaceCapabilitiesThroughHelper(t *testing.T) {
 		jailDatasetCount(t, ctx, env) != datasetsBefore {
 		t.Fatal("invalid CLI capabilities mutated network or dataset state")
 	}
-	if file, err := state.New(op.dataDir).LoadJails(ctx); err != nil || len(file.Jails) != 0 {
-		t.Fatalf("invalid CLI capabilities mutated operator state: %+v, %v", file.Jails, err)
+	if file := op.jailsState(t); len(file.Jails) != 0 {
+		t.Fatalf("invalid CLI capabilities mutated operator state: %+v", file.Jails)
 	}
 
 	// Malformed raw helper capability input is rejected before any mutation.
@@ -476,7 +487,6 @@ func TestTypedPrivateNamespaceCapabilitiesThroughHelper(t *testing.T) {
 			record.ErrorCode == string(protocol.CodeInvalidArgument) &&
 			strings.Contains(record.Detail, "capabilities=none")
 	}, "malformed capability audit record")
-
 	if ownership, err := helperState(t).LoadOwnership(); err != nil {
 		t.Fatalf("loading helper ownership after malformed capability: %v", err)
 	} else {
@@ -499,7 +509,6 @@ func TestTypedPrivateNamespaceCapabilitiesThroughHelper(t *testing.T) {
 	})
 	capabilityHostProbe(t, ctx, h, probe, "hold", hostKey, "host-secret")
 	hostHeld = true
-
 	// Default jail: no capabilities, no rendered parameters, IPC calls fail.
 	disabledRun := op.run("run", "-d", "--name", disabledName, "--network", networkName,
 		"--cap-drop", "sysvmsg", image, "/bin/sleep", "300")
@@ -604,7 +613,6 @@ func TestTypedPrivateNamespaceCapabilitiesThroughHelper(t *testing.T) {
 		"peer destroy", jailKey)
 	requireProbeSuccess(t, capabilityProbeExec(t, op, peerName, "absent", jailKey),
 		"peer absent after destroy", jailKey)
-
 	requireQuickstartExit(t, op.run("stop", aliasName), "stop alias jail")
 	stoppedAlias := op.loadJail(t, aliasID)
 	if stoppedAlias.State != jail.StateStopped ||
@@ -662,7 +670,6 @@ func TestTypedPrivateNamespaceCapabilitiesThroughHelper(t *testing.T) {
 		strconv.Itoa(baseKey+41)), "granular sem", strconv.Itoa(baseKey+41))
 	requireProbeDisabled(t, capabilityProbeExec(t, op, granularName, "msg",
 		strconv.Itoa(baseKey+42)), "msg", strconv.Itoa(baseKey+42))
-
 	peer := op.loadJail(t, peerName)
 	op.removeJail(t, peer, true)
 	op.removeJail(t, granular, true)
@@ -673,12 +680,11 @@ func TestTypedPrivateNamespaceCapabilitiesThroughHelper(t *testing.T) {
 	if result := op.run("inspect", aliasName); result.exit == 0 || !strings.Contains(result.stderr, "not found") {
 		t.Fatalf("inspect removed alias = exit %d stderr %q", result.exit, result.stderr)
 	}
-
 	requireQuickstartExit(t, op.run("network", "rm", networkName), "remove capability network")
 	requireNetworkRemoved(t, ctx, h, network)
 	requireNoNetworkJournalOrTempResidue(t)
-	if file, err := state.New(op.dataDir).LoadJails(ctx); err != nil || len(file.Jails) != 0 {
-		t.Fatalf("operator jails remain after cleanup: %+v, %v", file.Jails, err)
+	if file := op.jailsState(t); len(file.Jails) != 0 {
+		t.Fatalf("operator jails remain after cleanup: %+v", file.Jails)
 	}
 	env.assertNoJail(t, ctx, "")
 	env.assertNoClone(t, ctx)
@@ -722,8 +728,8 @@ func TestTypedPrivateNamespaceCapabilitiesThroughHelper(t *testing.T) {
 				record.ErrorCode == string(protocol.CodeUnauthorized) &&
 				strings.Contains(record.Detail, "capabilities=sysvmsg")
 		}, "policy denied capability audit record")
-		if file, err := state.New(op.dataDir).LoadJails(ctx); err != nil || len(file.Jails) != 0 {
-			t.Fatalf("policy denied run left operator state: %+v, %v", file.Jails, err)
+		if file := op.jailsState(t); len(file.Jails) != 0 {
+			t.Fatalf("policy denied run left operator state: %+v", file.Jails)
 		}
 		if count := jailDatasetCount(t, ctx, env); count != 0 {
 			t.Fatalf("policy denied run left %d jail datasets", count)
