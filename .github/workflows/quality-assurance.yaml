@@ -6,7 +6,7 @@ on:
     tags: ['v*']
   pull_request:
     branches: [main]
-    types: [opened, edited, synchronize, reopened]
+    types: [opened, edited, synchronize, reopened, ready_for_review, converted_to_draft]
   workflow_dispatch:
 
 concurrency:
@@ -49,15 +49,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Check pull request description
+      - uses: geo-gaussian/.github/actions/pull-request-description@v1.0.0
         if: github.event_name == 'pull_request'
-        env:
-          PR_BODY: ${{ github.event.pull_request.body }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
-          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
-          PR_IS_DRAFT: ${{ github.event.pull_request.draft }}
-          PR_ACTION: ${{ github.event.action }}
-        run: scripts/quality-checks/pull-request-description.sh
+        with:
+          title: ${{ github.event.pull_request.title }}
+          body: ${{ github.event.pull_request.body }}
+          author: ${{ github.event.pull_request.user.login }}
+          is-draft: ${{ github.event.pull_request.draft }}
+          action: ${{ github.event.action }}
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod

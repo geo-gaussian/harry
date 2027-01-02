@@ -21,10 +21,12 @@ canonical.
 ## 🎫 Ticket and Branch Readiness
 
 1. Work only from a concrete issue; create one first if it does not exist.
-   Follow the repository's ticket identifier grammar from
-   `project.yaml`, issue title wording, labels, milestone, parent or
-   partition hierarchy, board item, assignee and required task, requirement
-   or dependency fields documented in `CONTRIBUTING.md` and `AGENTS.md`.
+   Cross-repository work may use the owning repository's issue and a qualified
+   ticket reference in the pull request description. Follow the repository's
+   ticket identifier grammar from `project.yaml`, issue title wording, labels,
+   milestone, parent or partition hierarchy, board item, assignee and required
+   task, requirement or dependency fields documented in `CONTRIBUTING.md` and
+   `AGENTS.md`.
 2. Assign the issue to `@me` and set its board status to `In Progress` before
    creating the branch when the repository uses a project board.
 3. Update the default branch from its remote and create the ticket branch
@@ -62,21 +64,31 @@ canonical.
    explicitly permits a ready pull request without review (for example an
    automated dependency update).
 2. Use the repository template:
-   - Title formatted according to `CONTRIBUTING.md`, normally with the ticket
-     identifier and a gerund phrase.
+   - Title formatted according to `CONTRIBUTING.md`, normally with a ticket
+     identifier and a gerund phrase. A cross-repository ticket identifier is
+     allowed for cross-repository work.
    - Required task and requirement fields, or their documented equivalents.
-   - `Refs #<issue>` or `Part of #<issue>` for intermediate work; use
-     `Closes #<issue>` only when the merge completes the whole ticket.
+   - Put the primary ticket reference in `## 🔗 References` using `Closes`,
+     `Fixes`, `Resolves`, `Refs`, `References` or `Part of`; use `Closes` only
+     when the merge completes the whole ticket. Use a qualified reference such
+     as `owner/repo#N`, an issue or pull-request URL, or the matching
+     `<KEY>-<NNN>` identifier for another repository.
    - Keep the summary brief within the documented limit, normally one short
      paragraph or at most three bullets.
    - Make every testing item a tick box and keep items high-level; do not
      enumerate every command.
+   - Include `## 🖼️ Captured evidence` with screenshots, rendered images,
+     videos, logs, artefact links or other useful evidence, or replace it with
+     `Captured evidence: none (<reason>)`.
+   - `## 📋 Impact and Documentation` is optional but recommended and must not
+     be empty when present. Use `## 🔗 References` for related tickets, pull
+     requests, discussions and documentation links.
    - Do not manually wrap issue, pull-request or review prose to a fixed
      width; use itemised reference lists when the repository requires them.
 3. Follow the repository's pull-request description validation and continuous
-   integration rules for draft pull requests. Verify the template, tick all
-   Testing boxes and audit documentation locally before opening or updating the
-   pull request.
+   integration rules for draft pull requests, including the shared
+   organisation quality gate. Verify the template, tick all Testing boxes and
+   audit documentation locally before opening or updating the pull request.
 4. Respect the documented workflow, required checks, concurrency and
    draft-stage behaviour; do not bypass, disable or route around checks.
    Draft pull requests targeting `main` run the full pipeline when they are the
