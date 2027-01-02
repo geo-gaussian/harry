@@ -1,45 +1,58 @@
 # 🧪 FreeBSD Test Host Safety
 
+<!-- cspell:ignore groupmod groupdel sysvshm sysvsem sysvmsg sysvipc -->
+
 This runbook prepares the dedicated FreeBSD test host for privileged work. It
 keeps the previous boot environment for rollback, confines datasets to a
 file-backed `hp-test` pool, and uses a bhyve guest for disposable E2E runs.
 Production datasets, the live `pf` ruleset and the host's normal SSH access are
 never used for testing.
 
-Run every command on the test host as root. Keep a console session open before
+Run root bootstrap, helper repair, phase-exit automation and host teardown as
+root. Run normal `harry` commands as an unprivileged operator in group `harry`
+through the narrow `potter` helper service. Keep a console session open before
 changing the network or `pf`.
 
 An existing v0.1.0 test host or guest must follow the
 [v0.1.0 to v0.2.0 migration guide](migration-v0.1-to-v0.2.md) before using this
 runbook; the renamed scripts do not reuse old pools, anchors, configuration
-paths or dataset layouts.
+paths or dataset layouts. An existing v0.2.0 host must follow the
+[v0.2.0 to v0.3.0 migration guide](migration-v0.2-to-v0.3.md) for the rootless
+helper, nested configuration schema, private state paths and VNET changes.
 
 ## 🎯 Scope
 
-The host preparation has eight parts:
+The host preparation has nine parts:
 
 1. create a boot environment and record the rollback procedure;
 2. upgrade to FreeBSD `14.5-RELEASE` while retaining the previous environment;
 3. create the file-backed `hp-test` pool and dataset root;
 4. provide a bhyve guest with its own kernel, ZFS and `pf`;
-5. run `host-setup` so it owns the managed `harry` block in
-   `/etc/pf.conf` and verify SSH;
-6. let the same `host-setup` run own the `harry` `devfs` ruleset block
-   in `/etc/devfs.rules`;
-7. confirm serial, IPMI or physical console access;
-8. point the test configuration at `hp-test`, never production.
+5. bootstrap the narrow root-owned `potter` helper service and add an
+   unprivileged operator to group `harry`;
+6. run `host-setup` as the operator so the helper owns the managed `harry`
+   block in `/etc/pf.conf` and verifies SSH;
+7. let the same `host-setup` run own the `harry` `devfs` ruleset block in
+   `/etc/devfs.rules`;
+8. confirm serial, IPMI or physical console access;
+9. point the operator test configuration at `hp-test` and private `~/.harry`
+   paths, never production.
 
-`scripts/quality-checks/test-host.sh` verifies the automatable parts. Console access and
-a fresh SSH session after the `pf` reload remain manual checks.
+`scripts/quality-checks/test-host.sh` verifies the automatable parts. Console
+access and a fresh SSH session after the `pf` reload remain manual checks.
 
 ## 🧰 Prerequisites
 
 - A dedicated FreeBSD host, not a production file server or a workstation.
 - A known console path: serial console, IPMI, or physical keyboard and display.
+- Root access for helper setup/repair, phase-exit automation and teardown, plus
+  an unprivileged operator account in group `harry` for normal `harry`
+  commands.
 - A backup of `/etc/pf.conf` and any host-specific configuration.
 - Enough free space for the file-backed test pool and the bhyve disk image.
 - The repository checked out on the host, or a copy of `scripts/test-env.sh`,
-  `scripts/quality-checks/test-host.sh` and `docs/test-host-config.yaml`.
+  `scripts/quality-checks/test-host.sh`, `docs/test-host-config.yaml` and
+  `internal/helper/templates/potter.yaml.in`.
 - Network access to the official FreeBSD release mirror for the guest and the
   base image.
 
@@ -291,7 +304,7 @@ scripts/qemu-arm64-test-env.sh reset
   installs `sudo` with passwordless access for the `vagrant` user and installs
   `rsync`, verifies `sudo -n id`, selects the first non-loopback guest network
   interface (normally `vtnet0`), and writes a test-host configuration with that
-  `external_interface` to `~/.harry/qemu-arm64/test-host.yaml` and
+  `network.published-interface` to `~/.harry/qemu-arm64/test-host.yaml` and
   `/home/vagrant/test-host.yaml`.
 - `reset` destroys the VM and boots a fresh one from the reusable box.
   `vagrant-qemu` does not implement snapshots; destroy and recreate is the
@@ -365,6 +378,7 @@ these lines before the first filter rule and preserves every unrelated line:
 
 ```pf
 # BEGIN harry
+nat-anchor "harry/*"
 rdr-anchor "harry/*"
 anchor "harry/*"
 # END harry
@@ -397,8 +411,10 @@ pfctl -sr
 ```
 
 `pfctl -sA` must list `harry`, `pfctl -sn` must show
-`rdr-anchor "harry/*"`, and `pfctl -sr` must show
-`anchor "harry/*"`. If SSH fails, use the console to restore
+`nat-anchor "harry/*"` and `rdr-anchor "harry/*"`, and `pfctl -sr` must show
+`anchor "harry/*"`. External VNET networks add NAT/pass rules in
+`harry/net-<networkID>`, while per-jail redirects stay in
+`harry/<jailID>`. If SSH fails, use the console to restore
 `/etc/pf.conf.pre-harry` and reload `pf`:
 
 ```sh
@@ -446,26 +462,66 @@ Confirm the console path before the upgrade and again after the `pf` reload:
 The checker cannot verify console access. Record the method and the last
 successful test in the ticket.
 
-## ⚙️ Test Configuration
+## 🔐 Helper Bootstrap and Operator Access
 
-Copy the example configuration to the test host:
+Create or choose a dedicated unprivileged operator. Bootstrap the helper as
+root from a trusted checkout:
 
 ```sh
-mkdir -p ~/.harry
+harry helper setup --dry-run
+harry helper setup -y
+service potter status
+ls -l /var/run/harry/potter.sock
+test "$(stat -f '%Sp:%Su:%Sg' /var/run/harry/potter.sock)" = "srw-rw----:root:harry"
+pw groupmod harry -m <operator>
+```
+
+`helper setup` is idempotent and creates or repairs the `harry` group,
+`/usr/local/etc/harry/potter.yaml` (`0600`), `/var/db/potter/` (`0700`),
+`/var/run/harry/jails/` (`0700`), `/usr/local/etc/rc.d/potter`,
+`/etc/rc.conf.d/potter` and the managed dataset roots in policy. On a
+disposable test host, ensure policy `managed.datasets` includes `hp-test/harry`
+instead of a production dataset, `managed.published_interfaces` names the host
+NIC, and `managed.runtime_dirs` includes the operator's private `.harry` parent
+so helper-backed `host-setup` can validate the state directory. Never add a
+production dataset or unrelated host path. Re-run `helper setup --dry-run` and
+restart `service potter` after deliberate policy edits. Use
+`harry helper repair --dry-run`/`-y` (root only) for explicit reconciliation of
+ownership, leases, journals, interfaces, bridges, anchors and datasets; normal
+commands never call it automatically.
+
+The helper is the only background service: a narrow foreground
+`harry helper serve` process that rc.d starts through `/usr/sbin/daemon`. There
+is no general-purpose container daemon, remote API or observability collector.
+Keep the console open while changing `pf` or network policy.
+
+## ⚙️ Test Configuration
+
+As the operator, create private directories and copy the example configuration:
+
+```sh
+install -d -m 0700 ~/.harry ~/.harry/state ~/.harry/logs
 cp docs/test-host-config.yaml ~/.harry/test-host.yaml
 ```
 
-Adjust `network.external_interface` to the host NIC used for `pf` redirects and
-`network.loopback_subnet` if `10.0.0.0/24` overlaps the LAN. The dataset and
-data directory must stay on `hp-test`:
+Adjust `network.published-interface` to the host NIC used by `pf` redirects
+and VNET outbound NAT, and `network.jail.cidr` if `10.0.0.0/24` overlaps the
+LAN. Keep the dataset on `hp-test` and the state/log paths operator-private:
 
 ```yaml
-data_dir: /var/db/harry-test
+paths:
+  state: ~/.harry/state
+  log: ~/.harry/logs
 zfs:
   dataset: hp-test/harry
+network:
+  jail:
+    interface: lo1
+    cidr: 10.0.0.0/24
+  published-interface: em0
 ```
 
-Use the test configuration explicitly:
+Use the test configuration explicitly as the operator in group `harry`:
 
 ```sh
 harry --config ~/.harry/test-host.yaml host-setup --dry-run
@@ -473,9 +529,11 @@ harry --config ~/.harry/test-host.yaml host-setup
 harry --config ~/.harry/test-host.yaml pull freebsd:14.5-RELEASE
 ```
 
-`host-setup` shows the exact plan and asks for confirmation by default (even
-with `--dry-run`); pass `-y`/`--yes` to skip prompts in non-interactive runs.
-`--dry-run` never writes files.
+`host-setup` runs through the helper, shows the exact plan and asks for
+confirmation by default (even with `--dry-run`); pass `-y`/`--yes` to skip
+prompts in non-interactive runs. `--dry-run` never writes files. Normal
+commands fail closed if the helper is stopped, unauthorised or incompatible;
+there is no automatic root fallback or service start.
 
 Never copy the test configuration over the production
 `~/.harry/config.yaml`.
@@ -485,7 +543,7 @@ Never copy the test configuration over the production
 Run the read-only host checker as root:
 
 ```sh
-HP_TEST_CONFIG=~/.harry/test-host.yaml scripts/quality-checks/test-host.sh
+HP_TEST_CONFIG=/home/<operator>/.harry/test-host.yaml scripts/quality-checks/test-host.sh
 ```
 
 The checker verifies:
@@ -496,10 +554,13 @@ The checker verifies:
 - on amd64 hosts, bhyve is available (`vmm`, `bhyve` and `hw.vmm.maxcpu`
   greater than zero; `/dev/vmm` appears while a VM exists); arm64 hosts report
   that bhyve is not checked because bhyve guests require an amd64 host;
-- the `harry` anchor and `rdr-anchor` are active;
+- the `harry` anchor, `nat-anchor` and `rdr-anchor` are active;
 - the `harry` `devfs` ruleset is defined in `/etc/devfs.rules`;
 - `sshd` is running and listening;
-- the test configuration points at `hp-test` and the test data directory.
+- the root helper policy exists, the `potter` service is running and
+  `/var/run/harry/potter.sock` is `root:harry` with mode `0660`;
+- the test configuration points at `hp-test` and operator-private
+  `.harry/state` and `.harry/logs` paths.
 
 It prints a pass or fail line for each check and exits non-zero on failure. Save
 the output in the ticket. Console access and a fresh SSH session remain manual
@@ -507,11 +568,19 @@ checks.
 
 ## 🚦 Phase-Exit Hardware Run
 
+The scripted cycle below records the historical Phase 1–3 root-oriented exit
+flow and remains valid against its retained v0.2.0 configuration. Phase 4
+extends the automated E2E suite with the rootless helper, VNET, capability,
+package-bootstrap and live-output scenarios; use the
+[Phase 4 quickstart](../specs/004-rootless-virtual-networking/quickstart.md)
+and E2E suite for Phase 4 validation until the scripted Phase 4 clean-host
+cycle is recorded.
+
 Run the operator flow once directly on the pinned host after the checker
 passes. Use the test configuration and the disposable `hp-test` pool, never the
 production configuration. Start with no jails or images under `hp-test/harry`
-and no state records in `/var/db/harry-test`; clean only leftover test
-resources before starting.
+and no clean test state in the configured private state paths; clean only
+leftover test resources before starting.
 
 The cycle is scripted with `scripts/phase-exit.sh`:
 
@@ -534,8 +603,8 @@ scripts/phase-exit.sh clean
 ```
 
 `prepare` writes and validates `~/.harry/test-host.yaml` from
-`docs/test-host-config.yaml` with `external_interface` set to the default-route
-NIC. It does not edit `/etc/pf.conf` or `/etc/devfs.rules`: during `run`,
+`docs/test-host-config.yaml` with `network.published-interface` set to the
+default-route NIC. It does not edit `/etc/pf.conf` or `/etc/devfs.rules`: during `run`,
 `host-setup -y` owns those managed blocks (with retained backups, `pfctl -nf`
 validation, rollback and confirmation rules) alongside the datasets and
 loopback setup, then a second run verifies idempotence. `prepare` logs to its
@@ -603,6 +672,20 @@ retained rollback boot environment, and `kern.racct.enable=1` in
 `cpuset`. The identical clean-host Phase 3 `amd64`/`arm64` runs, environment
 details, results and any unverified item are recorded in the
 [Phase 3 exit report](../specs/003-operational-parity/quickstart.md#-phase-3-exit-report).
+
+### 🧭 Phase 4 validation
+
+The automated E2E suite also covers Phase 4: helper setup/idempotence and
+fail-closed recovery, peer authentication and path confinement, configuration
+migration diagnostics, VNET network lifecycle/IPAM/NAT/pf and residue, typed
+private-namespace capabilities, build-jail VNET/package bootstrap and live
+build `RUN` output across terminal, plain, rawjson, quiet, cache-hit, failure,
+cancellation, closed-stdout and helper-disconnect cases. Follow the
+[Phase 4 quickstart](../specs/004-rootless-virtual-networking/quickstart.md)
+for the rootless helper, VNET, capability, package-bootstrap and live-output
+operator flow. Root helper setup/repair and teardown run as root; normal
+commands run as the unprivileged operator in group `harry`, with private state
+and logs under that operator's `~/.harry/state` and `~/.harry/logs`.
 
 When using the local QEMU arm64 guest, run
 `scripts/qemu-arm64-test-env.sh reset` before each clean pass so the E2E suite
@@ -849,7 +932,7 @@ pfctl -sr > /tmp/hp-pf-sr-before
 pfctl -sn > /tmp/hp-pf-sn-before
 id=$($harry --config "$cfg" run -d --name web -p 8080:80 freebsd:14.5-RELEASE \
   /bin/sh -c 'while true; do printf "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok" | /usr/bin/nc -4 -l 80; done')
-ext=$(awk '/^[[:space:]]*external_interface:/ {print $2}' "$cfg")
+ext=$(awk '/^[[:space:]]+published-interface:/ {print $2}' "$cfg")
 host_ip=$(ifconfig "$ext" | awk '/inet / {print $2}')
 printf 'host: http://127.0.0.1:8080/  LAN: http://%s:8080/\n' "$host_ip"
 fetch -q -o - http://127.0.0.1:8080/
@@ -867,7 +950,7 @@ cmp /tmp/hp-pf-sr-before /tmp/hp-pf-sr-during
 cmp /tmp/hp-pf-sn-before /tmp/hp-pf-sn-during
 ```
 
-Expected: the sub-anchor shows `rdr pass on <external_interface>` and
+Expected: the sub-anchor shows `rdr pass on <network.published-interface>` and
 `rdr pass on lo0` for port `8080` to the jail address and port `80`, and the
 main filter and translation rulesets are unchanged. Stop and remove the jail,
 then confirm the port is refused from both the host and the second host and the
@@ -935,10 +1018,10 @@ zfs list -r -o name hp-test/harry
 ifconfig lo1
 pfctl -a harry -sA
 pfctl -a harry -sr
-cat /var/db/harry-test/jails.json
-cat /var/db/harry-test/ports.json
-cat /var/db/harry-test/images.json
-cat /var/db/harry-test/builds.json
+cat ~/.harry/state/jails.json
+cat ~/.harry/state/ports.json
+cat ~/.harry/state/images.json
+cat ~/.harry/state/builds.json
 ```
 
 Expected: no jails, images or port allocations remain; `jls` lists no test
@@ -1038,14 +1121,20 @@ zfs list -r <boot-pool>/vm
 # zfs destroy -r <boot-pool>/vm
 ```
 
-Remove the file-backed test pool, its `md(4)` device, state and configuration:
+Remove the file-backed test pool, its `md(4)` device, operator state,
+configuration and helper service on the disposable test host:
 
 ```sh
 scripts/test-env.sh teardown
-rm -rf /var/db/harry-test /var/log/harry-test
-rm -f /root/.harry/test-host.yaml
-rmdir /root/.harry 2>/dev/null || true
+service potter stop 2>/dev/null || true
+rm -f /usr/local/etc/rc.d/potter /etc/rc.conf.d/potter
+rm -rf /usr/local/etc/harry /var/db/potter /var/run/harry
+rm -rf /home/<operator>/.harry/state /home/<operator>/.harry/logs
+rm -f /home/<operator>/.harry/test-host.yaml
 ```
+
+Remove the `harry` group only if you created it for this test host and no
+operator still needs it (`pw groupdel harry`).
 
 Remove the managed loopback block and interface, keeping any unrelated lines
 in `/etc/rc.conf.d/netif`:
@@ -1086,12 +1175,16 @@ grep -n 'harry' /etc/rc.conf.d/netif 2>/dev/null || true
 pfctl -sA | grep -n 'harry' || true
 pfctl -sr | grep -n 'harry' || true
 pfctl -sn | grep -n 'harry' || true
-test ! -e /var/db/harry-test && echo "data directory removed"
-test ! -e /root/.harry/test-host.yaml && echo "test configuration removed"
+test ! -e /home/<operator>/.harry/state && echo "operator state removed"
+test ! -e /home/<operator>/.harry/test-host.yaml && echo "test configuration removed"
+test ! -e /usr/local/etc/harry/potter.yaml && echo "helper policy removed"
+test ! -e /var/db/potter && echo "helper state removed"
+test ! -e /var/run/harry/potter.sock && echo "helper socket removed"
 ```
 
 Expected: FreeBSD `14.5-RELEASE`, no `hp-test` pool or `md` attachment, no
 jails, no `lo1`, no `harry` entries in `/etc/pf.conf`,
-`/etc/devfs.rules`, `/etc/rc.conf.d/netif`, live `pf` rules or anchors, and no
-test state or configuration. Keep console and SSH access and the retained
-rollback boot environment; the next phase starts from this clean host.
+`/etc/devfs.rules`, `/etc/rc.conf.d/netif`, live `pf` rules or anchors, no
+`potter` service or socket, and no test state or configuration. Keep console
+and SSH access and the retained rollback boot environment; the next phase
+starts from this clean host.

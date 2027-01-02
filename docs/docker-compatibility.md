@@ -1,17 +1,24 @@
 # 🧭 Docker Compatibility
 
+<!-- cspell:ignore sysvshm sysvsem sysvmsg sysvipc -->
+
 This reference tracks the Docker-compatible surface of harry. It is the
 source of truth for the README compatibility badge and is updated in the same
 change as every verified feature. Planned rows describe intent and are not
 evidence that a feature exists.
 
-**Last reviewed:** 26 December 2026.
+**Last reviewed:** 2 January 2027.
 
 Phase 3 rows below carry verified unit, adapter and FreeBSD 14.5 E2E evidence,
 with identical clean-host `amd64`/`arm64` exit results recorded in the
 [Phase 3 exit report](../specs/003-operational-parity/quickstart.md#-phase-3-exit-report).
-`Supported` and `Partial` rows describe implemented behaviour, while `Planned`
-rows describe intent and are not evidence that a feature exists.
+Phase 4 rows carry unit, adapter and FreeBSD 14.5 E2E evidence for the
+unprivileged helper workflow, VNET networks, typed private-namespace
+capabilities, live build `RUN` output, configuration migration and package
+bootstrap; clean-host `amd64`/`arm64` Phase 4 exit evidence is recorded
+separately when available. `Supported` and `Partial` rows describe implemented
+behaviour, while `Planned` rows describe intent and are not evidence that a
+feature exists.
 
 ## 📐 Status and Percentage
 
@@ -139,6 +146,8 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 | Resource limits (`--cpus`, `--cpuset-cpus`, `--memory`, `--memory-swap`, `--pids-limit`) | Supported | 3 | Validated CPU, CPU-set, memory, swap and process-count limits are applied through `rctl(8)`, `cpuset(1)` or jail parameters, reported as requested and applied configuration, updated atomically per jail and cleared on removal; unit/adapter-tested and E2E-verified on FreeBSD 14.5. |
 | Update limits (`update`) | Supported | 3 | Atomic validation and per-jail rollback of limits and restart policy with explicit failures; unit/adapter-tested and E2E-verified on FreeBSD 14.5. |
 | Remaining lifecycle commands (`create`, `start`, `restart`, `rename`, `pause`, `unpause`, `kill`, `cp`, `wait`, `attach`, `top`, `prune`) | Supported | 3 | Shared create/run provisioning and `create`, `start`, `restart`, `rename`, `pause`, `unpause`, `kill`, `wait`, `cp`, `attach`, `top`, `stop` and `prune` support state transitions, events, `STOPSIGNAL` defaults and overrides, rollback, failure injection and zero-residue cleanup; unit-tested and E2E-verified on FreeBSD 14.5. |
+| Rootless operator CLI and narrow helper (`potter`) | Supported | 4 | Normal commands run unprivileged in group `harry` against the root-owned Unix socket `/var/run/harry/potter.sock` (`root:harry`, `0660`); kernel peer authentication, strict typed operations, managed-root confinement, journals, ownership/leases, audit redaction, idempotent root `helper setup` and explicit root `helper repair` are unit/adapter-tested and E2E-verified on FreeBSD 14.5; no general-purpose daemon or setuid/setgid path is used. |
+| Typed private-namespace capabilities (`--cap-add`, `--cap-drop`) | Supported | 4 | Canonical `sysvshm`, `sysvsem` and `sysvmsg` render only `"new"` private namespaces, with `sysvipc` expanding before persistence; drop wins, capabilities persist in `jails.json` v3 and appear in `inspect`, root `policy.allowed_capabilities` gates use, and `allow.sysvipc`, `inherit`, `ALL`, mixed case, blank values and raw parameters fail before mutation; default-jail ENOSYS failure, capability success, host/peer isolation, policy denial, restart persistence and residue cleanup are E2E-verified; `update` rejects mutation. |
 
 ## 🖼️ Images and Distribution
 
@@ -160,7 +169,7 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 | Feature | Status | Phase | Notes |
 | :--- | :--- | :--- | :--- |
 | `FROM` | Supported | 2 | Single local base resolution and layer chain registration are unit-tested and E2E-verified; multi-stage builds are Phase 6. |
-| `RUN` | Supported | 2 | Shell and JSON forms, env/workdir/user handoff, bounded output redaction, ephemeral build-jail execution, temporary resolver handling, address leasing and network RUN are unit-tested and E2E-verified on FreeBSD 14.5 `amd64` and `arm64`; build jails share the host network stack (VNET is Phase 4 and `RUN --network` is Phase 6). |
+| `RUN` | Supported | 2, 4 | Shell and JSON forms, env/workdir/user handoff, bounded redacted/sanitised live output, ephemeral VNET build jails, temporary resolver injection and address leases are unit-tested and E2E-verified on FreeBSD 14.5; `RUN` receives a transient `ASSUME_ALWAYS_YES=yes` default for non-interactive package installs unless image `ENV` or command overrides it, without persisting it in metadata, history, cache, state or logs; `RUN --network` remains Phase 6. |
 | `COPY` | Supported | 2 | Safe context resolution, copy digests, modifier application, profile semantics and cleanup are unit-tested and E2E-verified on FreeBSD 14.5 `amd64` and `arm64`. |
 | `ADD` | Supported | 2 | Local plain-file copy and bounded content-detected tar/gzip/bzip2 extraction are unit-tested and E2E-verified; remote/Git sources, `--unpack` and xz/zstd remain Phase 6. |
 | `ENV` | Supported | 2 | Parser, cumulative metadata composition, safe launch rendering, redacted layer/event summaries, build-step wiring, history redaction and redacted structured inspection are unit-tested and E2E-verified. |
@@ -185,7 +194,7 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 | :--- | :--- | :--- | :--- |
 | Scaffold a starter `Jailfile` (`init`) | Supported | 2 | Unit-tested and E2E-verified CLI scaffolder with all Phase 2 directive and modifier examples; refuses case-insensitive variants without `--force`. |
 | Layer caching and `--no-cache` | Supported | 2 | Canonical layer hashing, positional invalidation planning, ZFS snapshot/record lookup, cache-hit reuse, working-clone publication/cleanup and `--no-cache` equal-snapshot/conflict semantics are unit-tested; cache hit, invalidation, excluded-file stability, `--no-cache` reuse and failure cleanup are E2E-verified on FreeBSD 14.5 `amd64` and `arm64`. |
-| Live build progress and output modes (`--quiet`, `--progress auto, plain, tty, rawjson`) | Supported | 3 | Live stdout plan/cache/step/warning/result records, `--quiet` precedence, and `--progress auto`, `plain`, `tty` and `rawjson` rendering with terminal detection and explicit write failures are unit-tested and E2E-verified on FreeBSD 14.5. |
+| Live build progress and `RUN` output (`--keep-run-output`, `--quiet`, `--progress auto, plain, tty, rawjson`) | Supported | 3, 4 | Helper-streamed stdout/stderr, line-order assembly, terminal rolling tail of at most 8 lines with success clearing and unconditional bounded failure retention, terminal-scrollback-only `--keep-run-output`, ordered `plain` lines, NDJSON `rawjson` log records with `step`/`total`/`stream`/`data`/`truncated`, and `--quiet` precedence are unit/adapter-tested and E2E-verified on FreeBSD 14.5; ENV secrets split across chunks/lines are redacted, ANSI/control/CR/binary output sanitised, lines bounded to 4096 bytes, cache hits silent, cancellation/closed stdout/helper-disconnect cleanup verified, and output never persisted. |
 | `ARG` and `--build-arg` | Planned | 6 | Build-time variables and cache-key semantics. |
 | `ONBUILD` | Planned | 6 | Triggers instructions when used as a base image. |
 | `RUN` heredocs | Planned | 6 | Multi-line shell and copy syntax. |
@@ -203,10 +212,10 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 
 | Feature | Status | Phase | Notes |
 | :--- | :--- | :--- | :--- |
-| Publish ports (`run -p`, `--publish`) | Supported | 1 | Host-local and LAN paths verified; rules live only in the `harry` anchor. |
-| Static jail address (`run --ip`) | Supported | 1 | Allocated from the configured loopback subnet. |
-| Virtual network commands (`network create`, `connect`, `disconnect`, `inspect`, `ls`, `rm`, `prune`) | Planned | 4 | Backed by `epair(4)`/`bridge(4)`. |
-| VNET attachment and isolation | Planned | 4 | Replaces Phase 1 address aliasing. |
+| Publish ports (`run -p`, `--publish`) | Supported | 1, 4 | Host-local, LAN and VNET NAT/pass paths verified; redirects live only in `harry/<jailID>` and network NAT rules only in `harry/net-<networkID>`; internal primary networks reject publishing before mutation; stop/rm/forced disconnect remove redirects. |
+| Static jail address (`run --ip`) | Supported | 1, 4 | Selects a validated static IPv4 membership address for a single named VNET network; the loopback-alias path is legacy migration diagnostics and refuses new jails. |
+| Virtual network commands (`network create`, `connect`, `disconnect`, `inspect`, `ls`, `rm`, `prune`) | Supported | 4 | Helper-owned bridge networks with deterministic IPAM, labels, internal/external mode, gateway/IP-range validation, ownership and in-use protection, `--force` prune/confirmation, per-item failures and zero interface/bridge/anchor/lease residue; unit/adapter-tested and E2E-verified on FreeBSD 14.5. |
+| VNET attachment and isolation | Supported | 4 | Helper-created `epair(4)`/`bridge(4)` attachments give jails their own VNET stack with a default `harry` network, stable membership across stop/start, runtime connect/disconnect, outbound NAT/pass rules and rollback/cleanup; legacy `loopback-alias` records remain inspect/remove-only and fail migration diagnostics; unit/adapter-tested and E2E-verified on FreeBSD 14.5. |
 
 ## 💾 Volumes and Storage
 
@@ -223,7 +232,7 @@ E2E job and the clean-host `amd64`/`arm64` Phase 2 exit run recorded in the
 | Feature | Status | Phase | Notes |
 | :--- | :--- | :--- | :--- |
 | Show version information (`version`) | Supported | 1 | Unit-tested CLI command. |
-| Jail logs (`logs`) | Supported | 3 | Per-jail capture under the configured log directory, follow/tail/time/detail filters, stop/removal retention, secret redaction, explicit missing/truncated handling and no daemon are unit/adapter-tested and E2E-verified on FreeBSD 14.5. |
+| Jail logs (`logs`) | Supported | 3 | Per-jail capture under the configured log directory, follow/tail/time/detail filters, stop/removal retention, secret redaction, explicit missing/truncated handling and synchronous reads with no background collector are unit/adapter-tested and E2E-verified on FreeBSD 14.5. |
 | Resource statistics (`stats`) | Supported | 3 | Synchronous host sampling with running/all target selection, owner filtering, streamed snapshots, interruption, unavailable markers and shared formatting is unit/adapter-tested and E2E-verified on FreeBSD 14.5. |
 | Events stream (`events`, `system events`) | Supported | 3 | Append-only event log reading with filters, time bounds, secret redaction, malformed/truncated reporting and shared formatting is unit/adapter-tested and E2E-verified on FreeBSD 14.5. |
 | Host and storage overview (`system df`, `system info`) | Supported | 3 | Synchronous host and dataset inspection with typed usage sections, owner filtering, unavailable markers, host-query failure handling and shared formatting is unit/adapter-tested and E2E-verified on FreeBSD 14.5. |

@@ -319,7 +319,7 @@ guest_provision() {
   guest_nic=$(printf '%s\n' "$guest_env" | sed -n 's/^external_interface=//p' | head -n 1)
   [ -n "$guest_nic" ] || die "could not determine the guest network interface"
   config="$workdir/test-host.yaml"
-  sed "s/^[[:space:]]*external_interface:.*/  external_interface: $guest_nic/" \
+  sed "s/^[[:space:]]*published-interface:.*/  published-interface: $guest_nic/" \
     "$repo_root/docs/test-host-config.yaml" >"$config.tmp"
   chmod 600 "$config.tmp"
   mv "$config.tmp" "$config"
