@@ -1,19 +1,22 @@
 # 🏗️ Architecture
 
-<!-- cspell:ignore ZDAT JPROC -->
+<!-- cspell:ignore doas -->
 
 ## 🎯 Purpose and Status
 
 harry aims to offer a Docker-like command-line experience for managing
 FreeBSD jails and related resources, backed by OpenZFS. The long-term product
 covers jail lifecycle, images, virtual networks, volumes, resource limits and
-system inspection. The current release v0.2.0 delivers Phases 1–3; the later
-phases remain planned. [BRD.md](./BRD.md) is the phased requirements baseline
-for that goal.
+system inspection. The current release **v0.2.0** delivers Phases 1–3; Phase 4
+is implemented in this checkout and verified by unit, adapter and FreeBSD 14.5
+E2E coverage, while its clean-host `amd64`/`arm64` exit evidence remains to be
+recorded. Phases 5–6 remain planned. [BRD.md](./BRD.md) is the phased
+requirements baseline for that goal.
 
 The repository is a Go CLI with the Phase 1 core, Phase 2 build and image
-commands and the Phase 3 operational surface implemented and unit-tested. The
-Phase 1 core lifecycle, entry-point exit detection, run-control service
+commands, the Phase 3 operational surface and the Phase 4 rootless helper,
+virtual networking, typed capability and live build-output implementation.
+The Phase 1 core lifecycle, entry-point exit detection, run-control service
 boot/shutdown, interactive stdio, crash recovery, image hygiene and port
 publishing are exercised by the FreeBSD 14.5 E2E job and the pinned hardware
 phase-exit run recorded in the
@@ -31,13 +34,23 @@ E2E suite and the clean-host phase-exit checklist on `amd64` and `arm64`; the
 side-by-side evidence is recorded in the
 [Phase 2 exit report](specs/002-declarative-builds/quickstart.md#-phase-2-exit-report).
 Phase 3 — Operational parity delivers the remaining lifecycle commands,
-no-daemon observability, shared structured output, ZFS-backed volumes and
+synchronous observability, shared structured output, ZFS-backed volumes and
 mounts, resource limits, jail-to-image transfer, runtime directives, pruning
 and live build progress. These flows are unit-tested, covered by the FreeBSD
 14.5 E2E suite and recorded with identical clean-host `amd64`/`arm64` exit
 evidence in the [Phase 3 exit report](specs/003-operational-parity/quickstart.md#-phase-3-exit-report).
-Virtual network commands and registry and image-transfer commands still return
-a not-implemented error until their later phases.
+
+Phase 4 — Rootless privilege separation and virtual networking is implemented
+under [specs/004-rootless-virtual-networking](specs/004-rootless-virtual-networking/).
+Normal commands run as an unprivileged operator through the narrow root-owned
+`potter` helper service over `/var/run/harry/potter.sock`; the helper is the
+only persistent `harry` background process and there is no general-purpose
+daemon, scheduler, remote API, background observability collector or container
+runtime. Phase 4 also adds the nested configuration schema and migration
+diagnostics, managed `epair(4)`/`bridge(4)` VNET networks, typed
+private-namespace capabilities and helper-streamed live build `RUN` output.
+Registry and image-transfer commands remain Phase 5 placeholders and fail
+explicitly before mutation; advanced build syntax remains Phase 6.
 
 ### 🧭 Phase 1 As Built
 
@@ -80,37 +93,59 @@ a not-implemented error until their later phases.
 | Build progress | Live stdout plan/cache/step/warning/result events and `--quiet` plus `--progress auto`, `plain`, `tty` and `rawjson` rendering with terminal detection, redaction and explicit stream failure handling; live helper-streamed `RUN` lines are assembled, redacted across chunks, sanitised, bounded and rendered in TTY, plain and raw JSON modes; unit-tested and E2E-verified |
 | Phase 3 exit | Complete: clean-host `amd64`/`arm64` checklist and parity evidence are recorded in the [Phase 3 exit report](specs/003-operational-parity/quickstart.md#-phase-3-exit-report) |
 
+### 🧭 Phase 4 As Built
+
+| Area | State |
+| :--- | :--- |
+| Rootless helper boundary | `harry helper setup`/`repair` are root-only; normal commands run unprivileged in group `harry` and fail closed when the `potter` service, socket or protocol version is unavailable. The service authenticates kernel peer credentials, accepts only closed typed operations scoped to managed roots, bounds frames and connections, passes validated descriptors and exposes no generic host command or HTTP API; unit/adapter-tested and E2E-verified |
+| Configuration schema and migration | Nested kebab-case `paths`, `zfs`, `network`, `stop` and `images` schema with `HARRY_*` overrides, strict YAML validation, user-private `0700`/`0600` paths, explicit legacy key/environment/path errors and a clean-break migration guide; unit-tested and documented in the [v0.2.0 to v0.3.0 migration guide](docs/migration-v0.2-to-v0.3.md) |
+| Ownership, recovery and audit | Helper-private `ownership.json`, `networks.json`, `leases.json`, journals and rotated redacted `audit.jsonl`; owner UID enforcement, cross-owner denial, per-resource locks, rollback, startup reconciliation and explicit root `helper repair` ownership transfers are unit/adapter-tested and E2E-verified |
+| Virtual networks and VNET jails | Managed IPv4 bridge networks with deterministic IPAM, default `harry` network, VNET `epair`/bridge lifecycle, external `harry/net-ID` NAT/pass rules, preserved `harry/jailID` redirects, internal-network publishing rejection and legacy `loopback-alias` migration errors; unit/adapter-tested and E2E-verified |
+| Typed private-namespace capabilities | Closed canonical `sysvshm`/`sysvsem`/`sysvmsg` vocabulary with `sysvipc` expansion, root `policy.allowed_capabilities` gating, immutable persisted sorted `capabilities` in `jails.json` v3, helper-only `new` namespace rendering, canonical inspect output and audit detail; unit/adapter-tested and E2E-verified |
+| Build bootstrap and live `RUN` output | Helper-owned VNET build jails, transient build-only `ASSUME_ALWAYS_YES=yes` with explicit overrides, bounded helper `build.run` stdout/stderr streams, CLI line assembly, cross-chunk `ENV` redaction, sanitisation, line/tail bounds, terminal/plain/rawjson/quiet rendering and scrollback-only `--keep-run-output`; unit/adapter-tested and E2E-verified |
+| Phase 4 exit | Unit tests, adapter tests, the 100% per-package coverage gate, FreeBSD 14.5 E2E coverage and cross-builds are complete; clean-host `amd64`/`arm64` Phase 4 exit evidence is tracked by T039 (#590) in the [Phase 4 quickstart](specs/004-rootless-virtual-networking/quickstart.md) |
+
 ## 🧩 Current Structure
 
-- `main.go` calls `command.Execute`.
+- `main.go` routes the internal source-probe child mode and otherwise calls
+  `command.Execute`.
 - `command/` defines the Cobra command tree, flags, argument validation,
-  top-level shorthands, configuration initialisation, and version output.
-  Phase 1–3 command groups and shorthands are wired; `build` uses the concrete
-  ephemeral build-jail adapter and leases, `run` applies built-image metadata
-  and command composition, and `volume`, `system`, `jail`, `image` and `inspect`
-  handlers use the Phase 3 services. Network commands and registry/image
-  save/load placeholders return a not-implemented error.
-- `internal/config/` resolves flags, `HARRY_*` environment variables, the
-  YAML configuration file and built-in defaults; `internal/image/` resolves,
-  downloads, verifies and extracts base archives; `internal/lifecycle/` creates,
-  starts, stops, lists, reconciles, records, executes commands in and removes
-  jails, releases their network resources, and lists and removes images;
-  `internal/jail/` defines the domain types, the jail adapter seam and the
-  ephemeral build-jail runner. `internal/runner/` is the only package that
-  executes a host command. `internal/zfs/` and `internal/network/` carry the
-  dataset, pf anchor, loopback and address adapters; `internal/host/` adds the
-  version policy, host setup and managed host blocks; `internal/jailfile/`
-  holds build-file discovery, parsing, composition, profile and warning rules;
-  `internal/format/` holds the shared table, JSON and Go-template formatter;
-  `internal/limits/` validates and applies CPU, memory, swap and process limits
-  through `rctl(8)` and `cpuset(1)`; `internal/observe/` implements logs,
-  stats, events and host overview queries; `internal/volume/` implements
-  ZFS-backed volume records, mounts and reference protection;
-  `internal/jailimage/` implements commit, diff, export and safe import;
-  `internal/build/` holds context/archive handling, copy/modifiers, canonical
-  layer hashing, cache decisions, layer publication/cleanup, live progress
-  rendering and the build engine; `internal/state/` and `internal/encode/`
-  hold the JSON store, event log and dataset-name codec.
+  top-level shorthands, configuration initialisation and version output.
+  Phase 1–4 command groups and shorthands are wired; registry `login`,
+  `logout`, `push` and `search` and image `save`/`load` remain explicit
+  placeholders. Mutating commands construct typed helper clients and observe
+  paths query the helper where host data is required; root-only
+  `helper setup`/`repair` and the hidden `helper serve` entry point use the
+  local bootstrap, repair and service code.
+- `internal/config/` resolves the strict nested YAML schema, `HARRY_*`
+  overrides and defaults with legacy-key migration diagnostics;
+  `internal/helper/` implements the framed protocol, root policy, kernel peer
+  authentication, managed-root confinement, private state, ownership, leases,
+  journals, redacted audit, server/client, bootstrap, service and repair, with
+  the closed typed operations under `internal/helper/ops/`; `internal/vnet/`
+  provides network records, validation and deterministic IPAM;
+  `internal/lifecycle/` creates, starts, stops, lists, reconciles, records,
+  executes commands in and removes jails and releases their network resources;
+  `internal/jail/` defines domain types, VNET and capability configuration
+  rendering, the jail adapter seam and the ephemeral build-jail runner;
+  `internal/runner/` executes host commands with separate arguments;
+  `internal/zfs/` and `internal/network/` carry dataset, `pf` anchor, redirect,
+  NAT, bridge/epair and legacy loopback adapters; `internal/host/` adds the
+  version policy, host setup and managed host blocks; `internal/image/`
+  resolves, downloads, verifies and extracts base archives;
+  `internal/jailfile/` holds build-file discovery, parsing, composition,
+  profile and warning rules; `internal/format/` holds the shared table, JSON
+  and Go-template formatter; `internal/limits/` validates and applies CPU,
+  memory, swap and process limits through `rctl(8)` and `cpuset(1)`;
+  `internal/observe/` implements logs, stats, events and host overview
+  queries; `internal/volume/` implements ZFS-backed volume records, mounts and
+  reference protection; `internal/jailimage/` implements commit, diff, export
+  and safe import; `internal/build/` holds context/archive handling,
+  copy/modifiers, canonical layer hashing, cache decisions, package bootstrap,
+  layer publication/cleanup, live `RUN` stream assembly, redaction,
+  sanitisation, rendering and the build engine; `internal/state/` and
+  `internal/encode/` hold user-private JSON state, events and the dataset-name
+  codec.
 - `.specify/` contains the Spec Kit templates, scripts, and workflow;
   `.github/skills/` contains the Copilot skills. Feature specifications will
   normally be created under `specs/`.
@@ -124,13 +159,16 @@ a not-implemented error until their later phases.
   ZFS snapshot, clone and destroy operations plus jail start, exec and remove,
   runs the documented Phase 1 quickstart through the built CLI, exercises Phase 2
   scaffold, discovery, modes, modifiers, cache, command-matrix, tag/history/rmi,
-  built-image lifecycle and network RUN scenarios, and exercises Phase 3
+  built-image lifecycle and network RUN scenarios, exercises Phase 3
   lifecycle, observability, structured output, volumes and mounts, limits,
-  jail-to-image, runtime directives, pruning and build-progress scenarios;
+  jail-to-image, runtime directives, pruning and build-progress scenarios, and
+  exercises Phase 4 rootless helper bootstrap, security, crash recovery,
+  configuration migration, VNET networks and jails, `pf` publishing, package
+  bootstrap, typed capabilities and live `RUN` output;
   injects pull, clone, start, exec, stop, destroy, working-clone, apply,
   snapshot, rename, publish, build-jail start/resolver/network, host-setup
-  rollback and interrupted-build failures with residue checks, reports the
-  FreeBSD version and always tears the environment down.
+  rollback, helper disconnect and interrupted-build failures with residue
+  checks, reports the FreeBSD version and always tears the environment down.
 - The GitHub and Forgejo quality-assurance workflows run Go checks and cross-compile
   FreeBSD binaries. Both also run a `vmactions/freebsd-vm` E2E job on FreeBSD
   14.5 that runs the harness in `e2e/` through `scripts/e2e.sh`; the harness
@@ -149,61 +187,71 @@ a not-implemented error until their later phases.
   same scope classifier over the pushed range; tag pushes and manual runs
   always execute E2E.
 
-The root command reads and validates configuration on startup. The settings
-drive `host-setup`, `pull`, `build`, `run`, `ps`, `exec`, `stop`, `rm`,
-`images` and `rmi`; the remaining commands do not yet use them. `ps`, `run`,
-`pull`, `build`, `exec`, `stop` and `rm` reconcile state with `jls` and
-`zfs list` before reading or acting, and migrate image dataset names when the
-encoding version advances.
-`stop` and `rm` release the loopback address, port allocations and per-jail
-`pf` rules. `images` lists registered images, and `rmi` refuses an image that
-any jail still uses before destroying its dataset and snapshots. See
-[DEVELOPMENT.md](./DEVELOPMENT.md) for validation and platform limitations.
+The top-level CLI command validates configuration on startup, including
+strict legacy rejection and user-private path checks. Normal commands load
+operator-owned domain state from `paths.state` and write logs under
+`paths.log`, route privileged host work through typed helper clients, and fail
+closed when the `potter` socket, service or protocol version is unavailable or
+the caller is unauthorised. Root-only `helper setup` installs or repairs the
+service, policy and managed roots; root-only `helper repair` reconciles helper
+records, leases, journals, network plumbing, anchors and datasets; normal
+commands never start the helper or fall back to root. State writes remain
+atomic with `state.lock`, and reconciliation handles crashed operations and
+stale resources. See [DEVELOPMENT.md](./DEVELOPMENT.md) for validation and
+platform limitations.
 
 ### 🧩 Current Component and Command Flow
 
-The implemented Phase 1–3 CLI keeps command handlers thin and routes host
-interaction through domain services, adapters and the shared runner. This is
-the current v0.2.0 flow; the planned Phase 4 helper boundary below changes who
-holds privilege, not the domain separation.
+The CLI keeps command handlers thin and sends privileged host operations over
+the local helper boundary. The helper holds root policy and authoritative
+ownership, lease, journal and audit state, while the operator process owns
+user-private configuration, domain state, logs and credentials.
 
 ```mermaid
 flowchart LR
-  CLI[CLI command handlers] --> CFG[Configuration and state paths]
-  CLI --> SVC[Lifecycle, build, observe, volume and format services]
-  SVC --> STATE[StateStore JSON and event log]
-  SVC --> ZFS[ZFSManager]
-  SVC --> JAIL[JailManager]
-  SVC --> NET[NetworkManager]
-  SVC --> RUN[CommandRunner]
-  RUN --> TOOLS[Host tools with separate arguments]
-  ZFS --> ZDAT[(ZFS datasets and snapshots)]
-  JAIL --> JPROC[(jail, jexec and jls)]
-  NET --> PF[(pf anchors and loopback)]
+  Operator[Unprivileged operator] --> CLI[harry CLI handlers]
+  CLI --> CFG[Strict config and user-private state/logs]
+  CLI --> CLIENT[Typed helper client and protocol]
+  CLIENT -->|framed requests and bounded streams| SOCKET[Unix socket potter.sock]
+  SOCKET --> SERVER[potter root helper service]
+  SERVER --> AUTH[Kernel peer auth and root policy]
+  SERVER --> OPS[Closed typed operations and ownership checks]
+  OPS --> HelperState[(Helper ownership, networks, leases, journals and audit)]
+  OPS --> RUN[CommandRunner]
+  RUN --> TOOLS[Fixed host tools with separate arguments]
+  OPS --> ZFS[ZFS datasets and snapshots]
+  OPS --> JAIL[jail, jexec, jls and VNET]
+  OPS --> NET[pf anchors, devfs and netif blocks]
 ```
 
-## 🗺️ Planned Architecture
+## 🗺️ Implemented Architecture and Planned Extensions
 
-The following describes the implemented design and how later phases extend it.
-Requirements and acceptance criteria live in [BRD.md](./BRD.md).
+The following describes the implemented Phase 1–4 design and how later phases
+extend it. Requirements and acceptance criteria live in
+[BRD.md](./BRD.md).
 
 ### 🧱 Layering
 
-Commands stay thin. Each capability is implemented in a domain service that
-depends on narrow interfaces for host interaction:
+Commands stay thin. Each capability is implemented in a domain package behind
+narrow interfaces; normal CLI code talks to helper clients while the root
+`potter` service owns policy, authentication, confinement and host mutation:
 
-- `ZFSManager`: dataset creation, cloning, snapshot management and destruction;
-- `JailManager`: jail creation, execution, status polling and teardown;
-- `NetworkManager`: address allocation, interface attachment and `pf` anchor
-  updates;
-- `StateStore`: jail, image and port-allocation metadata plus an
-  append-only event log;
-- `CommandRunner`: executes a host command with separate arguments and returns
-  stdout, stderr and an exit code.
+- `Helper protocol and client`: framed request/response, stream/cancel frames,
+  bounded reads, kernel peer identity at the server and fail-closed errors;
+- `Helper service`: root policy, managed-root confinement, closed typed
+  operation registry, helper-private ownership and address/port leases,
+  journals, redaction and audit;
+- `ZFSManager`, `JailManager` and `NetworkManager`: dataset, jail, VNET
+  bridge/epair, `pf` anchor/redirect/NAT and legacy loopback adapters;
+- `StateStore`: user-private jail, image, volume, build, port and event state;
+- `CommandRunner`: executes fixed host tools with separate arguments and
+  returns stdout, stderr and exit status.
 
-Host adapters call `zfs`, `jail`, `jexec`, `jls` and `pfctl` with separate
-arguments, always through `CommandRunner`. Business logic must not invoke host
-tools directly, so that it is testable deterministically on any platform.
+Host adapters call `zfs`, `jail`, `jexec`, `jls`, `ifconfig`, `pfctl`, `devfs`,
+`rctl`, `cpuset` and `pw` with fixed argument vectors, always through
+`CommandRunner`. Business logic must not invoke host tools directly or accept
+raw host commands from clients, so it remains deterministically testable and
+confined by the helper policy.
 
 ### 🗂️ ZFS Dataset Layout
 
@@ -233,21 +281,22 @@ the layer snapshot they were created from.
 
 ### 🧱 Host Managed Blocks and pf Anchor
 
-`host-setup` owns the managed host configuration; no other command edits
-`/etc/pf.conf`, `/etc/devfs.rules` or `/etc/rc.conf.d/netif`. Each managed block
-is delimited by `# BEGIN harry` and `# END harry` markers,
-preserves every unrelated line, and keeps one retained
-`<path>.pre-harry` backup before the first change. A candidate file is
-written atomically through `<path>.harry.tmp` and rolled back to the
-backup (or removed when it did not exist) if validation or reload fails.
+`host-setup` through the helper owns the managed host configuration; no other
+command edits `/etc/pf.conf`, `/etc/devfs.rules` or `/etc/rc.conf.d/netif`.
+Root-only `harry helper setup` installs the root policy and service that allow
+those managed writes. Each managed block is delimited by `# BEGIN harry` and
+`# END harry` markers, preserves every unrelated line, and keeps one retained
+`<path>.pre-harry` backup before the first change. A candidate file is written
+atomically through `<path>.harry.tmp` and rolled back to the backup (or removed
+when it did not exist) if validation or reload fails.
 
-- **`/etc/pf.conf`:** the managed block inserts the parent anchor rules
-  `rdr-anchor "harry/*"` and `anchor "harry/*"` before the first
-  filter rule so redirects and filter rules apply. A candidate file is checked
-  with `pfctl -nf` before it replaces `/etc/pf.conf`, and `pfctl -f` reloads the
+- **`/etc/pf.conf`:** the managed block inserts `nat-anchor "harry/*"`,
+  `rdr-anchor "harry/*"` and `anchor "harry/*"` before the first filter rule so
+  redirects, NAT and filter rules apply. A candidate file is checked with
+  `pfctl -nf` before it replaces `/etc/pf.conf`, and `pfctl -f` reloads the
   active ruleset. Existing exact anchor lines outside the managed block are
-  accepted only when both are present; partial or duplicate anchor entries are
-  refused.
+  accepted only when all three are present; partial or duplicate anchor entries
+  are refused.
 - **Per-jail redirects:** each jail's `rdr` rules live only in the
   `harry/<jail-id>` sub-anchor. VNET redirects target the primary (first)
   membership address; publishing on an internal primary network is rejected
@@ -269,7 +318,10 @@ backup (or removed when it did not exist) if validation or reload fails.
   and persists `ifconfig_<interface>_alias0="inet <gateway>/<prefix>"` for the
   subnet's gateway address (default `lo1` and `10.0.0.1/24` for
   `10.0.0.0/24`). A conflicting operator `cloned_interfaces` setting fails with
-  the exact replacement line instead of being overwritten.
+  the exact replacement line instead of being overwritten. This retained
+  loopback block supports migration diagnostics and the historical Phase 1–3
+  path; new VNET jails use bridge/epair interfaces and `network.jail.cidr`
+  seeds the default VNET network.
 
 `host-setup` prints checks, exact planned changes and warnings, requires
 confirmation on a terminal unless `-y`/`--yes` is given, refuses to change a
@@ -290,10 +342,14 @@ compares only `zfs diff` paths against the shared parent snapshot, reusing
 equal immutable snapshots or failing with `ErrLayerConflict` on divergence. If
 `zfs diff` is unavailable, a paired byte-for-byte comparison verifies content,
 modes, ownership, entry types, symlinks and special entries without hashing.
-Active transactions are persisted in
-`builds.json` under the state lock. Cache-miss `RUN` steps execute in an
-ephemeral `hp-build-<build-id>` jail with temporary resolver handling and an
-ephemeral loopback address lease, both removed before snapshots or cleanup.
+Active transactions are persisted in `builds.json` under the state lock.
+Cache-miss `RUN` steps execute in an ephemeral helper-owned VNET build jail
+attached to the external default `harry` network, with temporary resolver
+injection and an ephemeral address lease. The build adds a transient
+build-jail-only `ASSUME_ALWAYS_YES=yes` default unless the image environment
+already sets it; explicit image `ENV` and command-level overrides win. The
+jail, epair, lease, resolver and working dataset are removed before snapshots
+or cleanup.
 
 ```mermaid
 flowchart TD
@@ -301,124 +357,250 @@ flowchart TD
   Hash --> Lookup{Immutable layer matches?}
   Lookup -- yes --> Reuse[Reuse cached layer]
   Lookup -- no --> Clone[Clone working dataset from parent]
-  Clone --> Apply[Apply step or run build jail]
+  Clone --> Apply[Apply step or run VNET build jail]
   Apply --> Snapshot[Snapshot and publish layer]
   Snapshot --> Done[Record history and return result]
   Reuse --> Done
-  Apply -- failure --> Cleanup[Destroy working clone and release lease/resolver]
+  Apply -- failure --> Cleanup[Destroy clone and release VNET resources]
   Cleanup --> Fail[Report bounded error]
 ```
 
-### 🌐 Network Model and Migration Path
+### 📣 Live Build RUN Flow
 
-Phase 1 assigns each jail an address on a dedicated loopback interface and
-configures it to use that address. Jails share the host network stack, so they
-are not isolated at layer 3.
+After cache lookup, a cache-miss `RUN` step runs in the helper-owned VNET build
+jail. The helper streams raw stdout and stderr chunks over typed `StreamFrame`
+frames with per-channel sequence numbers and explicit EOF; it never persists
+payload in state, events, journals, audit or logs. The CLI owns line assembly,
+cross-chunk redaction of every non-empty image `ENV` value to `***`, ANSI and
+control sanitisation, UTF-8 line bounds of 4096 bytes, eight-line terminal tail
+bounds and progress rendering. `--progress auto` on a terminal and `tty` clear
+successful output and retain bounded failed output; `plain` and non-terminal
+`auto` stream sanitised lines; `rawjson` emits newline-delimited JSON `log`
+records; `--quiet` takes precedence; `--keep-run-output` affects terminal
+scrollback only. Cancellation, closed stdout, write errors or helper disconnect
+cancel the helper run and clean the build jail, epair, lease, resolver and
+working dataset while preserving prior tags and layers. See the
+[build-output contract](specs/004-rootless-virtual-networking/contracts/build-output.md).
 
-Phase 4 replaces this with `epair(4)`/`bridge(4)` and VNET jails. To keep that
-migration contained, jail state records a `network_mode` field from
-Phase 1, address handling sits behind `NetworkManager`, and `pf` mapping logic
-is independent of the addressing mode.
+```mermaid
+sequenceDiagram
+  participant U as Build user
+  participant CLI as harry build CLI
+  participant H as potter helper
+  participant BuildJail as VNET build jail
+  U->>CLI: build --progress/--keep-run-output/--quiet
+  CLI->>H: build.prepare and build.apply
+  H->>BuildJail: start VNET jail with resolver, lease and transient bootstrap
+  CLI->>H: build.run stream request
+  loop stdout and stderr output
+    BuildJail-->>H: command output chunks
+    H-->>CLI: StreamFrame stdout/stderr seq/data/eof
+    CLI->>CLI: assemble, redact ENV, sanitise and bound lines
+    CLI-->>U: TTY tail, plain line, rawjson log or quiet result
+  end
+  H-->>CLI: exit status and stream EOF
+  CLI->>H: build.publish and build.cleanup
+  H->>BuildJail: remove jail, epair, lease, resolver and working clone
+```
+
+### 🌐 Virtual Networks and Legacy Migration
+
+Phase 4 replaces the Phase 1 loopback alias with managed bridge/epair VNET
+networks. A network has a ten-hex ID and unique name; its bridge is `harry`
+plus the first eight ID characters, and each membership uses an `epair` pair
+with `hv` plus eight membership characters and `a`/`b` sides. Networks use IPv4
+subnets `/8` to `/30` with a gateway and optional `--ip-range`; deterministic
+IPAM selects the lowest free usable address, static addresses must be owned and
+unused, and duplicate names, overlapping routes, unsupported drivers, IPv6,
+ingress/overlay options, links and custom IPAM options fail before mutation.
+The default network `harry` is created on first VNET use from
+`network.jail.cidr`, is external and cannot be removed or pruned.
+
+Membership records live in helper-private `networks.json` and mirror into user
+`jails.json` v3 endpoints. VNET jails render required `vnet.interface` entries;
+runtime epairs attach on start, detach on stop, and update atomically with
+rollback on connect/disconnect. Legacy v2 `loopback-alias` records remain
+readable for inspect and removal only; start, restart, run and network
+connect/disconnect reject them with a migration error naming the
+[v0.2.0 to v0.3.0 migration guide](docs/migration-v0.2-to-v0.3.md) and legacy
+state path. See the
+[networking contract](specs/004-rootless-virtual-networking/contracts/networking.md).
 
 ```mermaid
 flowchart LR
-  subgraph OldPhase[Phase 1 current loopback alias]
-    L1[Jail shares host stack] --> L2[lo1 alias 10.0.0.x]
+  subgraph Legacy[Legacy loopback-alias state]
+    L1[Phase 1/2 jail] --> L2[Loopback alias address]
   end
-  subgraph NewPhase[Phase 4 planned VNET]
+  subgraph Current[Implemented Phase 4 VNET]
     V1[VNET jail] --> V2[epair pair]
-    V2 --> V3[Bridge network subnet]
-    V3 --> V4[pf rdr anchor 8080 to jail port 80]
+    V2 --> V3[harry bridge subnet]
+    V3 --> V4[Gateway and deterministic IPAM]
   end
-  OldPhase -.->|explicit migration never silent| NewPhase
+  Legacy -.->|inspect or remove only, export and recreate explicitly| Current
 ```
 
-### 🧠 State and Recovery
+### 🔌 VNET, NAT and pf Flows
 
-State lives as `jails.json`, `images.json`, `volumes.json`, `builds.json`,
-`ports.json` and an append-only `events.jsonl` under the configured data
-directory (`/var/db/harry` by default), avoiding a database or cgo
-dependency. Phase 4 uses `jails.json` `schema_version: 3` with VNET endpoint
-records and optional sorted unique canonical capabilities (`sysvshm`,
-`sysvsem`, `sysvmsg`), `images.json` `schema_version: 3` and `volumes.json`
-`schema_version: 1`, while `builds.json`, `ports.json` and `events.jsonl`
-remain `schema_version: 1`. Capability validation rejects aliases, duplicates,
-unsorted entries and unknown or raw values; legacy jails migrate with empty
-capabilities. Root helper policy `policy.allowed_capabilities` gates typed
-`jail.start` requests and malformed sets fail before mutation; the helper
-renders only private `new` namespace parameters into its jail configuration
-and records canonical capability names with the outcome in audit detail.
-VNET jail lifecycle resolves helper-owned
-memberships into `vnet.interface` entries, attaches epairs and configures
-addresses inside the jail on start, detaches runtime epairs on stop, and
-updates endpoints atomically on connect/disconnect with rollback. Build jails
-use an ephemeral helper-owned VNET membership on the external default `harry`
-network, auto-created from the configured CIDR when absent, and clean up the
-jail, epair, lease, membership and temporary resolver on success or failure.
-`build.run` streams stdout and stderr over bounded typed frames with ordered
-per-channel sequence numbers and explicit EOF, and cancellation or client
-disconnect stops the command and runs cleanup. Readers
-accept legacy `jails.json` v1/v2 and `images.json` v1/v2, convert them in memory and
-rewrite them atomically with a `state.migrate` event on the first mutation or
-reconciliation; corrupt or newer versions are
-refused without being overwritten. State documents are written with mode
-`0600`, an exclusive `state.lock` lock serialises writers, and every JSON
-document is replaced atomically through a temporary file, `fsync` and rename
-while the event log is appended and `fsync`ed. Event records carry an action,
+External networks install outbound NAT and pass rules in `harry/net-<ID>`
+using the helper policy published interface, and the helper ensures IPv4
+forwarding when external networks exist. Internal networks install no outbound
+rules and reject published ports on the primary network before mutation.
+Per-jail redirects remain in `harry/<jailID>` using the primary membership
+address and are removed by stop, remove or forced primary disconnect. Bridge,
+epair, lease, anchor and endpoint changes roll back together on failure.
+
+```mermaid
+flowchart LR
+  Client[Host or LAN client] -->|published port| Redirect[harry/jailID pf redirect]
+  Redirect --> Addr[Jail primary address]
+  subgraph VNET[VNET jail network stack]
+    Addr --> Workload[Workload]
+    JailSide[epair jail side] --> Addr
+  end
+  HostSide[epair host side] --- JailSide
+  HostSide --> Bridge[harry bridge]
+  Bridge --> Gateway[Gateway address]
+  Bridge --> Rules[harry/net-ID NAT and pass]
+  Rules --> NIC[Policy published interface]
+  NIC --> External[External network]
+  Bridge -.->|internal networks install no outbound rules| Blocked[Publishing rejected]
+```
+
+### 🧠 State, Ownership and Recovery
+
+Operator domain state lives under `paths.state` (default `~/.harry/state`) as
+`jails.json`, `images.json`, `volumes.json`, `builds.json`, `ports.json` and
+append-only `events.jsonl`; logs live under `paths.log` (default
+`~/.harry/logs`). Directories are `0700`, files are `0600`, writes replace
+JSON atomically through a temporary file with `fsync` and rename, and an
+exclusive `state.lock` serialises writers. The clean-break schema uses
+`jails.json` v3 with VNET endpoints and optional sorted unique canonical
+capabilities (`sysvshm`, `sysvsem`, `sysvmsg`), `images.json` v3,
+`volumes.json` v1 and `builds.json`/`ports.json`/`events.jsonl` v1. Legacy
+v1/v2 jail and image readers convert in memory and write back with a
+`state.migrate` event; corrupt or newer versions and legacy root-owned or
+`loopback-alias` state fail without overwrite. Event records carry an action,
 subject, outcome and optional detail, but never ENV values, image contents or
-secrets. On startup the store reconciles with `jls` and `zfs list`,
-correcting jails that were stopped, removed or partially created while the CLI
-was not running, validating referenced layer datasets and snapshots, cleaning
-stale build jails, configs, working clones and ephemeral address leases, and
-reporting orphan layer datasets without deleting completed layers.
+secrets.
+
+The helper keeps root-only authoritative state in `/var/db/potter`: owner UID
+records in `ownership.json`, network and membership records in `networks.json`,
+address and port leases in `leases.json`, per-operation journals in `journals/`
+and rotated redacted `audit.jsonl` lines bounded to 4 KiB. Mutating operations
+resolve ownership and leases under the state lock, write a journal with host
+resource sentinels, take ordered per-resource locks, apply changes and roll
+back in reverse order on failure. Startup and every mutation reconcile pending
+journals, leases, interfaces/bridges, `pf` anchors, datasets/snapshots and
+ownership; explicit root `helper repair` reconciles host drift and can perform
+audited ownership transfers. Read-only observe paths filter by owner and report
+explicit unavailable states rather than empty success.
 
 ```mermaid
 flowchart TD
-  Start[Command or startup] --> Lock[Acquire state lock]
-  Lock --> Load[Load versioned JSON state]
-  Load --> Schema{Supported schema?}
+  Start[Command operation] --> Config[Validate strict config and private paths]
+  Config --> UserState[Load and validate user-private state]
+  UserState --> Schema{Supported schema?}
   Schema -- no --> Refuse[Refuse without overwriting]
-  Schema -- yes --> Reconcile[Reconcile with jls and zfs list]
-  Reconcile --> Repair[Correct stopped, missing or orphan records]
-  Repair --> Write[Atomic writes and append events]
-  Write --> Run[Run requested operation]
+  Schema -- yes --> Reconcile[Helper reconciles journals, leases and host facts]
+  Reconcile --> Repair[Roll back or correct stale and partial resources]
+  Repair --> Write[Atomic user/helper writes and redacted events]
+  Write --> Run[Apply requested operation or fail closed]
 ```
 
 Dataset destruction unmounts `devfs` and `nullfs` first and then retries with
-bounded backoff to tolerate `dataset is busy`. Teardown also releases the
-address and removes the jail's `pf` rules.
+bounded backoff to tolerate `dataset is busy`. Teardown releases VNET
+endpoints, epairs, address and port leases and the jail's `pf` rules.
+
+### ⚙️ Configuration and Migration
+
+`~/.harry/config.yaml` or `--config PATH` is a strict nested kebab-case
+mapping with `paths`, `zfs`, `network`, `stop` and `images` sections; settings
+resolve as command-line flag, `HARRY_*` environment variable, configuration
+file and built-in default where exposed. Strict validation rejects unknown or
+duplicate keys, non-string values and legacy v0.2.0 names (`data_dir`,
+`log_dir`, `zfs.enabled`, `zfs.pool`, `stop.signal`, `stop.timeout_seconds`,
+`templates.*`, `network.loopback_*` and `network.external_interface`) with the
+replacement and a pointer to the
+[v0.2.0 to v0.3.0 migration guide](docs/migration-v0.2-to-v0.3.md). Paths must
+be absolute after `~` expansion, avoid parent and control components and be
+operator-owned `0700` directories when present; `zfs.dataset` and
+`network.published-interface` must stay within root helper policy managed
+roots; `network.jail.cidr` seeds the default VNET network; `stop.timeout` is
+a positive Go duration; `images.mirror` is an HTTPS URL without userinfo.
+Legacy `/var/db/harry` and `/var/log/harry` paths and root-owned state are not
+converted silently. Root helper policy `/usr/local/etc/harry/potter.yaml`
+(`0600`) separately controls socket and state paths, allowed users and groups,
+managed roots, published interfaces and `policy.allowed_capabilities`; user
+configuration cannot widen it. See the
+[configuration contract](specs/004-rootless-virtual-networking/contracts/configuration.md).
+
+```mermaid
+flowchart TD
+  Start[CLI startup] --> Load[Read config file and HARRY_* environment]
+  Load --> Strict{Strict schema and legacy scan}
+  Strict -- unknown or legacy --> Reject[Reject with replacement and migration guide]
+  Strict -- valid --> Defaults[Apply defaults and environment overrides]
+  Defaults --> Validate{Paths, dataset, CIDR, timeout and mirror valid?}
+  Validate -- no --> Reject
+  Validate -- yes --> Policy[Check managed roots against root helper policy]
+  Policy -- outside policy --> Reject
+  Policy -- allowed --> Ready[Use private user paths and helper operations]
+```
 
 ### 🖥️ Execution Model
 
-harry is a direct, root-privileged CLI with no daemon. Commands query the host
-for live state, persist durable state through `StateStore`, and invoke host
-tools with separate arguments. Implemented mutating commands refuse to run
-without root, while `ps`, `images` and `version` remain usable. Configuration
-and command errors pass through a redaction boundary that removes URL userinfo,
-secret query values and secret-like key/value pairs before printing. A daemon
-may be considered only if observability or concurrency requirements later
-demand it.
+`harry` is a single binary with two operational modes. Normal operator
+commands run unprivileged in group `harry` and communicate with the narrow
+root-owned `potter` helper over `/var/run/harry/potter.sock`; `harry helper
+setup` and `harry helper repair` run only as root, and hidden `harry helper
+serve` runs in the foreground as a root service started by
+`/usr/local/etc/rc.d/potter` via base FreeBSD `/usr/sbin/daemon`. `potter` is
+the only persistent `harry` background process: it is a narrow local privilege
+helper, not a general-purpose container daemon, scheduler, remote HTTP/gRPC
+API, background observability collector or log daemon. Observability (`logs`,
+`stats`, `events`, `system df`, `system info`) is synchronous through helper
+queries and user logs.
 
-### 🔐 Planned Phase 4 Privilege Separation and State Ownership
+The helper authenticates every connection using kernel peer credentials,
+allows only root policy-approved users and groups, validates closed typed
+operations against managed roots and confines tree and source access. Normal
+mutating commands fail closed when the helper is stopped, missing,
+incompatible or unauthorised; they never use `sudo`/`doas`, setuid/setgid
+wrappers, automatic service start or direct root fallback. Configuration and
+command errors pass through a redaction boundary that removes URL userinfo,
+secret query values, credentials and secret-like key/value pairs before
+printing; helper audit and events are bounded and redacted. Root repair is
+explicit, audited and never triggered automatically by normal commands.
 
-Phase 4 (BRD FR-23 and FR-25, informed by the `spike/HP-531` verdict) moves
-normal operation from a root-privileged CLI to an unprivileged CLI with a
-narrow root-owned local helper. The helper authenticates callers with kernel
-peer credentials, validates typed operations against root-owned managed roots
-and keeps authoritative ownership, lease, journal and audit state private. The
-CLI keeps only user-private configuration, state, logs and credentials. This
-is a planned target, not v0.2.0 behaviour.
+### 🔐 Implemented Phase 4 Privilege Separation and State Ownership
+
+Phase 4 implements the privilege boundary from BRD FR-23 and FR-25. The
+unprivileged CLI owns only user-private configuration, domain state, logs and
+credentials; root helper policy, managed roots, ownership, networks, leases,
+journals and audit are root-only under `/usr/local/etc/harry` and
+`/var/db/potter`. `harry helper setup` is idempotent and creates or repairs the
+group, policy, state and runtime directories, rc.d service, enablement and
+managed dataset roots; `harry helper repair` reconciles host drift and
+explicit audited ownership transfers. Every mutating helper operation
+authorises the kernel peer UID as owner, uses closed typed operations and
+journals and rolls back host changes. Helper startup removes only a verified
+stale socket, drains on `SIGTERM`/`SIGINT` and unlinks its own socket; normal
+commands never start it. No setuid or setgid helper or per-command elevation
+path exists; the constitution's narrow-helper exception permits only this
+`potter` service. See the
+[helper contract](specs/004-rootless-virtual-networking/contracts/helper.md).
 
 ```mermaid
 flowchart LR
   Operator[Unprivileged operator] --> CLI[harry CLI]
   CLI -->|user-private config, state, logs| UserPaths[(paths.state and paths.log)]
-  CLI -->|typed framed requests over Unix socket| Helper[Root-owned helper service]
-  Helper --> Policy[Root-owned helper policy and managed roots]
-  Helper --> HState[(Helper-private ownership, leases and audit)]
+  CLI -->|typed framed requests over Unix socket| Helper[potter root helper service]
+  RootAdmin[Root administrator] -->|helper setup and repair| Helper
+  Helper --> Policy[potter.yaml policy and managed roots]
+  Helper --> HelperState[(ownership, networks, leases, journals and audit)]
   Helper --> ZFS[ZFS datasets and layers]
-  Helper --> Jails[jail, jexec and VNET epair/bridge]
-  Helper --> PF[pf anchors, devfs and rc.conf blocks]
+  Helper --> Jails[jail, jexec, VNET epair/bridge]
+  Helper --> PF[pf anchors, devfs and netif blocks]
 ```
 
 ```mermaid
@@ -429,40 +611,98 @@ flowchart TB
     Logs[paths.log default ~/.harry/logs]
     Creds[User credentials]
   end
-  subgraph HelperPaths[Helper-private state root only]
+  subgraph HelperPaths[Helper-private paths root only]
+    Policy[potter.yaml 0600 root-owned]
     Owners[Owner UID and resource ownership]
+    Networks[Network and membership records]
     Leases[Address and port leases]
     Journal[Operation journals and recovery]
-    Audit[Helper audit log]
+    Audit[Redacted rotated audit log]
   end
   CLI[Unprivileged CLI] --> UserPaths
-  CLI -->|typed request with kernel peer identity| Service[Helper service]
+  CLI -->|typed request with kernel peer identity| Service[potter helper service]
+  Service --> Policy
   Service --> HelperPaths
   Service --> Host[ZFS, jails, VNET, pf and devfs]
 ```
 
-### 📦 Planned Phase 5 OCI Distribution
+### 🧩 Typed Capability Policy and Render Flow
 
-Phase 5 (BRD FR-21 and FR-24) keeps ZFS snapshots and clones as the internal
-image/layer model and adds an OCI external representation: manifests, configs,
-layers and multi-platform indexes in OCI Image Layout archives, transferable
-through any OCI Distribution-compatible registry. This diagram is the planned
-flow; OCI format and registry implementation are not present in v0.2.0.
+Phase 4 exposes only canonical lowercase granular System V IPC capabilities:
+`sysvshm`, `sysvsem` and `sysvmsg`. The CLI alias `sysvipc` expands to all
+three before validation and persistence and is never stored, rendered or sent
+to the helper as a capability value. `--cap-add` and `--cap-drop` are accepted
+only by `run` and `create` and their grouped and shorthand forms; tokens are
+repeatable, comma-separated and whitespace-trimmed, duplicates are idempotent,
+drop wins over add, and invalid, blank, mixed-case, wildcard, `inherit`,
+`disable`, `allow.sysvipc`, raw `allow.*` or Linux names fail before mutation.
+Capabilities are immutable after creation; `start` and `restart` validate and
+reapply the persisted sorted canonical array. `jails.json` v3 stores the
+optional sorted unique `capabilities` array, and JSON and template inspection
+expose it deterministically with an empty array when disabled.
+
+Root policy `policy.allowed_capabilities` defaults to all three canonical
+capabilities; an empty list denies all, and aliases, duplicates or unknown
+values fail policy loading at helper startup. The typed `jail.start` operation
+maps malformed or non-canonical input to `invalid_argument` and policy denial
+to `unauthorized` before host mutation, renders only private `"new"` namespace
+parameters itself, and audits canonical capability names and outcome without
+raw parameters or secrets. Private namespaces isolate each jail from host and
+other-jail System V IPC keys while host administrators can still observe
+kernel IPC resource use. See the
+[capabilities contract](specs/004-rootless-virtual-networking/contracts/capabilities.md).
 
 ```mermaid
 flowchart LR
-  ZFS[ZFS images and layer snapshots] --> Export[Export to OCI layers and manifest]
-  Export --> Layout[OCI Image Layout archive]
-  Export --> Manifest[OCI manifest and index for freebsd/amd64 and freebsd/arm64]
-  Layout --> Save[harry image save]
-  Registry[OCI Distribution-compatible registry] --> Pull[harry image pull]
-  Push[harry image push] --> Registry
-  Manifest --> Push
-  Manifest --> Load[harry image load]
-  Layout --> Load
-  Load --> Import[Import into ZFS image and layer records]
-  Pull --> Import
-  Import --> ZFS
+  Flags[run or create capability flags] --> Resolve[Trim, split CSV, expand sysvipc, drop wins]
+  Resolve -- invalid --> Reject[Reject before mutation]
+  Resolve -- valid --> State[(jails.json v3 sorted capabilities)]
+  State --> Start[start or restart typed jail.start]
+  Start --> Policy{Root policy allowed_capabilities?}
+  Policy -- no --> Deny[unauthorized before host mutation]
+  Policy -- yes --> Render[Helper renders canonical new namespaces and config]
+  Render --> Audit[Audit canonical names and outcome]
+  Render --> Jail[VNET FreeBSD jail]
+```
+
+### 📦 Build and OCI Boundaries
+
+Phase 4 builds and images remain ZFS-native. A build consumes a local
+`Jailfile` context, records immutable layer snapshots under `<dataset>/layers`
+and writes the built image record to user-private `images.json`; cache hits
+start no build jail. Cache-miss `RUN` steps use the helper VNET build jail,
+transient package bootstrap default and streamed output described above, but
+`RUN` output is never written into image metadata, history, cache or state.
+`harry pull` materialises official FreeBSD base archives into image datasets;
+registry pulls and pushes, `image save`/`load` and remote import remain Phase 5
+placeholders and fail explicitly before mutation. Phase 5 adds an OCI external
+representation (manifests, configs, layers and multi-platform indexes in OCI
+Image Layout archives) and registry transport without replacing the internal
+ZFS model. The diagram separates the implemented Phase 4 boundary from planned
+Phase 5 distribution.
+
+```mermaid
+flowchart LR
+  subgraph Phase4[Implemented Phase 4 ZFS-native boundary]
+    Base[Official FreeBSD base archive] --> Pull[harry pull]
+    Pull --> ZFS[(ZFS images and layer snapshots)]
+    Context[Build context and Jailfile] --> Build[Helper-backed VNET build jail]
+    Build -->|live RUN stream to CLI only| Output[Progress and terminal only]
+    Build --> ZFS
+    ZFS --> Jail[VNET jail clone]
+  end
+  subgraph Phase5[Planned Phase 5 OCI distribution boundary]
+    ZFS --> Export[Export OCI layers and manifest]
+    Export --> Layout[OCI Image Layout archive]
+    Layout --> Save[harry image save]
+    Layout --> Push[harry image push]
+    Push --> Registry[OCI Distribution-compatible registry]
+    Layout --> Load[harry image load]
+    Registry --> RemotePull[harry image pull]
+    Load --> Import[Import into ZFS image records]
+    RemotePull --> Import
+    Import --> ZFS
+  end
 ```
 
 ### ✅ Testing Strategy
@@ -487,6 +727,15 @@ Adapters are tested twice:
   is the source of truth: a unit test that passes while E2E fails is a defect
   in the unit test.
 
+Phase 4 extends these checks with helper protocol, peer-authentication, policy,
+confinement, state, journal, recovery and redaction tests; private-path and
+migration checks; deterministic SysV IPC capability fixtures; and FreeBSD 14.5
+E2E scenarios for rootless workflows, helper security and recovery, VNET
+networks and jails, `pf` publishing, package bootstrap and live `RUN` output.
+Clean-host `amd64`/`arm64` Phase 4 exit evidence remains tracked by T039
+(#590) in the
+[Phase 4 quickstart](specs/004-rootless-virtual-networking/quickstart.md).
+
 Machine-readable output (`zfs -H -p`, `jls --libxo json`) is preferred to keep
 fixtures stable; `pfctl` text output is the most fragile and is reviewed when
 the pinned FreeBSD release changes.
@@ -498,9 +747,11 @@ dataset-name encoding, are resolved in
 [specs/001-mvp-core/spec.md](./specs/001-mvp-core/spec.md); Phase 2 decisions
 are resolved in [specs/002-declarative-builds/spec.md](./specs/002-declarative-builds/spec.md);
 Phase 3 decisions OD-26 to OD-35 and its contracts are recorded in
-[specs/003-operational-parity](./specs/003-operational-parity/). Later phases
-settle their own decisions in their specifications rather than assuming them
-here.
+[specs/003-operational-parity](./specs/003-operational-parity/); Phase 4
+decisions OD-36 to OD-44 and its contracts are recorded in
+[specs/004-rootless-virtual-networking](./specs/004-rootless-virtual-networking/).
+Later phases settle their own decisions in their specifications rather than
+assuming them here.
 
 ## 📚 Further Reading
 
@@ -508,3 +759,9 @@ here.
 - [README.md](./README.md) — intended interface and roadmap.
 - [DEVELOPMENT.md](./DEVELOPMENT.md) — setup, checks and spec-driven workflow.
 - [SECURITY.md](./SECURITY.md) — privilege, isolation and reporting policy.
+- [Phase 4 specification and contracts](specs/004-rootless-virtual-networking/spec.md)
+  — helper, configuration, VNET, capability and live build-output contracts.
+- [v0.2.0 to v0.3.0 migration guide](docs/migration-v0.2-to-v0.3.md) — Phase 4
+  clean-break configuration, private paths and VNET migration steps.
+- [Docker compatibility reference](docs/docker-compatibility.md) — verified
+  feature status and evidence scope.
