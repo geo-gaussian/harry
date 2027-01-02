@@ -1,31 +1,31 @@
 # Example configuration for the dedicated FreeBSD test host.
 #
-# Copy this file to ~/.harry/test-host.yaml and pass it explicitly:
+# Copy this file to the operator's ~/.harry/test-host.yaml and pass it
+# explicitly:
 #   harry --config ~/.harry/test-host.yaml host-setup
 #
-# Adjust external_interface and loopback_subnet for the host. Never point
-# data_dir or zfs.dataset at a production path.
+# Create ~/.harry/state and ~/.harry/logs as the operator with mode 0700.
+# Adjust network.published-interface and network.jail.cidr for the host.
+# Never point zfs.dataset or the private state/log paths at a production path.
 
-data_dir: /var/db/harry-test
-log_dir: /var/log/harry-test
+paths:
+  state: ~/.harry/state
+  log: ~/.harry/logs
 
 zfs:
-  enabled: true
-  pool: hp-test
   dataset: hp-test/harry
 
 network:
-  # Dedicated loopback for jail addressing. Change the subnet if it overlaps
-  # the LAN.
-  loopback_interface: lo1
-  loopback_subnet: 10.0.0.0/24
-  # Host NIC used by pf redirects; never used for jail addressing.
-  external_interface: em0
+  jail:
+    # Legacy loopback identifier retained for migration diagnostics.
+    interface: lo1
+    # IPv4 CIDR used by the default VNET network.
+    cidr: 10.0.0.0/24
+  # Host NIC used by pf redirects and VNET outbound NAT; never for jail addressing.
+  published-interface: em0
 
 stop:
-  signal: SIGTERM
-  timeout_seconds: 10
+  timeout: 10s
 
-templates:
-  dir: /var/db/harry-test/templates
+images:
   mirror: https://download.freebsd.org/releases

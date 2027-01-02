@@ -212,6 +212,30 @@ check_ssh() {
 	fi
 }
 
+check_helper() {
+	policy=/usr/local/etc/harry/potter.yaml
+	if [ -f "$policy" ]; then
+		pass "helper policy $policy exists"
+	else
+		fail "helper policy $policy is missing; run harry helper setup"
+	fi
+	if service potter status >/dev/null 2>&1; then
+		pass "potter service is running"
+	else
+		fail "potter service is not running; run harry helper setup"
+	fi
+	socket=/var/run/harry/potter.sock
+	if [ -S "$socket" ]; then
+		if [ "$(stat -f '%Su:%Sg:%Sp' "$socket" 2>/dev/null || true)" = "root:harry:srw-rw----" ]; then
+			pass "helper socket $socket is root:harry 0660"
+		else
+			fail "helper socket $socket ownership or mode is not root:harry 0660"
+		fi
+	else
+		fail "helper socket $socket is missing"
+	fi
+}
+
 check_config() {
 	if [ ! -f "$config" ]; then
 		fail "test configuration $config is missing; copy docs/test-host-config.yaml"
@@ -224,10 +248,15 @@ check_config() {
 	else
 		fail "zfs.dataset does not point inside $pool"
 	fi
-	if grep -Eq '^[[:space:]]*data_dir:[[:space:]]*/var/db/harry-test([[:space:]]|$)' "$config"; then
-		pass "data_dir points at the test data directory"
+	if grep -Eq '^[[:space:]]+state:[[:space:]]+[^[:space:]]*\.harry/state([[:space:]]|$)' "$config"; then
+		pass "paths.state points at a user-private harry path"
 	else
-		fail "data_dir is not /var/db/harry-test"
+		fail "paths.state is not a user-private ~/.harry/state path"
+	fi
+	if grep -Eq '^[[:space:]]+log:[[:space:]]+[^[:space:]]*\.harry/logs([[:space:]]|$)' "$config"; then
+		pass "paths.log points at a user-private harry path"
+	else
+		fail "paths.log is not a user-private ~/.harry/logs path"
 	fi
 	if grep -Eq 'zroot/harry|/var/db/harry([[:space:]]|$)' "$config"; then
 		fail "test configuration contains a production path"
@@ -250,6 +279,7 @@ main() {
 	check_pf
 	check_devfs
 	check_ssh
+	check_helper
 	check_config
 
 	printf '\nManual checks: console access and a new SSH session after the pf reload.\n'

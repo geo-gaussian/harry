@@ -1,6 +1,8 @@
 # 📊 Project Status
 
-**Last updated:** 31 December 2026
+<!-- cspell:ignore sysvshm sysvsem sysvmsg sysvipc -->
+
+**Last updated:** 2 January 2027
 
 ## 📦 Current Release
 
@@ -11,9 +13,13 @@ Phase 2 declarative builds and Phase 3 operational parity, verified by unit
 tests, the 100% per-package coverage gate, the FreeBSD 14.5 E2E suite and
 clean-host `amd64`/`arm64` phase-exit evidence.
 
-Follow the
-[v0.1.0 to v0.2.0 migration guide](migration-v0.1-to-v0.2.md) before upgrading
-an existing host.
+Phase 4 is implemented in this checkout and verified by unit, adapter and
+FreeBSD 14.5 E2E coverage; clean-host `amd64`/`arm64` Phase 4 exit evidence
+remains to be recorded. Follow the
+[v0.1.0 to v0.2.0 migration guide](migration-v0.1-to-v0.2.md) for the rename or
+the
+[v0.2.0 to v0.3.0 migration guide](migration-v0.2-to-v0.3.md) before upgrading
+a Phase 3 host to the helper-based workflow.
 
 ## ✅ Delivered Capabilities
 
@@ -60,8 +66,8 @@ It adds:
 - full jail lifecycle control (`create`, `start`, `restart`, `rename`, `pause`,
   `unpause`, `kill`, `cp`, `attach`, `top`, `wait`, `prune` and
   `STOPSIGNAL`-aware `stop`);
-- no-daemon observability (`logs`, `stats`, `events`, `system df` and
-  `system info`);
+- synchronous observability (`logs`, `stats`, `events`, `system df` and
+  `system info`) without a background collector;
 - shared table, JSON and Go-template output;
 - ZFS-backed named and anonymous volumes with bind mounts and `--volumes-from`;
 - resource limits and `update`;
@@ -76,17 +82,54 @@ failures are E2E-verified. The
 [Docker compatibility reference](docker-compatibility.md) records per-feature
 evidence and the verification scope.
 
+### Phase 4 — Rootless Privilege Separation and Virtual Networking
+
+Phase 4 is implemented with unit, adapter and FreeBSD 14.5 E2E coverage and is
+documented in the
+[Phase 4 quickstart](../specs/004-rootless-virtual-networking/quickstart.md)
+and [v0.3.0 migration guide](migration-v0.2-to-v0.3.md). It adds:
+
+- an unprivileged operator CLI in group `harry` backed by the narrow root-owned
+  `potter` helper service over `/var/run/harry/potter.sock`; the helper is the
+  only background process (no general-purpose daemon, scheduler, remote API or
+  observability collector), authenticates kernel peer credentials, accepts only
+  closed typed operations scoped to managed roots, journals mutations and
+  redacts audit details; `harry helper setup` and root-only `harry helper
+  repair` provide explicit bootstrap and reconciliation;
+- the nested configuration schema (`paths.state`, `paths.log`, `zfs.dataset`,
+  `network.jail.interface`, `network.jail.cidr`,
+  `network.published-interface`, `stop.timeout` and `images.mirror`) with
+  operator-private `0700`/`0600` state and logs, strict validation and explicit
+  rejection of v0.2.0 legacy keys, environment names and paths;
+- managed `epair(4)`/`bridge(4)` networks, VNET jails and default `harry`
+  network, deterministic IPv4 IPAM, ownership and in-use protection, NAT/pass
+  rules in `harry/net-<id>`, preserved port publishing, legacy loopback
+  migration rejection and rollback/residue checks;
+- typed private-namespace capabilities (`--cap-add`/`--cap-drop` for
+  `sysvshm`, `sysvsem`, `sysvmsg` and the `sysvipc` alias) gated by root policy
+  and rendered only as `"new"` namespaces, with persisted state, inspect output,
+  restart persistence and rejection of `allow.sysvipc`, `inherit`, raw
+  parameters, wildcards and invalid input;
+- helper-owned VNET build jails, transient `ASSUME_ALWAYS_YES=yes` package
+  bootstrap without persistence, and live streamed `RUN` stdout/stderr in
+  terminal, plain, rawjson and quiet modes with bounded redacted/sanitised
+  output, terminal clearing and scrollback-only `--keep-run-output`, cache-hit
+  silence and zero output/residue persistence.
+
 ## 🧪 Validation
 
 Every package meets the 100% per-package statement coverage gate, and the
-FreeBSD 14.5 E2E suite exercises the host-backed workflows on `amd64`. Clean-host
-phase-exit evidence for Phases 1–3 is recorded for both `amd64` and `arm64` in
-the linked Phase-Exit, Phase 2 and Phase 3 reports above.
+FreeBSD 14.5 E2E suite exercises the host-backed workflows on `amd64`, including
+the Phase 4 rootless helper, security, VNET, capability, package-bootstrap and
+live build-output scenarios. Clean-host phase-exit evidence for Phases 1–3 is
+recorded for both `amd64` and `arm64` in the linked Phase-Exit, Phase 2 and
+Phase 3 reports above; Phase 4 clean-host exit evidence is recorded in the
+Phase 4 quickstart when the clean-host cycle is complete.
 
 ## 🚧 Later Phases and Deferred Work
 
-Phase 4 rootless privilege separation and virtual networking is in progress.
-Phase 5 registry and image save/load distribution and Phase 6 advanced build
-syntax remain planned. Examples for later phases describe the intended
-interface, and unimplemented commands or flags fail explicitly before mutation.
-[BRD.md](../BRD.md) records the phased plan and requirements.
+Phase 4 is implemented awaiting clean-host exit evidence. Phase 5 registry and
+image save/load distribution and Phase 6 advanced build syntax remain planned.
+Examples for later phases describe the intended interface, and unimplemented
+commands or flags fail explicitly before mutation. [BRD.md](../BRD.md) records
+the phased plan and requirements.
