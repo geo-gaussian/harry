@@ -37,6 +37,10 @@ func (h *harness) startHelper() error {
 		return fmt.Errorf("reading the helper policy fixture: %w", err)
 	}
 	policy = []byte(strings.ReplaceAll(string(policy), "zroot/harry", h.pool))
+	return h.startHelperPolicy(policy)
+}
+
+func (h *harness) startHelperPolicy(policy []byte) error {
 	if _, err := os.Stat(helperRuntimeDir); errors.Is(err, os.ErrNotExist) {
 		if err := os.MkdirAll(helperRuntimeDir, 0o755); err != nil {
 			return fmt.Errorf("creating %s: %w", helperRuntimeDir, err)
